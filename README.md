@@ -1,6 +1,11 @@
 <div align="center">
 
 # Talent-Bridge
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/b3c64163-4ad0-49c0-953d-65af979a2eb1" alt="TalentBridge Logo" width="180" style="border-radius: 28px; box-shadow: 0px 4px 10px rgba(0,0,0,0.05);" />
+</p>
+
+**Bridging the Classroom to the Boardroom**
 
 **An interactive platform connecting the private sector, universities, and students to solve real-world problems.**
 
