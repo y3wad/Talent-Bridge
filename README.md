@@ -124,3 +124,48 @@ The core innovation lies in consolidating multiple fragmented processes into a s
 **Posing Problems + Student Participation + Team Management + Project Development + University Supervision + Evaluation + Rewards + Training + Employment**
 
 This makes the platform a comprehensive ecosystem for managing the entire lifecycle of a problem—from the moment it is posted by a company to the point where a viable solution is reached and implemented. Additionally, providing two distinct tracks for challenges (a public track and a university-directed track) offers companies vital flexibility in choosing the most appropriate method for sourcing solutions.
+
+
+Languages Used :
+
+<div align="center">
+  <table border="1" style="border-collapse: collapse; border-radius: 8px;">
+    <tr>
+      <td align="center" style="padding: 16px;">
+        <img src="https://raw.githubusercontent.com/github/explore/main/topics/csharp/csharp.png" width="45" height="45" alt="C#" />
+        <img src="https://raw.githubusercontent.com/github/explore/main/topics/dotnet/dotnet.png" width="45" height="45" alt=".NET" />
+      </td>
+      <td style="padding: 16px;">
+        <h3 style="margin: 0;">Full-Stack .NET & Blazor </h3>
+        <p style="margin: 4px 0 8px 0; color: #586069;">Modern Web Applications, WebAssembly & APIs</p>
+        <div>
+          <img src="https://img.shields.io/badge/Language-C%23-239120?style=flat-square&logo=csharp&logoColor=white" />
+          <img src="https://img.shields.io/badge/Platform-.NET-512BD4?style=flat-square&logo=dotnet&logoColor=white" />
+          <img src="https://img.shields.io/badge/Framework-ASP.NET_Core-512BD4?style=flat-square&logo=dotnet&logoColor=white" />
+          <img src="https://img.shields.io/badge/UI-Blazor_Wasm_/_Server-512BD4?style=flat-square&logo=blazor&logoColor=white" />
+        </div>
+      </td>
+    </tr>
+  </table>
+</div>
+
+<div align="center">
+  <table border="1" style="border-collapse: collapse; border-radius: 8px;">
+    <tr>
+      <td align="center" style="padding: 16px;">
+        <img src="https://raw.githubusercontent.com/github/explore/main/topics/html/html.png" width="45" height="45" alt="HTML5" />
+        <img src="https://raw.githubusercontent.com/github/explore/main/topics/css/css.png" width="45" height="45" alt="CSS3" />
+      </td>
+      <td style="padding: 16px;">
+        <h3 style="margin: 0;">Frontend UI & Web </h3>
+        <p style="margin: 4px 0 8px 0; color: #586069;">Semantic Markup, Modern Layouts & Responsive Design</p>
+        <div>
+          <img src="https://img.shields.io/badge/Markup-HTML5-E34F26?style=flat-square&logo=html5&logoColor=white" />
+          <img src="https://img.shields.io/badge/Styles-CSS3-1572B6?style=flat-square&logo=css3&logoColor=white" />
+          <img src="https://img.shields.io/badge/Design-Responsive_&_Flexbox-264DE4?style=flat-square&logo=css3&logoColor=white" />
+          <img src="https://img.shields.io/badge/Focus-UI%2FUX_&_A11y-00599C?style=flat-square&logo=w3c&logoColor=white" />
+        </div>
+      </td>
+    </tr>
+  </table>
+</div>
