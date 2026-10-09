@@ -126,7 +126,7 @@ The core innovation lies in consolidating multiple fragmented processes into a s
 This makes the platform a comprehensive ecosystem for managing the entire lifecycle of a problem—from the moment it is posted by a company to the point where a viable solution is reached and implemented. Additionally, providing two distinct tracks for challenges (a public track and a university-directed track) offers companies vital flexibility in choosing the most appropriate method for sourcing solutions.
 
 
-Languages Used :
+### Languages Used :
 
 <div align="center">
   <table border="1" style="border-collapse: collapse; border-radius: 8px;">
@@ -169,3 +169,26 @@ Languages Used :
     </tr>
   </table>
 </div>
+
+
+### Project Structure :
+
+```text
+TalentBridge/
+│
+├── TalentBridge.sln           # Visual Studio solution file
+│
+├── BackEnd/                   # ASP.NET Core Web API / Class Library
+│   ├── Backend.csproj         # Backend dependencies & runtime config
+│   ├── Controllers/           # API endpoints (if applicable)
+│   └── Services/              # Business logic, DbContext & repositories
+│
+│
+└── Documentation/
+│   └── Documentation           # Project Documentation
+│
+│
+└── FrontEnd/                  # Blazor UI client application
+    ├── Frontend.csproj        # Blazor Web App dependencies
+    ├── Components/            # Razor components, pages & layouts
+    └── wwwroot/               # Static web assets (CSS, images, JS)
