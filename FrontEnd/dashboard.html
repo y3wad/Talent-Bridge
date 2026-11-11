@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>الرئيسية | TalentBridge</title>
+  <script src="js/theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body class="app">
+
+  <!-- ================= Sidebar (inside the student account) ================= -->
+  <aside class="sidebar" id="sidebar">
+    <a href="index.html" class="logo sidebar-logo">
+      <img src="assets/logo.svg" alt="" class="logo-mark">
+      <span>TalentBridge</span>
+    </a>
+
+    <nav class="side-nav">
+      <a href="dashboard.html" class="active"><i data-lucide="house"></i>الرئيسية</a>
+      <a href="challenges.html"><i data-lucide="target"></i>التحديات</a>
+      <a href="#"><i data-lucide="folder"></i>مشاريعي</a>
+      <a href="#"><i data-lucide="users"></i>فريقي</a>
+      <a href="#"><i data-lucide="circle-user"></i>الملف الشخصي</a>
+      <a href="#"><i data-lucide="bell"></i>الإشعارات <span class="nav-dot"></span></a>
+      <a href="settings.html"><i data-lucide="settings"></i>الإعدادات</a>
+    </nav>
+
+    <div class="help-card">
+      <span class="help-icon"><i data-lucide="lightbulb"></i></span>
+      <h4>هل تحتاج إلى مساعدة؟</h4>
+      <p>استخدم مساعد الذكاء الاصطناعي للعثور على التحديات المناسبة لك أو لتحسين مهاراتك.</p>
+      <a href="#" class="btn btn-primary btn-block"><i data-lucide="message-square"></i>تحدث مع AI</a>
+    </div>
+  </aside>
+  <div class="sidebar-shade" id="sidebarShade"></div>
+
+  <div class="app-main">
+    <!-- ================= Top bar ================= -->
+    <header class="topbar">
+      <button class="icon-btn menu-toggle" data-sidebar-toggle aria-label="القائمة"><i data-lucide="menu"></i></button>
+
+      <form class="topbar-search" action="#">
+        <i data-lucide="search"></i>
+        <input type="search" placeholder="ابحث عن تحديات، شركات، جامعات...">
+      </form>
+
+      <div class="topbar-actions">
+        <a href="#" class="icon-btn" aria-label="الإشعارات"><i data-lucide="bell"></i><span class="bell-dot"></span></a>
+        <a href="#" class="user-chip">
+          <span class="user-avatar"><i data-lucide="user"></i></span>
+          <span class="user-name"><strong>اسيد حويطات</strong><small>طالب</small></span>
+          <i data-lucide="chevron-down"></i>
+        </a>
+      </div>
+    </header>
+
+    <main class="page">
+
+      <!-- ================= Welcome ================= -->
+      <section class="welcome">
+        <div>
+          <p class="welcome-date">الإثنين، 9 نوفمبر 2026</p>
+          <h1>مرحباً، اسيد 👋</h1>
+          <p>لديك 4 مهام قادمة ومشروعان قيد التطوير.</p>
+        </div>
+        <a href="challenges.html" class="btn btn-primary"><i data-lucide="compass"></i>استكشف التحديات</a>
+      </section>
+
+      <!-- ================= Stats ================= -->
+      <section class="dash-stats">
+        <div class="dash-stat">
+          <span class="ds-icon blue"><i data-lucide="target"></i></span>
+          <div><strong>2</strong><span>تحديات نشطة</span></div>
+        </div>
+        <div class="dash-stat">
+          <span class="ds-icon green"><i data-lucide="folder-check"></i></span>
+          <div><strong>3</strong><span>مشاريع مكتملة</span></div>
+        </div>
+        <div class="dash-stat">
+          <span class="ds-icon purple"><i data-lucide="award"></i></span>
+          <div><strong>2</strong><span>شهادات</span></div>
+        </div>
+        <div class="dash-stat">
+          <span class="ds-icon orange"><i data-lucide="list-todo"></i></span>
+          <div><strong>4</strong><span>مهام مفتوحة</span></div>
+        </div>
+      </section>
+
+      <div class="dash-grid">
+
+        <!-- ================= Main column ================= -->
+        <div class="dash-col">
+
+          <!-- Active projects -->
+          <section class="box">
+            <div class="box-head">
+              <h2><i data-lucide="folder-kanban"></i>مشاريعي النشطة</h2>
+              <a href="#" class="box-link">عرض الكل <i data-lucide="arrow-left"></i></a>
+            </div>
+
+            <article class="project">
+              <div class="project-img"><img src="assets/challenge-3.jpg" alt=""></div>
+              <div class="project-info">
+                <h3>نظام ذكي لرصد تسربات المياه</h3>
+                <p class="project-sub">
+                  <span><i data-lucide="building-2"></i>سلطة المياه الوطنية</span>
+                  <span><i data-lucide="users"></i>فريق نبض</span>
+                  <span><i data-lucide="list-checks"></i>4/11 مهمة</span>
+                </p>
+                <div class="progress-row"><div class="progress"><span style="width:36%"></span></div><b>36%</b></div>
+              </div>
+              <div class="project-side">
+                <span class="badge blue">قيد التطوير</span>
+                <div class="avatars"><span>ا</span><span>س</span><span>ي</span><span class="more">+1</span></div>
+                <span class="due"><i data-lucide="clock"></i>متبقٍ 36 يوماً</span>
+              </div>
+            </article>
+
+            <article class="project">
+              <div class="project-img"><img src="assets/challenge-4.jpg" alt=""></div>
+              <div class="project-info">
+                <h3>تطبيق "ذاكر" للمراجعة التفاعلية</h3>
+                <p class="project-sub">
+                  <span><i data-lucide="building-2"></i>شركة تعلّم الرقمية</span>
+                  <span><i data-lucide="user"></i>مشاركة فردية</span>
+                  <span><i data-lucide="list-checks"></i>3/10 مهام</span>
+                </p>
+                <div class="progress-row"><div class="progress"><span style="width:30%"></span></div><b>30%</b></div>
+              </div>
+              <div class="project-side">
+                <span class="badge blue">قيد التطوير</span>
+                <div class="avatars"><span>ا</span></div>
+                <span class="due urgent"><i data-lucide="clock"></i>متبقٍ 9 أيام</span>
+              </div>
+            </article>
+          </section>
+
+          <!-- Recommended challenges -->
+          <section class="box">
+            <div class="box-head">
+              <h2><i data-lucide="sparkles"></i>تحديات مقترحة لك</h2>
+              <a href="challenges.html" class="box-link">تصفح الكل <i data-lucide="arrow-left"></i></a>
+            </div>
+            <p class="box-sub">بناءً على مهاراتك: <span class="mini-chip">Python</span><span class="mini-chip">JavaScript</span><span class="mini-chip">UI/UX</span></p>
+
+            <a href="challenges.html" class="reco">
+              <span class="reco-logo" style="color:#6d28d9">أفق</span>
+              <div class="reco-info">
+                <strong>حلول مبتكرة لتحسين تجربة العملاء باستخدام الذكاء الاصطناعي</strong>
+                <span>شركة أفق للاتصالات · صعب · متبقٍ 51 يوماً</span>
+              </div>
+              <span class="match" style="--p:85"><b>85%</b></span>
+            </a>
+            <a href="challenges.html" class="reco">
+              <span class="reco-logo" style="color:#0369a1">طاقة</span>
+              <div class="reco-info">
+                <strong>تحسين كفاءة الطاقة في المباني الذكية</strong>
+                <span>مجموعة طاقة المستقبل · متوسط · متبقٍ 16 يوماً</span>
+              </div>
+              <span class="match" style="--p:70"><b>70%</b></span>
+            </a>
+            <a href="challenges.html" class="reco">
+              <span class="reco-logo" style="color:#166534">UJ</span>
+              <div class="reco-info">
+                <strong>تصميم نظام ذكي لإدارة الطاقة الشمسية</strong>
+                <span>الجامعة الأردنية · متوسط · متبقٍ 41 يوماً</span>
+              </div>
+              <span class="match" style="--p:55"><b>55%</b></span>
+            </a>
+          </section>
+        </div>
+
+        <!-- ================= Side column ================= -->
+        <div class="dash-col">
+
+          <!-- Upcoming tasks (ticking a box crosses the task out — CSS only) -->
+          <section class="box">
+            <div class="box-head">
+              <h2><i data-lucide="list-todo"></i>المهام القادمة</h2>
+              <span class="badge blue">4 متبقية</span>
+            </div>
+            <ul class="tasks">
+              <li><label><input type="checkbox"><span class="task-text"><strong>ربط الحساسات مع لوحة التحكم</strong><small>نظام رصد تسربات المياه · غداً</small></span><span class="prio high" title="أولوية عالية"></span></label></li>
+              <li><label><input type="checkbox"><span class="task-text"><strong>تصميم شاشة الاختبارات القصيرة</strong><small>تطبيق ذاكر · 12 نوفمبر</small></span><span class="prio high" title="أولوية عالية"></span></label></li>
+              <li><label><input type="checkbox"><span class="task-text"><strong>كتابة توثيق الـ API</strong><small>نظام رصد تسربات المياه · 14 نوفمبر</small></span><span class="prio medium" title="أولوية متوسطة"></span></label></li>
+              <li><label><input type="checkbox"><span class="task-text"><strong>تجهيز عرض تقديمي للحل</strong><small>نظام رصد تسربات المياه · 18 نوفمبر</small></span><span class="prio low" title="أولوية منخفضة"></span></label></li>
+              <li><label><input type="checkbox" checked><span class="task-text"><strong>مراجعة نموذج تحليل البيانات</strong><small>نظام رصد تسربات المياه · تم</small></span><span class="prio medium" title="أولوية متوسطة"></span></label></li>
+            </ul>
+          </section>
+
+          <!-- Notifications -->
+          <section class="box">
+            <div class="box-head">
+              <h2><i data-lucide="bell"></i>آخر الإشعارات</h2>
+              <a href="#" class="box-link">الكل</a>
+            </div>
+            <ul class="notifs">
+              <li class="unread">
+                <span class="n-icon orange"><i data-lucide="clipboard-check"></i></span>
+                <div><p>بدأ تقييم مشروعك "منصة رعاية عن بعد"</p><time>منذ ساعة</time></div>
+              </li>
+              <li class="unread">
+                <span class="n-icon blue"><i data-lucide="users"></i></span>
+                <div><p>سارة خالد بدأت العمل على مهمة جديدة في فريق نبض</p><time>منذ 3 ساعات</time></div>
+              </li>
+              <li>
+                <span class="n-icon purple"><i data-lucide="target"></i></span>
+                <div><p>تحدٍ جديد يطابق مهاراتك: كشف عمليات الاحتيال</p><time>أمس</time></div>
+              </li>
+              <li>
+                <span class="n-icon green"><i data-lucide="award"></i></span>
+                <div><p>حصلت على شهادة مشاركة في تحدي كفاءة الطاقة</p><time>منذ 4 أيام</time></div>
+              </li>
+            </ul>
+          </section>
+
+          <!-- Profile completion -->
+          <section class="box">
+            <div class="completion">
+              <span class="ring" style="--p:60"><b>60%</b></span>
+              <div>
+                <h3>أكمل ملفك الشخصي</h3>
+                <p>الملف المكتمل يزيد فرص ظهورك للشركات.</p>
+              </div>
+            </div>
+            <ul class="todo">
+              <li class="done"><i data-lucide="circle-check"></i>الاسم والبيانات الأساسية</li>
+              <li class="done"><i data-lucide="circle-check"></i>3 مهارات على الأقل</li>
+              <li class="done"><i data-lucide="circle-check"></i>رقم الهاتف</li>
+              <li><i data-lucide="circle"></i>صورة شخصية</li>
+              <li><i data-lucide="circle"></i>رابط GitHub أو ملف الأعمال</li>
+            </ul>
+            <a href="#" class="btn btn-outline btn-block">إكمال الملف</a>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

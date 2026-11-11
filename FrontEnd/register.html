@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>إنشاء حساب | TalentBridge</title>
+  <script src="js/theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/register.css">
+</head>
+<body>
+
+  <!-- ================= Header ================= -->
+  <header class="header">
+    <div class="container header-inner">
+      <a href="index.html" class="logo">
+        <img src="assets/logo.svg" alt="" class="logo-mark">
+        <span>TalentBridge</span>
+      </a>
+
+      <div class="header-actions">
+        <a href="register.html" class="btn btn-primary">إنشاء حساب</a>
+        <a href="login.html" class="login-link">
+          تسجيل الدخول
+          <span class="login-icon"><i data-lucide="user"></i></span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container auth-page">
+
+    <!-- ================= Form card ================= -->
+    <section class="auth-card">
+      <div class="auth-title">
+        <h1>إنشاء حساب جديد</h1>
+        <p>اختر نوع الحساب الذي يناسبك للبدء</p>
+      </div>
+
+      <!-- Account type: choosing a card shows its form (CSS only, see style.css) -->
+      <div class="role-picker">
+        <label class="role-card">
+          <input type="radio" name="role" id="role-student" checked>
+          <span class="role-box">
+            <i data-lucide="graduation-cap"></i>
+            <strong>طالب</strong>
+            <small>أكمل رحلتك التعليمية وابنِ مستقبلك المهني</small>
+            <span class="role-dot"></span>
+          </span>
+        </label>
+        <label class="role-card">
+          <input type="radio" name="role" id="role-company">
+          <span class="role-box">
+            <i data-lucide="building-2"></i>
+            <strong>شركة</strong>
+            <small>اكتشف المواهب واحصل على حلول مبتكرة</small>
+            <span class="role-dot"></span>
+          </span>
+        </label>
+        <label class="role-card">
+          <input type="radio" name="role" id="role-university">
+          <span class="role-box">
+            <i data-lucide="landmark"></i>
+            <strong>جامعة</strong>
+            <small>اربط طلابك بالتحديات ووفر فرصاً مميزة</small>
+            <span class="role-dot"></span>
+          </span>
+        </label>
+      </div>
+
+      <!-- ============ Student form ============ -->
+      <form class="role-form form-student" action="#">
+        <h2 class="form-title"><i data-lucide="user-round"></i>معلومات الطالب</h2>
+        <div class="form-grid">
+          <div class="field">
+            <label for="s-name">الاسم الكامل <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="user"></i><input id="s-name" type="text" placeholder="أدخل اسمك الكامل"></div>
+          </div>
+          <div class="field">
+            <label for="s-email">البريد الإلكتروني <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="mail"></i><input id="s-email" type="email" placeholder="example@domain.com" dir="ltr"></div>
+          </div>
+          <div class="field">
+            <label for="s-pass">كلمة المرور <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="lock"></i><input id="s-pass" type="password" placeholder="أدخل كلمة المرور">
+              <button type="button" class="eye" data-eye aria-label="إظهار كلمة المرور"><i data-lucide="eye"></i></button></div>
+          </div>
+          <div class="field">
+            <label for="s-pass2">تأكيد كلمة المرور <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="lock-keyhole"></i><input id="s-pass2" type="password" placeholder="أعد إدخال كلمة المرور">
+              <button type="button" class="eye" data-eye aria-label="إظهار كلمة المرور"><i data-lucide="eye"></i></button></div>
+          </div>
+          <div class="field">
+            <label for="s-uni">الجامعة <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="landmark"></i>
+              <select id="s-uni">
+                <option value="">اختر جامعتك</option>
+                <option>جامعة الحسين بن طلال</option>
+                <option>الجامعة الأردنية</option>
+                <option>جامعة اليرموك</option>
+                <option>جامعة العلوم والتكنولوجيا الأردنية</option>
+                <option>الجامعة الهاشمية</option>
+                <option>جامعة البلقاء التطبيقية</option>
+                <option>جامعة مؤتة</option>
+                <option>جامعة الأميرة سمية للتكنولوجيا</option>
+                <option>الجامعة الألمانية الأردنية</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="s-major">التخصص <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="book-open"></i>
+              <select id="s-major">
+                <option value="">اختر تخصصك</option>
+                <option>علم الحاسوب</option>
+                <option>هندسة البرمجيات</option>
+                <option>نظم المعلومات</option>
+                <option>الذكاء الاصطناعي</option>
+                <option>الأمن السيبراني</option>
+                <option>علم البيانات</option>
+                <option>هندسة الحاسوب</option>
+                <option>الهندسة الكهربائية</option>
+                <option>إدارة الأعمال</option>
+              </select>
+            </div>
+          </div>
+          <div class="field span-2">
+            <label for="s-year">سنة الدراسة <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="calendar"></i>
+              <select id="s-year">
+                <option value="">اختر سنة الدراسة</option>
+                <option>السنة الأولى</option>
+                <option>السنة الثانية</option>
+                <option>السنة الثالثة</option>
+                <option>السنة الرابعة</option>
+                <option>السنة الخامسة</option>
+              </select>
+            </div>
+          </div>
+          <div class="field span-2">
+            <label>المهارات <span class="optional">(اختر ما يناسبك)</span></label>
+            <div class="skills-box">
+              <span class="skill">Machine Learning <i data-lucide="x"></i></span>
+              <span class="skill">UI/UX <i data-lucide="x"></i></span>
+              <span class="skill">JavaScript <i data-lucide="x"></i></span>
+              <span class="skill">Python <i data-lucide="x"></i></span>
+              <button type="button" class="skill-add" aria-label="إضافة مهارة"><i data-lucide="plus"></i></button>
+            </div>
+          </div>
+          <div class="field span-2">
+            <label for="s-link">الرابط الشخصي <span class="optional">(اختياري)</span></label>
+            <div class="input-box"><i data-lucide="link"></i><input id="s-link" type="url" placeholder="https://github.com/username" dir="ltr"></div>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">إنشاء الحساب</button>
+      </form>
+
+      <!-- ============ Company form ============ -->
+      <form class="role-form form-company" action="#">
+        <h2 class="form-title"><i data-lucide="building-2"></i>معلومات الشركة</h2>
+        <div class="form-grid">
+          <div class="field">
+            <label for="c-name">اسم الشركة <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="building"></i><input id="c-name" type="text" placeholder="أدخل اسم الشركة"></div>
+          </div>
+          <div class="field">
+            <label for="c-email">البريد الإلكتروني الرسمي <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="mail"></i><input id="c-email" type="email" placeholder="example@company.com" dir="ltr"></div>
+          </div>
+          <div class="field">
+            <label for="c-pass">كلمة المرور <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="lock"></i><input id="c-pass" type="password" placeholder="أدخل كلمة المرور">
+              <button type="button" class="eye" data-eye aria-label="إظهار كلمة المرور"><i data-lucide="eye"></i></button></div>
+          </div>
+          <div class="field">
+            <label for="c-pass2">تأكيد كلمة المرور <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="lock-keyhole"></i><input id="c-pass2" type="password" placeholder="أعد إدخال كلمة المرور">
+              <button type="button" class="eye" data-eye aria-label="إظهار كلمة المرور"><i data-lucide="eye"></i></button></div>
+          </div>
+          <div class="field">
+            <label for="c-sector">المجال / القطاع <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="briefcase"></i>
+              <select id="c-sector">
+                <option value="">اختر المجال</option>
+                <option>تكنولوجيا المعلومات</option>
+                <option>الاتصالات</option>
+                <option>الطاقة</option>
+                <option>المياه</option>
+                <option>الصحة</option>
+                <option>التعليم</option>
+                <option>الخدمات المالية</option>
+                <option>أخرى</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="c-size">حجم الشركة <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="users"></i>
+              <select id="c-size">
+                <option value="">اختر حجم الشركة</option>
+                <option>1 - 10 موظفين</option>
+                <option>11 - 50 موظف</option>
+                <option>51 - 200 موظف</option>
+                <option>أكثر من 200 موظف</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="c-location">موقع الشركة <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="map-pin"></i><input id="c-location" type="text" placeholder="أدخل موقع الشركة"></div>
+          </div>
+          <div class="field">
+            <label for="c-about">معلومات إضافية <span class="optional">(اختياري)</span></label>
+            <div class="input-box textarea-box"><i data-lucide="file-text"></i><textarea id="c-about" placeholder="اكتب نبذة مختصرة عن شركتك"></textarea></div>
+          </div>
+          <div class="field span-2">
+            <label>التحقق من هوية الشركة <span class="req">*</span></label>
+            <span class="hint">يرجى إرفاق المستندات المطلوبة للتحقق من شركتك</span>
+            <label class="upload">
+              <input type="file" multiple>
+              <i data-lucide="cloud-upload"></i>
+              <strong>اسحب الملفات هنا أو اختر الملفات</strong>
+              <span>(مثل السجل التجاري أو شهادة التأسيس)</span>
+            </label>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">إنشاء حساب الشركة</button>
+      </form>
+
+      <!-- ============ University form ============ -->
+      <form class="role-form form-university" action="#">
+        <h2 class="form-title"><i data-lucide="landmark"></i>معلومات الجامعة</h2>
+        <div class="form-grid">
+          <div class="field">
+            <label for="u-name">اسم الجامعة <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="landmark"></i><input id="u-name" type="text" placeholder="أدخل اسم الجامعة"></div>
+          </div>
+          <div class="field">
+            <label for="u-email">البريد الإلكتروني الرسمي <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="mail"></i><input id="u-email" type="email" placeholder="innovation@university.edu.jo" dir="ltr"></div>
+          </div>
+          <div class="field">
+            <label for="u-pass">كلمة المرور <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="lock"></i><input id="u-pass" type="password" placeholder="أدخل كلمة المرور">
+              <button type="button" class="eye" data-eye aria-label="إظهار كلمة المرور"><i data-lucide="eye"></i></button></div>
+          </div>
+          <div class="field">
+            <label for="u-pass2">تأكيد كلمة المرور <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="lock-keyhole"></i><input id="u-pass2" type="password" placeholder="أعد إدخال كلمة المرور">
+              <button type="button" class="eye" data-eye aria-label="إظهار كلمة المرور"><i data-lucide="eye"></i></button></div>
+          </div>
+          <div class="field">
+            <label for="u-city">المدينة <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="map-pin"></i><input id="u-city" type="text" placeholder="مثال: إربد"></div>
+          </div>
+          <div class="field">
+            <label for="u-phone">رقم الهاتف <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="phone"></i><input id="u-phone" type="tel" placeholder="+962 2 XXX XXXX" dir="ltr"></div>
+          </div>
+          <div class="field span-2">
+            <label for="u-contact">اسم المسؤول عن التواصل <span class="req">*</span></label>
+            <div class="input-box"><i data-lucide="user-check"></i><input id="u-contact" type="text" placeholder="مثال: د. سارة أحمد — مكتب الابتكار"></div>
+          </div>
+          <div class="field span-2">
+            <label>التحقق من هوية الجامعة <span class="req">*</span></label>
+            <span class="hint">يرجى إرفاق كتاب رسمي من الجامعة يفوّض الجهة المسؤولة عن الحساب</span>
+            <label class="upload">
+              <input type="file" multiple>
+              <i data-lucide="cloud-upload"></i>
+              <strong>اسحب الملفات هنا أو اختر الملفات</strong>
+              <span>(PDF أو صور)</span>
+            </label>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">إنشاء حساب الجامعة</button>
+      </form>
+
+      <p class="auth-switch">لديك حساب بالفعل؟ <a href="login.html">تسجيل الدخول</a></p>
+    </section>
+
+    <!-- ================= Side visual ================= -->
+    <aside class="auth-side">
+      <span class="side-badge">انضم إلى منصة TalentBridge</span>
+      <h2>ابدأ رحلتك نحو<br>مستقبل أفضل</h2>
+      <p>سواء كنت طالباً أو شركة أو جامعة، يمكنك الانضمام إلى TalentBridge والاستفادة من الفرص والتحديات الحقيقية التي تربط التعليم بسوق العمل.</p>
+
+      <div class="side-image"><img src="assets/hero-reference.jpg" alt="طلاب جامعيون يعملون معاً"></div>
+
+      <div class="side-features">
+        <div>
+          <span class="side-icon blue"><i data-lucide="users"></i></span>
+          <strong>تعاون</strong>
+          <small>بين الشركات والجامعات والطلاب</small>
+        </div>
+        <div>
+          <span class="side-icon green"><i data-lucide="lightbulb"></i></span>
+          <strong>ابتكار وحلول</strong>
+          <small>للتحديات الواقعية</small>
+        </div>
+        <div>
+          <span class="side-icon purple"><i data-lucide="briefcase"></i></span>
+          <strong>توظيف وتدريب</strong>
+          <small>فرص حقيقية للمستقبل</small>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ================= Footer ================= -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <a href="index.html" class="logo logo-light">
+          <img src="assets/logo.svg" alt="" class="logo-mark">
+          <span>TalentBridge</span>
+        </a>
+        <p class="footer-tagline">أفكار اليوم ... حلول الغد</p>
+      </div>
+      <div class="socials">
+        <a href="#" aria-label="LinkedIn"><i data-lucide="linkedin"></i></a>
+        <a href="#" aria-label="X"><i data-lucide="twitter"></i></a>
+        <a href="#" aria-label="Instagram"><i data-lucide="instagram"></i></a>
+        <a href="#" aria-label="YouTube"><i data-lucide="youtube"></i></a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

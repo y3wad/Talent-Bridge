@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-en="Settings | TalentBridge">الإعدادات | TalentBridge</title>
+  <!-- applies the saved theme before the page is drawn (no white flash) -->
+  <script src="js/theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/settings.css">
+</head>
+<body class="app">
+
+  <!-- Texts with data-en have an English version (js/main.js switches them) -->
+
+  <!-- ================= Sidebar ================= -->
+  <aside class="sidebar" id="sidebar">
+    <a href="index.html" class="logo sidebar-logo">
+      <img src="assets/logo.svg" alt="" class="logo-mark">
+      <span>TalentBridge</span>
+    </a>
+
+    <nav class="side-nav">
+      <a href="dashboard.html"><i data-lucide="house"></i><span data-en="Home">الرئيسية</span></a>
+      <a href="challenges.html"><i data-lucide="target"></i><span data-en="Challenges">التحديات</span></a>
+      <a href="#"><i data-lucide="folder"></i><span data-en="My projects">مشاريعي</span></a>
+      <a href="#"><i data-lucide="users"></i><span data-en="My team">فريقي</span></a>
+      <a href="#"><i data-lucide="circle-user"></i><span data-en="Profile">الملف الشخصي</span></a>
+      <a href="#"><i data-lucide="bell"></i><span data-en="Notifications">الإشعارات</span> <span class="nav-dot"></span></a>
+      <a href="settings.html" class="active"><i data-lucide="settings"></i><span data-en="Settings">الإعدادات</span></a>
+    </nav>
+
+    <div class="help-card">
+      <span class="help-icon"><i data-lucide="lightbulb"></i></span>
+      <h4 data-en="Need help?">هل تحتاج إلى مساعدة؟</h4>
+      <p data-en="Use the AI assistant to find challenges that suit you or to improve your skills.">استخدم مساعد الذكاء الاصطناعي للعثور على التحديات المناسبة لك أو لتحسين مهاراتك.</p>
+      <a href="#" class="btn btn-primary btn-block"><i data-lucide="message-square"></i><span data-en="Chat with AI">تحدث مع AI</span></a>
+    </div>
+  </aside>
+  <div class="sidebar-shade" id="sidebarShade"></div>
+
+  <div class="app-main">
+    <!-- ================= Top bar ================= -->
+    <header class="topbar">
+      <button class="icon-btn menu-toggle" data-sidebar-toggle aria-label="القائمة"><i data-lucide="menu"></i></button>
+
+      <form class="topbar-search" action="#">
+        <i data-lucide="search"></i>
+        <input type="search" placeholder="ابحث عن تحديات، شركات، جامعات..." data-en-ph="Search challenges, companies, universities...">
+      </form>
+
+      <div class="topbar-actions">
+        <a href="#" class="icon-btn" aria-label="الإشعارات"><i data-lucide="bell"></i><span class="bell-dot"></span></a>
+        <a href="#" class="user-chip">
+          <span class="user-avatar"><i data-lucide="user"></i></span>
+          <span class="user-name"><strong data-en="Osaid Hwaitat">اسيد حويطات</strong><small data-en="Student">طالب</small></span>
+          <i data-lucide="chevron-down"></i>
+        </a>
+      </div>
+    </header>
+
+    <main class="page">
+
+      <!-- ================= Page title ================= -->
+      <div class="page-title">
+        <h1><i data-lucide="settings"></i><span data-en="Settings">الإعدادات</span></h1>
+        <p data-en="Customize your account settings and your experience on the platform">قم بتخصيص إعدادات حسابك وتجربتك في المنصة</p>
+      </div>
+
+      <div class="settings-layout">
+
+        <!-- ================= Settings content ================= -->
+        <div class="settings-content">
+
+          <!-- Account information -->
+          <section class="s-card" id="account">
+            <div class="s-head">
+              <span class="s-icon"><i data-lucide="user"></i></span>
+              <div>
+                <h2 data-en="Account information">معلومات الحساب</h2>
+                <p data-en="Update your personal information">قم بتحديث معلوماتك الشخصية</p>
+              </div>
+            </div>
+
+            <div class="account-grid">
+              <div class="avatar-col">
+                <div class="big-avatar">
+                  <i data-lucide="user"></i>
+                  <span class="camera"><i data-lucide="camera"></i></span>
+                </div>
+                <label class="btn btn-outline photo-btn">
+                  <input type="file" accept="image/*" hidden>
+                  <span data-en="Change photo">تغيير الصورة</span>
+                </label>
+              </div>
+
+              <form class="account-form" action="#">
+                <div class="field full">
+                  <label for="s-name" data-en="Full name">الاسم الكامل</label>
+                  <div class="input-box"><i data-lucide="user"></i><input id="s-name" type="text" value="اسيد حويطات"></div>
+                </div>
+                <div class="field full">
+                  <label for="s-email" data-en="Email">البريد الإلكتروني</label>
+                  <div class="input-box"><i data-lucide="mail"></i><input id="s-email" type="email" dir="ltr" value="osaid@example.com"></div>
+                </div>
+                <div class="field">
+                  <label for="s-phone" data-en="Phone number">رقم الهاتف</label>
+                  <div class="input-box"><i data-lucide="phone"></i><input id="s-phone" type="tel" dir="ltr" value="+962 7 1234 5678"></div>
+                </div>
+                <div class="field">
+                  <label for="s-uni" data-en="University">الجامعة</label>
+                  <div class="input-box">
+                    <i data-lucide="graduation-cap"></i>
+                    <select id="s-uni">
+                      <option data-en="Yarmouk University" selected>جامعة اليرموك</option>
+                      <option data-en="University of Jordan">الجامعة الأردنية</option>
+                      <option data-en="Jordan University of Science and Technology">جامعة العلوم والتكنولوجيا الأردنية</option>
+                      <option data-en="Hashemite University">الجامعة الهاشمية</option>
+                    </select>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-primary full"><i data-lucide="save"></i><span data-en="Save changes">حفظ التغييرات</span></button>
+              </form>
+            </div>
+          </section>
+
+          <div class="s-row">
+            <!-- Account details -->
+            <section class="s-card">
+              <div class="s-head">
+                <span class="s-icon"><i data-lucide="info"></i></span>
+                <div><h2 data-en="Account details">تفاصيل الحساب</h2></div>
+              </div>
+              <ul class="details">
+                <li><span><i data-lucide="graduation-cap"></i><span data-en="Account type">نوع الحساب</span></span><b data-en="Student">طالب</b></li>
+                <li><span><i data-lucide="calendar"></i><span data-en="Joined on">تاريخ الانضمام</span></span><b data-en="15 March 2025">15 مارس 2025</b></li>
+                <li><span><i data-lucide="clock"></i><span data-en="Last login">آخر تسجيل دخول</span></span><b data-en="Today, 10:24 AM">اليوم، 10:24 صباحاً</b></li>
+                <li><span><i data-lucide="shield-check"></i><span data-en="Account status">حالة الحساب</span></span><b class="status-badge" data-en="Active">نشط</b></li>
+              </ul>
+            </section>
+
+            <!-- Change password -->
+            <section class="s-card" id="security">
+              <div class="s-head">
+                <span class="s-icon"><i data-lucide="lock"></i></span>
+                <div>
+                  <h2 data-en="Change password">تغيير كلمة المرور</h2>
+                  <p data-en="Make sure you use a strong and safe password">احرص على استخدام كلمة مرور قوية وآمنة</p>
+                </div>
+              </div>
+              <form class="password-form" action="#">
+                <div class="field">
+                  <label for="p-old" data-en="Current password">كلمة المرور الحالية</label>
+                  <div class="input-box"><i data-lucide="lock"></i><input id="p-old" type="password" placeholder="أدخل كلمة المرور الحالية" data-en-ph="Enter your current password"><button type="button" class="eye" data-eye aria-label="إظهار"><i data-lucide="eye"></i></button></div>
+                </div>
+                <div class="field">
+                  <label for="p-new" data-en="New password">كلمة المرور الجديدة</label>
+                  <div class="input-box"><i data-lucide="lock"></i><input id="p-new" type="password" placeholder="أدخل كلمة المرور الجديدة" data-en-ph="Enter a new password"><button type="button" class="eye" data-eye aria-label="إظهار"><i data-lucide="eye"></i></button></div>
+                </div>
+                <div class="field">
+                  <label for="p-confirm" data-en="Confirm password">تأكيد كلمة المرور</label>
+                  <div class="input-box"><i data-lucide="lock"></i><input id="p-confirm" type="password" placeholder="أعد إدخال كلمة المرور الجديدة" data-en-ph="Re-enter the new password"><button type="button" class="eye" data-eye aria-label="إظهار"><i data-lucide="eye"></i></button></div>
+                </div>
+                <button type="button" class="btn btn-primary btn-block"><i data-lucide="refresh-cw"></i><span data-en="Update password">تحديث كلمة المرور</span></button>
+              </form>
+            </section>
+          </div>
+
+          <div class="s-row even">
+            <!-- Appearance (dark mode) -->
+            <section class="s-card" id="appearance">
+              <div class="s-head">
+                <span class="s-icon"><i data-lucide="palette"></i></span>
+                <div>
+                  <h2 data-en="Appearance">المظهر</h2>
+                  <p data-en="Choose how the platform looks to you">اختر شكل المنصة الذي يناسبك</p>
+                </div>
+              </div>
+              <div class="choice-grid">
+                <label class="choice">
+                  <input type="radio" name="theme" value="light" checked>
+                  <span class="choice-box">
+                    <span class="preview light"><i></i><i></i><i></i></span>
+                    <span class="choice-name"><i data-lucide="sun"></i><span data-en="Light mode">الوضع النهاري</span></span>
+                  </span>
+                </label>
+                <label class="choice">
+                  <input type="radio" name="theme" value="dark">
+                  <span class="choice-box">
+                    <span class="preview dark"><i></i><i></i><i></i></span>
+                    <span class="choice-name"><i data-lucide="moon"></i><span data-en="Dark mode">الوضع الليلي</span></span>
+                  </span>
+                </label>
+              </div>
+            </section>
+
+            <!-- Language -->
+            <section class="s-card" id="language">
+              <div class="s-head">
+                <span class="s-icon"><i data-lucide="globe"></i></span>
+                <div>
+                  <h2 data-en="Language">اللغة</h2>
+                  <p data-en="Choose the language of the interface">اختر لغة واجهة المنصة</p>
+                </div>
+              </div>
+              <div class="choice-grid">
+                <label class="choice">
+                  <input type="radio" name="lang" value="ar" checked>
+                  <span class="choice-box lang-box">
+                    <span class="lang-mark">ع</span>
+                    <span class="lang-text"><strong>العربية</strong><small>Arabic</small></span>
+                  </span>
+                </label>
+                <label class="choice">
+                  <input type="radio" name="lang" value="en">
+                  <span class="choice-box lang-box">
+                    <span class="lang-mark">EN</span>
+                    <span class="lang-text"><strong>English</strong><small>الإنجليزية</small></span>
+                  </span>
+                </label>
+              </div>
+            </section>
+          </div>
+
+          <div class="s-row even">
+            <!-- Notifications -->
+            <section class="s-card" id="notifications">
+              <div class="s-head">
+                <span class="s-icon"><i data-lucide="bell"></i></span>
+                <div>
+                  <h2 data-en="Notifications">الإشعارات</h2>
+                  <p data-en="Choose what you want to be notified about">اختر ما تريد أن يصلك إشعار عنه</p>
+                </div>
+              </div>
+              <ul class="switches">
+                <li><span data-en="Email notifications">إشعارات البريد الإلكتروني</span><label class="switch"><input type="checkbox" checked><span></span></label></li>
+                <li><span data-en="New challenges that match my skills">تحديات جديدة تطابق مهاراتي</span><label class="switch"><input type="checkbox" checked><span></span></label></li>
+                <li><span data-en="Team and project updates">تحديثات الفريق والمشاريع</span><label class="switch"><input type="checkbox"><span></span></label></li>
+              </ul>
+            </section>
+
+            <!-- Privacy -->
+            <section class="s-card" id="privacy">
+              <div class="s-head">
+                <span class="s-icon"><i data-lucide="lock-keyhole"></i></span>
+                <div>
+                  <h2 data-en="Privacy">الخصوصية</h2>
+                  <p data-en="Control who can see your information">تحكم بمن يستطيع رؤية معلوماتك</p>
+                </div>
+              </div>
+              <ul class="switches">
+                <li><span data-en="Show my profile to companies">إظهار ملفي الشخصي للشركات</span><label class="switch"><input type="checkbox" checked><span></span></label></li>
+                <li><span data-en="Show my email on my profile">إظهار بريدي الإلكتروني في الملف</span><label class="switch"><input type="checkbox"><span></span></label></li>
+                <li><span data-en="Show my projects to everyone">إظهار مشاريعي للجميع</span><label class="switch"><input type="checkbox" checked><span></span></label></li>
+              </ul>
+            </section>
+          </div>
+
+          <!-- Delete account -->
+          <section class="s-card danger-card">
+            <span class="danger-icon"><i data-lucide="trash-2"></i></span>
+            <div class="danger-text">
+              <h2 data-en="Delete account">حذف الحساب</h2>
+              <p data-en="All your data will be deleted permanently and cannot be restored.">سيتم حذف جميع بياناتك بشكل نهائي ولا يمكن استرجاعها.</p>
+            </div>
+            <button type="button" class="btn btn-danger"><i data-lucide="trash-2"></i><span data-en="Delete account">حذف الحساب</span></button>
+          </section>
+        </div>
+
+        <!-- ================= Settings menu ================= -->
+        <aside class="settings-menu">
+          <a href="#account" class="active"><i data-lucide="user"></i><span data-en="Account information">معلومات الحساب</span></a>
+          <a href="#security"><i data-lucide="shield"></i><span data-en="Security">الأمان</span></a>
+          <a href="#notifications"><i data-lucide="bell"></i><span data-en="Notifications">الإشعارات</span></a>
+          <a href="#appearance"><i data-lucide="palette"></i><span data-en="Appearance">المظهر</span></a>
+          <a href="#language"><i data-lucide="globe"></i><span data-en="Language">اللغة</span></a>
+          <a href="#privacy"><i data-lucide="lock-keyhole"></i><span data-en="Privacy">الخصوصية</span></a>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
