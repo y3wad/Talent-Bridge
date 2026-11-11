@@ -1,0 +1,155 @@
+/* =========================================================
+   TalentBridge — challenges.css
+   Challenges page only (challenges.html). Uses common.css for the shared parts
+   (colors, buttons, form fields, sidebar, top bar).
+   ========================================================= */
+
+/* =================== Banner =================== */
+.banner {
+  position: relative; overflow: hidden;
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  padding: 34px 40px; border-radius: 20px;
+  background: linear-gradient(110deg, var(--tint-a) 0%, var(--tint-b) 55%, var(--tint-c) 100%);
+  border: 1px solid var(--border-strong);
+}
+.banner::after { /* soft circles for decoration */
+  content: ""; position: absolute; width: 260px; height: 260px; border-radius: 50%;
+  inset-inline-end: -60px; top: -120px; border: 40px solid rgba(47, 107, 255, .06);
+}
+.banner h1 { font-size: clamp(22px, 2.6vw, 32px); color: var(--navy); }
+.banner h1 span { color: var(--primary); }
+.banner p { color: var(--text-light); margin-top: 6px; }
+.banner-icon {
+  position: relative; z-index: 1;
+  width: 96px; height: 96px; border-radius: 50%; flex-shrink: 0;
+  display: grid; place-items: center; background: var(--surface); color: var(--primary);
+  box-shadow: var(--shadow);
+}
+.banner-icon svg { width: 50px; height: 50px; }
+
+/* =================== Tabs (CSS-only filter) =================== */
+.tab-radio { position: absolute; opacity: 0; pointer-events: none; }
+.tabs {
+  display: inline-flex; gap: 6px; margin: 22px 0 16px; padding: 5px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+}
+.tab {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 42px; padding: 0 20px; border-radius: 10px; cursor: pointer;
+  font-weight: 600; font-size: 14px; color: var(--text-light);
+  transition: background .2s, color .2s;
+}
+.tab:hover { color: var(--primary); }
+/* the chosen tab turns blue */
+#tab-all:checked ~ .tabs .tab-all-label,
+#tab-company:checked ~ .tabs .tab-company-label,
+#tab-university:checked ~ .tabs .tab-university-label {
+  background: var(--primary); color: #fff; box-shadow: 0 6px 14px rgba(47, 107, 255, .25);
+}
+/* show only the matching cards */
+#tab-company:checked ~ .challenges .ch-card:not([data-owner="company"]),
+#tab-university:checked ~ .challenges .ch-card:not([data-owner="university"]) { display: none; }
+
+/* =================== Filters =================== */
+.filters {
+  /* as many filters per row as fit (each at least 185px wide) */
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px;
+  padding: 16px; margin-bottom: 22px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+}
+.filter { display: flex; flex-direction: column; gap: 5px; }
+.filter > label { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.filter .input-box input, .filter .input-box select { height: 42px; font-size: 13.5px; }
+
+/* =================== Challenge cards =================== */
+.challenges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.ch-card {
+  display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden;
+  transition: transform .25s, box-shadow .25s, border-color .25s;
+}
+.ch-card:hover { transform: translateY(-5px); box-shadow: var(--shadow); border-color: var(--border-strong); }
+
+.ch-cover { position: relative; height: 90px; overflow: hidden; }
+/* the images have a label printed at their left edge: make them wider and pin them right */
+.ch-cover img {
+  position: absolute; top: 0; right: 0;
+  width: 135%; max-width: none; height: 100%; object-fit: cover; transition: transform .4s;
+}
+.ch-card:hover .ch-cover img { transform: scale(1.05); }
+.ch-logo { /* white box with the organization name (top right) */
+  position: absolute; top: 10px; inset-inline-start: 12px;
+  min-width: 58px; height: 40px; padding: 0 10px;
+  display: grid; place-items: center; background: #fff; border-radius: 10px;
+  font-weight: 800; font-size: 14px; box-shadow: 0 4px 12px rgba(0, 0, 0, .1);
+}
+.ch-status { /* badge on the top left */
+  position: absolute; top: 12px; inset-inline-end: 12px;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 12px; border-radius: 99px; font-size: 12px; font-weight: 700; color: #fff;
+}
+.ch-status svg { width: 13px; height: 13px; }
+.ch-status.green { background: #16a34a; }
+.ch-status.purple { background: #6d4fe0; }
+.ch-status.dark { background: rgba(15, 31, 75, .8); }
+
+.ch-body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.ch-body h3 { font-size: 15.5px; color: var(--navy); line-height: 1.5; }
+.ch-org { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-light); }
+.ch-org svg { width: 15px; height: 15px; color: var(--muted); }
+.ch-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12.5px; color: var(--text-light); }
+.ch-meta > span { display: inline-flex; align-items: center; gap: 5px; }
+.ch-meta svg { width: 14px; height: 14px; color: var(--muted); }
+
+.level { padding: 2px 10px; border-radius: 99px; font-weight: 600; }
+.level svg { color: inherit !important; width: 13px !important; height: 13px !important; }
+.level.green { background: var(--success-soft); color: #16a34a; }
+.level.orange { background: var(--orange-soft); color: var(--orange); }
+.level.red { background: var(--danger-soft); color: #e5484d; }
+
+.ch-skills { display: flex; flex-wrap: wrap; gap: 6px; }
+.ch-skills span {
+  direction: ltr; height: 26px; padding: 0 11px; border-radius: 99px;
+  display: inline-flex; align-items: center;
+  background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; color: var(--text-light);
+}
+
+.ch-foot {
+  margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border);
+  display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--text-light);
+}
+.ch-foot > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ch-foot svg { width: 15px; height: 15px; }
+.details-btn {
+  margin-inline-start: auto; display: inline-flex; align-items: center; gap: 5px;
+  height: 34px; padding: 0 12px; border-radius: 10px;
+  background: var(--primary-soft); color: var(--primary); font-size: 12.5px; font-weight: 600;
+  white-space: nowrap; transition: background .2s, color .2s;
+}
+.details-btn:hover { background: var(--primary); color: #fff; }
+.details-btn.disabled { background: var(--surface-2); color: var(--muted); pointer-events: none; }
+
+/* challenge whose deadline has passed */
+.ch-card.ended { opacity: .8; }
+.ch-card.ended .ch-cover img { filter: grayscale(.7); }
+
+/* =================== Responsive =================== */
+@media (max-width: 1150px) {
+  .challenges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .banner { padding: 24px 20px; }
+  .banner-icon { display: none; }
+  .tabs { display: flex; width: 100%; }
+  .tab { flex: 1; justify-content: center; padding: 0 6px; font-size: 13px; gap: 5px; }
+  .tab svg { width: 15px; height: 15px; }
+  .filters { grid-template-columns: 1fr 1fr; }
+  .search-filter { grid-column: 1 / -1; }
+  .challenges { grid-template-columns: 1fr; }
+}
+@media (max-width: 380px) {
+  .tab svg { display: none; }
+  .filters { grid-template-columns: 1fr; }
+  .ch-foot { flex-wrap: wrap; }
+  .details-btn { width: 100%; justify-content: center; }
+}
