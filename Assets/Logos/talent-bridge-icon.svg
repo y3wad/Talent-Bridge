@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1B4BFF"/><stop offset="1" stop-color="#071A55"/></linearGradient>
+<radialGradient id="gl" cx=".25" cy=".1" r=".8"><stop offset="0" stop-color="#5AA2FF" stop-opacity=".55"/><stop offset="1" stop-color="#5AA2FF" stop-opacity="0"/></radialGradient>
+<linearGradient id="deck2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#7FF0E4"/></linearGradient>
+<linearGradient id="pier2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#A9C8FF"/></linearGradient></defs>
+<rect width="512" height="512" rx="116" fill="url(#bg)"/><rect width="512" height="512" rx="116" fill="url(#gl)"/>
+<g transform="translate(46,36) scale(1.5)"><path d="M44 98H236V112C190 112 160 134 160 178V228H120V178C120 134 90 112 44 112Z" fill="url(#pier2)" stroke="url(#pier2)" stroke-width="8" stroke-linejoin="round"/><rect x="40" y="62" width="200" height="24" rx="12" fill="url(#deck2)"/></g></svg>
