@@ -1,7 +1,7 @@
 <div align="center">
 
 # Talent-Bridge
-<img src="https://github.com/y3wad/Talent-Bridge/blob/main/Assets/Logos/IMG_20261113_121959.jpg" alt="TalentBridge Logo" style="border-radius: 28px; box-shadow: 0px 4px 10px rgba(0,0,0,0.05);" /></p>
+<img src="https://github.com/y3wad/Talent-Bridge/blob/main/Assets/Logos/LOGOmain.jpg" alt="TalentBridge Logo" style="border-radius: 28px; box-shadow: 0px 4px 10px rgba(0,0,0,0.05);" /></p>
 
 **Bridging the Classroom to the Boardroom**
 
