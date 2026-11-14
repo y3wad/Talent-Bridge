@@ -1,3 +1,3 @@
 <div align="center">
-  <img src="Assest//logos/LOGOmain.png" alt="LOGOmain" width="200">
+  <img src="LOGOmain.png" alt="الشعار" width="200">
 </div>
