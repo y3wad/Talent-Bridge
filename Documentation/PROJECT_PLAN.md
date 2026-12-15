@@ -25,7 +25,7 @@ gantt
     Housekeeping and V2 doc update        :done, be3, 2026-12-15, 1d
     Entity update and InitialSchema migration :done, be4, 2026-12-15, 2d
     Authentication, accounts and roles    :done, be5, 2026-12-16, 1d
-    Challenges API and AI hooks           :be6, 2026-12-20, 3d
+    Challenges API and AI hooks           :done, be6, 2026-12-16, 1d
     Teams and submissions API             :be7, 2026-12-22, 3d
     Evaluations rewards and job offers API :be8, 2026-12-24, 3d
     Student verification API              :be9, 2026-12-26, 3d
@@ -59,7 +59,7 @@ gantt
 | Housekeeping and V2 doc update | 15 Dec | Done | `backend/` folder name, old docs archived, V2 docs updated to `CHANGE_PLAN.md`, decision log started |
 | Entity update and InitialSchema migration | 15 Dec to 16 Dec | Done | Entities match the updated docs, `InitialSchema` migration with `ON UPDATE CASCADE` for email keys |
 | Authentication, accounts and roles | 16 Dec | Done | `Accounts` with `IsActive`, admin staff profiles, registration for partner students, login with JWT access and rotated refresh tokens, immediate account disabling, first Admin seeded from configuration, role-based authorization for the four roles |
-| Challenges API and AI hooks | 20 Dec to 22 Dec | | Post, edit, close and browse challenges with visibility rules; AI classification into categories, low-effort blocking, Admin unblock and manual check when the AI fails, recommendations with fallback |
+| Challenges API and AI hooks | 16 Dec | Done | Post, edit, close and browse challenges with visibility rules; AI classification into categories, low-effort blocking, Admin unblock and manual check when the AI fails, recommendations with fallback |
 | Teams and submissions API | 22 Dec to 24 Dec | | Create teams, leader-only member changes, submit solutions |
 | Evaluations, rewards and job offers API | 24 Dec to 26 Dec | | Review, scoring, rejection with feedback, winner selection with at least one reward, Admin reward deletion, job offers from company representatives and evaluators with recipients and withdrawal |
 | Student verification API | 26 Dec to 28 Dec | | Applications with student ID proof (no account until approved), private server file storage for ID images with retention, AI image check, Admin review, result shown at login, reapplying |

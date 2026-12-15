@@ -1,5 +1,9 @@
 using System.Text;
+using System.Text.Json.Serialization;
+using backend.Ai;
 using backend.Auth;
+using backend.Challenges;
+using backend.Common;
 using backend.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -62,13 +66,30 @@ builder.Services
     });
 builder.Services.AddAuthorization();
 
-builder.Services.AddControllers();
+// ---------- Challenges and the AI service ----------
+builder.Services.Configure<AiOptions>(builder.Configuration.GetSection(AiOptions.SectionName));
+builder.Services.AddHttpClient<IAiService, HttpAiService>((services, client) =>
+{
+    var ai = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<AiOptions>>().Value;
+    if (!string.IsNullOrWhiteSpace(ai.BaseUrl))
+        client.BaseAddress = new Uri(ai.BaseUrl.TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(Math.Max(1, ai.TimeoutSeconds));
+});
+builder.Services.AddScoped<ViewerResolver>();
+builder.Services.AddScoped<ChallengeService>();
+builder.Services.AddScoped<RecommendationService>();
+builder.Services.AddScoped<CategoryService>();
+
+// Enums are read and written as their names ("Public", "Open"), as stored in the database.
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
 await AdminSeeder.SeedAsync(app.Services, app.Configuration, app.Logger);
+await CategorySeeder.SeedAsync(app.Services, app.Logger);
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

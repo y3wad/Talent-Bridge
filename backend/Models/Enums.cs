@@ -36,6 +36,13 @@ public enum ChallengeVisibility
     University
 }
 
+public enum ChallengeDifficulty
+{
+    Beginner,
+    Intermediate,
+    Advanced
+}
+
 public enum ChallengeStatus
 {
     Draft,

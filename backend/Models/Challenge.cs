@@ -29,13 +29,31 @@ public class Challenge
     public Guid? CompletedByTeamId { get; private set; }
 
     public string Title { get; set; } = string.Empty;
+
+    /// <summary>The problem statement: background and the problem to solve.</summary>
     public string Description { get; set; } = string.Empty;
 
-    /// <summary>What the team must hand in.</summary>
-    public string Deliverables { get; set; } = string.Empty;
+    /// <summary>The overall aim: what the organization wants to achieve.</summary>
+    public string Goals { get; set; } = string.Empty;
 
-    /// <summary>How submissions will be judged.</summary>
-    public string EvaluationCriteria { get; set; } = string.Empty;
+    /// <summary>Specific, measurable objectives (2 to 10 items).</summary>
+    public List<string> Objectives { get; set; } = new();
+
+    /// <summary>What the team must hand in, one item each.</summary>
+    public List<string> Deliverables { get; set; } = new();
+
+    /// <summary>How submissions will be judged, one criterion each.</summary>
+    public List<string> EvaluationCriteria { get; set; } = new();
+
+    /// <summary>Optional difficulty level.</summary>
+    public ChallengeDifficulty? Difficulty { get; set; }
+
+    /// <summary>Optional estimate of the work, in hours.</summary>
+    public int? EstimatedHours { get; set; }
+
+    /// <summary>Optional team size limits, checked when a team submits.</summary>
+    public int? MinTeamSize { get; set; }
+    public int? MaxTeamSize { get; set; }
 
     public ChallengeVisibility Visibility { get; set; }
     public ChallengeStatus Status { get; set; } = ChallengeStatus.Draft;
@@ -128,6 +146,13 @@ public class Challenge
         RecordModeration(adminId);
         QualityReasons = reasons;
         Status = ChallengeStatus.Blocked;
+    }
+
+    /// <summary>The posting organization closes the challenge to new submissions. It stays visible where it was.</summary>
+    public void Close()
+    {
+        EnsureEditable();
+        Status = ChallengeStatus.Closed;
     }
 
     private void RecordQualityCheck(double score, string? reasons)

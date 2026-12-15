@@ -61,6 +61,13 @@ classDiagram
         Archived
     }
 
+    class ChallengeDifficulty {
+        <<enumeration>>
+        Beginner
+        Intermediate
+        Advanced
+    }
+
     class MemberRole {
         <<enumeration>>
         Leader
@@ -251,8 +258,14 @@ classDiagram
         +Guid? CompletedByTeamId
         +string Title
         +string Description
-        +string Deliverables
-        +string EvaluationCriteria
+        +string Goals
+        +List~string~ Objectives
+        +List~string~ Deliverables
+        +List~string~ EvaluationCriteria
+        +ChallengeDifficulty? Difficulty
+        +int? EstimatedHours
+        +int? MinTeamSize
+        +int? MaxTeamSize
         +ChallengeVisibility Visibility
         +ChallengeStatus Status
         +DateTime Deadline
@@ -279,6 +292,7 @@ classDiagram
         +MarkPendingReview() void
         +OpenByAdmin(int adminId) void
         +BlockByAdmin(int adminId, string reasons) void
+        +Close() void
     }
 
     class ChallengeCategory {
@@ -488,6 +502,7 @@ classDiagram
     StudentVerification ..> VerificationStatus
     Challenge ..> ChallengeVisibility
     Challenge ..> ChallengeStatus
+    Challenge ..> ChallengeDifficulty
     TeamMember ..> MemberRole
     Submission ..> SubmissionStatus
     Reward ..> RewardType
@@ -561,12 +576,13 @@ modelBuilder.Entity<TeamMember>()
 `Challenge.CompletedByTeamId` is null until a winner is selected. `MarkCompleted(Guid teamId)` is the only way to set it, and it should refuse to overwrite a value that is already set.
 
 ### 5. Challenge Moderation
-- Every post and every content edit runs the AI low-effort check.
+- Every post and every content edit first runs the template rules in the backend (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections), then the AI classification and low-effort check. A rule failure blocks the challenge with score 0 and the rule reasons, even when the AI service is down.
 - `Block(score, reasons)` sets `Status` to `Blocked` and stores the check result. A blocked challenge is hidden from students but never deleted.
 - `Open(score, reasons)` is called after a passing check. It stores the check result and sets `Status` to `Open`.
 - `Unblock(adminId)` is the Admin override for a blocked challenge. It sets `Status` to `Open`.
 - If the AI service is unavailable (for example during a mass failure), `MarkPendingReview()` hides the new or edited challenge in `PendingReview`. Admins then check it by hand: `OpenByAdmin(adminId)` opens it, and `BlockByAdmin(adminId, reasons)` blocks it.
 - Every Admin decision records `ModeratedByAdminId` and `ModeratedAt`.
+- `Close()` closes the challenge to new submissions. Only the posting organization can close it, and a closed or archived challenge cannot be edited or checked again.
 
 ### 6. Submission Status
 `Submission` changes status only through its methods: `StartReview()` (`Submitted` → `UnderReview`), `MarkEvaluated()` (→ `Evaluated`), `MarkWinner()` (`Evaluated` → `Winner`) and `Reject(feedback)` (→ `Rejected`, with optional `RejectionFeedback`). `UpdateRejectionFeedback(feedback)` adds or changes the feedback of a rejected submission afterwards. Each method refuses a transition that is not allowed.
@@ -575,7 +591,7 @@ modelBuilder.Entity<TeamMember>()
 `StudentVerification.VerifiedByEmailDomain(email, fullName, organizationId)` creates the `Verified` history row for a partner registration. `Approve(adminId, organizationId)` and `Reject(adminId, note)` work only on a `Pending` attempt. They set `Status`, `ReviewedByAdminId` and `ReviewedAt`. `Approve` clears `PasswordHash` after the service moves it to the new `Account`. A rejected attempt keeps it, so the applicant can log in to see the result, until the retention job clears it with the proof image. The service creates the `Account`, `Student` and (if needed) the `Organization` in the same transaction as `Approve`.
 
 ### 8. Enum-to-String Conversions
-All C# enums (`AccountRole`, `OrganizationType`, `VerificationMethod`, `VerificationStatus`, `ChallengeVisibility`, `ChallengeStatus`, `MemberRole`, `SubmissionStatus`, `RewardType`, `JobOfferStatus`, `SupportThreadStatus`) are persisted as strings in PostgreSQL using `.HasConversion<string>()`. The database holds the member name exactly as written in C# (for example `Leader`), which keeps raw records human-readable.
+All C# enums (`AccountRole`, `OrganizationType`, `VerificationMethod`, `VerificationStatus`, `ChallengeVisibility`, `ChallengeStatus`, `ChallengeDifficulty`, `MemberRole`, `SubmissionStatus`, `RewardType`, `JobOfferStatus`, `SupportThreadStatus`) are persisted as strings in PostgreSQL using `.HasConversion<string>()`. The database holds the member name exactly as written in C# (for example `Leader`), which keeps raw records human-readable.
 
 ### 9. Email Keys and Cascading Updates
 Because `Account.Email` and `Student.Email` are keys and foreign keys in several tables, normalize emails (trim, lowercase) before saving. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it to the migration SQL for the foreign keys that reference `Accounts.Email` or `Students.Email`. The full list is in `DATABASE_V2.md`.

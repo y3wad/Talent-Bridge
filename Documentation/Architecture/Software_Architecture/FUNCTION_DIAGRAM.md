@@ -50,11 +50,12 @@ flowchart TB
     subgraph M3["3. Challenge Management"]
         direction TB
         F31["Create challenge from the template (Public, or University through a partner university)"]
-        F32["Edit, publish and close challenge (every edit is re-checked)"]
+        F32["Edit, publish and close challenge (every edit is re-checked; template rules run in the backend)"]
         F33["Browse, search and filter visible challenges"]
         F34["Mark challenge completed by the winning team"]
         F35["Unblock a blocked challenge (Admin)"]
         F36["Check challenges by hand when the AI service fails (Admin)"]
+        F37["Choose categories when the classifier is unsure; manage the category list (Admin)"]
     end
 
     subgraph M4["4. Team Management"]
@@ -173,6 +174,7 @@ flowchart TB
 - ID images are kept in private file storage on the server and deleted a set time after the decision.
 - Students of non-partner universities can use the whole site except `University` challenges.
 - A team is created with its creator as the `Leader`, and only the leader can add or remove members. A team of one is allowed, so solo and group work use the same functions.
+- Challenges are shown only to signed-in users. Students browse only running challenges: `Open`, deadline not passed, `Public` or targeting their own university. A challenge that is closed or past its deadline drops out of browsing and is reachable only by students whose team submitted to it, from their profile (D40). Representatives and evaluators see `Open` and `Closed` challenges for their audience and every challenge of their own organization, and Admins see all. Check results and moderation details are shown only to the posting organization and to Admins.
 - Representatives and evaluators of a company or university can post challenges using the challenge template. A company challenge is either `Public` or goes through one partner university (`University`). A `University` challenge is visible only to students of that partner university.
 - The AI service assigns one or more categories to every challenge. Every post and every edit is checked for low effort; a failing challenge is blocked, not deleted, and an Admin can unblock it. If the AI service fails, the challenge waits in `PendingReview` until an Admin checks it by hand.
 - Only the posting organization's evaluators evaluate its challenges. For company challenges, they are always the final evaluators.

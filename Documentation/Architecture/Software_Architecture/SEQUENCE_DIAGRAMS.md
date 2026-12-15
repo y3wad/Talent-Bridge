@@ -102,7 +102,7 @@ sequenceDiagram
 
 ## 3. Posting a Challenge
 
-A representative or evaluator posts a challenge for their own organization, filling in the challenge template: description, deliverables, evaluation criteria and required skills. A company challenge is either `Public` or goes through one partner university (`University`). A university's own `University` challenge targets the university itself. The challenge is created with a new `Guid` and `CompletedByTeamId` left null. The AI service then assigns one or more categories and checks whether the challenge is low-effort. If the AI service is unavailable (for example during a mass failure), the challenge is saved in `PendingReview`, hidden from students, and Admins check it by hand (flow 10).
+A representative or evaluator posts a challenge for their own organization, filling in the challenge template (D41): problem statement, goals, objectives, deliverables, evaluation criteria and required skills, plus optional difficulty, estimated hours and team size. A company challenge is either `Public` or goes through one partner university (`University`). A university's own `University` challenge targets the university itself. The challenge is created with a new `Guid` and `CompletedByTeamId` left null. New skill names are added to the shared skills list. The backend first runs the template rules (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections); a failure blocks the challenge with those reasons, even when the AI service is down. The AI service then assigns one or more categories and checks whether the challenge is low-effort. If the AI service is unavailable (for example during a mass failure), the challenge is saved in `PendingReview`, hidden from students, and Admins check it by hand (flow 10).
 
 ```mermaid
 sequenceDiagram
@@ -132,30 +132,34 @@ sequenceDiagram
         end
     end
     SV->>SV: Create Challenge (Draft) with new Guid, PostedByOrganizationId, PostedByEmail, ChallengeSkills
-    alt AI service unavailable
-        SV->>SV: Challenge.MarkPendingReview()
-        SV->>DB: Add Challenge and SaveChanges
-        DB-->>SV: Saved
-        SV-->>A: Waiting for an Admin check
-        A-->>C: 201 Created (PendingReview)
-    else AI service responds
-        SV->>AI: POST /classify (template fields)
-        AI-->>SV: Categories with scores
-        opt Classifier is unsure
-            SV->>SV: Leave categories for the poster to choose
+    SV->>SV: Run template rules (D41: skills, description, goals, objectives, criteria, placeholders, repeats)
+    SV->>AI: POST /classify (template fields)
+    opt AI service responds
+        AI-->>SV: Categories with scores, or "unclear"
+        opt Classifier is sure
+            SV->>SV: Keep known categories (top 5); ignore names not in Categories
         end
-        SV->>AI: POST /quality (template fields)
-        AI-->>SV: Score, level, reasons
-        alt Low-effort
-            SV->>SV: Challenge.Block(score, reasons)
-        else Passes
-            SV->>SV: Challenge.Open()
-        end
-        SV->>DB: Add Challenge with ChallengeCategories and SaveChanges
-        DB-->>SV: Saved
-        SV-->>A: Challenge with status and reasons
-        A-->>C: 201 Created
     end
+    alt Template rules fail
+        SV->>SV: Challenge.Block(0, rule reasons)
+    else AI service unavailable
+        SV->>SV: Challenge.MarkPendingReview()
+    else AI service responds
+        SV->>AI: POST /quality (template fields)
+        alt No answer
+            SV->>SV: Challenge.MarkPendingReview()
+        else Level is low_effort
+            AI-->>SV: Score, level, reasons
+            SV->>SV: Challenge.Block(score, reasons)
+        else Passes (ok or warning)
+            AI-->>SV: Score, level, reasons
+            SV->>SV: Challenge.Open(score, reasons)
+        end
+    end
+    SV->>DB: Add Challenge with ChallengeCategories and ChallengeSkills, and SaveChanges
+    DB-->>SV: Saved
+    SV-->>A: Challenge with status and reasons
+    A-->>C: 201 Created (Open, Blocked or PendingReview)
     C-->>P: Show challenge, or the reasons it is blocked
 ```
 
@@ -448,7 +452,7 @@ sequenceDiagram
 
 ## 8. AI Challenge Recommendation
 
-The backend sends the student's profile and the categories of the challenges the student has contributed to through team submissions, so the AI service can recommend more of the same kind. A challenge with several categories can match students of any of those majors. The backend then loads the ranked challenges and keeps only those the student is allowed to see. If the AI service is unavailable, the backend falls back to a plain list of open challenges visible to the student.
+The backend sends the student's profile and the categories of the challenges the student has contributed to through team submissions, so the AI service can recommend more of the same kind. A challenge with several categories can match students of any of those majors. The backend then loads the ranked challenges and keeps only those the student is allowed to see. If the AI service is unavailable, the backend falls back to a plain list of open challenges visible to the student. Only running challenges are candidates: `Open`, deadline not passed (D40).
 
 ```mermaid
 sequenceDiagram
@@ -571,7 +575,7 @@ sequenceDiagram
 
 ## 10. Editing a Challenge: Re-check, Admin Unblock and Manual Check
 
-Every content edit runs the low-effort check again. A failing check blocks the challenge (hidden from students, never deleted), and a passing check opens it. If the AI service is unavailable (for example during a mass failure), the edit is saved in `PendingReview`, hidden from students, so an unchecked version never goes live. Admins then check pending challenges by hand. An Admin can also unblock a blocked challenge directly.
+Every content edit runs the template rules and the low-effort check again; a rule failure blocks the challenge even when the AI service is down. A failing check blocks the challenge (hidden from students, never deleted), and a passing check opens it. If the AI service is unavailable (for example during a mass failure), the edit is saved in `PendingReview`, hidden from students, so an unchecked version never goes live. Admins then check pending challenges by hand. An Admin can also unblock a blocked challenge directly. The posting organization can close a challenge to new submissions; a closed challenge can no longer be edited.
 
 ```mermaid
 sequenceDiagram
@@ -595,24 +599,36 @@ sequenceDiagram
         SV-->>A: Conflict
         A-->>C: 409 Conflict
     else Allowed
+        SV->>SV: Apply edits and required skills
+        SV->>SV: Run template rules (as in flow 3)
         SV->>AI: POST /classify and POST /quality (edited template fields)
-        alt AI service unavailable
-            SV->>SV: Apply edits, Challenge.MarkPendingReview()
-            SV->>DB: SaveChanges
-            DB-->>SV: Saved
-            A-->>C: 200 OK (PendingReview, waiting for an Admin check)
+        alt Template rules fail
+            SV->>SV: Challenge.Block(0, rule reasons)
+        else AI service unavailable
+            SV->>SV: Challenge.MarkPendingReview()
         else AI service responds
             AI-->>SV: Categories, score, level, reasons
-            SV->>SV: Apply edits and categories
+            SV->>SV: Replace categories if the classifier is sure, otherwise keep them
             alt Low-effort
                 SV->>SV: Challenge.Block(score, reasons)
             else Passes
-                SV->>SV: Challenge.Open()
+                SV->>SV: Challenge.Open(score, reasons)
             end
-            SV->>DB: SaveChanges
-            DB-->>SV: Saved
-            A-->>C: 200 OK with status and reasons
         end
+        SV->>DB: SaveChanges
+        DB-->>SV: Saved
+        A-->>C: 200 OK with status and reasons
+    end
+
+    P->>C: Close the challenge
+    C->>A: POST /api/challenges/{id}/close
+    A->>SV: Close(id, editorEmail)
+    alt Not the posting organization, or already Closed or Archived
+        A-->>C: 403 Forbidden or 409 Conflict
+    else Allowed
+        SV->>SV: Challenge.Close()
+        SV->>DB: SaveChanges
+        A-->>C: 200 OK
     end
 
     AD->>C: Unblock challenge
@@ -811,6 +827,6 @@ sequenceDiagram
 | 7 | Send, answer and withdraw a job offer | Company representative or evaluator, student, Admin | `JobOffer`, `JobOfferRecipient`, `Reward`, `Student` |
 | 8 | AI challenge recommendation | Student, AI service | `Challenge`, `ChallengeCategory`, `Student` |
 | 9 | Student application with ID proof | Applicant, Admin, AI service | `StudentVerification`, `Account`, `Student`, `Organization` |
-| 10 | Edit a challenge with re-check, Admin unblock and manual check | Representative or evaluator, Admin, AI service | `Challenge`, `ChallengeCategory` |
+| 10 | Edit or close a challenge, with re-check, Admin unblock and manual check | Representative or evaluator, Admin, AI service | `Challenge`, `ChallengeCategory` |
 | 11 | Real-time support thread | Representative, Admin | `SupportThread`, `SupportMessage` |
 | 12 | Refresh a session, log out, disable an account | All roles, Admin | `RefreshToken`, `Account` |

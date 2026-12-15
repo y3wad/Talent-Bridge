@@ -148,8 +148,14 @@ erDiagram
         Guid CompletedByTeamId FK "nullable"
         string Title
         string Description
-        string Deliverables
-        string EvaluationCriteria
+        string Goals
+        string[] Objectives
+        string[] Deliverables
+        string[] EvaluationCriteria
+        ChallengeDifficulty Difficulty "nullable"
+        int EstimatedHours "nullable"
+        int MinTeamSize "nullable"
+        int MaxTeamSize "nullable"
         ChallengeVisibility Visibility
         ChallengeStatus Status
         DateTime Deadline
@@ -375,7 +381,7 @@ Every verification attempt, newest last. For the ID proof route this row is the 
 
 ### Skills
 
-The list of skills used on student profiles and in challenge requirements.
+The list of skills used on student profiles and in challenge requirements. A skill is created the first time a challenge names it; names are matched without regard to case (`c#` is `C#`).
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
@@ -393,7 +399,7 @@ The skills on a student's profile.
 
 ### Categories
 
-The categories (majors) that challenges are classified into, such as `Computer Science` or `Pharmacy`.
+The categories (majors) that challenges are classified into, such as `Computer Science` or `Pharmacy`. A starting list of majors is seeded at startup when the table is empty, and Admins add or rename categories. The AI service must use these names; a name it returns that is not in the list is ignored.
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
@@ -402,7 +408,7 @@ The categories (majors) that challenges are classified into, such as `Computer S
 
 ### Challenges
 
-The text fields follow the challenge template that the AI low-effort check expects.
+The text fields follow the challenge template (D41) that the template rules and the AI low-effort check expect. Objectives, deliverables and evaluation criteria are lists, stored as `text[]` (one item each, at most 10 items of at most 500 characters).
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
@@ -412,9 +418,15 @@ The text fields follow the challenge template that the AI low-effort check expec
 | TargetUniversityId | int? | integer | FK → Organizations.Id, nullable | Partner university for `University` challenges, empty for `Public` ones |
 | CompletedByTeamId | Guid? | uuid | FK → Teams.Id, nullable | Team that won the challenge. Null until a winner is selected |
 | Title | string | text | | Short title |
-| Description | string | text | | Full problem description |
-| Deliverables | string | text | | What the team must hand in |
-| EvaluationCriteria | string | text | | How submissions will be judged |
+| Description | string | text | | Problem statement: background and the problem to solve |
+| Goals | string | text | | The overall aim: what the organization wants to achieve |
+| Objectives | `List<string>` | text[] | | Specific, measurable objectives |
+| Deliverables | `List<string>` | text[] | | What the team must hand in |
+| EvaluationCriteria | `List<string>` | text[] | | How submissions will be judged |
+| Difficulty | ChallengeDifficulty? | text | | Optional: `Beginner`, `Intermediate` or `Advanced` |
+| EstimatedHours | int? | integer | | Optional estimate of the work, in hours (more than 0) |
+| MinTeamSize | int? | integer | | Optional minimum team size (at least 1), checked when a team submits |
+| MaxTeamSize | int? | integer | | Optional maximum team size (not below the minimum), checked when a team submits |
 | Visibility | ChallengeVisibility | text | | `Public` or `University` |
 | Status | ChallengeStatus | text | | Lifecycle state, including `Blocked` for low-effort challenges and `PendingReview` while waiting for an Admin's manual check |
 | Deadline | DateTime | timestamptz | | Submission deadline (UTC) |
@@ -563,6 +575,7 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 | VerificationStatus | `Pending`, `Verified`, `Rejected` |
 | ChallengeVisibility | `Public`, `University` |
 | ChallengeStatus | `Draft`, `PendingReview`, `Open`, `Blocked`, `Closed`, `Archived` |
+| ChallengeDifficulty | `Beginner`, `Intermediate`, `Advanced` |
 | MemberRole | `Leader`, `Member` |
 | SubmissionStatus | `Submitted`, `UnderReview`, `Evaluated`, `Winner`, `Rejected` |
 | RewardType | `Cash`, `Internship`, `Certificate`, `Prize` |
@@ -629,15 +642,15 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 - **Partner universities:** only a university can be a partner. A partner needs an `EmailDomain`. Students of non-partner universities can use the whole site except `University` challenges.
 - **Student verification:** only verified students have an account. The ID proof route is refused when the email domain matches a partner university's `EmailDomain`, and when the email already has an account or a `Pending` application. The AI check only sets `AiSuspicious`, `AiScore` and `AiReasons`. It never approves or rejects. An Admin reviews every proof. The applicant sees the result by logging in with the email and password used to apply: login finds no account but a `Pending` or `Rejected` application, and shows its status and `ReviewNote`. A partner registration also writes a `Verified` row with method `EmailDomain`, so the history covers both routes.
 - **Proof files:** ID images are stored on the server's disk, in a private folder outside the web root, behind an `IFileStorage` interface. The database stores only the key in `ProofReference`. The image (and a rejected application's `PasswordHash`) is deleted a set number of days after the decision (configurable), and `ProofDeletedAt` records when. Moving to cloud object storage is future work; only the `IFileStorage` implementation changes.
-- **Categories:** the AI classifier assigns one or more categories when a challenge is posted or edited. If it is unsure, the poster chooses them, and `Score` stays empty. Recommendations learn which categories a student contributes to from their team submissions, so no extra table is needed.
-- **Low-effort challenges:** every post and every content edit runs the AI check. A challenge that fails it gets `Status = Blocked`: hidden from students but never deleted. A passing check opens it again. An Admin can also unblock it. If the AI service is unavailable (for example during a mass failure), the new or edited challenge goes to `PendingReview`, hidden from students, and Admins check it by hand: they open it or block it with reasons. Admin decisions are recorded in `ModeratedByAdminId` and `ModeratedAt`. An unchecked version never goes live.
+- **Categories:** the AI classifier assigns one or more categories (at most five, highest scores first) when a challenge is posted or edited. If it is unsure, the poster chooses them, and `Score` stays empty. The poster can also replace the categories at any time, which clears the scores. Recommendations learn which categories a student contributes to from their team submissions, so no extra table is needed.
+- **Low-effort challenges:** every post and every content edit first runs the template rules in the backend (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections). A rule failure blocks the challenge with `QualityScore = 0` and the rule reasons, even when the AI service is down. Then the AI check runs. A challenge that fails it gets `Status = Blocked`: hidden from students but never deleted. A passing check opens it again. An Admin can also unblock it. If the AI service is unavailable (for example during a mass failure), the new or edited challenge goes to `PendingReview`, hidden from students, and Admins check it by hand: they open it or block it with reasons. Admin decisions are recorded in `ModeratedByAdminId` and `ModeratedAt`. An unchecked version never goes live.
 - **Team aggregate:** `Team` is the aggregate root and owns its `TeamMember` rows. Members are added and removed only through methods on `Team`, which enforce the rules: no duplicate members, the leader cannot be removed, and the creator is added as leader on creation. Only the leader can add or remove members, which the service checks. `CreatedByEmail` must always match the member whose `MemberRole` is `Leader`.
 - **Challenge completion:** `Challenges.CompletedByTeamId` is null until a winner is selected, then holds the winning team's `Id`. Set it through a single method on `Challenge` so it is not overwritten once set.
 - **Winners and rewards:** selecting a winner requires at least one reward, created in the same transaction, and sets every other submission of the challenge to `Rejected`. Evaluators can add `RejectionFeedback` when rejecting, or afterwards. Only the posting organization's evaluators can evaluate submissions, reject them, select the winner and grant rewards.
 - **Job offers:** only representatives and evaluators of a company can send one. `RewardId` and `SubmissionId` are either both set (offer attached to a win) or both empty (offer on its own). Representatives of that company and Admins can withdraw an offer, which sets every `Pending` recipient to `Withdrawn`.
 - **Representative console:** representatives manage their organization's evaluators and see its representatives, and its ongoing and evaluated challenges. Representatives of a partner university also get a read-only list of their verified students. Only Admins change or disable student accounts.
 - **Cascade rules** should be chosen deliberately in the EF Core configuration. `TeamMembers` cascades from `Teams`, `StudentSkills` from `Students`, `ChallengeCategories` and `ChallengeSkills` from `Challenges`, `JobOfferRecipients` from `JobOffers`, `SupportMessages` from `SupportThreads`, and `RefreshTokens` from `Accounts`. `RefreshTokens.ReplacedByTokenId` is set to null when the token it points to is deleted. Every other relationship uses `Restrict`, so deleting a team or challenge never silently deletes its submissions and evaluations.
-- **Rules enforced by the database:** besides keys and unique indexes (`Admins.Email`, `Representatives.Email`, `Evaluators.Email`, `Skills.Name`, `Categories.Name`), check constraints enforce that only a university can be a partner (`CK_Organizations_PartnerIsUniversity`), that a partner has an `EmailDomain` (`CK_Organizations_PartnerHasEmailDomain`), that `TargetUniversityId` is set exactly for `University` challenges (`CK_Challenges_TargetMatchesVisibility`), and that a job offer has both or neither of `RewardId` and `SubmissionId` (`CK_JobOffers_WinLinkComplete`). A partial unique index (`IX_StudentVerifications_Email_Pending`) allows at most one `Pending` application per email.
+- **Rules enforced by the database:** besides keys and unique indexes (`Admins.Email`, `Representatives.Email`, `Evaluators.Email`, `Skills.Name`, `Categories.Name`), check constraints enforce that only a university can be a partner (`CK_Organizations_PartnerIsUniversity`), that a partner has an `EmailDomain` (`CK_Organizations_PartnerHasEmailDomain`), that `TargetUniversityId` is set exactly for `University` challenges (`CK_Challenges_TargetMatchesVisibility`), that a challenge's team size is at least 1 with the maximum not below the minimum (`CK_Challenges_TeamSize`) and its estimated hours are above 0 (`CK_Challenges_EstimatedHours`), and that a job offer has both or neither of `RewardId` and `SubmissionId` (`CK_JobOffers_WinLinkComplete`). A partial unique index (`IX_StudentVerifications_Email_Pending`) allows at most one `Pending` application per email.
 - **Deleting rewards:** rewards are never deleted by cascade (`Restrict`). Only an `Admin` (TalentBridge site moderators and managers) can delete a reward, and only through an explicit override in the API.
 - **Timestamps** use `DateTime` mapped to `timestamptz` and are always stored in UTC (`DateTime.UtcNow`). Npgsql rejects `DateTime` values with `Kind` other than `Utc` for `timestamptz` columns.
 

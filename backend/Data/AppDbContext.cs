@@ -46,6 +46,7 @@ public class AppDbContext : DbContext
         configurationBuilder.Properties<VerificationStatus>().HaveConversion<string>();
         configurationBuilder.Properties<ChallengeVisibility>().HaveConversion<string>();
         configurationBuilder.Properties<ChallengeStatus>().HaveConversion<string>();
+        configurationBuilder.Properties<ChallengeDifficulty>().HaveConversion<string>();
         configurationBuilder.Properties<MemberRole>().HaveConversion<string>();
         configurationBuilder.Properties<SubmissionStatus>().HaveConversion<string>();
         configurationBuilder.Properties<RewardType>().HaveConversion<string>();
@@ -241,8 +242,17 @@ public class AppDbContext : DbContext
              .IsRequired(false)
              .OnDelete(DeleteBehavior.Restrict);
 
-            e.ToTable(t => t.HasCheckConstraint("CK_Challenges_TargetMatchesVisibility",
-                "(\"Visibility\" = 'University') = (\"TargetUniversityId\" IS NOT NULL)"));
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Challenges_TargetMatchesVisibility",
+                    "(\"Visibility\" = 'University') = (\"TargetUniversityId\" IS NOT NULL)");
+                // Optional team size: at least 1, and the maximum is not below the minimum (D41).
+                t.HasCheckConstraint("CK_Challenges_TeamSize",
+                    "(\"MinTeamSize\" IS NULL OR \"MinTeamSize\" >= 1) AND " +
+                    "(\"MaxTeamSize\" IS NULL OR \"MaxTeamSize\" >= COALESCE(\"MinTeamSize\", 1))");
+                t.HasCheckConstraint("CK_Challenges_EstimatedHours",
+                    "\"EstimatedHours\" IS NULL OR \"EstimatedHours\" > 0");
+            });
         });
 
         modelBuilder.Entity<ChallengeCategory>(e =>

@@ -44,6 +44,14 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D31 | First Admin seeded from configuration | 16 Dec 2026 | Accepted |
 | D32 | Password hashing and password rules | 16 Dec 2026 | Accepted |
 | D33 | Pinned patched Microsoft.Bcl.Cryptography | 16 Dec 2026 | Accepted |
+| D34 | Categories: seeded list, edited by Admins | 16 Dec 2026 | Accepted |
+| D35 | Required skills entered by name | 16 Dec 2026 | Accepted |
+| D36 | Who sees which challenges | 16 Dec 2026 | Accepted |
+| D37 | Template rules run in the backend | 16 Dec 2026 | Accepted |
+| D38 | AI service contract | 16 Dec 2026 | Accepted |
+| D39 | Closing challenges and choosing categories | 16 Dec 2026 | Accepted |
+| D40 | Students do not browse ended challenges | 16 Dec 2026 | Accepted |
+| D41 | A more thorough challenge template | 16 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -139,6 +147,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** The AI low-effort rules and the classifier need these fields to work.
 - **Source:** Step 3 review, following the AI model document.
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 3, UC7.
+- **Changed by:** D41 (goals, objectives, list sections and optional fields).
 
 ### D18. Only the team leader changes members
 - **Decision:** Only the team leader can add or remove members. The service checks it before calling the `Team` aggregate.
@@ -227,3 +236,63 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** The build reported the vulnerable package; pinning the latest 10.x patch fixes it without changing JwtBearer.
 - **Source:** Step 5 build warning NU1903.
 - **Affects:** `backend.csproj`.
+
+### D34. Categories: seeded list, edited by Admins
+- **Decision:** At startup, an empty `Categories` table is filled with a starting list of 27 majors (Computer Science, Software Engineering, Pharmacy, Civil Engineering, Business Administration, and so on). Admins add and rename categories through `POST /api/categories` and `PUT /api/categories/{id}`; names are unique without regard to case. Everyone signed in can list them (`GET /api/categories`). A category name from the AI service that is not in the list is ignored and logged; if no known category is left, the poster chooses.
+- **Why:** The AI service and the backend must agree on the names. A fixed starting list keeps it clean, and Admin edits avoid a migration for every new major.
+- **Source:** Step 5, challenges API (user chose "Seeded list + Admin edits").
+- **Affects:** DATABASE_V2 (Categories), FUNCTION_DIAGRAM module 3, sequence 3.
+
+### D35. Required skills entered by name
+- **Decision:** Posters send required skills as names (up to 20, each up to 100 characters). Names are trimmed, repeated spaces are collapsed, and matching is case-insensitive (`c#` is `C#`). A name that does not exist yet is added to the shared `Skills` list, which students also use. `GET /api/skills?search=` suggests existing names.
+- **Why:** Posters should not be blocked by a missing skill, and case-insensitive matching keeps duplicates out.
+- **Source:** Step 5, challenges API (user chose "Names, created if new").
+- **Affects:** DATABASE_V2 (Skills), sequence 3.
+
+### D36. Who sees which challenges
+- **Decision:** Only signed-in users can browse. Students browse only running challenges (see D40). Representatives and evaluators see `Open` and `Closed` challenges that are `Public` or target their organization, plus every challenge of their own organization in any status (`mine=true` lists only those). Admins see all, and use `status=PendingReview` as the manual check queue. A challenge the viewer may not see answers 404. Check results and moderation details (`QualityScore`, `QualityReasons`, moderator) are shown only to the posting organization and to Admins. The list supports `search` (title, description and goals, case-insensitive), `categoryId`, `skill`, `status`, `visibility` and paging (`page`, `pageSize` up to 100).
+- **Why:** Matches the visibility rules in the V2 docs while letting organizations follow their own challenges, including blocked ones.
+- **Source:** Step 5, challenges API (user chose "Signed-in users only").
+- **Affects:** FUNCTION_DIAGRAM (business rules), sequence 8.
+- **Changed by:** D40 (students no longer see ended challenges when browsing).
+
+### D37. Template rules run in the backend
+- **Decision:** Before the AI check, the backend runs the deterministic template rules from the AI pipeline design (section 5.1), made stricter by D41. A missing section is refused with 400. A rule failure blocks the challenge with `QualityScore = 0` and the rule reasons, even when the AI service is down. If the rules pass and the AI service is down, the challenge goes to `PendingReview` as before (D16).
+- **Why:** The rules need no model, so obviously incomplete challenges are caught at once and do not fill the Admins' manual check queue during an AI outage.
+- **Source:** Step 5, challenges API (user chose "HTTP client + local rule check").
+- **Affects:** DATABASE_V2 (low-effort note), DOMAIN_MODEL_V2 (section 5), sequences 3 and 10.
+- **Changed by:** D41 (the full list of rules).
+
+### D38. AI service contract
+- **Decision:** The backend calls the AI service at `Ai:BaseUrl` (empty means not configured) with a timeout of `Ai:TimeoutSeconds` (10). JSON uses camelCase.
+  - `POST /classify` and `POST /quality` receive `{ challengeId, title, description, goals, objectives[], deliverables[], evaluationCriteria[], skills[], deadline, difficulty, estimatedHours }` (`difficulty` and `estimatedHours` may be null; D41). The id lets the service store the challenge's vector for recommendations.
+  - `/classify` answers `{ categories: [{ name, score }], unclear }`. The backend keeps the known categories with the five highest scores.
+  - `/quality` answers `{ score (0 to 1), level ("ok", "warning" or "low_effort"), reasons[] }`. Only `low_effort` blocks; the reasons are stored either way.
+  - `POST /recommend` receives `{ major, skills[], categories[], candidateChallengeIds[], limit }` and answers `{ challengeIds[] }`, best first. Candidates are the student's visible `Open` challenges with a future deadline (newest 200). Ids outside the candidates are dropped. The response says `source: "ai"` or `"fallback"`; the fallback is the newest 20 candidates.
+  - Not configured, no answer in time, an error status or an unreadable body all count as "unavailable".
+- **Why:** The AI service is not built yet, so the contract is fixed here, following the AI pipeline design (sections 3 to 5 and 8).
+- **Source:** Step 5, challenges API.
+- **Affects:** `TalentBridge AI Model.docx` (the service must implement this), sequences 3, 8 and 10.
+
+### D39. Closing challenges and choosing categories
+- **Decision:** Representatives and evaluators of the posting organization close a challenge with `POST /api/challenges/{id}/close` (`Challenge.Close()`); a closed or archived challenge can no longer be edited, re-categorized or closed again (409). They can replace a challenge's categories at any time with `PUT /api/challenges/{id}/categories` (1 to 5 existing categories, scores cleared); this does not re-run the checks, because the content did not change. The API reads and writes enums by name (`"Public"`, `"Open"`), as stored in the database.
+- **Why:** UC8 needs a close action, and flow 3 needs a way for the poster to choose categories when the classifier is unsure.
+- **Source:** Step 5, challenges API.
+- **Affects:** DOMAIN_MODEL_V2 (`Close()`), sequence 10, FUNCTION_DIAGRAM module 3.
+
+### D40. Students do not browse ended challenges
+- **Decision:** A challenge has ended when it is `Closed` or its deadline has passed (even if it is still `Open`; no background job is needed). Student browsing (`GET /api/challenges`, and the recommendation candidates) shows only running challenges: `Open`, deadline not passed, `Public` or targeting the student's university. Asking for `status=Closed` returns nothing. An ended challenge stays reachable by id (`GET /api/challenges/{id}`) only for students whose team submitted to it, won or not, so it can be shown on their profile; that applies to `Open`, `Closed` and `Archived` challenges, and only for current members of the submitting team. Other students get 404. Representatives, evaluators and Admins are unchanged (D36).
+- **Why:** Ended challenges clutter browsing for students who can no longer take part; the students who took part still need them for their history.
+- **Source:** Step 5, challenges review (user chose "Closed or deadline passed").
+- **Affects:** FUNCTION_DIAGRAM (business rules), sequence 8, the profile part of the teams and submissions API.
+
+### D41. A more thorough challenge template
+- **Decision:** The challenge template has these sections:
+  - Required: title; description (the problem statement); goals (the overall aim); objectives (a list of specific, measurable items); deliverables (a list); evaluation criteria (a list); required skills; visibility and deadline.
+  - Optional: difficulty (`Beginner`, `Intermediate`, `Advanced`), estimated hours (1 to 1000), and minimum and maximum team size (1 to 20, maximum not below minimum; checked when a team submits).
+  - Limits (400): every list needs at least one non-blank item, has at most 10 items, and each item has at most 500 characters; goals at most 3000 characters.
+  - Template rules (block, `QualityScore = 0`): at least one skill; description at least 40 words; goals at least 15 words; at least 2 objectives of at least 5 words each; at least 2 evaluation criteria; no placeholder text in any section (`TBD`, `TBA`, `TODO`, "to be determined", "lorem ipsum", "placeholder", "coming soon", or an item that is only "n/a", "none", "test", "-", "xxx" and the like); the same text not pasted into two sections or twice into one list (case and punctuation ignored).
+  - The lists are stored as PostgreSQL `text[]` columns. The migration turns an existing deliverables or criteria text into a one-item list.
+- **Why:** A thorough template makes challenges clearer for students and evaluators, and gives the rules and the AI checks more to judge.
+- **Source:** Step 5, challenges review (user chose "Add Goals + Objectives" with lists, and optional team size, difficulty and effort).
+- **Affects:** DATABASE_V2 (`Challenges`), DOMAIN_MODEL_V2 (`Challenge`), sequence 3, D17, D37, D38.
