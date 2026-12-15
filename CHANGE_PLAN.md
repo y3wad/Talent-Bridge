@@ -1,0 +1,124 @@
+# TalentBridge backend: agreed change plan
+
+This file hands off the decisions made in a planning chat on 15 Dec 2026, updated with the decisions made while reviewing Step 3 the same day. Read it fully before changing anything.
+
+## Ground rules
+
+- Scope is **backend only** (ASP.NET Core, EF Core, PostgreSQL / Npgsql). Do not touch `FrontEnd/`.
+- The **V2 docs are the source of truth**: `Documentation/Architecture/DataBase_Archeticture/DATABASE_V2.md`, `Documentation/Architecture/Software_Architecture/DOMAIN_MODEL_V2.md`, `FUNCTION_DIAGRAM.md`, `SEQUENCE_DIAGRAMS.md`, `USE_CASE_DIAGRAM.md`, `Documentation/PROJECT_PLAN.md`.
+- Every code change must be reflected in those docs in the same change, and vice versa.
+- **Every decision is recorded in `Documentation/DECISIONS.md`** (the decision log, part of the site documentation), with its reason and the docs it affects, and reflected in this file. Keep both up to date as work proceeds. Entries marked `(Dn)` below point to that log.
+- Do not deviate from this plan or the docs. If something is unclear or two sources conflict, **stop and ask the user** before acting.
+- C# naming everywhere (PascalCase entities, plural PascalCase tables from `DbSet` names, PascalCase columns). Enums stored as text. Timestamps `DateTime` in UTC (`timestamptz`).
+- Work step by step and show the user each step before moving on.
+
+## Progress
+
+| Step | Status |
+|---|---|
+| 0. Apply `step1-entities.patch` and build | Done 15 Dec 2026. Applied cleanly on `dddc20d`; builds with 0 errors, 0 warnings, no fixes needed |
+| 2. Housekeeping | Done 15 Dec 2026. `BackEnd/` → `backend/`, old docs in `Documentation/Old/`, links fixed |
+| 3. Update the V2 docs | Done 15 Dec 2026. V2 docs updated after review; decision log `Documentation/DECISIONS.md` (D1–D27) started; note added to `TalentBridge AI Model.docx` |
+| 4. Entities, `AppDbContext`, migration | Done 16 Dec 2026. Entities and `AppDbContext` match the V2 docs (builds, 0 warnings); `InitialSchema` migration created with `ON UPDATE CASCADE` for the 12 email foreign keys; applied to a fresh local PostgreSQL 18.7 (23 tables, cascades and check constraints verified) (D28) |
+| 5. APIs, tests, Swagger | Not started |
+
+## Step 0: apply the Step 1 patch (already written)
+
+`step1-entities.patch` (supplied with this file) applies cleanly to commit `dddc20d`. It contains:
+- All entities and enums from the V2 docs in `BackEnd/Models/`, full Fluent API config in `BackEnd/Data/AppDbContext.cs`, fail-fast connection-string check in `Program.cs`.
+- Removal of the WeatherForecast template and the old int-keyed `InitialCreate` migration.
+- Doc fixes already done: enum is `MemberRole` everywhere (no `TeamRole`); a submission can have several rewards; rewards use `Restrict` and only an Admin can delete one through an explicit API override.
+
+Apply with `git apply step1-entities.patch` from the repo root, then build. The code was never compiled, so fix any build errors first. The plan below then changes several of these entities.
+
+## Agreed decisions
+
+### Accounts and roles
+- One shared **`Accounts`** table for all logins: email (normalized, trimmed + lowercase), password hash, role, and `IsActive` (D4, D6).
+- Roles: `Student`, `Representative`, `Evaluator`, `Admin`. Remove `StudentRole` (Admin is not a student).
+- `Admin` = TalentBridge staff (site moderators and managers) only. Admins have a profile in `Admins` (name, job title) so staff members are told apart (D5).
+- **Key design (confirmed):** `Accounts.Email` is the primary key. `Students.Email` is both its primary key and a foreign key to `Accounts.Email`. `Admins`, `Representatives` and `Evaluators` keep an `int` key with a unique `Email` foreign key to `Accounts` (D3).
+- Accounts with history are disabled (`IsActive = false`), not deleted (D6).
+- Universities have **no login of their own**. They act through their own Representatives and Evaluators, like companies.
+
+### Organizations
+- `Organization` (Company or University) gets `IsPartner` (bool). Partner = a university that signed a collaboration agreement.
+- Partner universities: their representatives and evaluators are enrolled with university emails; students register with an email matching `EmailDomain` and are verified straight away.
+- **Representatives**: maintain their organization's presence and relations with TalentBridge and universities, and have a console to view and manage their evaluators, see their representatives, and see which projects are ongoing and previously evaluated. Partner university representatives also see a **read-only** list of their verified students and can report a student to Admins through a support thread; only Admins change or disable student accounts (D22). Representatives **can post challenges** and **send job offers** (D21).
+- **Evaluators** can also **post challenges**, evaluate submissions, grant rewards and send job offers.
+- Representatives and Admins talk through **real-time support threads** (`SupportThreads`, `SupportMessages`, pushed through a SignalR hub) (D23).
+
+### Student verification
+- Partner university: email-domain verification, as in the docs.
+- Non-partner university: the student uploads proof (student ID), like GitHub Education / Gemini student verification.
+  - This route is **only** for students whose university is not a partner. If the email domain matches a partner, refuse the route and send them to normal email registration.
+  - **Only verified students get an account** (D10). The application row holds the applicant's data until an Admin decides; the `Account` and `Student` are created on approval. The password hash moves to the account on approval. The applicant sees the result by logging in with the email and password used to apply (a rejected application keeps its hash until the retention period ends). No email service in this release (D27).
+  - The student picks their university from the existing list; if it is not there, they type its name and the backend creates it **on approval** with `IsPartner = false` (D10). Admins can merge duplicates.
+  - **Admins review every ID manually** and approve or reject it.
+  - The AI service runs an automatic check for AI-generated ID images (metadata / content-credential checks plus a detector model) and only adds a **suspicious flag** (score + reasons). It never rejects on its own.
+  - A rejected applicant can reapply with new proof. Keep every attempt in a `StudentVerifications` history table (status `Pending`, `Verified`, `Rejected`, method, proof reference, AI flag, reviewing admin, timestamps).
+  - ID images go to private file storage on the server (outside the web root) behind `IFileStorage`; the database keeps only the key; images are deleted a configurable time after the decision (D11). Cloud object storage is future work (D27).
+- Students of non-partner universities can use the whole site except university-directed challenges.
+
+### Student profile and recommendations
+- Students get **skills** on their profile (a skills category, many per student) and a **setup walkthrough** after registration. The backend stores a "profile setup completed" flag.
+- AI recommendations learn which project **categories** each student actually contributes to and recommend more like them (falls back to open visible challenges if the AI service is down, as in sequence 8).
+
+### Challenges
+- Posted by a company or a university (via representatives or evaluators).
+- Company challenges go either directly to students (`Public`) or through a partner university (`University` visibility), where the university is the middle man and only controls visibility. **The company's evaluators are always the final evaluators** of company challenges (D14).
+- Universities can post their own challenges (`Public` or for their own students); their own evaluators evaluate them.
+- `University` challenges are visible only to verified students of that partner university.
+- Each challenge gets **one or more categories** set by the AI classifier (`Categories`, `ChallengeCategories` with scores), because one project can need several majors. If the classifier is unsure, the poster chooses (D15).
+- Challenges follow a template: description, `Deliverables`, `EvaluationCriteria`, required skills (`ChallengeSkills`), so the AI checks can work (D17).
+- If the AI flags a challenge as **low-effort**, it is **blocked** (not visible to students) **but not deleted**. **Every post and every edit** is checked again. An **Admin can unblock** a challenge. If the AI service is down (for example a mass failure), the new or edited challenge waits hidden in `PendingReview` and **Admins check it by hand** (open or block) (D16).
+
+### Teams
+- Only the **team leader** can add or remove members. Enforce this in the service, and add the check to sequence diagram 4 (currently missing).
+
+### Submissions
+- Status flow: `Submitted` → `UnderReview` → `Evaluated` → `Winner` or `Rejected`. Add the `UnderReview` step to the sequence diagrams.
+- An evaluator can reject a submission with optional feedback (`RejectionFeedback`). Selecting a winner rejects the other submissions of the challenge, with optional feedback each (D19).
+
+### Rewards
+- A reward always goes to the **whole team** (no per-student rewards).
+- Each reward records the **evaluator who granted it** and stays with the submission in the archive after the challenge is finished.
+- A submission can have **several** rewards.
+- Selecting a winner **requires at least one reward** (no longer optional). Update sequence 6 ("optional reward" → at least one), make UC23 "Grant reward" an `include` of "Select winner" instead of an `extend`, and update the function diagram. The backend rejects selecting a winner without a reward.
+- Rewards use `Restrict`; only an Admin can delete one, through an explicit override.
+- `RewardType.Internship` stays: an internship reward is different from a job offer (D20).
+
+### Job offers
+- Job offers are **not** a reward type and are **optional**.
+- Sent by a company's **representatives or evaluators** (D21; changed from "evaluators, not representatives").
+- Two ways: attached to a win (optional link to the reward and submission), or **on their own** to any student the company likes, even one who did not win.
+- The company picks recipients: one student, several, or the whole team. Each recipient accepts or declines on their own.
+- Tables: `JobOffers` (sender account email, company, title, optional `RewardId`, optional `SubmissionId`) and `JobOfferRecipients` (offer + student email + status `Pending`, `Accepted`, `Declined`, `Withdrawn`).
+- **Representatives and Admins can withdraw** a job offer. Evaluators cannot, even for offers they sent (D21).
+
+### Docs and repo housekeeping
+- Move the old `DATABASE.md` and `domain_model_class_diagram.md` into `Documentation/Old/`.
+- Fix broken references: `DATABASE_SCHEMA.md` → `DATABASE_V2.md`, `DOMAIN_MODEL.md` → `DOMAIN_MODEL_V2.md`, and the `DATABASE.md` link in `PROJECT_PLAN.md`.
+- Rename `BackEnd/` to `backend/` (matches `TalentBridge.slnx` and the docs; required on Linux).
+- Update `PROJECT_PLAN.md` from today (15 Dec 2026). Release stays **1 January 2027**. Step 1 (entities) is done; the remaining backend work (auth, all APIs, AI hooks, verification, support threads, tests, Swagger) must fit before then.
+- Keep `Documentation/DECISIONS.md` up to date, and list it in `Documentation/Readme.md`.
+- Tasks overlap where needed: the deadline cannot move (D26).
+
+### Future work (out of budget for this release, D27)
+- Email notifications (application results first).
+- Cloud object storage for uploaded files, replacing the server file storage behind `IFileStorage`.
+
+## Migration notes
+
+- The schema is new: drop the dev database, delete old migrations, then `Add-Migration InitialSchema`.
+- EF Core cannot set `ON UPDATE CASCADE`. For every foreign key that references `Accounts.Email` or `Students.Email` (full list in `DATABASE_V2.md`, "Working with the schema"), add SQL in the migration's `Up()` to recreate those constraints with `ON UPDATE CASCADE ON DELETE RESTRICT` (`StudentSkills.StudentEmail` keeps `ON DELETE CASCADE`).
+- Keep the connection string in user secrets (`ConnectionStrings:Default`), never in the repo.
+- Local development uses PostgreSQL 18.7 on port 5432 (Windows service `postgresql-x64-18`, D28). The EDB download host refuses non-browser clients, so `winget install` fails with 403: download the installer in a browser, check its SHA-256 against the winget manifest, then run it.
+
+## Suggested order
+
+1. Apply the Step 1 patch and get it building.
+2. Housekeeping: rename `BackEnd/` → `backend/`, archive old docs, fix links.
+3. Update the V2 docs to this plan (show the user the doc changes first), and record the decisions in `Documentation/DECISIONS.md`.
+4. Update entities and `AppDbContext` to match, then create the migration.
+5. Continue with `PROJECT_PLAN.md`: authentication and roles (JWT), then the challenges, teams/submissions, evaluations/rewards/job offers, verification and support APIs, then tests and Swagger.

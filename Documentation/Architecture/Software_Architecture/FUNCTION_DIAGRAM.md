@@ -1,11 +1,11 @@
 # TalentBridge Function Diagram
 
-This document breaks the **TalentBridge** platform into functional modules and lists the functions each module provides. The modules follow the entities in `DATABASE_SCHEMA.md` and `DOMAIN_MODEL.md`, plus the AI services of the Talent Bridge project.
+This document breaks the **TalentBridge** platform into functional modules and lists the functions each module provides. The modules follow the entities in `DATABASE_V2.md` and `DOMAIN_MODEL_V2.md`, plus the AI services of the Talent Bridge project. The reasons behind them are recorded in [`DECISIONS.md`](../../DECISIONS.md).
 
 - **Backend:** ASP.NET Core (C#)
 - **Database:** PostgreSQL through Entity Framework Core
 
-> Keep this document synchronized with `DATABASE_SCHEMA.md` and `DOMAIN_MODEL.md` whenever a module or function is added, removed, or renamed.
+> Keep this document synchronized with `DATABASE_V2.md` and `DOMAIN_MODEL_V2.md` whenever a module or function is added, removed, or renamed.
 
 ---
 
@@ -23,34 +23,44 @@ flowchart TB
     P --> M6
     P --> M7
     P --> M8
+    P --> M9
+    P --> M10
 
     subgraph M1["1. Accounts and Access"]
         direction TB
-        F11["Register student (email must match organization EmailDomain)"]
-        F12["Log in and log out"]
-        F13["Manage student profile"]
-        F14["Role-based authorization"]
+        F11["Register student with partner university email (verified at once)"]
+        F12["Log in and log out (one account per email)"]
+        F13["Profile setup walkthrough after registration"]
+        F14["Manage student profile and skills"]
+        F15["Role-based authorization (Student, Representative, Evaluator, Admin)"]
+        F16["Disable or re-enable an account (Admin)"]
+        F17["Manage admin staff profiles (Admin)"]
     end
 
     subgraph M2["2. Organization Management"]
         direction TB
-        F21["Register company or university"]
+        F21["Register company or university, set partner status"]
         F22["Manage representatives"]
         F23["Manage evaluators"]
+        F24["Representative console: staff, ongoing and evaluated challenges"]
+        F25["Read-only list of verified students (partner university representatives)"]
+        F26["Merge duplicate universities"]
     end
 
     subgraph M3["3. Challenge Management"]
         direction TB
-        F31["Create challenge (public or university-directed)"]
-        F32["Edit, publish and close challenge"]
-        F33["Browse, search and filter challenges"]
-        F34["Mark challenge completed by a team"]
+        F31["Create challenge from the template (Public, or University through a partner university)"]
+        F32["Edit, publish and close challenge (every edit is re-checked)"]
+        F33["Browse, search and filter visible challenges"]
+        F34["Mark challenge completed by the winning team"]
+        F35["Unblock a blocked challenge (Admin)"]
+        F36["Check challenges by hand when the AI service fails (Admin)"]
     end
 
     subgraph M4["4. Team Management"]
         direction TB
         F41["Create team (leader added automatically)"]
-        F42["Add and remove members"]
+        F42["Add and remove members (leader only)"]
         F43["View team and its members"]
         F44["Solo team for individual work"]
     end
@@ -58,44 +68,71 @@ flowchart TB
     subgraph M5["5. Submission Management"]
         direction TB
         F51["Submit solution URL for a challenge"]
-        F52["Track submission status"]
+        F52["Track submission status and rejection feedback"]
         F53["View submissions per challenge"]
     end
 
     subgraph M6["6. Evaluation"]
         direction TB
-        F61["Score a submission"]
-        F62["Write feedback"]
-        F63["Update submission status"]
-        F64["Select winning submission"]
+        F61["Start review (UnderReview)"]
+        F62["Score a submission and write feedback"]
+        F63["Reject a submission with optional feedback"]
+        F64["Select winning submission (at least one reward, others rejected)"]
     end
 
     subgraph M7["7. Rewards and Job Offers"]
         direction TB
-        F71["Grant reward to a winning submission"]
-        F72["Send job offer to a student"]
-        F73["Accept, decline or withdraw offer"]
+        F71["Grant one or more rewards to the winning team"]
+        F72["Delete a reward (Admin override)"]
+        F73["Send job offer to one, several or all team members"]
+        F74["Accept or decline an offer (each recipient)"]
+        F75["Withdraw an offer (Representative or Admin)"]
     end
 
     subgraph M8["8. AI Services"]
         direction TB
-        F81["Recommend challenges to students"]
-        F82["Classify challenges"]
-        F83["Filter low-effort company projects"]
+        F81["Recommend challenges by the categories a student contributes to"]
+        F82["Classify challenges into one or more categories"]
+        F83["Detect and block low-effort challenges"]
+        F84["Flag student ID images that may be AI-generated"]
+    end
+
+    subgraph M9["9. Student Verification"]
+        direction TB
+        F91["Apply with student ID proof (non-partner university only, no account yet)"]
+        F92["Pick university from the list or type a new one"]
+        F93["Review application and approve or reject (Admin)"]
+        F94["Create account, student and new university on approval"]
+        F95["Show the result when the applicant logs in"]
+        F96["Reapply with new proof after a rejection"]
+        F97["Delete ID images after the retention period"]
+    end
+
+    subgraph M10["10. Support"]
+        direction TB
+        F101["Open a support thread (Representative or Admin)"]
+        F102["Exchange messages in real time (SignalR)"]
+        F103["Assign a thread to a staff member and close it (Admin)"]
+        F104["Report a student to Admins (university representative)"]
     end
 
     M1 --> M2
+    M1 --> M9
     M2 --> M3
+    M2 --> M10
     M3 --> M5
     M4 --> M5
     M5 --> M6
     M6 --> M7
     M8 -.-> M3
+    M8 -.-> M9
 ```
 
 **How to read it**
-- Solid arrows show the main flow of the platform: organizations are registered, companies post challenges, teams submit, evaluators score, and strong results lead to rewards and job offers.
-- The dotted arrow means the AI module supports challenge management. It recommends and classifies challenges, and it screens out low-effort projects before they reach students.
+- Solid arrows show the main flow of the platform: accounts are created, organizations are registered, companies and universities post challenges, teams submit, evaluators score, and winning teams receive rewards and possibly job offers.
+- Applicants from non-partner universities pass through Student Verification (module 9) and get an account only when an Admin approves them.
+- Representatives and TalentBridge staff talk through Support (module 10).
+- The dotted arrows mean the AI module supports other modules. It classifies, recommends and screens challenges, and it flags suspicious student ID images for the Admin. It never rejects anything on its own.
 
 ---
 
@@ -103,14 +140,16 @@ flowchart TB
 
 | Module | Main entities | Functions |
 | :--- | :--- | :--- |
-| 1. Accounts and Access | `Student` | Register, log in, manage profile, authorize by `StudentRole` |
-| 2. Organization Management | `Organization`, `Representative`, `Evaluator` | Register organizations, manage their representatives and evaluators |
-| 3. Challenge Management | `Challenge` | Create, edit, publish, close, search, and mark a challenge completed |
-| 4. Team Management | `Team`, `TeamMember` | Create teams, add and remove members, view teams |
-| 5. Submission Management | `Submission` | Submit solutions, track status, list submissions per challenge |
-| 6. Evaluation | `Evaluation`, `Submission` | Score, write feedback, update status, select winners |
-| 7. Rewards and Job Offers | `Reward`, `JobOffer` | Grant rewards, send and answer job offers |
-| 8. AI Services | `Challenge`, `Student` | Recommend, classify, and filter challenges |
+| 1. Accounts and Access | `Account`, `Admin`, `Student`, `Skill`, `StudentSkill` | Register, log in, profile setup, manage profile and skills, authorize by `AccountRole`, disable accounts, manage staff profiles |
+| 2. Organization Management | `Organization`, `Representative`, `Evaluator`, `Student` | Register organizations and set partner status, manage representatives and evaluators, representative console, read-only student list, merge duplicate universities |
+| 3. Challenge Management | `Challenge`, `ChallengeCategory`, `ChallengeSkill` | Create from the template, edit with re-check, publish, close, search, mark completed, unblock, manual check by Admins when the AI service fails |
+| 4. Team Management | `Team`, `TeamMember` | Create teams, add and remove members (leader only), view teams |
+| 5. Submission Management | `Submission` | Submit solutions, track status and feedback, list submissions per challenge |
+| 6. Evaluation | `Evaluation`, `Submission` | Start review, score, write feedback, reject with feedback, select winners |
+| 7. Rewards and Job Offers | `Reward`, `JobOffer`, `JobOfferRecipient` | Grant and (Admin) delete rewards, send, answer and withdraw job offers |
+| 8. AI Services | `Challenge`, `ChallengeCategory`, `Category`, `Student`, `StudentVerification` | Recommend, classify, block low-effort challenges, flag suspicious ID images |
+| 9. Student Verification | `StudentVerification`, `Account`, `Student`, `Organization` | Apply with ID proof, Admin review, create the account on approval, show the result at login, reapply, delete old images |
+| 10. Support | `SupportThread`, `SupportMessage`, `Representative`, `Admin` | Open threads, exchange real-time messages, assign and close threads, report students |
 
 ---
 
@@ -118,18 +157,28 @@ flowchart TB
 
 | Actor | Modules |
 | :--- | :--- |
-| Student | 1, 4, 5, plus the browse and recommendation functions in 3 and 8 |
-| Company representative | 1, 3, 7 (job offers), and reading submissions in 5 |
-| Evaluator | 6 |
-| Admin (`StudentRole.Admin`) | 2, plus oversight of 1 and 3 |
+| Student | 1, 4, 5, 9 (applicants from non-partner universities), plus browsing in 3, answering offers in 7, and recommendations in 8 |
+| Representative (company or university) | 1, 2 (console, evaluators, student list for partner universities), 3 (post and edit challenges), reading submissions in 5, sending (companies) and withdrawing offers in 7, 10 |
+| Evaluator (company or university) | 1, 3 (post and edit challenges), 6, 7 (rewards; job offers for company evaluators) |
+| Admin (`AccountRole.Admin`, TalentBridge staff with a profile) | 1 (staff, disabling accounts), 2, 9 (review), 10, unblocking in 3, deleting rewards and withdrawing offers in 7 |
 
 ---
 
 ## Key Business Rules
 
-- A student registers only with an email that matches the `EmailDomain` of their university.
-- A team is created with its creator as the `Leader`. A team of one is allowed, so solo and group work use the same functions.
-- A challenge is either `Public` or directed at one university through `TargetUniversityId`.
-- `Challenge.CompletedByTeamId` stays null until a team completes the challenge, then holds that team's `Id`.
-- A submission can have several evaluations, and at most one reward.
-- Job offers go from a company to a student, identified by the student's email.
+- Every login is one `Account`, identified by its normalized email, with one `AccountRole` and one matching profile. Admins have a staff profile (name, job title). A disabled account cannot log in.
+- Only verified students get an account.
+- A student of a partner university registers with an email that matches the university's `EmailDomain` and is verified at once.
+- An applicant from a non-partner university applies with student ID proof. This route is refused if the email domain matches a partner university. An Admin reviews every application, and the AI check only adds a suspicious flag. The account, the student and (if typed in) the university are created on approval. The applicant sees the result by logging in with the email and password used to apply. A rejected applicant can apply again.
+- ID images are kept in private file storage on the server and deleted a set time after the decision.
+- Students of non-partner universities can use the whole site except `University` challenges.
+- A team is created with its creator as the `Leader`, and only the leader can add or remove members. A team of one is allowed, so solo and group work use the same functions.
+- Representatives and evaluators of a company or university can post challenges using the challenge template. A company challenge is either `Public` or goes through one partner university (`University`). A `University` challenge is visible only to students of that partner university.
+- The AI service assigns one or more categories to every challenge. Every post and every edit is checked for low effort; a failing challenge is blocked, not deleted, and an Admin can unblock it. If the AI service fails, the challenge waits in `PendingReview` until an Admin checks it by hand.
+- Only the posting organization's evaluators evaluate its challenges. For company challenges, they are always the final evaluators.
+- A submission moves from `Submitted` to `UnderReview` to `Evaluated`, then ends as `Winner` or `Rejected`. A rejection can carry feedback.
+- Selecting a winner requires at least one reward and rejects the other submissions. `Challenge.CompletedByTeamId` then holds the winning team's `Id`.
+- A reward goes to the whole team and records the evaluator who granted it. Rewards are never deleted by cascade. Only an Admin can delete one, through an explicit override.
+- Job offers are optional and are not rewards. A company's representatives or evaluators send them, attached to a win or on their own, to one or more students. Each recipient answers separately. Representatives and Admins can withdraw an offer.
+- Partner university representatives can see, but not change, their verified students. They report problems to Admins through a support thread.
+- Support threads are real-time: new messages are pushed to the other side as they are sent.

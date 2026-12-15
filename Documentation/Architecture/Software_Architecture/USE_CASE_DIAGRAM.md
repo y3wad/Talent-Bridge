@@ -1,6 +1,6 @@
 # TalentBridge Use Case Diagram
 
-This document shows who uses **TalentBridge** and what each actor can do. The use cases are the functions in `FUNCTION_DIAGRAM.md` seen from each actor's point of view, and they use the entities from `DATABASE_SCHEMA.md` and `DOMAIN_MODEL.md`.
+This document shows who uses **TalentBridge** and what each actor can do. The use cases are the functions in `FUNCTION_DIAGRAM.md` seen from each actor's point of view, and they use the entities from `DATABASE_V2.md` and `DOMAIN_MODEL_V2.md`. The reasons behind them are recorded in [`DECISIONS.md`](../../DECISIONS.md).
 
 - **Backend:** ASP.NET Core (C#)
 - **Database:** PostgreSQL through Entity Framework Core
@@ -16,7 +16,7 @@ Mermaid has no dedicated use case diagram type, so this is drawn as a flowchart:
 ```mermaid
 flowchart LR
     ST["Student"]
-    RP["Company Representative"]
+    RP["Representative"]
     EV["Evaluator"]
     AD["Admin"]
     AI["AI Service"]
@@ -27,13 +27,26 @@ flowchart LR
         subgraph G1["Accounts"]
             UC1(["Register account"])
             UC2(["Log in"])
-            UC3(["Manage profile"])
+            UC3(["Manage profile and skills"])
+            UC29(["Complete profile setup"])
+            UC39(["Disable or enable account"])
+            UC40(["Manage admin staff"])
+        end
+
+        subgraph G9["Student Verification"]
+            UC30(["Apply with student ID proof"])
+            UC31(["Review student application"])
+            UC32(["Check ID image authenticity"])
+            UC45(["See application result"])
         end
 
         subgraph G2["Organizations"]
             UC4(["Register organization"])
             UC5(["Manage representatives"])
             UC6(["Manage evaluators"])
+            UC33(["Use representative console"])
+            UC42(["View university students"])
+            UC34(["Merge duplicate universities"])
         end
 
         subgraph G3["Challenges"]
@@ -42,6 +55,7 @@ flowchart LR
             UC9(["Browse challenges"])
             UC10(["Search and filter challenges"])
             UC11(["View recommended challenges"])
+            UC35(["Unblock or manually check challenge"])
         end
 
         subgraph G4["Teams"]
@@ -58,21 +72,30 @@ flowchart LR
         end
 
         subgraph G6["Evaluation"]
+            UC36(["Start review"])
             UC19(["Score submission"])
             UC20(["Write feedback"])
+            UC41(["Reject submission"])
             UC21(["Select winner"])
             UC22(["Mark challenge completed"])
             UC23(["Grant reward"])
+            UC37(["Delete reward"])
         end
 
         subgraph G7["Job Offers"]
             UC24(["Send job offer"])
             UC25(["Respond to job offer"])
+            UC38(["Withdraw job offer"])
+        end
+
+        subgraph G10["Support"]
+            UC43(["Use support thread"])
+            UC44(["Report a student"])
         end
 
         subgraph G8["AI Services"]
             UC26(["Classify challenge"])
-            UC27(["Filter low-effort project"])
+            UC27(["Block low-effort challenge"])
             UC28(["Rank challenges for a student"])
         end
     end
@@ -81,6 +104,9 @@ flowchart LR
     ST --- UC1
     ST --- UC2
     ST --- UC3
+    ST --- UC29
+    ST --- UC30
+    ST --- UC45
     ST --- UC9
     ST --- UC11
     ST --- UC12
@@ -90,47 +116,78 @@ flowchart LR
     ST --- UC17
     ST --- UC25
 
-    %% Company Representative
+    %% Representative
     RP --- UC2
+    RP --- UC6
+    RP --- UC33
+    RP --- UC42
     RP --- UC7
     RP --- UC8
     RP --- UC18
     RP --- UC24
+    RP --- UC38
+    RP --- UC43
+    RP --- UC44
 
     %% Evaluator
     EV --- UC2
+    EV --- UC7
+    EV --- UC8
     EV --- UC18
+    EV --- UC36
     EV --- UC19
+    EV --- UC41
     EV --- UC21
+    EV --- UC24
 
     %% Admin
     AD --- UC2
     AD --- UC4
     AD --- UC5
     AD --- UC6
+    AD --- UC31
+    AD --- UC34
+    AD --- UC35
+    AD --- UC37
+    AD --- UC38
+    AD --- UC39
+    AD --- UC40
+    AD --- UC43
 
     %% AI Service
     UC26 --- AI
     UC27 --- AI
     UC28 --- AI
+    UC32 --- AI
 
     %% Include relationships (base --> included)
+    UC1 -.->|include| UC29
+    UC30 -.->|include| UC32
     UC7 -.->|include| UC26
     UC7 -.->|include| UC27
+    UC8 -.->|include| UC26
+    UC8 -.->|include| UC27
     UC15 -.->|include| UC16
     UC19 -.->|include| UC20
     UC21 -.->|include| UC22
+    UC21 -.->|include| UC23
+    UC21 -.->|include| UC41
+    UC44 -.->|include| UC43
     UC11 -.->|include| UC28
 
     %% Extend relationships (extension --> base)
     UC10 -.->|extend| UC9
-    UC23 -.->|extend| UC21
+    UC45 -.->|extend| UC2
 ```
 
 **How to read it**
-- Every use case except "Register account" requires the actor to be logged in. That dependency is not drawn on each use case, to keep the diagram readable.
-- "Post challenge" always runs the AI classification and the low-effort filter. "Select winner" always marks the challenge completed, which sets `CompletedByTeamId`.
-- "Search and filter challenges" and "Grant reward" are optional extras, so they extend "Browse challenges" and "Select winner".
+- Every use case except "Register account" and "Apply with student ID proof" requires the actor to be logged in. That dependency is not drawn on each use case, to keep the diagram readable.
+- "Register account" is for students of partner universities. "Apply with student ID proof" is for applicants from non-partner universities: it always runs the AI image check, and no account exists until an Admin approves. An applicant who logs in before having an account sees the application result instead (an extension of "Log in").
+- "Post challenge" and "Edit or close challenge" always run the AI classification and the low-effort check. If the AI service fails, the challenge waits for an Admin to check it by hand.
+- "Select winner" always marks the challenge completed (sets `CompletedByTeamId`), grants at least one reward, and rejects the other submissions.
+- "Report a student" always opens a support thread.
+- "Search and filter challenges" is an optional extra, so it extends "Browse challenges".
+- Representatives and evaluators can belong to a company or a university. Only company representatives and evaluators send job offers.
 
 ---
 
@@ -138,11 +195,11 @@ flowchart LR
 
 | Actor | Type | Description |
 | :--- | :--- | :--- |
-| Student | Primary | A registered university student (`Student`, role `Student`). Joins or forms teams and submits solutions. |
-| Company Representative | Primary | A person from a company (`Representative`) who posts challenges and sends job offers. |
-| Evaluator | Primary | An organization member (`Evaluator`) who scores submissions and selects winners. |
-| Admin | Primary | A user with the `Admin` role who manages organizations and their people. |
-| AI Service | Secondary | The model-backed service that classifies, filters, and ranks challenges. |
+| Student | Primary | A verified university student (`Student`, role `Student`). Joins or forms teams and submits solutions. Applicants from non-partner universities apply with student ID proof before they have an account. |
+| Representative | Primary | A person from a company or university (`Representative`) who maintains the organization's presence and relations, manages its evaluators, posts challenges, sends (companies) and withdraws job offers, and talks to staff through support threads. |
+| Evaluator | Primary | A person from a company or university (`Evaluator`) who posts challenges, scores and rejects submissions, selects winners and grants rewards. Company evaluators also send job offers. |
+| Admin | Primary | TalentBridge staff (site moderators and managers, role `Admin`) with a staff profile. Manages organizations, people and staff, reviews student applications, unblocks and manually checks challenges, deletes rewards, withdraws job offers, and answers support threads. |
+| AI Service | Secondary | The model-backed service that classifies, screens and ranks challenges, and flags suspicious student ID images. |
 
 ---
 
@@ -150,31 +207,48 @@ flowchart LR
 
 | ID | Use case | Actor | Description | Entities |
 | :--- | :--- | :--- | :--- | :--- |
-| UC1 | Register account | Student | Create an account with a university email that matches the organization's `EmailDomain`. | `Student`, `Organization` |
-| UC2 | Log in | All human actors | Authenticate with email and password. | `Student` |
-| UC3 | Manage profile | Student | Update name, phone number, and major. | `Student` |
-| UC4 | Register organization | Admin | Add a company or university. | `Organization` |
-| UC5 | Manage representatives | Admin | Add, edit, or remove representatives of an organization. | `Representative` |
-| UC6 | Manage evaluators | Admin | Add, edit, or remove evaluators of an organization. | `Evaluator` |
-| UC7 | Post challenge | Company Representative | Create a public or university-directed challenge. | `Challenge` |
-| UC8 | Edit or close challenge | Company Representative | Change a challenge, or close it to new submissions. | `Challenge` |
-| UC9 | Browse challenges | Student | List challenges the student is allowed to see. | `Challenge` |
-| UC10 | Search and filter challenges | Student | Narrow the list by keyword or other criteria. | `Challenge` |
+| UC1 | Register account | Student | Create an account with a university email that matches a partner university's `EmailDomain`. The student is verified at once. | `Account`, `Student`, `StudentVerification`, `Organization` |
+| UC2 | Log in | All human actors | Authenticate with email and password. Disabled accounts are refused. | `Account` |
+| UC3 | Manage profile and skills | Student | Update name, phone number, major and skills. | `Student`, `StudentSkill` |
+| UC4 | Register organization | Admin | Add a company or university and set whether a university is a partner. | `Organization` |
+| UC5 | Manage representatives | Admin | Add, edit, or disable representatives of an organization. | `Representative`, `Account` |
+| UC6 | Manage evaluators | Admin, Representative | Add, edit, or disable evaluators. A representative manages only their own organization's evaluators. | `Evaluator`, `Account` |
+| UC7 | Post challenge | Representative, Evaluator | Create a challenge for their organization from the template (description, deliverables, evaluation criteria, required skills), `Public` or through a partner university (`University`). | `Challenge`, `ChallengeCategory`, `ChallengeSkill` |
+| UC8 | Edit or close challenge | Representative, Evaluator | Change a challenge, or close it to new submissions. Every edit runs the AI checks again. | `Challenge` |
+| UC9 | Browse challenges | Student | List challenges the student is allowed to see. `University` challenges are shown only to students of that partner university. | `Challenge` |
+| UC10 | Search and filter challenges | Student | Narrow the list by keyword, category or other criteria. | `Challenge`, `ChallengeCategory` |
 | UC11 | View recommended challenges | Student | See challenges ranked for the student by the AI service. | `Challenge`, `Student` |
 | UC12 | Create team | Student | Create a team. The creator becomes its leader. | `Team`, `TeamMember` |
-| UC13 | Add or remove members | Student (leader) | Change the team's members. The leader cannot be removed. | `TeamMember` |
+| UC13 | Add or remove members | Student (leader) | Change the team's members. Only the leader can do this, and the leader cannot be removed. | `TeamMember` |
 | UC14 | View team | Student | See a team and its members. | `Team`, `TeamMember` |
 | UC15 | Submit solution | Student | Send a solution URL to an open challenge on behalf of a team. | `Submission` |
 | UC16 | Verify team membership | System | Check that the student belongs to the submitting team. | `TeamMember` |
-| UC17 | Track submission status | Student | See the review state of the team's submissions. | `Submission` |
-| UC18 | View submissions for a challenge | Company Representative, Evaluator | List the submissions a challenge received. | `Submission` |
-| UC19 | Score submission | Evaluator | Give a numeric score to a submission. | `Evaluation` |
+| UC17 | Track submission status | Student | See the review state of the team's submissions and any rejection feedback. | `Submission` |
+| UC18 | View submissions for a challenge | Representative, Evaluator | List the submissions a challenge of their organization received. | `Submission` |
+| UC19 | Score submission | Evaluator | Give a numeric score to a submission. Only evaluators of the posting organization can do this. | `Evaluation` |
 | UC20 | Write feedback | Evaluator | Add written feedback to the evaluation. | `Evaluation` |
-| UC21 | Select winner | Evaluator | Mark a submission as the winner. | `Submission` |
+| UC21 | Select winner | Evaluator | Mark a submission as the winner. Requires at least one reward and rejects the other submissions. | `Submission` |
 | UC22 | Mark challenge completed | System | Set `Challenge.CompletedByTeamId` to the winning team. | `Challenge` |
-| UC23 | Grant reward | Evaluator | Optionally attach a reward to the winning submission. | `Reward` |
-| UC24 | Send job offer | Company Representative | Send a job offer to a student, identified by email. | `JobOffer` |
-| UC25 | Respond to job offer | Student | Accept or decline an offer. | `JobOffer` |
-| UC26 | Classify challenge | AI Service | Assign a category to a newly posted challenge. | `Challenge` |
-| UC27 | Filter low-effort project | AI Service | Flag or reject company projects that look low-effort. | `Challenge` |
-| UC28 | Rank challenges for a student | AI Service | Order challenges by fit for a student's profile. | `Challenge`, `Student` |
+| UC23 | Grant reward | Evaluator | Attach one or more rewards for the whole team to the winning submission, recording the evaluator. | `Reward` |
+| UC24 | Send job offer | Representative, Evaluator (company) | Send an optional job offer to one student, several, or a whole team, attached to a win or on its own. | `JobOffer`, `JobOfferRecipient` |
+| UC25 | Respond to job offer | Student | Accept or decline an offer. Each recipient answers separately. | `JobOfferRecipient` |
+| UC26 | Classify challenge | AI Service | Assign one or more categories to a posted or edited challenge. | `Challenge`, `ChallengeCategory`, `Category` |
+| UC27 | Block low-effort challenge | AI Service | Check a challenge and block it if it looks low-effort. A blocked challenge is hidden, not deleted. | `Challenge` |
+| UC28 | Rank challenges for a student | AI Service | Order challenges by fit for a student, based on the categories the student contributes to. | `Challenge`, `Student` |
+| UC29 | Complete profile setup | Student | Walk through the profile setup after registration, including skills. | `Student`, `StudentSkill` |
+| UC30 | Apply with student ID proof | Student (applicant) | Apply as a student of a non-partner university by uploading a student ID. Refused if the email domain matches a partner university. No account exists until approval. A rejected applicant can apply again. | `StudentVerification` |
+| UC31 | Review student application | Admin | Look at the proof and the AI flag, then approve or reject. Approval creates the account, the student and, if typed in, the university. | `StudentVerification`, `Account`, `Student`, `Organization` |
+| UC32 | Check ID image authenticity | AI Service | Check whether the ID image may be AI-generated or edited, and add a suspicious flag with a score and reasons. Never rejects on its own. | `StudentVerification` |
+| UC33 | Use representative console | Representative | See and manage the organization's evaluators, see its representatives, and see its ongoing and evaluated challenges. | `Organization`, `Evaluator`, `Representative`, `Challenge` |
+| UC34 | Merge duplicate universities | Admin | Merge universities that were created twice. | `Organization` |
+| UC35 | Unblock or manually check challenge | Admin | Open a challenge that the AI blocked by mistake, or, when the AI service fails, check `PendingReview` challenges by hand and open or block them. | `Challenge` |
+| UC36 | Start review | Evaluator | Move a submission from `Submitted` to `UnderReview`. | `Submission` |
+| UC37 | Delete reward | Admin | Delete a reward through an explicit override. | `Reward` |
+| UC38 | Withdraw job offer | Representative, Admin | Withdraw an offer. Every recipient who has not answered becomes `Withdrawn`. | `JobOffer`, `JobOfferRecipient` |
+| UC39 | Disable or enable account | Admin | Disable an account so it cannot log in, or enable it again. Used instead of deleting accounts with history. | `Account` |
+| UC40 | Manage admin staff | Admin | Add or edit TalentBridge staff profiles (name, job title). | `Admin`, `Account` |
+| UC41 | Reject submission | Evaluator | Reject a submission, with optional feedback for the team. | `Submission` |
+| UC42 | View university students | Representative (partner university) | See a read-only list of the university's verified students and their activity. | `Student`, `TeamMember`, `Submission` |
+| UC43 | Use support thread | Representative, Admin | Open a thread, exchange real-time messages, and (Admin) assign and close it. | `SupportThread`, `SupportMessage` |
+| UC44 | Report a student | Representative (university) | Report a problem with a student to TalentBridge staff through a support thread. | `SupportThread`, `SupportMessage` |
+| UC45 | See application result | Student (applicant) | Log in with the email and password used to apply and see whether the application is pending or rejected, with the Admin's note. Approved applicants simply log in. | `StudentVerification` |

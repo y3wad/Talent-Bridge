@@ -1,0 +1,194 @@
+# TalentBridge Decision Log
+
+This log records every design decision for **TalentBridge**: what was decided, why, and which documents it affects. It is part of the project documentation and is kept up to date as work proceeds.
+
+- **Design documents:** [DATABASE_V2.md](Architecture/DataBase_Archeticture/DATABASE_V2.md), [DOMAIN_MODEL_V2.md](Architecture/Software_Architecture/DOMAIN_MODEL_V2.md), [FUNCTION_DIAGRAM.md](Architecture/Software_Architecture/FUNCTION_DIAGRAM.md), [SEQUENCE_DIAGRAMS.md](Architecture/Software_Architecture/SEQUENCE_DIAGRAMS.md), [USE_CASE_DIAGRAM.md](Architecture/Software_Architecture/USE_CASE_DIAGRAM.md), [PROJECT_PLAN.md](PROJECT_PLAN.md)
+- **Work plan and handoff:** `CHANGE_PLAN.md` in the repository root
+
+> When a decision is made or changed, add or update its entry here in the same commit as the documents and code it affects. Never delete an entry: mark a replaced one as **Superseded by D*n*** and add the new one.
+
+## Index
+
+| ID | Decision | Date | Status |
+|---|---|---|---|
+| D1 | Backend scope; V2 docs are the source of truth | 15 Dec 2026 | Accepted |
+| D2 | C# naming, enums as text, UTC timestamps | 15 Dec 2026 | Accepted |
+| D3 | Email keys for accounts and students | 15 Dec 2026 | Accepted |
+| D4 | One `Accounts` table with four roles | 15 Dec 2026 | Accepted |
+| D5 | Admins are TalentBridge staff with a profile | 15 Dec 2026 | Accepted |
+| D6 | Disable accounts instead of deleting them | 15 Dec 2026 | Accepted |
+| D7 | Universities act through representatives and evaluators | 15 Dec 2026 | Accepted |
+| D8 | Partner universities and email-domain registration | 15 Dec 2026 | Accepted |
+| D9 | ID proof route for non-partner universities | 15 Dec 2026 | Accepted |
+| D10 | Only verified students get an account | 15 Dec 2026 | Accepted |
+| D11 | ID images in private server file storage with retention | 15 Dec 2026 | Accepted |
+| D12 | Student skills and profile setup | 15 Dec 2026 | Accepted |
+| D13 | Recommendations learn contributed categories | 15 Dec 2026 | Accepted |
+| D14 | Who posts challenges, visibility, and who evaluates | 15 Dec 2026 | Accepted |
+| D15 | Several categories per challenge | 15 Dec 2026 | Accepted |
+| D16 | Low-effort challenges are blocked, re-checked, and can be unblocked | 15 Dec 2026 | Accepted |
+| D17 | Challenge template fields | 15 Dec 2026 | Accepted |
+| D18 | Only the team leader changes members | 15 Dec 2026 | Accepted |
+| D19 | Submission status flow and rejection feedback | 15 Dec 2026 | Accepted |
+| D20 | Rewards | 15 Dec 2026 | Accepted |
+| D21 | Job offers | 15 Dec 2026 | Accepted |
+| D22 | Representative console | 15 Dec 2026 | Accepted |
+| D23 | Support threads between representatives and staff | 15 Dec 2026 | Accepted |
+| D24 | Email key updates cascade through migration SQL | 15 Dec 2026 | Accepted |
+| D25 | Repository and documentation housekeeping | 15 Dec 2026 | Accepted |
+| D26 | Schedule: release stays 1 January 2027 | 15 Dec 2026 | Accepted |
+| D27 | Future work: email notifications and cloud object storage | 15 Dec 2026 | Accepted |
+| D28 | Local development database: PostgreSQL 18.7 | 16 Dec 2026 | Accepted |
+
+## Decisions
+
+### D1. Backend scope; V2 docs are the source of truth
+- **Decision:** The current work covers the backend only (ASP.NET Core, EF Core, PostgreSQL). The V2 design documents are the source of truth. Every code change is reflected in them in the same change, and the other way round. When two sources conflict, the user decides.
+- **Why:** One agreed design avoids drift between code and documents.
+- **Source:** planning chat.
+
+### D2. C# naming, enums as text, UTC timestamps
+- **Decision:** PascalCase entities, plural PascalCase tables from the `DbSet` names, PascalCase columns. Enums are stored as text. Timestamps are `DateTime` in UTC (`timestamptz`).
+- **Why:** Matches C# conventions without a naming package; text enums keep records readable.
+- **Affects:** all design documents.
+
+### D3. Email keys for accounts and students
+- **Decision:** `Accounts.Email` is the primary key of `Accounts`. `Students.Email` is both the primary key of `Students` and a foreign key to `Accounts.Email`. `Admins`, `Representatives` and `Evaluators` keep an `int` key and have a unique `Email` foreign key to `Accounts`. Emails are always trimmed and lowercased.
+- **Why:** Students already used their email as primary key (earlier decision). Keying `Accounts` by email stores each email once, so there is nothing to keep in sync.
+- **Source:** planning chat (student key); Step 3 review (account key, chosen over an `int` account key).
+- **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, migrations (see D24).
+
+### D4. One `Accounts` table with four roles
+- **Decision:** One shared `Accounts` table for all logins (email, password hash, role). Roles: `Student`, `Representative`, `Evaluator`, `Admin`. The old `StudentRole` enum is removed, because an Admin is not a student.
+- **Why:** One login path and one authorization model for everyone.
+- **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 2.
+
+### D5. Admins are TalentBridge staff with a profile
+- **Decision:** `Admin` means TalentBridge staff (site moderators and managers) only. Each Admin has a profile in `Admins` (name, job title).
+- **Why:** Staff members must be told apart, and it must be clear who reviewed what and who talks to which representative.
+- **Source:** planning chat (meaning of Admin); Step 3 review (profile).
+- **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, use cases UC40.
+
+### D6. Disable accounts instead of deleting them
+- **Decision:** `Accounts.IsActive` disables an account; a disabled account cannot log in. Accounts with history are disabled, not deleted.
+- **Why:** Evaluations, rewards and other records are kept (`Restrict`), so people who wrote them cannot be deleted. Representatives still need to remove evaluators from their organization.
+- **Source:** Step 3 review.
+- **Affects:** DATABASE_V2, sequence 2, UC39.
+
+### D7. Universities act through representatives and evaluators
+- **Decision:** Universities have no login of their own. Like companies, they act through their representatives and evaluators.
+- **Source:** planning chat.
+
+### D8. Partner universities and email-domain registration
+- **Decision:** `Organizations.IsPartner` marks a university that signed a collaboration agreement. Its representatives and evaluators use university emails. Its students register with an email that matches `EmailDomain` and are verified at once.
+- **Source:** planning chat.
+- **Affects:** DATABASE_V2, sequence 1, UC1.
+
+### D9. ID proof route for non-partner universities
+- **Decision:** Students of a non-partner university apply with proof (a student ID). The route is refused when the email domain matches a partner university. An Admin reviews every proof. The AI service only adds a suspicious flag (score and reasons from metadata, content-credential checks and a detector model) and never rejects on its own. A rejected applicant can apply again; every attempt is kept in `StudentVerifications`. Students of non-partner universities can use the whole site except `University` challenges.
+- **Why:** Lets students of any university join, as with GitHub Education or Gemini student verification, while a person makes every decision.
+- **Source:** planning chat.
+- **Affects:** DATABASE_V2, sequence 9, UC30–UC32.
+
+### D10. Only verified students get an account
+- **Decision:** No account or student row exists for a pending or rejected applicant. The application row in `StudentVerifications` holds the applicant's data (name, email, university, password hash, proof, AI flag). On approval, the backend creates the account, the student, and the university if the applicant typed in a new one (`IsPartner = false`), and moves the password hash to the account. The applicant sees the result by logging in with the email and password used to apply: login finds no account but a pending or rejected application, and shows its status and the Admin's note. A rejected application keeps its password hash only until the retention period ends (see D11).
+- **Why:** Keeps the database free of pending and rejected students. Creating the university only on approval means rejected applications leave nothing behind. Showing the result at login needs no email service, which is out of budget for this release (D27).
+- **Source:** Step 3 review. This refines the planning chat's "the backend creates the university immediately".
+- **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequences 2 and 9, UC30, UC31, UC45.
+
+### D11. ID images in private server file storage with retention
+- **Decision:** ID images are stored on the server's disk, in a private folder outside the web root, behind an `IFileStorage` interface. The database stores only the file key (`ProofReference`). Images (and a rejected application's password hash) are deleted a configurable number of days after the decision (`ProofDeletedAt`). Submissions stay as links for this release.
+- **Why:** Files do not belong in PostgreSQL. Cloud object storage is the right answer at scale but is out of budget for this release (D27); the `IFileStorage` interface lets it replace the disk storage later without other changes. Deleting ID images limits how long personal documents are kept.
+- **Source:** Step 3 review.
+- **Affects:** DATABASE_V2, sequence 9.
+
+### D12. Student skills and profile setup
+- **Decision:** Students list skills on their profile (`Skills`, `StudentSkills`) and go through a setup walkthrough after registration. `Students.ProfileSetupCompleted` records when it is done.
+- **Source:** planning chat.
+- **Affects:** DATABASE_V2, UC3, UC29.
+
+### D13. Recommendations learn contributed categories
+- **Decision:** AI recommendations learn which challenge categories each student actually contributes to (through team submissions) and recommend more like them. If the AI service is down, the backend falls back to open challenges visible to the student.
+- **Source:** planning chat.
+- **Affects:** sequence 8.
+
+### D14. Who posts challenges, visibility, and who evaluates
+- **Decision:** Representatives and evaluators of a company or university can post challenges. A company challenge is `Public` (straight to students) or `University` (through one partner university, which only controls who sees it). A university's own challenges can be `Public` or `University` (its own students). A `University` challenge is visible only to students of that partner university. Only the posting organization's evaluators evaluate, select the winner and grant rewards; for company challenges they are always the final evaluators.
+- **Source:** planning chat; Step 3 review (university challenges and evaluation).
+- **Affects:** DATABASE_V2, sequences 3, 5, 6, UC7.
+
+### D15. Several categories per challenge
+- **Decision:** A challenge can have several categories (majors), stored in `ChallengeCategories` with the classifier's score, from a fixed `Categories` list. If the classifier is unsure, the poster chooses.
+- **Why:** One project can need several majors (for example an IT project that spans more than one major), and recommendations must reach students of each of them.
+- **Source:** Step 3 review. Changes the planning chat's "a category" and follows the AI model document's top 2–3 majors.
+- **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequences 3, 8, 10, UC26.
+
+### D16. Low-effort challenges are blocked, re-checked, and can be unblocked
+- **Decision:** Every post and every content edit runs the AI low-effort check. A challenge that fails is `Blocked`: hidden from students but never deleted. A passing check opens it. An Admin can also unblock it. If the AI service is unavailable (for example during a mass failure), the new or edited challenge goes to `PendingReview`, hidden from students, and Admins check it by hand: they open it or block it with reasons. Admin decisions are recorded in `ModeratedByAdminId` and `ModeratedAt`.
+- **Why:** Keeps low-effort projects away from students without losing the poster's work. Re-checking every edit stops a good challenge from being edited into a poor one. The Admin override covers mistakes by the AI, and the manual check keeps the site working when the AI fails.
+- **Source:** planning chat (block, not delete); Step 3 review (every edit re-checked, Admin unblock, Admin manual check during AI failures). Replaces the AI model document's "warn and let the poster override"; a note in `TalentBridge AI Model.docx` points here.
+- **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequences 3, 10, UC8, UC27, UC35.
+
+### D17. Challenge template fields
+- **Decision:** Challenges have `Deliverables`, `EvaluationCriteria` and required skills (`ChallengeSkills`), besides title, description and deadline.
+- **Why:** The AI low-effort rules and the classifier need these fields to work.
+- **Source:** Step 3 review, following the AI model document.
+- **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 3, UC7.
+
+### D18. Only the team leader changes members
+- **Decision:** Only the team leader can add or remove members. The service checks it before calling the `Team` aggregate.
+- **Source:** planning chat.
+- **Affects:** sequence 4, UC13.
+
+### D19. Submission status flow and rejection feedback
+- **Decision:** `Submitted` → `UnderReview` → `Evaluated` → `Winner` or `Rejected`. An evaluator can reject a submission with optional feedback (`RejectionFeedback`). Selecting a winner rejects the challenge's other submissions, with optional feedback each.
+- **Source:** planning chat (status flow); Step 3 review (feedback, rejecting the others).
+- **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 6, UC36, UC41.
+
+### D20. Rewards
+- **Decision:** A reward always goes to the whole team, records the evaluator who granted it, and stays with the submission after the challenge is finished. A submission can have several rewards. Selecting a winner requires at least one reward ("Grant reward" is an `include` of "Select winner"). Rewards use `Restrict`; only an Admin can delete one, through an explicit override. `Internship` stays a reward type: it is a reward, different from a job offer.
+- **Source:** planning chat; Step 3 review (`Internship`).
+- **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 6, UC21, UC23, UC37.
+
+### D21. Job offers
+- **Decision:** Job offers are not rewards and are optional. A company's representatives or evaluators send them, either attached to a win (`RewardId`, `SubmissionId`) or on their own to any student. The sender picks one student, several, or the whole team; each recipient accepts or declines in `JobOfferRecipients`. Representatives of the company and Admins can withdraw an offer. Evaluators cannot withdraw offers, even ones they sent.
+- **Source:** planning chat; Step 3 review (representatives can send offers too, not only evaluators; evaluators confirmed unable to withdraw).
+- **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 7, UC24, UC25, UC38.
+
+### D22. Representative console
+- **Decision:** Representatives manage their organization's evaluators, see its representatives, and see its ongoing and evaluated challenges. Representatives of a partner university also see a read-only list of their verified students and their activity, and can report a student to Admins through a support thread. Only Admins change or disable student accounts.
+- **Why:** Gives universities useful insight without the privacy and abuse risks of letting them edit student accounts.
+- **Source:** Step 3 review.
+- **Affects:** FUNCTION_DIAGRAM, UC33, UC42, UC44.
+
+### D23. Support threads between representatives and staff
+- **Decision:** `SupportThreads` and `SupportMessages` give representatives and Admins a real-time direct channel for problems. Either side can open a thread; an Admin can take and close it. Messages are stored, then pushed at once to both sides through a SignalR hub (one group per thread); a client that was offline loads the stored messages.
+- **Why:** A built-in channel keeps who talked to whom on record, and real-time messaging lets staff and representatives solve problems while they happen.
+- **Source:** Step 3 review.
+- **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 11, UC43, UC44.
+
+### D24. Email key updates cascade through migration SQL
+- **Decision:** Foreign keys that reference `Accounts.Email` or `Students.Email` use `ON UPDATE CASCADE ON DELETE RESTRICT` (`StudentSkills` uses `ON DELETE CASCADE`), added in the migration's `Up()` because EF Core cannot set it. The schema starts fresh with an `InitialSchema` migration. The connection string stays in user secrets.
+- **Source:** planning chat; list updated in Step 3.
+- **Affects:** DATABASE_V2, migrations.
+
+### D25. Repository and documentation housekeeping
+- **Decision:** `BackEnd/` is renamed to `backend/` (matches `TalentBridge.slnx` and is required on Linux). The old `DATABASE.md` and `domain_model_class_diagram.md` are archived in `Documentation/Old/`. References point to `DATABASE_V2.md` and `DOMAIN_MODEL_V2.md`. This decision log is kept with the documentation.
+- **Source:** planning chat; Step 3 review (decision log).
+
+### D26. Schedule: release stays 1 January 2027
+- **Decision:** The backend plan was replanned on 15 December 2026. The release stays on 1 January 2027, and the remaining backend work (authentication, all APIs, AI hooks, verification, support, tests, Swagger) must fit before then. Tasks overlap where needed, because the deadline cannot move.
+- **Source:** planning chat; Step 3 review (overlapping tasks).
+- **Affects:** PROJECT_PLAN.
+
+### D27. Future work: email notifications and cloud object storage
+- **Decision:** An email-sending service and cloud object storage are out of budget for this release and are recorded as future work. Until then, applicants see their result at login (D10) and ID images are kept in private server file storage (D11).
+- **Why:** Budget. Both replacements sit behind interfaces or existing flows, so adding the services later needs no schema change.
+- **Source:** Step 3 review.
+- **Affects:** DATABASE_V2, sequences 2 and 9, PROJECT_PLAN (future work).
+
+### D28. Local development database: PostgreSQL 18.7
+- **Decision:** Local development runs PostgreSQL 18.7 on port 5432 (Windows service `postgresql-x64-18`), with the `InitialSchema` migration applied to the `talentbridge` database. The connection string stays in user secrets.
+- **Why:** The previous local server was no longer installed. 18.7 is the current release, and the schema uses only standard features, so the hosted database for deployment can use the same major version.
+- **Source:** Step 4 (user chose to install PostgreSQL 18.7 locally).
+- **Affects:** CHANGE_PLAN (migration notes), local setup.

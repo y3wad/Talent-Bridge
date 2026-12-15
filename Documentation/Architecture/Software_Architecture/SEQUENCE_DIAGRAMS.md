@@ -1,18 +1,18 @@
 # TalentBridge Sequence Diagrams
 
-This document shows how the main flows of **TalentBridge** run through the ASP.NET Core backend, from the client request to the PostgreSQL database. The flows follow the modules in `FUNCTION_DIAGRAM.md` and use the entities from `DATABASE_SCHEMA.md` and `DOMAIN_MODEL.md`.
+This document shows how the main flows of **TalentBridge** run through the ASP.NET Core backend, from the client request to the PostgreSQL database. The flows follow the modules in `FUNCTION_DIAGRAM.md` and use the entities from `DATABASE_V2.md` and `DOMAIN_MODEL_V2.md`. The reasons behind them are recorded in [`DECISIONS.md`](../../DECISIONS.md).
 
 - **Backend:** ASP.NET Core (C#), layered as Controller, Service, and EF Core `DbContext`
 - **Database:** PostgreSQL
-- **Participants:** `Client` is the web or mobile app, `API` is the controller, `Service` holds the business rules, and `DB` is the EF Core `DbContext` with PostgreSQL behind it.
+- **Participants:** `Client` is the web or mobile app, `API` is the controller, `Service` holds the business rules, `DB` is the EF Core `DbContext` with PostgreSQL behind it, `AI Service` is the separate model service, `Storage` is the private file storage behind `IFileStorage`, and `Hub` is the SignalR hub for real-time messages.
 
 > Keep this document synchronized with `FUNCTION_DIAGRAM.md` whenever a flow, rule, or entity changes.
 
 ---
 
-## 1. Student Registration
+## 1. Student Registration (Partner University)
 
-The email must match the `EmailDomain` of the chosen university. The email is also the primary key, so it is normalized (trimmed, lowercase) before it is checked or saved.
+This route is for students of a **partner** university. The email must match the university's `EmailDomain`, and the account is created straight away. The email is the primary key of `Accounts` and `Students`, so it is normalized (trimmed, lowercase) before it is checked or saved. Applicants from non-partner universities use flow 9.
 
 ```mermaid
 sequenceDiagram
@@ -28,96 +28,140 @@ sequenceDiagram
     SV->>SV: Normalize email (trim, lowercase)
     SV->>DB: Find university by OrganizationId
     DB-->>SV: Organization
-    alt Email domain does not match EmailDomain
+    alt University is not a partner
+        SV-->>A: Use student ID verification instead
+        A-->>C: 400 Bad Request
+    else Email domain does not match EmailDomain
         SV-->>A: Validation error
         A-->>C: 400 Bad Request
-    else Domain matches
-        SV->>DB: Find student by Email
-        DB-->>SV: null or existing student
+    else Partner university and domain matches
+        SV->>DB: Find account by Email
+        DB-->>SV: null or existing account
         alt Email already registered
             SV-->>A: Conflict
             A-->>C: 409 Conflict
         else Email is free
             SV->>SV: Hash password
-            SV->>DB: Add Student and SaveChanges
+            SV->>SV: Create Account (Role Student, IsActive true)
+            SV->>SV: Create Student (ProfileSetupCompleted false)
+            SV->>SV: Create StudentVerification (EmailDomain, Verified)
+            SV->>DB: Add all three and SaveChanges
             DB-->>SV: Saved
             SV-->>A: Student created
             A-->>C: 201 Created
         end
     end
-    C-->>S: Show result
+    C-->>S: Show result, then the profile setup walkthrough
 ```
 
 ---
 
 ## 2. Login
 
+All roles log in the same way, through `Accounts`. A disabled account cannot log in. An applicant from a non-partner university has no account yet, so login also looks for their latest application and, if the password matches, shows whether it is pending or rejected (with the Admin's note).
+
 ```mermaid
 sequenceDiagram
-    actor S as Student
+    actor U as User
     participant C as Client
     participant A as API
     participant SV as AuthService
     participant DB as DbContext
 
-    S->>C: Enter email and password
+    U->>C: Enter email and password
     C->>A: POST /api/auth/login
     A->>SV: Login(request)
-    SV->>DB: Find student by Email
-    DB-->>SV: Student or null
-    alt Student not found or password hash does not match
+    SV->>SV: Normalize email
+    SV->>DB: Find account by Email
+    DB-->>SV: Account or null
+    opt No account
+        SV->>DB: Find latest StudentVerification by Email that still has a PasswordHash
+        DB-->>SV: Application or null
+        opt Application found and password matches
+            SV-->>A: Application status (Pending or Rejected) and ReviewNote
+            A-->>C: 403 Forbidden with the application status
+        end
+    end
+    alt Account not found or password hash does not match
         SV-->>A: Invalid credentials
         A-->>C: 401 Unauthorized
+    else Account is disabled (IsActive false)
+        SV-->>A: Account disabled
+        A-->>C: 403 Forbidden
     else Credentials are valid
         SV->>SV: Create access token with Email and Role
         SV-->>A: Token
         A-->>C: 200 OK with token
     end
-    C-->>S: Open dashboard or show error
+    C-->>U: Open dashboard or show error
 ```
 
 ---
 
-## 3. Company Posts a Challenge
+## 3. Posting a Challenge
 
-A challenge is either `Public` or directed at one university through `TargetUniversityId`. It is created with a new `Guid` and `CompletedByTeamId` left null.
+A representative or evaluator posts a challenge for their own organization, filling in the challenge template: description, deliverables, evaluation criteria and required skills. A company challenge is either `Public` or goes through one partner university (`University`). A university's own `University` challenge targets the university itself. The challenge is created with a new `Guid` and `CompletedByTeamId` left null. The AI service then assigns one or more categories and checks whether the challenge is low-effort. If the AI service is unavailable (for example during a mass failure), the challenge is saved in `PendingReview`, hidden from students, and Admins check it by hand (flow 10).
 
 ```mermaid
 sequenceDiagram
-    actor R as Company Representative
+    actor P as Representative or Evaluator
     participant C as Client
     participant A as API
     participant SV as ChallengeService
+    participant AI as AI Service
     participant DB as DbContext
 
-    R->>C: Fill in challenge form
+    P->>C: Fill in the challenge template
     C->>A: POST /api/challenges
-    A->>A: Check authorization
-    A->>SV: CreateChallenge(request)
-    SV->>DB: Load company Organization
-    DB-->>SV: Organization
-    alt Organization is not a Company
-        SV-->>A: Forbidden
-        A-->>C: 403 Forbidden
-    else Organization is a Company
-        opt Visibility is University
-            SV->>DB: Check TargetUniversityId is a University
+    A->>A: Check role is Representative or Evaluator
+    A->>SV: CreateChallenge(posterEmail, request)
+    SV->>DB: Load poster profile with Organization
+    DB-->>SV: Representative or Evaluator, Organization
+    opt Visibility is University
+        alt Poster organization is a Company
+            SV->>DB: Load TargetUniversityId
             DB-->>SV: Organization
+            opt Target is not a partner university
+                SV-->>A: Validation error
+                A-->>C: 400 Bad Request
+            end
+        else Poster organization is a University
+            SV->>SV: TargetUniversityId = poster organization
         end
-        SV->>SV: Create Challenge with new Guid and null CompletedByTeamId
+    end
+    SV->>SV: Create Challenge (Draft) with new Guid, PostedByOrganizationId, PostedByEmail, ChallengeSkills
+    alt AI service unavailable
+        SV->>SV: Challenge.MarkPendingReview()
         SV->>DB: Add Challenge and SaveChanges
         DB-->>SV: Saved
-        SV-->>A: Challenge
+        SV-->>A: Waiting for an Admin check
+        A-->>C: 201 Created (PendingReview)
+    else AI service responds
+        SV->>AI: POST /classify (template fields)
+        AI-->>SV: Categories with scores
+        opt Classifier is unsure
+            SV->>SV: Leave categories for the poster to choose
+        end
+        SV->>AI: POST /quality (template fields)
+        AI-->>SV: Score, level, reasons
+        alt Low-effort
+            SV->>SV: Challenge.Block(score, reasons)
+        else Passes
+            SV->>SV: Challenge.Open()
+        end
+        SV->>DB: Add Challenge with ChallengeCategories and SaveChanges
+        DB-->>SV: Saved
+        SV-->>A: Challenge with status and reasons
         A-->>C: 201 Created
     end
-    C-->>R: Show challenge
+    C-->>P: Show challenge, or the reasons it is blocked
 ```
 
 ---
 
 ## 4. Student Creates a Team and Adds a Member
 
-`Team` is the aggregate root. Its constructor adds the creator as `Leader`, and members are added only through `Team.AddMember`.
+`Team` is the aggregate root. Its constructor adds the creator as `Leader`, and members are added only through `Team.AddMember`. Only the team leader can add or remove members, which `TeamService` checks before calling the aggregate. Removing a member follows the same steps with `Team.RemoveMember`.
 
 ```mermaid
 sequenceDiagram
@@ -140,25 +184,30 @@ sequenceDiagram
 
     L->>C: Add member by email
     C->>A: POST /api/teams/{id}/members
-    A->>SV: AddMember(teamId, memberEmail)
+    A->>SV: AddMember(teamId, callerEmail, memberEmail)
     SV->>DB: Load Team with Members
     DB-->>SV: Team
-    SV->>DB: Find student by Email
-    DB-->>SV: Student or null
-    alt Student not found
-        SV-->>A: Not found
-        A-->>C: 404 Not Found
-    else Student exists
-        SV->>T: AddMember(memberEmail)
-        alt Already a member
-            T-->>SV: Throws InvalidOperationException
-            SV-->>A: Conflict
-            A-->>C: 409 Conflict
-        else New member
-            T-->>SV: Member added
-            SV->>DB: SaveChanges
-            DB-->>SV: Saved
-            A-->>C: 200 OK
+    alt Caller is not the team leader (CreatedByEmail)
+        SV-->>A: Forbidden
+        A-->>C: 403 Forbidden
+    else Caller is the leader
+        SV->>DB: Find student by Email
+        DB-->>SV: Student or null
+        alt Student not found
+            SV-->>A: Not found
+            A-->>C: 404 Not Found
+        else Student exists
+            SV->>T: AddMember(memberEmail)
+            alt Already a member
+                T-->>SV: Throws InvalidOperationException
+                SV-->>A: Conflict
+                A-->>C: 409 Conflict
+            else New member
+                T-->>SV: Member added
+                SV->>DB: SaveChanges
+                DB-->>SV: Saved
+                A-->>C: 200 OK
+            end
         end
     end
 ```
@@ -167,7 +216,7 @@ sequenceDiagram
 
 ## 5. Team Submits a Solution
 
-Only a member of the team can submit for it. The challenge must be open and before its deadline.
+Only a member of the team can submit for it. The challenge must be open, before its deadline, and visible to the student: a `University` challenge is visible only to students of its partner university.
 
 ```mermaid
 sequenceDiagram
@@ -186,9 +235,12 @@ sequenceDiagram
         SV-->>A: Forbidden
         A-->>C: 403 Forbidden
     else Student is a member
-        SV->>DB: Load Challenge
-        DB-->>SV: Challenge
-        alt Challenge is not Open or Deadline has passed
+        SV->>DB: Load Challenge and Student
+        DB-->>SV: Challenge, Student
+        alt Challenge is not visible to the student
+            SV-->>A: Not found
+            A-->>C: 404 Not Found
+        else Challenge is not Open or Deadline has passed
             SV-->>A: Challenge closed
             A-->>C: 400 Bad Request
         else Challenge is open
@@ -204,9 +256,9 @@ sequenceDiagram
 
 ---
 
-## 6. Evaluation and Selecting a Winner
+## 6. Evaluation, Rejection and Selecting a Winner
 
-An evaluator scores a submission. When a winner is selected, the submission is marked `Winner`, the challenge is marked completed by that team (`CompletedByTeamId`), and an optional reward is created. These steps run in one database transaction.
+Only evaluators of the organization that posted the challenge can do these steps. A submission moves from `Submitted` to `UnderReview` when an evaluator starts reviewing it, then to `Evaluated` once it is scored. An evaluator can reject a submission at any point of the review, with optional feedback for the team. Selecting a winner requires **at least one reward**. The submission is marked `Winner`, the challenge is marked completed by that team (`CompletedByTeamId`), the rewards are created with the evaluator who granted them, and the challenge's other submissions are marked `Rejected`, with optional feedback each. These steps run in one database transaction. Feedback on a rejected submission can also be added or changed later.
 
 ```mermaid
 sequenceDiagram
@@ -216,36 +268,88 @@ sequenceDiagram
     participant SV as EvaluationService
     participant DB as DbContext
 
+    E->>C: Open a submission for review
+    C->>A: POST /api/submissions/{id}/review
+    A->>SV: StartReview(submissionId, evaluatorId)
+    SV->>DB: Load Submission with Challenge and Evaluator
+    DB-->>SV: Submission, Challenge, Evaluator
+    alt Evaluator is not from the posting organization
+        SV-->>A: Forbidden
+        A-->>C: 403 Forbidden
+    else Status is not Submitted
+        SV-->>A: Conflict
+        A-->>C: 409 Conflict
+    else Allowed
+        SV->>SV: Submission.StartReview()
+        SV->>DB: SaveChanges
+        DB-->>SV: Saved
+        A-->>C: 200 OK
+    end
+
     E->>C: Enter score and feedback
     C->>A: POST /api/submissions/{id}/evaluations
     A->>SV: Evaluate(submissionId, evaluatorId, score, feedback)
-    SV->>DB: Load Submission
-    DB-->>SV: Submission
-    SV->>SV: Create Evaluation
-    SV->>DB: Add Evaluation, set status to Evaluated, SaveChanges
-    DB-->>SV: Saved
-    A-->>C: 201 Created
-
-    E->>C: Select as winner
-    C->>A: POST /api/submissions/{id}/winner
-    A->>SV: SelectWinner(submissionId, rewardType, amount)
-    SV->>DB: Begin transaction
     SV->>DB: Load Submission with Challenge
-    DB-->>SV: Submission and Challenge
-    alt Challenge already has CompletedByTeamId
-        SV->>DB: Roll back
+    DB-->>SV: Submission
+    alt Evaluator is not from the posting organization
+        SV-->>A: Forbidden
+        A-->>C: 403 Forbidden
+    else Status is not UnderReview or Evaluated
         SV-->>A: Conflict
         A-->>C: 409 Conflict
-    else Challenge not completed yet
-        SV->>SV: Submission status = Winner
-        SV->>SV: Challenge.MarkCompleted(submission.TeamId)
-        opt Reward is given
-            SV->>SV: Create Reward for the submission
-        end
-        SV->>DB: SaveChanges and commit
-        DB-->>SV: Committed
-        SV-->>A: Winner selected
+    else Allowed
+        SV->>SV: Create Evaluation, Submission.MarkEvaluated()
+        SV->>DB: Add Evaluation and SaveChanges
+        DB-->>SV: Saved
+        A-->>C: 201 Created
+    end
+
+    E->>C: Reject a submission with optional feedback
+    C->>A: POST /api/submissions/{id}/reject
+    A->>SV: Reject(submissionId, evaluatorId, feedback)
+    SV->>DB: Load Submission with Challenge
+    DB-->>SV: Submission
+    alt Evaluator is not from the posting organization
+        SV-->>A: Forbidden
+        A-->>C: 403 Forbidden
+    else Submission is already Winner or Rejected
+        SV-->>A: Conflict
+        A-->>C: 409 Conflict
+    else Allowed
+        SV->>SV: Submission.Reject(feedback)
+        SV->>DB: SaveChanges
+        DB-->>SV: Saved
         A-->>C: 200 OK
+    end
+
+    E->>C: Select as winner, enter rewards and optional feedback for the others
+    C->>A: POST /api/submissions/{id}/winner
+    A->>SV: SelectWinner(submissionId, evaluatorId, rewards, feedbackPerSubmission)
+    alt No reward in the request
+        SV-->>A: At least one reward is required
+        A-->>C: 400 Bad Request
+    else One or more rewards
+        SV->>DB: Begin transaction
+        SV->>DB: Load Submission with Challenge and its other Submissions
+        DB-->>SV: Submission, Challenge, other Submissions
+        alt Evaluator is not from the posting organization
+            SV->>DB: Roll back
+            SV-->>A: Forbidden
+            A-->>C: 403 Forbidden
+        else Submission is not Evaluated or Challenge already has CompletedByTeamId
+            SV->>DB: Roll back
+            SV-->>A: Conflict
+            A-->>C: 409 Conflict
+        else Allowed
+            SV->>SV: Submission.MarkWinner()
+            SV->>SV: Challenge.MarkCompleted(submission.TeamId)
+            SV->>SV: Create each Reward with GrantedByEvaluatorId
+            SV->>SV: Reject(feedback) every other submission not already Rejected
+            SV->>DB: SaveChanges and commit
+            DB-->>SV: Committed
+            SV-->>A: Winner selected
+            A-->>C: 200 OK
+        end
     end
     C-->>E: Show result
 ```
@@ -254,52 +358,95 @@ sequenceDiagram
 
 ## 7. Company Sends a Job Offer
 
-The offer is addressed to the student by email.
+A company's representative or evaluator sends the offer. It can be attached to a win (`RewardId` and `SubmissionId`) or sent on its own, to one student, several, or a whole team. Each recipient answers separately. A representative of the company or an Admin can withdraw the offer.
 
 ```mermaid
 sequenceDiagram
-    actor R as Company Representative
+    actor E as Company Representative or Evaluator
     participant C as Client
     participant A as API
     participant SV as JobOfferService
     participant DB as DbContext
     actor S as Student
+    actor R as Representative or Admin
 
-    R->>C: Choose student and position title
+    E->>C: Choose recipients and position title
     C->>A: POST /api/job-offers
-    A->>SV: SendOffer(companyId, studentEmail, title)
-    SV->>DB: Find student by Email
-    DB-->>SV: Student or null
-    alt Student not found
-        SV-->>A: Not found
-        A-->>C: 404 Not Found
-    else Student exists
-        SV->>SV: Create JobOffer with status Pending
-        SV->>DB: Add JobOffer and SaveChanges
-        DB-->>SV: Saved
-        A-->>C: 201 Created
+    A->>A: Check role is Representative or Evaluator
+    A->>SV: SendOffer(senderEmail, title, recipientEmails, rewardId, submissionId)
+    SV->>DB: Load sender profile with Organization
+    DB-->>SV: Representative or Evaluator, Organization
+    alt Organization is not a Company
+        SV-->>A: Forbidden
+        A-->>C: 403 Forbidden
+    else No recipients
+        SV-->>A: Validation error
+        A-->>C: 400 Bad Request
+    else Company representative or evaluator
+        opt Offer is attached to a win
+            SV->>DB: Load Reward with Submission and Challenge
+            DB-->>SV: Reward, Submission, Challenge
+            opt Reward does not belong to the submission, or challenge not posted by this company
+                SV-->>A: Validation error
+                A-->>C: 400 Bad Request
+            end
+        end
+        SV->>DB: Find students by recipient emails
+        DB-->>SV: Students
+        alt A recipient is not found
+            SV-->>A: Not found
+            A-->>C: 404 Not Found
+        else All recipients exist
+            SV->>SV: Create JobOffer (SentByEmail) and one JobOfferRecipient per student (Pending)
+            SV->>DB: Add JobOffer and SaveChanges
+            DB-->>SV: Saved
+            A-->>C: 201 Created
+        end
     end
 
     S->>C: Open offers
     C->>A: GET /api/job-offers
     A->>SV: GetOffers(studentEmail)
-    SV->>DB: Query JobOffers by StudentEmail
+    SV->>DB: Query JobOfferRecipients by StudentEmail with JobOffer
     DB-->>SV: Offers
     A-->>C: 200 OK with offers
 
     S->>C: Accept or decline
     C->>A: PUT /api/job-offers/{id}/response
     A->>SV: Respond(offerId, studentEmail, accept)
-    SV->>DB: Update status to Accepted or Declined and SaveChanges
-    DB-->>SV: Saved
-    A-->>C: 200 OK
+    SV->>DB: Load JobOfferRecipient
+    DB-->>SV: Recipient
+    alt Status is not Pending
+        SV-->>A: Conflict
+        A-->>C: 409 Conflict
+    else Pending
+        SV->>SV: Recipient.Accept() or Decline()
+        SV->>DB: SaveChanges
+        DB-->>SV: Saved
+        A-->>C: 200 OK
+    end
+
+    R->>C: Withdraw offer
+    C->>A: POST /api/job-offers/{id}/withdraw
+    A->>SV: Withdraw(offerId, callerEmail)
+    SV->>DB: Load JobOffer with Recipients
+    DB-->>SV: JobOffer
+    alt Caller is not a representative of the company and not an Admin
+        SV-->>A: Forbidden
+        A-->>C: 403 Forbidden
+    else Allowed
+        SV->>SV: JobOffer.Withdraw() sets every Pending recipient to Withdrawn
+        SV->>DB: SaveChanges
+        DB-->>SV: Saved
+        A-->>C: 200 OK
+    end
 ```
 
 ---
 
 ## 8. AI Challenge Recommendation
 
-The backend asks the AI service for a ranked list of challenge ids, then loads the challenges and returns them. If the AI service is unavailable, the backend falls back to a plain list of open challenges.
+The backend sends the student's profile and the categories of the challenges the student has contributed to through team submissions, so the AI service can recommend more of the same kind. A challenge with several categories can match students of any of those majors. The backend then loads the ranked challenges and keeps only those the student is allowed to see. If the AI service is unavailable, the backend falls back to a plain list of open challenges visible to the student.
 
 ```mermaid
 sequenceDiagram
@@ -313,12 +460,12 @@ sequenceDiagram
     S->>C: Open recommended challenges
     C->>A: GET /api/challenges/recommended
     A->>SV: GetRecommendations(studentEmail)
-    SV->>DB: Load student profile and past submissions
+    SV->>DB: Load student profile, skills, and categories of past team submissions
     DB-->>SV: Profile data
-    SV->>AI: Request ranked challenges for the profile
+    SV->>AI: POST /recommend (profile and contributed categories)
     alt AI service responds
         AI-->>SV: Ranked challenge ids
-        SV->>DB: Load Challenges by id
+        SV->>DB: Load Open challenges by id that are visible to the student
         DB-->>SV: Challenges
     else AI service unavailable
         SV->>DB: Load Open challenges visible to the student
@@ -331,15 +478,268 @@ sequenceDiagram
 
 ---
 
+## 9. Student Application with ID Proof (Non-Partner University)
+
+This route is **only** for applicants whose university is not a partner. If the email domain matches a partner university, the route is refused and the applicant is sent to flow 1. No account exists until an Admin approves: the application holds the applicant's data. The applicant picks the university from the list or types a new one, which is created only on approval. The AI service only adds a suspicious flag. The applicant sees the result by logging in with the email and password used to apply (flow 2). A rejected applicant applies again with new proof through the same endpoint, which adds a new `StudentVerifications` row.
+
+```mermaid
+sequenceDiagram
+    actor S as Applicant
+    participant C as Client
+    participant A as API
+    participant SV as VerificationService
+    participant ST as Storage
+    participant AI as AI Service
+    participant DB as DbContext
+    actor AD as Admin
+
+    S->>C: Fill in form, pick or type university, upload student ID
+    C->>A: POST /api/verifications
+    A->>SV: Apply(request, proofFile)
+    SV->>SV: Normalize email
+    SV->>DB: Find partner university with this EmailDomain
+    DB-->>SV: Organization or null
+    alt Email domain matches a partner university
+        SV-->>A: Use email registration instead
+        A-->>C: 400 Bad Request
+    else No partner match
+        SV->>DB: Find account or Pending application by Email
+        DB-->>SV: null or existing
+        alt Email already has an account or a Pending application
+            SV-->>A: Conflict
+            A-->>C: 409 Conflict
+        else Email is free
+            opt University picked from the list is a partner
+                SV-->>A: Use email registration instead
+                A-->>C: 400 Bad Request
+            end
+            SV->>ST: Save image in private file storage
+            ST-->>SV: ProofReference (object key)
+            SV->>AI: POST /verify-id (image)
+            alt AI service responds
+                AI-->>SV: Suspicious flag, score, reasons
+            else AI service unavailable
+                SV->>SV: Leave AI fields empty
+            end
+            SV->>SV: Hash password
+            SV->>SV: Create StudentVerification (StudentIdProof, Pending) with applicant data
+            SV->>DB: Add and SaveChanges
+            DB-->>SV: Saved
+            A-->>C: 201 Created (application pending)
+        end
+    end
+
+    AD->>C: Open pending applications
+    C->>A: GET /api/verifications?status=Pending
+    A->>SV: GetPending()
+    SV->>DB: Query StudentVerifications with Status Pending
+    DB-->>SV: Applications with AI flags
+    A-->>C: 200 OK
+
+    AD->>C: Approve or reject, with a note
+    C->>A: PUT /api/verifications/{id}/review
+    A->>SV: Review(id, adminId, approve, note)
+    SV->>DB: Begin transaction
+    SV->>DB: Load StudentVerification
+    DB-->>SV: Application
+    alt Status is not Pending
+        SV->>DB: Roll back
+        SV-->>A: Conflict
+        A-->>C: 409 Conflict
+    else Approve
+        opt NewUniversityName is set
+            SV->>SV: Create Organization (University, IsPartner false)
+        end
+        SV->>SV: Create Account (Role Student, PasswordHash from application) and Student
+        SV->>SV: Application.Approve(adminId, organizationId)
+        SV->>DB: SaveChanges and commit
+        DB-->>SV: Committed
+        A-->>C: 200 OK
+    else Reject
+        SV->>SV: Application.Reject(adminId, note)
+        SV->>DB: SaveChanges and commit
+        DB-->>SV: Committed
+        A-->>C: 200 OK
+    end
+
+    Note over SV,ST: A scheduled job deletes ID images a set number of days after the decision, clears a rejected application's PasswordHash, and sets ProofDeletedAt.
+```
+
+---
+
+## 10. Editing a Challenge: Re-check, Admin Unblock and Manual Check
+
+Every content edit runs the low-effort check again. A failing check blocks the challenge (hidden from students, never deleted), and a passing check opens it. If the AI service is unavailable (for example during a mass failure), the edit is saved in `PendingReview`, hidden from students, so an unchecked version never goes live. Admins then check pending challenges by hand. An Admin can also unblock a blocked challenge directly.
+
+```mermaid
+sequenceDiagram
+    actor P as Representative or Evaluator
+    actor AD as Admin
+    participant C as Client
+    participant A as API
+    participant SV as ChallengeService
+    participant AI as AI Service
+    participant DB as DbContext
+
+    P->>C: Edit the challenge
+    C->>A: PUT /api/challenges/{id}
+    A->>SV: UpdateChallenge(id, editorEmail, request)
+    SV->>DB: Load Challenge and editor profile
+    DB-->>SV: Challenge, Representative or Evaluator
+    alt Editor is not from the posting organization
+        SV-->>A: Forbidden
+        A-->>C: 403 Forbidden
+    else Challenge is Closed or Archived
+        SV-->>A: Conflict
+        A-->>C: 409 Conflict
+    else Allowed
+        SV->>AI: POST /classify and POST /quality (edited template fields)
+        alt AI service unavailable
+            SV->>SV: Apply edits, Challenge.MarkPendingReview()
+            SV->>DB: SaveChanges
+            DB-->>SV: Saved
+            A-->>C: 200 OK (PendingReview, waiting for an Admin check)
+        else AI service responds
+            AI-->>SV: Categories, score, level, reasons
+            SV->>SV: Apply edits and categories
+            alt Low-effort
+                SV->>SV: Challenge.Block(score, reasons)
+            else Passes
+                SV->>SV: Challenge.Open()
+            end
+            SV->>DB: SaveChanges
+            DB-->>SV: Saved
+            A-->>C: 200 OK with status and reasons
+        end
+    end
+
+    AD->>C: Unblock challenge
+    C->>A: POST /api/challenges/{id}/unblock
+    A->>A: Check role is Admin
+    A->>SV: Unblock(id, adminId)
+    SV->>DB: Load Challenge
+    DB-->>SV: Challenge
+    alt Status is not Blocked
+        SV-->>A: Conflict
+        A-->>C: 409 Conflict
+    else Blocked
+        SV->>SV: Challenge.Unblock(adminId)
+        SV->>DB: SaveChanges
+        DB-->>SV: Saved
+        A-->>C: 200 OK
+    end
+
+    AD->>C: Open challenges waiting for a manual check
+    C->>A: GET /api/challenges?status=PendingReview
+    A->>SV: GetPendingReview()
+    SV->>DB: Query Challenges with Status PendingReview
+    DB-->>SV: Challenges
+    A-->>C: 200 OK
+
+    AD->>C: Open or block, with reasons
+    C->>A: PUT /api/challenges/{id}/manual-review
+    A->>A: Check role is Admin
+    A->>SV: ManualReview(id, adminId, approve, reasons)
+    SV->>DB: Load Challenge
+    DB-->>SV: Challenge
+    alt Status is not PendingReview
+        SV-->>A: Conflict
+        A-->>C: 409 Conflict
+    else Approve
+        SV->>SV: Challenge.OpenByAdmin(adminId)
+        SV->>DB: SaveChanges
+        DB-->>SV: Saved
+        A-->>C: 200 OK
+    else Block
+        SV->>SV: Challenge.BlockByAdmin(adminId, reasons)
+        SV->>DB: SaveChanges
+        DB-->>SV: Saved
+        A-->>C: 200 OK
+    end
+```
+
+---
+
+## 11. Support Thread Between a Representative and Staff
+
+A representative or an Admin opens a thread, and both sides exchange messages in it in real time. Both clients connect to the SignalR hub and join the thread's group; every saved message is pushed to the group at once. A client that was offline loads the stored messages when it opens the thread. A university representative also uses a thread to report a student.
+
+```mermaid
+sequenceDiagram
+    actor R as Representative
+    actor AD as Admin
+    participant C as Client
+    participant A as API
+    participant SV as SupportService
+    participant H as Hub
+    participant DB as DbContext
+
+    R->>C: Write subject and first message
+    C->>A: POST /api/support/threads
+    A->>SV: OpenThread(openerEmail, representativeId, subject, body)
+    alt Caller is a representative opening for someone else
+        SV-->>A: Forbidden
+        A-->>C: 403 Forbidden
+    else Allowed
+        SV->>SV: Create SupportThread (Open) and first SupportMessage
+        SV->>DB: Add and SaveChanges
+        DB-->>SV: Saved
+        A-->>C: 201 Created
+    end
+
+    AD->>C: Take the thread
+    C->>A: PUT /api/support/threads/{id}/assign
+    A->>SV: Assign(threadId, adminId)
+    SV->>DB: Set AssignedAdminId and SaveChanges
+    DB-->>SV: Saved
+    A-->>C: 200 OK
+
+    R->>H: Connect and join thread group (authenticated)
+    AD->>H: Connect and join thread group (authenticated)
+    H->>SV: Check each caller is the thread's representative or an Admin
+
+    AD->>H: SendMessage(threadId, body)
+    H->>SV: AddMessage(threadId, senderEmail, body)
+    SV->>DB: Load SupportThread
+    DB-->>SV: Thread
+    alt Sender is not the thread's representative and not an Admin
+        SV-->>H: Forbidden
+        H-->>AD: Error
+    else Thread is Closed
+        SV-->>H: Conflict
+        H-->>AD: Error
+    else Allowed
+        SV->>DB: Add SupportMessage and SaveChanges
+        DB-->>SV: Saved
+        SV->>H: Push message to the thread group
+        H-->>R: New message
+        H-->>AD: New message
+    end
+
+    AD->>C: Close the thread
+    C->>A: PUT /api/support/threads/{id}/close
+    A->>SV: Close(threadId, adminId)
+    SV->>SV: SupportThread.Close()
+    SV->>DB: SaveChanges
+    DB-->>SV: Saved
+    SV->>H: Push "thread closed" to the group
+    A-->>C: 200 OK
+```
+
+---
+
 ## Flow Summary
 
 | # | Flow | Main actor | Entities touched |
 | :--- | :--- | :--- | :--- |
-| 1 | Student registration | Student | `Student`, `Organization` |
-| 2 | Login | Student | `Student` |
-| 3 | Post a challenge | Company representative | `Challenge`, `Organization` |
-| 4 | Create a team and add a member | Student | `Team`, `TeamMember`, `Student` |
+| 1 | Student registration (partner university) | Student | `Account`, `Student`, `StudentVerification`, `Organization` |
+| 2 | Login (and application status for applicants) | All roles, applicants | `Account`, `StudentVerification` |
+| 3 | Post a challenge | Representative or evaluator, AI service | `Challenge`, `ChallengeCategory`, `ChallengeSkill`, `Organization` |
+| 4 | Create a team and add a member | Student (leader) | `Team`, `TeamMember`, `Student` |
 | 5 | Submit a solution | Student | `Submission`, `Team`, `Challenge` |
-| 6 | Evaluate and select a winner | Evaluator | `Evaluation`, `Submission`, `Challenge`, `Reward` |
-| 7 | Send and answer a job offer | Company representative, student | `JobOffer`, `Student` |
-| 8 | AI challenge recommendation | Student | `Challenge`, `Student` |
+| 6 | Review, evaluate, reject and select a winner | Evaluator | `Evaluation`, `Submission`, `Challenge`, `Reward` |
+| 7 | Send, answer and withdraw a job offer | Company representative or evaluator, student, Admin | `JobOffer`, `JobOfferRecipient`, `Reward`, `Student` |
+| 8 | AI challenge recommendation | Student, AI service | `Challenge`, `ChallengeCategory`, `Student` |
+| 9 | Student application with ID proof | Applicant, Admin, AI service | `StudentVerification`, `Account`, `Student`, `Organization` |
+| 10 | Edit a challenge with re-check, Admin unblock and manual check | Representative or evaluator, Admin, AI service | `Challenge`, `ChallengeCategory` |
+| 11 | Real-time support thread | Representative, Admin | `SupportThread`, `SupportMessage` |

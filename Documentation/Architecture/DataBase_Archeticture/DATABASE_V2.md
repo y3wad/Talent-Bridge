@@ -1,11 +1,12 @@
 # TalentBridge Database Schema
 
-TalentBridge links companies, universities and students through real-world challenges. Companies post challenges, students and teams submit solutions, evaluators score them, and strong results lead to rewards and job offers.
+TalentBridge links companies, universities and students through real-world challenges. Companies and universities post challenges, students and teams submit solutions, evaluators score them, and winning teams receive rewards. Companies can also send job offers to students.
 
 - **Backend:** ASP.NET Core (C#)
 - **Database:** PostgreSQL
 - **Access layer:** Entity Framework Core (Npgsql provider), code-first migrations in `backend/Migrations`
-- **Naming:** follows C# conventions. Entities are singular PascalCase classes (`Student`), tables are plural PascalCase (`Students`, from the `DbSet` names), and columns are PascalCase properties (`FullName`). Primary keys are named `Id`, with two exceptions: `Students` uses `Email` as its primary key, and `TeamMembers` uses a composite key (`TeamId`, `StudentEmail`). Types in this document are C# types.
+- **Naming:** follows C# conventions. Entities are singular PascalCase classes (`Student`), tables are plural PascalCase (`Students`, from the `DbSet` names), and columns are PascalCase properties (`FullName`). Primary keys are named `Id`, with these exceptions: `Accounts` and `Students` use `Email` as their primary key, and the link tables `TeamMembers`, `StudentSkills`, `ChallengeCategories`, `ChallengeSkills` and `JobOfferRecipients` use composite keys. Types in this document are C# types.
+- **Decisions:** the reasons behind this design are recorded in [`DECISIONS.md`](../../DECISIONS.md).
 
 > This document describes the current design. If you change an entity or add a migration, update this file in the same commit.
 
@@ -13,64 +14,149 @@ TalentBridge links companies, universities and students through real-world chall
 
 ```mermaid
 erDiagram
+    Accounts ||--o| Admins : "is"
+    Accounts ||--o| Students : "is"
+    Accounts ||--o| Representatives : "is"
+    Accounts ||--o| Evaluators : "is"
+    Accounts ||--o{ Challenges : posted
+    Accounts ||--o{ JobOffers : sent
+    Accounts ||--o{ SupportThreads : opened
+    Accounts ||--o{ SupportMessages : wrote
+    Admins |o--o{ StudentVerifications : reviewed
+    Admins |o--o{ Challenges : moderated
+    Admins |o--o{ SupportThreads : "assigned to"
+    Representatives ||--o{ SupportThreads : "talks in"
+    SupportThreads ||--|{ SupportMessages : contains
     Organizations ||--o{ Representatives : has
     Organizations ||--o{ Evaluators : has
     Organizations ||--o{ Students : has
+    Organizations |o--o{ StudentVerifications : "applied to"
     Organizations ||--o{ Challenges : posts
     Organizations |o--o{ Challenges : targetedBy
     Organizations |o--o{ Teams : represents
     Organizations ||--o{ JobOffers : makes
+    Students ||--o{ StudentSkills : has
+    Skills ||--o{ StudentSkills : "used in"
+    Skills ||--o{ ChallengeSkills : "used in"
     Students ||--o{ Teams : created
     Students ||--o{ TeamMembers : joins
-    Students ||--o{ JobOffers : receives
+    Students ||--o{ JobOfferRecipients : receives
     Teams ||--|{ TeamMembers : contains
     Teams ||--o{ Submissions : submits
     Teams |o--o{ Challenges : completed
+    Challenges ||--o{ ChallengeCategories : has
+    Challenges ||--o{ ChallengeSkills : requires
+    Categories ||--o{ ChallengeCategories : "used in"
     Challenges ||--o{ Submissions : receives
     Submissions ||--o{ Evaluations : gets
     Evaluators ||--o{ Evaluations : writes
-    Submissions ||--o| Rewards : earns
+    Submissions ||--o{ Rewards : earns
+    Evaluators ||--o{ Rewards : grants
+    Rewards |o--o{ JobOffers : "linked to"
+    Submissions |o--o{ JobOffers : "linked to"
+    JobOffers ||--|{ JobOfferRecipients : "addressed to"
 
+    Accounts {
+        string Email PK
+        string PasswordHash
+        AccountRole Role
+        bool IsActive
+        DateTime CreatedAt
+    }
+    Admins {
+        int Id PK
+        string Email FK "unique"
+        string Name
+        string JobTitle
+    }
     Organizations {
         int Id PK
         string Name
         OrganizationType Type
-        string City
-        string EmailDomain
+        bool IsPartner
+        string City "nullable"
+        string EmailDomain "nullable"
         DateTime CreatedAt
     }
     Representatives {
         int Id PK
         int OrganizationId FK
+        string Email FK "unique"
         string Name
-        string Email
     }
     Evaluators {
         int Id PK
         int OrganizationId FK
+        string Email FK "unique"
         string Name
-        string Email
     }
     Students {
-        string Email PK
+        string Email PK, FK
         int OrganizationId FK
         string FullName
-        string PasswordHash
         string PhoneNumber
         string Major
-        StudentRole Role
-        DateTime CreatedAt
+        bool ProfileSetupCompleted
+    }
+    StudentVerifications {
+        int Id PK
+        string Email
+        VerificationMethod Method
+        VerificationStatus Status
+        string FullName
+        int OrganizationId FK "nullable"
+        string NewUniversityName "nullable"
+        string PasswordHash "nullable"
+        string ProofReference "nullable"
+        DateTime ProofDeletedAt "nullable"
+        bool AiSuspicious "nullable"
+        double AiScore "nullable"
+        string AiReasons "nullable"
+        int ReviewedByAdminId FK "nullable"
+        string ReviewNote "nullable"
+        DateTime SubmittedAt
+        DateTime ReviewedAt "nullable"
+    }
+    Skills {
+        int Id PK
+        string Name
+    }
+    StudentSkills {
+        string StudentEmail PK, FK
+        int SkillId PK, FK
+    }
+    Categories {
+        int Id PK
+        string Name
     }
     Challenges {
         Guid Id PK
-        int CompanyId FK
+        int PostedByOrganizationId FK
+        string PostedByEmail FK
         int TargetUniversityId FK "nullable"
         Guid CompletedByTeamId FK "nullable"
         string Title
         string Description
+        string Deliverables
+        string EvaluationCriteria
         ChallengeVisibility Visibility
         ChallengeStatus Status
         DateTime Deadline
+        double QualityScore "nullable"
+        string QualityReasons "nullable"
+        DateTime QualityCheckedAt "nullable"
+        int ModeratedByAdminId FK "nullable"
+        DateTime ModeratedAt "nullable"
+        DateTime CreatedAt
+    }
+    ChallengeCategories {
+        Guid ChallengeId PK, FK
+        int CategoryId PK, FK
+        double Score "nullable"
+    }
+    ChallengeSkills {
+        Guid ChallengeId PK, FK
+        int SkillId PK, FK
     }
     Teams {
         Guid Id PK
@@ -81,7 +167,7 @@ erDiagram
     TeamMembers {
         Guid TeamId PK, FK
         string StudentEmail PK, FK
-        TeamRole MemberRole
+        MemberRole MemberRole
         DateTime JoinedAt
     }
     Submissions {
@@ -90,6 +176,7 @@ erDiagram
         Guid TeamId FK
         string SolutionUrl
         SubmissionStatus Status
+        string RejectionFeedback "nullable"
         DateTime SubmittedAt
     }
     Evaluations {
@@ -102,30 +189,91 @@ erDiagram
     Rewards {
         int Id PK
         int SubmissionId FK
+        int GrantedByEvaluatorId FK
         RewardType RewardType
         decimal Amount
+        DateTime GrantedAt
     }
     JobOffers {
         int Id PK
         int CompanyId FK
-        string StudentEmail FK
+        string SentByEmail FK
+        int RewardId FK "nullable"
+        int SubmissionId FK "nullable"
         string Title
+        DateTime SentAt
+    }
+    JobOfferRecipients {
+        int JobOfferId PK, FK
+        string StudentEmail PK, FK
         JobOfferStatus Status
+        DateTime RespondedAt "nullable"
+    }
+    SupportThreads {
+        int Id PK
+        int RepresentativeId FK
+        int AssignedAdminId FK "nullable"
+        string OpenedByEmail FK
+        string Subject
+        SupportThreadStatus Status
+        DateTime CreatedAt
+        DateTime ClosedAt "nullable"
+    }
+    SupportMessages {
+        int Id PK
+        int ThreadId FK
+        string SenderEmail FK
+        string Body
+        DateTime SentAt
     }
 ```
 
 ## How the platform works
 
-1. A **company** (an `Organization` of type `Company`) posts a **challenge**. It is either public or directed at one university (`TargetUniversityId`).
-2. **Students** form **teams** on the platform. A team of one is allowed, so solo and group work use the same tables. A team and its **team members** are managed together as one unit: the creator is added automatically as the leader.
-3. A team sends a **submission** to a challenge.
-4. **Evaluators** from the organizations score each submission through **evaluations**.
-5. When a team completes a challenge, the challenge's `CompletedByTeamId` is set to that team's `Id`. It stays null until then.
-6. Strong submissions can earn a **reward**, and companies can send students a **job offer**.
+1. Everyone who logs in has one row in **`Accounts`** (email, password hash, role, active flag). The role is `Student`, `Representative`, `Evaluator` or `Admin`. Each role has a profile row that shares the account's email. **Admins** are TalentBridge staff (site moderators and managers); their profile tells staff members apart. A disabled account (`IsActive = false`) cannot log in.
+2. **Organizations** are companies or universities. A **partner** university (`IsPartner = true`) has signed a collaboration agreement. Universities have no login of their own: like companies, they act through their **representatives** and **evaluators**.
+3. Only **verified** students get an account. A student registers in one of two ways:
+   - **Partner university:** the email must match the university's `EmailDomain`. The account is created straight away.
+   - **Non-partner university:** the applicant uploads proof (a student ID). The application is stored in `StudentVerifications`, with no account yet. The AI service may flag the image as suspicious, but an **Admin** always reviews the proof. On approval, the backend creates the account and student profile, and also creates the university with `IsPartner = false` if the applicant typed in a new one. The applicant sees the result by logging in with the email and password they applied with. A rejected applicant can apply again; every attempt is kept.
+   After registration the student completes a profile setup walkthrough, including their **skills**.
+4. A **representative or evaluator** posts a **challenge** for their organization, filling in the challenge template (description, deliverables, evaluation criteria and required skills).
+   - A company challenge is either `Public` (straight to students) or `University`, which sends it through one partner university (`TargetUniversityId`).
+   - A university can post its own challenges, either `Public` or `University` (for its own students only).
+   - A `University` challenge is visible only to students of that partner university.
+5. When a challenge is posted or edited, the AI service assigns one or more **categories** (a project can need several majors), and checks whether the challenge is low-effort. A low-effort challenge is **blocked**: it is hidden from students but not deleted. Every edit is checked again, and an Admin can also unblock it. If the AI service fails, the challenge waits in `PendingReview` and Admins do the check by hand.
+6. **Students** form **teams**. A team of one is allowed, so solo and group work use the same tables. A team and its members are managed together as one unit. The creator is added automatically as the leader, and only the leader can add or remove members.
+7. A team sends a **submission** to a challenge. The submission moves through `Submitted`, `UnderReview` and `Evaluated`, then ends as `Winner` or `Rejected`. A rejected submission can carry feedback for the team.
+8. **Evaluators** of the posting organization score submissions through **evaluations**. They are always the final evaluators, including for company challenges that go through a partner university.
+9. Selecting a winner sets the challenge's `CompletedByTeamId`, grants **at least one reward**, and rejects the challenge's other submissions. A reward always goes to the whole team through its submission, records the evaluator who granted it, and stays with the submission after the challenge is finished.
+10. A company's representatives or evaluators can send **job offers** to one or more students. An offer can be linked to a win (`RewardId`, `SubmissionId`) or sent on its own, for example to a student who did not win. Each recipient accepts or declines separately. Representatives and Admins can withdraw an offer.
+11. Representatives and Admins talk through **support threads**: a real-time direct channel for problems, kept with its messages.
 
 ## Tables
 
 Each table lists the C# property type and the PostgreSQL column type that Npgsql maps it to. A `?` after a C# type means the property is nullable.
+
+### Accounts
+
+One row for every login. Store the email normalized (trimmed, lowercase).
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Email | string | text | PK | Login email |
+| PasswordHash | string | text | | Hashed password. Never store plain text |
+| Role | AccountRole | text | | `Student`, `Representative`, `Evaluator` or `Admin` |
+| IsActive | bool | boolean | | `false` disables the account (it cannot log in). Used instead of deleting accounts that have history |
+| CreatedAt | DateTime | timestamptz | | Account creation time (UTC) |
+
+### Admins
+
+TalentBridge staff: site moderators and managers.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier |
+| Email | string | text | FK → Accounts.Email, unique | Login account |
+| Name | string | text | | Full name |
+| JobTitle | string | text | | Staff role, for example `Moderator` or `Partner manager` |
 
 ### Organizations
 
@@ -136,60 +284,140 @@ Companies and universities. The `Type` column tells them apart.
 | Id | int | integer | PK | Unique identifier |
 | Name | string | text | | Organization name |
 | Type | OrganizationType | text | | `Company` or `University` |
-| City | string | text | | City where it is based |
-| EmailDomain | string | text | | Email domain used to verify members (for example `example.edu.jo`) |
+| IsPartner | bool | boolean | | `true` for a university that signed a collaboration agreement. Always `false` for companies |
+| City | string? | text | | City where it is based. Can be empty for a university created from a student application |
+| EmailDomain | string? | text | | Email domain of its members (for example `example.edu.jo`). Required for partner universities |
 | CreatedAt | DateTime | timestamptz | | When the organization was registered (UTC) |
 
 ### Representatives
 
-People who act on behalf of an organization.
+People who maintain their organization's presence and its relations with TalentBridge and universities. They manage its evaluators, post challenges and send job offers.
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
 | Id | int | integer | PK | Unique identifier |
 | OrganizationId | int | integer | FK → Organizations.Id | Organization represented |
+| Email | string | text | FK → Accounts.Email, unique | Login account (an organization email) |
 | Name | string | text | | Full name |
-| Email | string | text | | Organization email address |
 
 ### Evaluators
 
-People who score submissions.
+People who post challenges, score submissions, select winners, grant rewards and (for companies) send job offers.
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
 | Id | int | integer | PK | Unique identifier |
 | OrganizationId | int | integer | FK → Organizations.Id | Organization the evaluator belongs to |
+| Email | string | text | FK → Accounts.Email, unique | Login account (an organization email) |
 | Name | string | text | | Full name |
-| Email | string | text | | Organization email address |
 
 ### Students
 
-The student's email is the primary key. Store it normalized (trimmed, lowercase).
+Only verified students have a row. The email is the primary key and also a foreign key to `Accounts`. Store it normalized (trimmed, lowercase).
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
-| Email | string | text | PK | University email (must match the organization's `EmailDomain`) |
+| Email | string | text | PK, FK → Accounts.Email | Student email |
 | OrganizationId | int | integer | FK → Organizations.Id | The student's university |
 | FullName | string | text | | Full name |
-| PasswordHash | string | text | | Hashed password. Never store plain text |
 | PhoneNumber | string? | text | | Contact number |
 | Major | string? | text | | Field of study |
-| Role | StudentRole | text | | Account role |
-| CreatedAt | DateTime | timestamptz | | Account creation time (UTC) |
+| ProfileSetupCompleted | bool | boolean | | `true` once the student finishes the setup walkthrough |
+
+### StudentVerifications
+
+Every verification attempt, newest last. For the ID proof route this row is the application itself: it holds the applicant's data until an Admin approves it, and no account exists before then. A rejected applicant applies again by adding a new row.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier |
+| Email | string | text | | Applicant's email, normalized. Not a foreign key, because no account exists until approval |
+| Method | VerificationMethod | text | | `EmailDomain` (partner university) or `StudentIdProof` (non-partner university) |
+| Status | VerificationStatus | text | | `Pending`, `Verified` or `Rejected` |
+| FullName | string | text | | Applicant's full name |
+| OrganizationId | int? | integer | FK → Organizations.Id, nullable | University picked from the list. Set on approval when the university was created from `NewUniversityName` |
+| NewUniversityName | string? | text | | University name typed in by the applicant when it is not in the list |
+| PasswordHash | string? | text | | Applicant's hashed password. Moved to `Accounts` and cleared on approval. Kept on a pending or rejected application so the applicant can log in to see the result, and cleared with the proof image after the retention period |
+| ProofReference | string? | text | | Key of the uploaded ID image in file storage. Empty for `EmailDomain` |
+| ProofDeletedAt | DateTime? | timestamptz | | When the image was deleted from storage after the retention period (UTC) |
+| AiSuspicious | bool? | boolean | | AI flag: the image may be AI-generated or edited. Empty if the check did not run |
+| AiScore | double? | double precision | | AI suspicion score, 0 to 1 |
+| AiReasons | string? | text | | Reasons given by the AI check |
+| ReviewedByAdminId | int? | integer | FK → Admins.Id, nullable | Admin who approved or rejected the application |
+| ReviewNote | string? | text | | Admin's note, for example the reason for a rejection. Shown to the applicant |
+| SubmittedAt | DateTime | timestamptz | | When the attempt was made (UTC) |
+| ReviewedAt | DateTime? | timestamptz | | When it was approved or rejected (UTC) |
+
+### Skills
+
+The list of skills used on student profiles and in challenge requirements.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier |
+| Name | string | text | unique | Skill name |
+
+### StudentSkills
+
+The skills on a student's profile.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| StudentEmail | string | text | PK, FK → Students.Email | Student |
+| SkillId | int | integer | PK, FK → Skills.Id | Skill |
+
+### Categories
+
+The categories (majors) that challenges are classified into, such as `Computer Science` or `Pharmacy`.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier |
+| Name | string | text | unique | Category name |
 
 ### Challenges
+
+The text fields follow the challenge template that the AI low-effort check expects.
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
 | Id | Guid | uuid | PK | Unique identifier |
-| CompanyId | int | integer | FK → Organizations.Id | Company that posted the challenge |
-| TargetUniversityId | int? | integer | FK → Organizations.Id, nullable | Set for university-directed challenges, empty for public ones |
-| CompletedByTeamId | Guid? | uuid | FK → Teams.Id, nullable | Team that completed the challenge. Null until a submission completes it |
+| PostedByOrganizationId | int | integer | FK → Organizations.Id | Company or university that posted the challenge |
+| PostedByEmail | string | text | FK → Accounts.Email | Representative or evaluator who posted it |
+| TargetUniversityId | int? | integer | FK → Organizations.Id, nullable | Partner university for `University` challenges, empty for `Public` ones |
+| CompletedByTeamId | Guid? | uuid | FK → Teams.Id, nullable | Team that won the challenge. Null until a winner is selected |
 | Title | string | text | | Short title |
 | Description | string | text | | Full problem description |
+| Deliverables | string | text | | What the team must hand in |
+| EvaluationCriteria | string | text | | How submissions will be judged |
 | Visibility | ChallengeVisibility | text | | `Public` or `University` |
-| Status | ChallengeStatus | text | | Lifecycle state of the challenge |
+| Status | ChallengeStatus | text | | Lifecycle state, including `Blocked` for low-effort challenges and `PendingReview` while waiting for an Admin's manual check |
 | Deadline | DateTime | timestamptz | | Submission deadline (UTC) |
+| QualityScore | double? | double precision | | Last low-effort check score from the AI service, 0 to 1 |
+| QualityReasons | string? | text | | Reasons from the last check |
+| QualityCheckedAt | DateTime? | timestamptz | | When the last check ran (UTC) |
+| ModeratedByAdminId | int? | integer | FK → Admins.Id, nullable | Admin who last unblocked or manually checked the challenge, if any |
+| ModeratedAt | DateTime? | timestamptz | | When that Admin decision was made (UTC) |
+| CreatedAt | DateTime | timestamptz | | When it was posted (UTC) |
+
+### ChallengeCategories
+
+The categories of a challenge. A challenge can have several, because one project can need several majors.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| ChallengeId | Guid | uuid | PK, FK → Challenges.Id | Challenge |
+| CategoryId | int | integer | PK, FK → Categories.Id | Category |
+| Score | double? | double precision | | Classifier confidence. Empty when the poster chose the category |
+
+### ChallengeSkills
+
+The skills a challenge requires (part of the challenge template).
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| ChallengeId | Guid | uuid | PK, FK → Challenges.Id | Challenge |
+| SkillId | int | integer | PK, FK → Skills.Id | Required skill |
 
 ### Teams
 
@@ -204,13 +432,13 @@ Teams are created and hosted on the platform itself. A team owns its members (se
 
 ### TeamMembers
 
-The members of a team. Together with `Teams` it forms one unit: a team is created with its leader as the first member, and members are added or removed only through the team.
+The members of a team. Together with `Teams` it forms one unit: a team is created with its leader as the first member, and members are added or removed only through the team, by its leader.
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
 | TeamId | Guid | uuid | PK, FK → Teams.Id | Team |
 | StudentEmail | string | text | PK, FK → Students.Email | Student |
-| MemberRole | TeamRole | text | | Role inside the team (`Leader` or `Member`) |
+| MemberRole | MemberRole | text | | Role inside the team (`Leader` or `Member`) |
 | JoinedAt | DateTime | timestamptz | | When the student joined the team (UTC) |
 
 ### Submissions
@@ -221,7 +449,8 @@ The members of a team. Together with `Teams` it forms one unit: a team is create
 | ChallengeId | Guid | uuid | FK → Challenges.Id | Challenge being answered |
 | TeamId | Guid | uuid | FK → Teams.Id | Team that submitted |
 | SolutionUrl | string | text | | Link to the submitted solution |
-| Status | SubmissionStatus | text | | Review state of the submission |
+| Status | SubmissionStatus | text | | `Submitted`, `UnderReview`, `Evaluated`, `Winner` or `Rejected` |
+| RejectionFeedback | string? | text | | Optional feedback for the team when the submission is rejected |
 | SubmittedAt | DateTime | timestamptz | | Submission time (UTC) |
 
 ### Evaluations
@@ -236,22 +465,66 @@ The members of a team. Together with `Teams` it forms one unit: a team is create
 
 ### Rewards
 
+A reward always goes to the whole team, through its submission.
+
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
 | Id | int | integer | PK | Unique identifier |
-| SubmissionId | int | integer | FK → Submissions.Id (unique) | Winning submission (at most one reward each) |
-| RewardType | RewardType | text | | Kind of reward |
+| SubmissionId | int | integer | FK → Submissions.Id | Winning submission (a submission can earn several rewards) |
+| GrantedByEvaluatorId | int | integer | FK → Evaluators.Id | Evaluator who granted the reward |
+| RewardType | RewardType | text | | Kind of reward. `Internship` is a reward, separate from job offers |
 | Amount | decimal? | numeric(10,2) | | Monetary value, if any |
+| GrantedAt | DateTime | timestamptz | | When the reward was granted (UTC) |
 
 ### JobOffers
+
+An offer from a company, sent by one of its representatives or evaluators. It is not a reward and is always optional.
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
 | Id | int | integer | PK | Unique identifier |
 | CompanyId | int | integer | FK → Organizations.Id | Company making the offer |
-| StudentEmail | string | text | FK → Students.Email | Student receiving the offer |
+| SentByEmail | string | text | FK → Accounts.Email | Company representative or evaluator who sent it |
+| RewardId | int? | integer | FK → Rewards.Id, nullable | Set when the offer is attached to a win |
+| SubmissionId | int? | integer | FK → Submissions.Id, nullable | Set when the offer is attached to a win |
 | Title | string | text | | Position offered |
-| Status | JobOfferStatus | text | | State of the offer |
+| SentAt | DateTime | timestamptz | | When the offer was sent (UTC) |
+
+### JobOfferRecipients
+
+The students an offer is addressed to. Each recipient answers separately.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| JobOfferId | int | integer | PK, FK → JobOffers.Id | Offer |
+| StudentEmail | string | text | PK, FK → Students.Email | Student receiving the offer |
+| Status | JobOfferStatus | text | | `Pending`, `Accepted`, `Declined` or `Withdrawn` |
+| RespondedAt | DateTime? | timestamptz | | When the student answered or the offer was withdrawn (UTC) |
+
+### SupportThreads
+
+A real-time direct channel between a representative and TalentBridge staff, for problems and partner relations. Messages are pushed to the other side as they are sent (SignalR) and stored here. Either side can open one. A university representative also uses it to report a student.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier |
+| RepresentativeId | int | integer | FK → Representatives.Id | Representative in the conversation |
+| AssignedAdminId | int? | integer | FK → Admins.Id, nullable | Staff member handling it. Empty until an Admin takes it |
+| OpenedByEmail | string | text | FK → Accounts.Email | Who opened the thread (the representative or an Admin) |
+| Subject | string | text | | Short subject |
+| Status | SupportThreadStatus | text | | `Open` or `Closed` |
+| CreatedAt | DateTime | timestamptz | | When the thread was opened (UTC) |
+| ClosedAt | DateTime? | timestamptz | | When it was closed (UTC) |
+
+### SupportMessages
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier |
+| ThreadId | int | integer | FK → SupportThreads.Id | Thread |
+| SenderEmail | string | text | FK → Accounts.Email | Representative or Admin who wrote it |
+| Body | string | text | | Message text |
+| SentAt | DateTime | timestamptz | | When it was sent (UTC) |
 
 ## Enums
 
@@ -259,47 +532,85 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 
 | Enum | Values |
 |---|---|
+| AccountRole | `Student`, `Representative`, `Evaluator`, `Admin` |
 | OrganizationType | `Company`, `University` |
+| VerificationMethod | `EmailDomain`, `StudentIdProof` |
+| VerificationStatus | `Pending`, `Verified`, `Rejected` |
 | ChallengeVisibility | `Public`, `University` |
-| TeamRole | `Leader`, `Member` |
-| StudentRole | Defined in the backend |
-| ChallengeStatus | Defined in the backend |
-| SubmissionStatus | Defined in the backend |
-| RewardType | Defined in the backend |
-| JobOfferStatus | Defined in the backend |
+| ChallengeStatus | `Draft`, `PendingReview`, `Open`, `Blocked`, `Closed`, `Archived` |
+| MemberRole | `Leader`, `Member` |
+| SubmissionStatus | `Submitted`, `UnderReview`, `Evaluated`, `Winner`, `Rejected` |
+| RewardType | `Cash`, `Internship`, `Certificate`, `Prize` |
+| JobOfferStatus | `Pending`, `Accepted`, `Declined`, `Withdrawn` |
+| SupportThreadStatus | `Open`, `Closed` |
 
 ## Relationships
 
 | From | To | Cardinality | Meaning |
 |---|---|---|---|
+| Accounts | Admins | 1 : 0..1 | An Admin profile shares its account's email |
+| Accounts | Students | 1 : 0..1 | A student profile shares its account's email |
+| Accounts | Representatives | 1 : 0..1 | A representative logs in with one account |
+| Accounts | Evaluators | 1 : 0..1 | An evaluator logs in with one account |
+| Accounts | Challenges | 1 : many (`PostedByEmail`) | A representative or evaluator posts many challenges |
+| Accounts | JobOffers | 1 : many (`SentByEmail`) | A company representative or evaluator sends many offers |
+| Accounts | SupportThreads | 1 : many (`OpenedByEmail`) | A representative or Admin opens many threads |
+| Accounts | SupportMessages | 1 : many (`SenderEmail`) | A representative or Admin writes many messages |
+| Admins | StudentVerifications | 0..1 : many (`ReviewedByAdminId`) | An Admin reviews many applications |
+| Admins | Challenges | 0..1 : many (`ModeratedByAdminId`) | An Admin can unblock or manually check challenges |
+| Admins | SupportThreads | 0..1 : many (`AssignedAdminId`) | An Admin handles many threads |
+| Representatives | SupportThreads | 1 : many | A representative can have many threads |
+| SupportThreads | SupportMessages | 1 : 1..many | A thread holds its messages |
 | Organizations | Representatives | 1 : many | An organization has many representatives |
 | Organizations | Evaluators | 1 : many | An organization has many evaluators |
 | Organizations | Students | 1 : many | A university has many students |
-| Organizations | Challenges | 1 : many (`CompanyId`) | A company posts many challenges |
-| Organizations | Challenges | 0..1 : many (`TargetUniversityId`) | A challenge may target one university |
+| Organizations | StudentVerifications | 0..1 : many | An application names one university from the list |
+| Organizations | Challenges | 1 : many (`PostedByOrganizationId`) | A company or university posts many challenges |
+| Organizations | Challenges | 0..1 : many (`TargetUniversityId`) | A `University` challenge targets one partner university |
 | Organizations | Teams | 0..1 : many (`UniversityId`) | A team may represent one university |
 | Organizations | JobOffers | 1 : many | A company makes many offers |
+| Students | StudentSkills | 1 : many | A student lists many skills |
+| Skills | StudentSkills | 1 : many | A skill is listed by many students |
+| Skills | ChallengeSkills | 1 : many | A skill is required by many challenges |
 | Students | Teams | 1 : many (`CreatedByEmail`) | A student can create many teams |
 | Students | TeamMembers | 1 : many | A student can join many teams |
 | Teams | TeamMembers | 1 : 1..many | A team has at least one member (its leader) |
-| Teams | Challenges | 0..1 : many (`CompletedByTeamId`) | A challenge is completed by at most one team; a team can complete many challenges |
-| Students | JobOffers | 1 : many | A student can receive many offers |
+| Teams | Challenges | 0..1 : many (`CompletedByTeamId`) | A challenge is won by at most one team; a team can win many challenges |
+| Challenges | ChallengeCategories | 1 : many | A challenge can belong to several categories |
+| Challenges | ChallengeSkills | 1 : many | A challenge can require several skills |
+| Categories | ChallengeCategories | 1 : many | A category groups many challenges |
 | Challenges | Submissions | 1 : many | A challenge receives many submissions |
 | Teams | Submissions | 1 : many | A team can submit to many challenges |
 | Submissions | Evaluations | 1 : many | A submission can have several evaluations |
 | Evaluators | Evaluations | 1 : many | An evaluator writes many evaluations |
-| Submissions | Rewards | 1 : 0..1 | A submission earns at most one reward |
+| Submissions | Rewards | 1 : many | A winning submission earns at least one reward |
+| Evaluators | Rewards | 1 : many (`GrantedByEvaluatorId`) | An evaluator grants many rewards |
+| Rewards | JobOffers | 0..1 : many | An offer can be attached to a reward |
+| Submissions | JobOffers | 0..1 : many | An offer can be attached to a winning submission |
+| JobOffers | JobOfferRecipients | 1 : 1..many | An offer goes to one or more students |
+| Students | JobOfferRecipients | 1 : many | A student can receive many offers |
 
 ## Design notes
 
 - **Naming:** no naming-convention package is needed. EF Core uses the C# names directly: `DbSet<Student> Students` becomes the `Students` table, and the `FullName` property becomes the `FullName` column. PostgreSQL folds unquoted identifiers to lowercase, so in raw SQL you must quote them (`SELECT "FullName" FROM "Students"`). Queries written through EF Core or LINQ are not affected.
 - **Enums** are stored as text through `HasConversion<string>()` and keep their C# casing in the database.
-- **Passwords** are stored only as hashes (`PasswordHash`), never in plain text.
-- **Primary key types:** `Challenges.Id` and `Teams.Id` are `Guid` (`uuid` in PostgreSQL), generated in the application. `Students.Email` is the primary key of `Students`, so every reference to a student (`Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `JobOffers.StudentEmail`) is an email.
-- **Email keys:** always trim and lowercase emails before saving, so the key stays consistent across tables. A changed email must propagate to every referencing table. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it in the migration SQL for those foreign keys.
-- **Team aggregate:** `Team` is the aggregate root and owns its `TeamMember` rows. Members are added and removed only through methods on `Team`, which enforce the rules: no duplicate members, the leader cannot be removed, and the creator is added as leader on creation. `CreatedByEmail` must always match the member whose `MemberRole` is `Leader`.
-- **Challenge completion:** `Challenges.CompletedByTeamId` is null until a team completes the challenge, then holds that team's `Id`. Set it through a single method on `Challenge` so it is not overwritten once set.
-- **Cascade rules** should be chosen deliberately in the EF Core configuration. `TeamMembers` cascades from `Teams` (members are deleted with their team). Every other relationship uses `Restrict`, so deleting a team or challenge never silently deletes its submissions and evaluations.
+- **Passwords** are stored only as hashes (`Accounts.PasswordHash`), never in plain text. An applicant's hash waits in `StudentVerifications.PasswordHash`: it moves to `Accounts` on approval, and a rejected application keeps it only until the retention period ends.
+- **Accounts:** every login has one `Accounts` row keyed by email and one profile row (`Admins`, `Students`, `Representatives` or `Evaluators`) that matches `Accounts.Role`. Accounts that have history are disabled (`IsActive = false`), not deleted.
+- **Primary key types:** `Challenges.Id` and `Teams.Id` are `Guid` (`uuid` in PostgreSQL), generated in the application. `Accounts.Email` and `Students.Email` are email keys, so every reference to a student (`Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`) is an email.
+- **Email keys:** always trim and lowercase emails before saving, so the key stays consistent across tables. A changed email must propagate from `Accounts` to every referencing table, including through `Students`. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it in the migration SQL for every foreign key that references `Accounts.Email` or `Students.Email` (see "Working with the schema"). `StudentVerifications.Email` is a plain column, kept as it was at application time.
+- **Partner universities:** only a university can be a partner. A partner needs an `EmailDomain`. Students of non-partner universities can use the whole site except `University` challenges.
+- **Student verification:** only verified students have an account. The ID proof route is refused when the email domain matches a partner university's `EmailDomain`, and when the email already has an account or a `Pending` application. The AI check only sets `AiSuspicious`, `AiScore` and `AiReasons`. It never approves or rejects. An Admin reviews every proof. The applicant sees the result by logging in with the email and password used to apply: login finds no account but a `Pending` or `Rejected` application, and shows its status and `ReviewNote`. A partner registration also writes a `Verified` row with method `EmailDomain`, so the history covers both routes.
+- **Proof files:** ID images are stored on the server's disk, in a private folder outside the web root, behind an `IFileStorage` interface. The database stores only the key in `ProofReference`. The image (and a rejected application's `PasswordHash`) is deleted a set number of days after the decision (configurable), and `ProofDeletedAt` records when. Moving to cloud object storage is future work; only the `IFileStorage` implementation changes.
+- **Categories:** the AI classifier assigns one or more categories when a challenge is posted or edited. If it is unsure, the poster chooses them, and `Score` stays empty. Recommendations learn which categories a student contributes to from their team submissions, so no extra table is needed.
+- **Low-effort challenges:** every post and every content edit runs the AI check. A challenge that fails it gets `Status = Blocked`: hidden from students but never deleted. A passing check opens it again. An Admin can also unblock it. If the AI service is unavailable (for example during a mass failure), the new or edited challenge goes to `PendingReview`, hidden from students, and Admins check it by hand: they open it or block it with reasons. Admin decisions are recorded in `ModeratedByAdminId` and `ModeratedAt`. An unchecked version never goes live.
+- **Team aggregate:** `Team` is the aggregate root and owns its `TeamMember` rows. Members are added and removed only through methods on `Team`, which enforce the rules: no duplicate members, the leader cannot be removed, and the creator is added as leader on creation. Only the leader can add or remove members, which the service checks. `CreatedByEmail` must always match the member whose `MemberRole` is `Leader`.
+- **Challenge completion:** `Challenges.CompletedByTeamId` is null until a winner is selected, then holds the winning team's `Id`. Set it through a single method on `Challenge` so it is not overwritten once set.
+- **Winners and rewards:** selecting a winner requires at least one reward, created in the same transaction, and sets every other submission of the challenge to `Rejected`. Evaluators can add `RejectionFeedback` when rejecting, or afterwards. Only the posting organization's evaluators can evaluate submissions, reject them, select the winner and grant rewards.
+- **Job offers:** only representatives and evaluators of a company can send one. `RewardId` and `SubmissionId` are either both set (offer attached to a win) or both empty (offer on its own). Representatives of that company and Admins can withdraw an offer, which sets every `Pending` recipient to `Withdrawn`.
+- **Representative console:** representatives manage their organization's evaluators and see its representatives, and its ongoing and evaluated challenges. Representatives of a partner university also get a read-only list of their verified students. Only Admins change or disable student accounts.
+- **Cascade rules** should be chosen deliberately in the EF Core configuration. `TeamMembers` cascades from `Teams`, `StudentSkills` from `Students`, `ChallengeCategories` and `ChallengeSkills` from `Challenges`, `JobOfferRecipients` from `JobOffers`, and `SupportMessages` from `SupportThreads`. Every other relationship uses `Restrict`, so deleting a team or challenge never silently deletes its submissions and evaluations.
+- **Rules enforced by the database:** besides keys and unique indexes (`Admins.Email`, `Representatives.Email`, `Evaluators.Email`, `Skills.Name`, `Categories.Name`), check constraints enforce that only a university can be a partner (`CK_Organizations_PartnerIsUniversity`), that a partner has an `EmailDomain` (`CK_Organizations_PartnerHasEmailDomain`), that `TargetUniversityId` is set exactly for `University` challenges (`CK_Challenges_TargetMatchesVisibility`), and that a job offer has both or neither of `RewardId` and `SubmissionId` (`CK_JobOffers_WinLinkComplete`). A partial unique index (`IX_StudentVerifications_Email_Pending`) allows at most one `Pending` application per email.
+- **Deleting rewards:** rewards are never deleted by cascade (`Restrict`). Only an `Admin` (TalentBridge site moderators and managers) can delete a reward, and only through an explicit override in the API.
 - **Timestamps** use `DateTime` mapped to `timestamptz` and are always stored in UTC (`DateTime.UtcNow`). Npgsql rejects `DateTime` values with `Kind` other than `Utc` for `timestamptz` columns.
 
 ## Working with the schema
@@ -313,6 +624,13 @@ Update-Database
 ```
 
 Changing primary key types (`int` to `Guid`, `Id` to `Email`) cannot be applied automatically to tables that already hold data. Review the generated migration SQL and migrate existing rows before running `Update-Database`.
+
+In the migration's `Up()`, recreate these foreign keys with `ON UPDATE CASCADE ON DELETE RESTRICT`, because EF Core cannot set `ON UPDATE CASCADE`:
+
+- To `Accounts.Email`: `Admins.Email`, `Students.Email`, `Representatives.Email`, `Evaluators.Email`, `Challenges.PostedByEmail`, `JobOffers.SentByEmail`, `SupportThreads.OpenedByEmail`, `SupportMessages.SenderEmail`
+- To `Students.Email`: `Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`
+
+The one exception is `StudentSkills.StudentEmail`: a student's skills are deleted with the student, so use `ON UPDATE CASCADE ON DELETE CASCADE` there.
 
 Keep the connection string out of the repository. Use user secrets locally:
 

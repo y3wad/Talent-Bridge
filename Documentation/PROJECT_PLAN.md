@@ -1,10 +1,10 @@
 # TalentBridge Project Plan
 
-Development timeline from **18 October 2026** to the first release on **1 January 2027**.
+Development timeline from **18 October 2026** to the first release on **1 January 2027**. The backend schedule was replanned on **15 December 2026** after the design changes in `CHANGE_PLAN.md` (shared accounts with admin profiles, student applications, challenge categories and moderation, job offer recipients, support threads); each decision is recorded in [DECISIONS.md](DECISIONS.md). The release date did not change.
 
 - **Backend:** ASP.NET Core Web API (C#), Entity Framework Core, PostgreSQL
 - **Frontend:** Blazor WebAssembly PWA (C#, Razor `.razor` files, HTML and CSS), installable on Android
-- **Database design:** see [DATABASE.md](DATABASE.md)
+- **Database design:** see [DATABASE_V2.md](Architecture/DataBase_Archeticture/DATABASE_V2.md)
 
 > Update this chart as work progresses: change a task's status (`done`, `active`) and adjust dates if the plan changes.
 
@@ -20,13 +20,17 @@ gantt
     Requirements and database design      :done, p1, 2026-10-09, 2026-10-18
 
     section Backend
-    Run PostgreSQL and first migration    :active, be1, 2026-10-18, 3d
-    Entities and migrations for full schema :be2, 2026-10-21, 7d
-    Authentication and roles              :be3, 2026-10-28, 14d
-    Challenges API                        :be4, 2026-11-11, 7d
-    Teams and submissions API             :be5, 2026-11-18, 12d
-    Evaluations rewards and job offers API :be6, 2026-11-30, 14d
-    API tests and Swagger documentation   :be7, 2026-12-07, 14d
+    Run PostgreSQL and first migration    :done, be1, 2026-10-18, 3d
+    Entities for full schema (Step 1)     :done, be2, 2026-10-21, 2026-12-15
+    Housekeeping and V2 doc update        :done, be3, 2026-12-15, 1d
+    Entity update and InitialSchema migration :done, be4, 2026-12-15, 2d
+    Authentication, accounts and roles    :be5, 2026-12-17, 3d
+    Challenges API and AI hooks           :be6, 2026-12-20, 3d
+    Teams and submissions API             :be7, 2026-12-22, 3d
+    Evaluations rewards and job offers API :be8, 2026-12-24, 3d
+    Student verification API              :be9, 2026-12-26, 3d
+    Support threads API                   :be11, 2026-12-28, 2d
+    API tests and Swagger documentation   :be10, 2026-12-27, 5d
 
     section Frontend
     Blazor PWA project setup              :fe1, 2026-11-02, 7d
@@ -48,15 +52,19 @@ gantt
 
 ### Backend
 
-| Task | Dates | Deliverable |
-|---|---|---|
-| Run PostgreSQL and first migration | 18 Oct to 21 Oct | Database running, `Challenges` table created |
-| Entities and migrations for full schema | 21 Oct to 28 Oct | All tables from `DATABASE.md` created through EF Core |
-| Authentication and roles | 28 Oct to 11 Nov | Registration and login with JWT, role-based authorization |
-| Challenges API | 11 Nov to 18 Nov | Create, list, view and close challenges; public and university-directed |
-| Teams and submissions API | 18 Nov to 30 Nov | Create teams, manage members, submit solutions |
-| Evaluations, rewards and job offers API | 30 Nov to 14 Dec | Scoring, reward assignment, job offers |
-| API tests and Swagger documentation | 7 Dec to 21 Dec | Automated tests for key endpoints, documented API |
+| Task | Dates | Status | Deliverable |
+|---|---|---|---|
+| Run PostgreSQL and first migration | 18 Oct to 21 Oct | Done | Database running, `Challenges` table created |
+| Entities for full schema (Step 1) | 21 Oct to 15 Dec | Done | All entities, enums and Fluent API configuration from the V2 docs; the backend builds |
+| Housekeeping and V2 doc update | 15 Dec | Done | `backend/` folder name, old docs archived, V2 docs updated to `CHANGE_PLAN.md`, decision log started |
+| Entity update and InitialSchema migration | 15 Dec to 16 Dec | Done | Entities match the updated docs, `InitialSchema` migration with `ON UPDATE CASCADE` for email keys |
+| Authentication, accounts and roles | 17 Dec to 19 Dec | | `Accounts` with `IsActive`, admin staff profiles, registration for partner students, login with JWT, role-based authorization for the four roles |
+| Challenges API and AI hooks | 20 Dec to 22 Dec | | Post, edit, close and browse challenges with visibility rules; AI classification into categories, low-effort blocking, Admin unblock and manual check when the AI fails, recommendations with fallback |
+| Teams and submissions API | 22 Dec to 24 Dec | | Create teams, leader-only member changes, submit solutions |
+| Evaluations, rewards and job offers API | 24 Dec to 26 Dec | | Review, scoring, rejection with feedback, winner selection with at least one reward, Admin reward deletion, job offers from company representatives and evaluators with recipients and withdrawal |
+| Student verification API | 26 Dec to 28 Dec | | Applications with student ID proof (no account until approved), private server file storage for ID images with retention, AI image check, Admin review, result shown at login, reapplying |
+| Support threads API | 28 Dec to 29 Dec | | Real-time threads between representatives and staff (SignalR hub and stored messages), assigning and closing, reporting a student |
+| API tests and Swagger documentation | 27 Dec to 31 Dec | | Automated tests for key endpoints, documented API |
 
 ### Frontend
 
@@ -91,6 +99,14 @@ gantt
 | Risk | Mitigation |
 |---|---|
 | Authentication takes longer than planned | Start it early and keep the first version simple (email and password with roles) |
+| The replanned backend schedule is tight (17 days to release) | Tasks overlap because the deadline cannot move. Build the rules from the V2 docs first; keep AI calls behind a client with a fallback, so the API works while the AI service is unfinished |
 | Blazor WebAssembly first load is slow on weak connections | Test on a real Android phone early, rely on PWA caching |
-| Schema changes during development | Keep `DATABASE.md` and migrations in sync, commit each change separately |
+| Schema changes during development | Keep `DATABASE_V2.md` and migrations in sync, commit each change separately |
 | Late deployment problems | Deploy a first test version to a hosted environment before December |
+
+## Future work
+
+Out of budget for the first release (see D27 in [DECISIONS.md](DECISIONS.md)):
+
+- **Email notifications**, starting with application results for students of non-partner universities (shown at login until then).
+- **Cloud object storage** for uploaded files, replacing the private server file storage behind `IFileStorage`.

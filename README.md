@@ -170,7 +170,7 @@ TalentBridge/
 │
 ├── TalentBridge.sln           # Visual Studio solution file
 │
-├── BackEnd/                   # ASP.NET Core Web API / Class Library
+├── backend/                   # ASP.NET Core Web API / Class Library
 │   ├── Backend.csproj         # Backend dependencies & runtime config
 │   ├── Controllers/           # API endpoints (if applicable)
 │   └── Services/              # Business logic, DbContext & repositories

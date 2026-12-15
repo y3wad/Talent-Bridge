@@ -3,9 +3,426 @@ using backend.Models;
 
 namespace backend.Data;
 
+/// <summary>
+/// EF Core model for TalentBridge. Mirrors DATABASE_V2.md and DOMAIN_MODEL_V2.md.
+/// Delete rules: link tables cascade from their owner; every other relationship is Restrict.
+/// ON UPDATE CASCADE for email foreign keys is added in the migration SQL (EF Core cannot set it).
+/// </summary>
 public class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
+    // Table names come from these DbSet names (plural PascalCase).
+    public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<Admin> Admins => Set<Admin>();
+    public DbSet<Organization> Organizations => Set<Organization>();
+    public DbSet<Representative> Representatives => Set<Representative>();
+    public DbSet<Evaluator> Evaluators => Set<Evaluator>();
+    public DbSet<Student> Students => Set<Student>();
+    public DbSet<StudentVerification> StudentVerifications => Set<StudentVerification>();
+    public DbSet<Skill> Skills => Set<Skill>();
+    public DbSet<StudentSkill> StudentSkills => Set<StudentSkill>();
+    public DbSet<Category> Categories => Set<Category>();
     public DbSet<Challenge> Challenges => Set<Challenge>();
+    public DbSet<ChallengeCategory> ChallengeCategories => Set<ChallengeCategory>();
+    public DbSet<ChallengeSkill> ChallengeSkills => Set<ChallengeSkill>();
+    public DbSet<Team> Teams => Set<Team>();
+    public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
+    public DbSet<Submission> Submissions => Set<Submission>();
+    public DbSet<Evaluation> Evaluations => Set<Evaluation>();
+    public DbSet<Reward> Rewards => Set<Reward>();
+    public DbSet<JobOffer> JobOffers => Set<JobOffer>();
+    public DbSet<JobOfferRecipient> JobOfferRecipients => Set<JobOfferRecipient>();
+    public DbSet<SupportThread> SupportThreads => Set<SupportThread>();
+    public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // Every enum is stored as text, same as HasConversion<string>() on each property.
+        configurationBuilder.Properties<AccountRole>().HaveConversion<string>();
+        configurationBuilder.Properties<OrganizationType>().HaveConversion<string>();
+        configurationBuilder.Properties<VerificationMethod>().HaveConversion<string>();
+        configurationBuilder.Properties<VerificationStatus>().HaveConversion<string>();
+        configurationBuilder.Properties<ChallengeVisibility>().HaveConversion<string>();
+        configurationBuilder.Properties<ChallengeStatus>().HaveConversion<string>();
+        configurationBuilder.Properties<MemberRole>().HaveConversion<string>();
+        configurationBuilder.Properties<SubmissionStatus>().HaveConversion<string>();
+        configurationBuilder.Properties<RewardType>().HaveConversion<string>();
+        configurationBuilder.Properties<JobOfferStatus>().HaveConversion<string>();
+        configurationBuilder.Properties<SupportThreadStatus>().HaveConversion<string>();
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // ---------- Accounts (PK = Email) ----------
+        modelBuilder.Entity<Account>(e =>
+        {
+            e.HasKey(a => a.Email);
+        });
+
+        // ---------- Admins (profile of an Admin account) ----------
+        modelBuilder.Entity<Admin>(e =>
+        {
+            e.HasKey(a => a.Id);
+            e.HasIndex(a => a.Email).IsUnique();
+            e.HasOne(a => a.Account)
+             .WithOne(acc => acc.Admin)
+             .HasForeignKey<Admin>(a => a.Email)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Organizations ----------
+        modelBuilder.Entity<Organization>(e =>
+        {
+            e.HasKey(o => o.Id);
+            e.ToTable(t =>
+            {
+                // Only a university can be a partner, and a partner needs an email domain.
+                t.HasCheckConstraint("CK_Organizations_PartnerIsUniversity",
+                    "NOT \"IsPartner\" OR \"Type\" = 'University'");
+                t.HasCheckConstraint("CK_Organizations_PartnerHasEmailDomain",
+                    "NOT \"IsPartner\" OR \"EmailDomain\" IS NOT NULL");
+            });
+        });
+
+        // ---------- Representatives ----------
+        modelBuilder.Entity<Representative>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.HasIndex(r => r.Email).IsUnique();
+            e.HasOne(r => r.Organization)
+             .WithMany(o => o.Representatives)
+             .HasForeignKey(r => r.OrganizationId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(r => r.Account)
+             .WithOne(acc => acc.Representative)
+             .HasForeignKey<Representative>(r => r.Email)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Evaluators ----------
+        modelBuilder.Entity<Evaluator>(e =>
+        {
+            e.HasKey(ev => ev.Id);
+            e.HasIndex(ev => ev.Email).IsUnique();
+            e.HasOne(ev => ev.Organization)
+             .WithMany(o => o.Evaluators)
+             .HasForeignKey(ev => ev.OrganizationId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(ev => ev.Account)
+             .WithOne(acc => acc.Evaluator)
+             .HasForeignKey<Evaluator>(ev => ev.Email)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Students (PK = Email, shared with Accounts) ----------
+        modelBuilder.Entity<Student>(e =>
+        {
+            e.HasKey(s => s.Email);
+            e.HasOne(s => s.Account)
+             .WithOne(acc => acc.Student)
+             .HasForeignKey<Student>(s => s.Email)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(s => s.University)
+             .WithMany(o => o.Students)
+             .HasForeignKey(s => s.OrganizationId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- StudentVerifications (history and pending applications) ----------
+        modelBuilder.Entity<StudentVerification>(e =>
+        {
+            e.HasKey(v => v.Id);
+
+            // Email is a plain column (no account exists before approval).
+            // At most one Pending application per email.
+            e.HasIndex(v => v.Email)
+             .IsUnique()
+             .HasFilter("\"Status\" = 'Pending'")
+             .HasDatabaseName("IX_StudentVerifications_Email_Pending");
+
+            e.HasOne(v => v.University)
+             .WithMany()
+             .HasForeignKey(v => v.OrganizationId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(v => v.ReviewedBy)
+             .WithMany(a => a.ReviewedVerifications)
+             .HasForeignKey(v => v.ReviewedByAdminId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Skills and StudentSkills ----------
+        modelBuilder.Entity<Skill>(e =>
+        {
+            e.HasKey(s => s.Id);
+            e.HasIndex(s => s.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<StudentSkill>(e =>
+        {
+            e.HasKey(ss => new { ss.StudentEmail, ss.SkillId });
+            e.HasOne(ss => ss.Student)
+             .WithMany(s => s.Skills)
+             .HasForeignKey(ss => ss.StudentEmail)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(ss => ss.Skill)
+             .WithMany()
+             .HasForeignKey(ss => ss.SkillId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Categories ----------
+        modelBuilder.Entity<Category>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.HasIndex(c => c.Name).IsUnique();
+        });
+
+        // ---------- Challenges (PK = Guid, app-generated) ----------
+        modelBuilder.Entity<Challenge>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Id).ValueGeneratedNever();
+
+            // Organization.PostedChallenges <-> Challenge.PostedByOrganization (required)
+            e.HasOne(c => c.PostedByOrganization)
+             .WithMany(o => o.PostedChallenges)
+             .HasForeignKey(c => c.PostedByOrganizationId)
+             .IsRequired()
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // Representative or evaluator who posted it
+            e.HasOne(c => c.PostedBy)
+             .WithMany()
+             .HasForeignKey(c => c.PostedByEmail)
+             .IsRequired()
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // Organization.TargetedChallenges <-> Challenge.TargetUniversity (optional)
+            e.HasOne(c => c.TargetUniversity)
+             .WithMany(o => o.TargetedChallenges)
+             .HasForeignKey(c => c.TargetUniversityId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // Team.CompletedChallenges <-> Challenge.CompletedByTeam (optional)
+            e.HasOne(c => c.CompletedByTeam)
+             .WithMany(t => t.CompletedChallenges)
+             .HasForeignKey(c => c.CompletedByTeamId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // Admin who unblocked or manually checked it (optional)
+            e.HasOne(c => c.ModeratedBy)
+             .WithMany()
+             .HasForeignKey(c => c.ModeratedByAdminId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.ToTable(t => t.HasCheckConstraint("CK_Challenges_TargetMatchesVisibility",
+                "(\"Visibility\" = 'University') = (\"TargetUniversityId\" IS NOT NULL)"));
+        });
+
+        modelBuilder.Entity<ChallengeCategory>(e =>
+        {
+            e.HasKey(cc => new { cc.ChallengeId, cc.CategoryId });
+            e.HasOne(cc => cc.Challenge)
+             .WithMany(c => c.Categories)
+             .HasForeignKey(cc => cc.ChallengeId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(cc => cc.Category)
+             .WithMany(c => c.Challenges)
+             .HasForeignKey(cc => cc.CategoryId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ChallengeSkill>(e =>
+        {
+            e.HasKey(cs => new { cs.ChallengeId, cs.SkillId });
+            e.HasOne(cs => cs.Challenge)
+             .WithMany(c => c.RequiredSkills)
+             .HasForeignKey(cs => cs.ChallengeId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(cs => cs.Skill)
+             .WithMany()
+             .HasForeignKey(cs => cs.SkillId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Teams (aggregate root, PK = Guid, app-generated) ----------
+        modelBuilder.Entity<Team>(e =>
+        {
+            e.HasKey(t => t.Id);
+            e.Property(t => t.Id).ValueGeneratedNever();
+
+            e.HasOne(t => t.Creator)
+             .WithMany(s => s.CreatedTeams)
+             .HasForeignKey(t => t.CreatedByEmail)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(t => t.University)
+             .WithMany(o => o.Teams)
+             .HasForeignKey(t => t.UniversityId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // Members live in the private _members field; deleted together with the team.
+            e.HasMany(t => t.Members)
+             .WithOne(m => m.Team)
+             .HasForeignKey(m => m.TeamId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.Navigation(t => t.Members)
+             .HasField("_members")
+             .UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        // ---------- TeamMembers (composite PK) ----------
+        modelBuilder.Entity<TeamMember>(e =>
+        {
+            e.HasKey(tm => new { tm.TeamId, tm.StudentEmail });
+
+            e.HasOne(tm => tm.Student)
+             .WithMany(s => s.TeamMemberships)
+             .HasForeignKey(tm => tm.StudentEmail)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Submissions ----------
+        modelBuilder.Entity<Submission>(e =>
+        {
+            e.HasKey(s => s.Id);
+
+            e.HasOne(s => s.Challenge)
+             .WithMany(c => c.Submissions)
+             .HasForeignKey(s => s.ChallengeId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(s => s.Team)
+             .WithMany(t => t.Submissions)
+             .HasForeignKey(s => s.TeamId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Evaluations ----------
+        modelBuilder.Entity<Evaluation>(e =>
+        {
+            e.HasKey(ev => ev.Id);
+
+            e.HasOne(ev => ev.Submission)
+             .WithMany(s => s.Evaluations)
+             .HasForeignKey(ev => ev.SubmissionId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(ev => ev.Evaluator)
+             .WithMany(x => x.Evaluations)
+             .HasForeignKey(ev => ev.EvaluatorId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Rewards (1 : many with Submission; deletion only by Admin override) ----------
+        modelBuilder.Entity<Reward>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Amount).HasPrecision(10, 2);
+
+            e.HasOne(r => r.Submission)
+             .WithMany(s => s.Rewards)
+             .HasForeignKey(r => r.SubmissionId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(r => r.GrantedBy)
+             .WithMany(ev => ev.GrantedRewards)
+             .HasForeignKey(r => r.GrantedByEvaluatorId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- JobOffers ----------
+        modelBuilder.Entity<JobOffer>(e =>
+        {
+            e.HasKey(j => j.Id);
+
+            e.HasOne(j => j.Company)
+             .WithMany(o => o.JobOffers)
+             .HasForeignKey(j => j.CompanyId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(j => j.SentBy)
+             .WithMany()
+             .HasForeignKey(j => j.SentByEmail)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(j => j.Reward)
+             .WithMany(r => r.JobOffers)
+             .HasForeignKey(j => j.RewardId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(j => j.Submission)
+             .WithMany(s => s.JobOffers)
+             .HasForeignKey(j => j.SubmissionId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // Attached to a win (both set) or sent on its own (both empty).
+            e.ToTable(t => t.HasCheckConstraint("CK_JobOffers_WinLinkComplete",
+                "(\"RewardId\" IS NULL) = (\"SubmissionId\" IS NULL)"));
+        });
+
+        modelBuilder.Entity<JobOfferRecipient>(e =>
+        {
+            e.HasKey(r => new { r.JobOfferId, r.StudentEmail });
+
+            e.HasOne(r => r.JobOffer)
+             .WithMany(j => j.Recipients)
+             .HasForeignKey(r => r.JobOfferId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(r => r.Student)
+             .WithMany(s => s.JobOffers)
+             .HasForeignKey(r => r.StudentEmail)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Support threads (real-time channel, stored here) ----------
+        modelBuilder.Entity<SupportThread>(e =>
+        {
+            e.HasKey(t => t.Id);
+
+            e.HasOne(t => t.Representative)
+             .WithMany(r => r.SupportThreads)
+             .HasForeignKey(t => t.RepresentativeId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(t => t.AssignedAdmin)
+             .WithMany(a => a.AssignedThreads)
+             .HasForeignKey(t => t.AssignedAdminId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(t => t.OpenedBy)
+             .WithMany()
+             .HasForeignKey(t => t.OpenedByEmail)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SupportMessage>(e =>
+        {
+            e.HasKey(m => m.Id);
+
+            e.HasOne(m => m.Thread)
+             .WithMany(t => t.Messages)
+             .HasForeignKey(m => m.ThreadId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(m => m.Sender)
+             .WithMany()
+             .HasForeignKey(m => m.SenderEmail)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
 }
