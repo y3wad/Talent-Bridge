@@ -58,7 +58,7 @@ sequenceDiagram
 
 ## 2. Login
 
-All roles log in the same way, through `Accounts`. A disabled account cannot log in. An applicant from a non-partner university has no account yet, so login also looks for their latest application and, if the password matches, shows whether it is pending or rejected (with the Admin's note).
+All roles log in the same way, through `Accounts`. A disabled account cannot log in. A successful login returns a short-lived access token and a refresh token (flow 12). An applicant from a non-partner university has no account yet, so login also looks for their latest application and, if the password matches, shows whether it is pending or rejected (with the Admin's note).
 
 ```mermaid
 sequenceDiagram
@@ -90,8 +90,10 @@ sequenceDiagram
         A-->>C: 403 Forbidden
     else Credentials are valid
         SV->>SV: Create access token with Email and Role
-        SV-->>A: Token
-        A-->>C: 200 OK with token
+        SV->>SV: Create refresh token, keep only its hash
+        SV->>DB: Add RefreshToken and SaveChanges
+        SV-->>A: Access token and refresh token
+        A-->>C: 200 OK with both tokens
     end
     C-->>U: Open dashboard or show error
 ```
@@ -728,12 +730,80 @@ sequenceDiagram
 
 ---
 
+## 12. Refreshing a Session, Logging Out and Disabled Accounts
+
+The access token lasts a few minutes (`Jwt:AccessTokenMinutes`). The client then swaps its refresh token for a new pair. Each refresh token works once: the used token is revoked and linked to the one that replaced it. If a replaced token is presented again, it may have been stolen, so every token of the account is revoked and the user must log in again. Every authenticated request also checks `Accounts.IsActive`, so an account disabled by an Admin is locked out at once.
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    actor AD as Admin
+    participant C as Client
+    participant A as API
+    participant SV as AuthService
+    participant ST as StaffService
+    participant DB as DbContext
+
+    Note over C,A: Every authenticated request
+    C->>A: Request with access token
+    A->>A: Validate signature, issuer, audience and expiry
+    A->>DB: Is Accounts.IsActive true for the token's email?
+    alt Token invalid or expired, or account disabled
+        A-->>C: 401 Unauthorized
+    else Valid and active
+        A-->>C: Handle the request
+    end
+
+    Note over C,A: Refresh
+    C->>A: POST /api/auth/refresh with refresh token
+    A->>SV: Refresh(token)
+    SV->>SV: Hash the token (SHA-256)
+    SV->>DB: Find RefreshToken by TokenHash, with its Account
+    DB-->>SV: Token or null
+    alt Not found, or expired
+        A-->>C: 401 Unauthorized
+    else Already revoked and replaced (reuse)
+        SV->>DB: Revoke every active token of the account and SaveChanges
+        A-->>C: 401 Unauthorized
+    else Account is disabled
+        SV->>DB: Revoke every active token of the account and SaveChanges
+        A-->>C: 403 Forbidden
+    else Active token, active account
+        SV->>SV: Create new access token and refresh token
+        SV->>SV: Revoke the used token, linked to the new one
+        SV->>DB: Add new RefreshToken and SaveChanges
+        A-->>C: 200 OK with both tokens
+    end
+
+    Note over C,A: Logout
+    U->>C: Log out
+    C->>A: POST /api/auth/logout with refresh token
+    A->>SV: Logout(token)
+    SV->>DB: Revoke the token if found and SaveChanges
+    A-->>C: 204 No Content
+    C->>C: Forget both tokens
+
+    Note over AD,A: Admin disables an account
+    AD->>A: POST /api/admin/accounts/{email}/disable
+    A->>ST: SetActive(email, false)
+    alt Admin's own account
+        A-->>AD: 400 Bad Request
+    else Account not found
+        A-->>AD: 404 Not Found
+    else Account found
+        ST->>DB: Set IsActive false, revoke all its refresh tokens, SaveChanges
+        A-->>AD: 200 OK
+    end
+```
+
+---
+
 ## Flow Summary
 
 | # | Flow | Main actor | Entities touched |
 | :--- | :--- | :--- | :--- |
 | 1 | Student registration (partner university) | Student | `Account`, `Student`, `StudentVerification`, `Organization` |
-| 2 | Login (and application status for applicants) | All roles, applicants | `Account`, `StudentVerification` |
+| 2 | Login (and application status for applicants) | All roles, applicants | `Account`, `StudentVerification`, `RefreshToken` |
 | 3 | Post a challenge | Representative or evaluator, AI service | `Challenge`, `ChallengeCategory`, `ChallengeSkill`, `Organization` |
 | 4 | Create a team and add a member | Student (leader) | `Team`, `TeamMember`, `Student` |
 | 5 | Submit a solution | Student | `Submission`, `Team`, `Challenge` |
@@ -743,3 +813,4 @@ sequenceDiagram
 | 9 | Student application with ID proof | Applicant, Admin, AI service | `StudentVerification`, `Account`, `Student`, `Organization` |
 | 10 | Edit a challenge with re-check, Admin unblock and manual check | Representative or evaluator, Admin, AI service | `Challenge`, `ChallengeCategory` |
 | 11 | Real-time support thread | Representative, Admin | `SupportThread`, `SupportMessage` |
+| 12 | Refresh a session, log out, disable an account | All roles, Admin | `RefreshToken`, `Account` |

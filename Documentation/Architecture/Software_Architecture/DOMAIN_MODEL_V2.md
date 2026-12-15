@@ -112,6 +112,22 @@ classDiagram
         +Evaluator? Evaluator
     }
 
+    class RefreshToken {
+        +int Id
+        +string AccountEmail
+        +string TokenHash
+        +DateTime CreatedAt
+        +DateTime ExpiresAt
+        +DateTime? RevokedAt
+        +int? ReplacedByTokenId
+        --
+        +Account Account
+        +RefreshToken? ReplacedByToken
+        --
+        +IsActive(DateTime now) bool
+        +Revoke(RefreshToken? replacement) void
+    }
+
     class Admin {
         +int Id
         +string Email
@@ -422,6 +438,8 @@ classDiagram
     Account "1" o-- "0..*" Challenge : posted
     Account "1" o-- "0..*" JobOffer : sent
     Account "1" o-- "0..*" SupportMessage : wrote
+    Account "1" *-- "0..*" RefreshToken : sessions
+    RefreshToken "0..1" o-- "0..1" RefreshToken : replacedBy
 
     Admin "0..1" o-- "0..*" StudentVerification : reviewed
     Admin "0..1" o-- "0..*" Challenge : moderated
@@ -484,6 +502,7 @@ classDiagram
 | Entity | Table | Primary Key | Description |
 | :--- | :--- | :--- | :--- |
 | `Account` | `Accounts` | `Email` (string) | One login for every user: email, password hash, `AccountRole` and `IsActive`. |
+| `RefreshToken` | `RefreshTokens` | `Id` (int) | One signed-in session's refresh token, stored only as a SHA-256 hash. Replaced on every refresh and revoked on logout or when the account is disabled. |
 | `Admin` | `Admins` | `Id` (int) | Profile of a TalentBridge staff member (site moderator or manager), with name and job title. |
 | `Organization` | `Organizations` | `Id` (int) | A company or a university (`OrganizationType`). `IsPartner` marks a university that signed a collaboration agreement. |
 | `Representative` | `Representatives` | `Id` (int) | Maintains an organization's presence and relations, manages its evaluators, posts challenges, and sends job offers for companies. Logs in through `Account`. |
@@ -562,7 +581,7 @@ All C# enums (`AccountRole`, `OrganizationType`, `VerificationMethod`, `Verifica
 Because `Account.Email` and `Student.Email` are keys and foreign keys in several tables, normalize emails (trim, lowercase) before saving. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it to the migration SQL for the foreign keys that reference `Accounts.Email` or `Students.Email`. The full list is in `DATABASE_V2.md`.
 
 ### 10. Delete Behavior (Composition vs. Aggregation)
-- **Cascade Delete (`*--`):** Dependent child entities that have no standalone lifecycle: `TeamMember` with its `Team`, `StudentSkill` with its `Student`, `ChallengeCategory` and `ChallengeSkill` with their `Challenge`, `JobOfferRecipient` with its `JobOffer`, and `SupportMessage` with its `SupportThread`.
+- **Cascade Delete (`*--`):** Dependent child entities that have no standalone lifecycle: `TeamMember` with its `Team`, `StudentSkill` with its `Student`, `ChallengeCategory` and `ChallengeSkill` with their `Challenge`, `JobOfferRecipient` with its `JobOffer`, `SupportMessage` with its `SupportThread`, and `RefreshToken` with its `Account`. `RefreshToken.ReplacedByToken` is set to null when the replacing token is deleted.
 - **Restrict / SetNull (`o--`):** Historical and audit-sensitive records, such as `Submission`, `Evaluation`, `StudentVerification`, `JobOffer` and `SupportThread`, use `DeleteBehavior.Restrict` so deleting a `Team`, `Student`, `Evaluator` or `Admin` does not erase historical data. Accounts with history are disabled (`IsActive = false`) instead of deleted. `Challenge.CompletedByTeam` also uses `Restrict`, so a team that won a challenge cannot be deleted without resolving that link first.
 - **Rewards:** `Reward` uses `Restrict` and is never deleted by cascade. Rewards stay with their submission after the challenge is finished. Only an `Admin` (TalentBridge site moderators and managers) can delete a reward, through an explicit override in the API.
 
@@ -575,4 +594,8 @@ Because `Account.Email` and `Student.Email` are keys and foreign keys in several
 - Only representatives and evaluators of a company can send job offers. `RewardId` and `SubmissionId` are either both set or both empty.
 - Representatives of the company and Admins can withdraw a job offer.
 - Partner university representatives can read, but not change, their verified students. Only Admins change or disable student accounts.
-- A disabled account (`IsActive = false`) cannot log in.
+- A disabled account (`IsActive = false`) cannot log in, and every authenticated request checks `IsActive`, so its access tokens stop working at once. Disabling also revokes its refresh tokens. An Admin cannot disable their own account.
+- The first Admin is created at startup from configuration when no Admin exists. Later Admins (staff profiles) are created by an Admin.
+
+### 12. Sessions and Refresh Tokens
+Login returns a short-lived access token (JWT with the email and role, not stored) and a refresh token. Only the refresh token's SHA-256 hash is saved in `RefreshToken.TokenHash`. A refresh calls `Revoke(replacement)` on the used token and issues a new pair (rotation). If a token that was already replaced is presented again, the service revokes every active token of the account, because the token may have been stolen. Passwords are hashed with ASP.NET Core Identity's `PasswordHasher` (PBKDF2, salted), for accounts and for pending applications alike.

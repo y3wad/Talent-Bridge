@@ -39,6 +39,11 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D26 | Schedule: release stays 1 January 2027 | 15 Dec 2026 | Accepted |
 | D27 | Future work: email notifications and cloud object storage | 15 Dec 2026 | Accepted |
 | D28 | Local development database: PostgreSQL 18.7 | 16 Dec 2026 | Accepted |
+| D29 | Sessions: access tokens and rotated refresh tokens | 16 Dec 2026 | Accepted |
+| D30 | Disabling an account takes effect at once | 16 Dec 2026 | Accepted |
+| D31 | First Admin seeded from configuration | 16 Dec 2026 | Accepted |
+| D32 | Password hashing and password rules | 16 Dec 2026 | Accepted |
+| D33 | Pinned patched Microsoft.Bcl.Cryptography | 16 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -192,3 +197,33 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** The previous local server was no longer installed. 18.7 is the current release, and the schema uses only standard features, so the hosted database for deployment can use the same major version.
 - **Source:** Step 4 (user chose to install PostgreSQL 18.7 locally).
 - **Affects:** CHANGE_PLAN (migration notes), local setup.
+
+### D29. Sessions: access tokens and rotated refresh tokens
+- **Decision:** Login returns a short-lived JWT access token (email and role, 15 minutes by default, not stored) and a refresh token. The refresh token is a random value; only its SHA-256 hash is stored, in a new `RefreshTokens` table. Every refresh revokes the used token, links it to its replacement and returns a new pair (rotation). Presenting a token that was already replaced revokes every token of the account, because it may have been stolen. Logout revokes the token. Registration returns `201 Created` without tokens; the client then logs in. Endpoints: `POST /api/auth/register`, `login`, `refresh`, `logout`, and `GET /api/auth/me`.
+- **Why:** Short access tokens limit the damage of a leaked token, and refresh tokens keep users signed in without long-lived access tokens. Rotation with reuse detection makes a stolen refresh token usable at most once.
+- **Source:** Step 5 (user chose access + refresh tokens).
+- **Affects:** DATABASE_V2 (`RefreshTokens`, now 13 email foreign keys with `ON UPDATE CASCADE`), DOMAIN_MODEL_V2, sequences 2 and 12, FUNCTION_DIAGRAM module 1, `AddRefreshTokens` migration.
+
+### D30. Disabling an account takes effect at once
+- **Decision:** Every authenticated request checks `Accounts.IsActive` for the token's email, so a disabled account is locked out on its next request, not when its access token expires. Disabling also revokes all of the account's refresh tokens. An Admin cannot disable or enable their own account. Endpoints: `POST /api/admin/accounts/{email}/disable` and `enable` (Admin only).
+- **Why:** An Admin who disables an account expects it to stop working straight away. The check is one indexed primary-key lookup per request.
+- **Source:** Step 5 (user chose "Immediately").
+- **Affects:** DOMAIN_MODEL_V2 (business rules), sequence 12, FUNCTION_DIAGRAM.
+
+### D31. First Admin seeded from configuration
+- **Decision:** At startup, if no Admin account exists, the backend creates one from `Seed:AdminEmail`, `Seed:AdminPassword` and `Seed:AdminName` (optional `Seed:AdminJobTitle`, default "Administrator"). The values live in user secrets or environment variables, never in the repo. If they are missing, startup logs a warning and creates nothing. Later Admins are created by an Admin through `POST /api/admin/staff` (list with `GET /api/admin/staff`).
+- **Why:** Admins cannot register themselves, so the first one must come from outside the API, without a password in source control.
+- **Source:** Step 5 (user chose seeding from configuration).
+- **Affects:** DATABASE_V2 (Working with the schema), DOMAIN_MODEL_V2, FUNCTION_DIAGRAM.
+
+### D32. Password hashing and password rules
+- **Decision:** Passwords are hashed with ASP.NET Core Identity's `PasswordHasher` (PBKDF2 with a per-password salt), for accounts and for pending applications. A hash in an older format is upgraded at the next successful login. Passwords must be 8 to 128 characters. Login answers "invalid email or password" for both a wrong email and a wrong password, and does the same hashing work in both cases, so it does not reveal which emails exist.
+- **Why:** A standard, maintained algorithm with no extra package. Identical answers and timing make guessing registered emails harder.
+- **Source:** Step 5 (implementation choice within the approved plan).
+- **Affects:** DOMAIN_MODEL_V2 (section 12).
+
+### D33. Pinned patched Microsoft.Bcl.Cryptography
+- **Decision:** `backend.csproj` references `Microsoft.Bcl.Cryptography` 10.0.16 directly. JwtBearer 10.0.12 brings in 10.0.2 through its IdentityModel packages, and 10.0.2 has a high-severity advisory (GHSA-jhxf-6qff-p2jg). Remove the pin once JwtBearer depends on a fixed version.
+- **Why:** The build reported the vulnerable package; pinning the latest 10.x patch fixes it without changing JwtBearer.
+- **Source:** Step 5 build warning NU1903.
+- **Affects:** `backend.csproj`.

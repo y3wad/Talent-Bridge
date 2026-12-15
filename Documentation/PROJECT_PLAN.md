@@ -24,7 +24,7 @@ gantt
     Entities for full schema (Step 1)     :done, be2, 2026-10-21, 2026-12-15
     Housekeeping and V2 doc update        :done, be3, 2026-12-15, 1d
     Entity update and InitialSchema migration :done, be4, 2026-12-15, 2d
-    Authentication, accounts and roles    :be5, 2026-12-17, 3d
+    Authentication, accounts and roles    :done, be5, 2026-12-16, 1d
     Challenges API and AI hooks           :be6, 2026-12-20, 3d
     Teams and submissions API             :be7, 2026-12-22, 3d
     Evaluations rewards and job offers API :be8, 2026-12-24, 3d
@@ -58,7 +58,7 @@ gantt
 | Entities for full schema (Step 1) | 21 Oct to 15 Dec | Done | All entities, enums and Fluent API configuration from the V2 docs; the backend builds |
 | Housekeeping and V2 doc update | 15 Dec | Done | `backend/` folder name, old docs archived, V2 docs updated to `CHANGE_PLAN.md`, decision log started |
 | Entity update and InitialSchema migration | 15 Dec to 16 Dec | Done | Entities match the updated docs, `InitialSchema` migration with `ON UPDATE CASCADE` for email keys |
-| Authentication, accounts and roles | 17 Dec to 19 Dec | | `Accounts` with `IsActive`, admin staff profiles, registration for partner students, login with JWT, role-based authorization for the four roles |
+| Authentication, accounts and roles | 16 Dec | Done | `Accounts` with `IsActive`, admin staff profiles, registration for partner students, login with JWT access and rotated refresh tokens, immediate account disabling, first Admin seeded from configuration, role-based authorization for the four roles |
 | Challenges API and AI hooks | 20 Dec to 22 Dec | | Post, edit, close and browse challenges with visibility rules; AI classification into categories, low-effort blocking, Admin unblock and manual check when the AI fails, recommendations with fallback |
 | Teams and submissions API | 22 Dec to 24 Dec | | Create teams, leader-only member changes, submit solutions |
 | Evaluations, rewards and job offers API | 24 Dec to 26 Dec | | Review, scoring, rejection with feedback, winner selection with at least one reward, Admin reward deletion, job offers from company representatives and evaluators with recipients and withdrawal |

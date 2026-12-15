@@ -29,12 +29,12 @@ flowchart TB
     subgraph M1["1. Accounts and Access"]
         direction TB
         F11["Register student with partner university email (verified at once)"]
-        F12["Log in and log out (one account per email)"]
+        F12["Log in and log out (one account per email; access and refresh tokens)"]
         F13["Profile setup walkthrough after registration"]
         F14["Manage student profile and skills"]
         F15["Role-based authorization (Student, Representative, Evaluator, Admin)"]
-        F16["Disable or re-enable an account (Admin)"]
-        F17["Manage admin staff profiles (Admin)"]
+        F16["Disable or re-enable an account (Admin; takes effect at once)"]
+        F17["Manage admin staff profiles (Admin; first Admin seeded from configuration)"]
     end
 
     subgraph M2["2. Organization Management"]
@@ -140,7 +140,7 @@ flowchart TB
 
 | Module | Main entities | Functions |
 | :--- | :--- | :--- |
-| 1. Accounts and Access | `Account`, `Admin`, `Student`, `Skill`, `StudentSkill` | Register, log in, profile setup, manage profile and skills, authorize by `AccountRole`, disable accounts, manage staff profiles |
+| 1. Accounts and Access | `Account`, `RefreshToken`, `Admin`, `Student`, `Skill`, `StudentSkill` | Register, log in, refresh and log out, profile setup, manage profile and skills, authorize by `AccountRole`, disable accounts, manage staff profiles |
 | 2. Organization Management | `Organization`, `Representative`, `Evaluator`, `Student` | Register organizations and set partner status, manage representatives and evaluators, representative console, read-only student list, merge duplicate universities |
 | 3. Challenge Management | `Challenge`, `ChallengeCategory`, `ChallengeSkill` | Create from the template, edit with re-check, publish, close, search, mark completed, unblock, manual check by Admins when the AI service fails |
 | 4. Team Management | `Team`, `TeamMember` | Create teams, add and remove members (leader only), view teams |
@@ -166,7 +166,7 @@ flowchart TB
 
 ## Key Business Rules
 
-- Every login is one `Account`, identified by its normalized email, with one `AccountRole` and one matching profile. Admins have a staff profile (name, job title). A disabled account cannot log in.
+- Every login is one `Account`, identified by its normalized email, with one `AccountRole` and one matching profile. Admins have a staff profile (name, job title). A disabled account cannot log in, and its open sessions stop working at once. A session uses a short-lived access token and a refresh token that is replaced on every use.
 - Only verified students get an account.
 - A student of a partner university registers with an email that matches the university's `EmailDomain` and is verified at once.
 - An applicant from a non-partner university applies with student ID proof. This route is refused if the email domain matches a partner university. An Admin reviews every application, and the AI check only adds a suspicious flag. The account, the student and (if typed in) the university are created on approval. The applicant sees the result by logging in with the email and password used to apply. A rejected applicant can apply again.

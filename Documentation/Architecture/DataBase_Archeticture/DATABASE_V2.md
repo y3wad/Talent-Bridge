@@ -22,6 +22,8 @@ erDiagram
     Accounts ||--o{ JobOffers : sent
     Accounts ||--o{ SupportThreads : opened
     Accounts ||--o{ SupportMessages : wrote
+    Accounts ||--o{ RefreshTokens : "signed in with"
+    RefreshTokens |o--o| RefreshTokens : "replaced by"
     Admins |o--o{ StudentVerifications : reviewed
     Admins |o--o{ Challenges : moderated
     Admins |o--o{ SupportThreads : "assigned to"
@@ -62,6 +64,15 @@ erDiagram
         AccountRole Role
         bool IsActive
         DateTime CreatedAt
+    }
+    RefreshTokens {
+        int Id PK
+        string AccountEmail FK
+        string TokenHash UK
+        DateTime CreatedAt
+        DateTime ExpiresAt
+        DateTime RevokedAt "nullable"
+        int ReplacedByTokenId FK "nullable"
     }
     Admins {
         int Id PK
@@ -230,7 +241,7 @@ erDiagram
 
 ## How the platform works
 
-1. Everyone who logs in has one row in **`Accounts`** (email, password hash, role, active flag). The role is `Student`, `Representative`, `Evaluator` or `Admin`. Each role has a profile row that shares the account's email. **Admins** are TalentBridge staff (site moderators and managers); their profile tells staff members apart. A disabled account (`IsActive = false`) cannot log in.
+1. Everyone who logs in has one row in **`Accounts`** (email, password hash, role, active flag). The role is `Student`, `Representative`, `Evaluator` or `Admin`. Each role has a profile row that shares the account's email. **Admins** are TalentBridge staff (site moderators and managers); their profile tells staff members apart. A disabled account (`IsActive = false`) cannot log in, and its existing sessions stop working at once. Logging in returns a short-lived access token and a **refresh token**, which is stored hashed in `RefreshTokens` and replaced on every use. The first Admin is created at startup from configuration; later Admins are added by an Admin.
 2. **Organizations** are companies or universities. A **partner** university (`IsPartner = true`) has signed a collaboration agreement. Universities have no login of their own: like companies, they act through their **representatives** and **evaluators**.
 3. Only **verified** students get an account. A student registers in one of two ways:
    - **Partner university:** the email must match the university's `EmailDomain`. The account is created straight away.
@@ -263,6 +274,20 @@ One row for every login. Store the email normalized (trimmed, lowercase).
 | Role | AccountRole | text | | `Student`, `Representative`, `Evaluator` or `Admin` |
 | IsActive | bool | boolean | | `false` disables the account (it cannot log in). Used instead of deleting accounts that have history |
 | CreatedAt | DateTime | timestamptz | | Account creation time (UTC) |
+
+### RefreshTokens
+
+One row for every refresh token issued at login or refresh. Only a hash of the token is stored. Refreshing revokes the used token and links it to its replacement (rotation). Presenting a token that was already replaced revokes every token of the account, because it may have been stolen. Logging out revokes the token, and disabling an account revokes all of its tokens.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier |
+| AccountEmail | string | text | FK → Accounts.Email | Owner account. Indexed |
+| TokenHash | string | text | Unique | SHA-256 of the token sent to the client, hex encoded |
+| CreatedAt | DateTime | timestamptz | | When it was issued (UTC) |
+| ExpiresAt | DateTime | timestamptz | | When it stops working (UTC). Set from `Jwt:RefreshTokenDays` |
+| RevokedAt | DateTime? | timestamptz | | When it was revoked (UTC): used, logged out, or account disabled |
+| ReplacedByTokenId | int? | integer | FK → RefreshTokens.Id | The token that replaced it on refresh. Set to null if that token is deleted |
 
 ### Admins
 
@@ -556,6 +581,8 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 | Accounts | JobOffers | 1 : many (`SentByEmail`) | A company representative or evaluator sends many offers |
 | Accounts | SupportThreads | 1 : many (`OpenedByEmail`) | A representative or Admin opens many threads |
 | Accounts | SupportMessages | 1 : many (`SenderEmail`) | A representative or Admin writes many messages |
+| Accounts | RefreshTokens | 1 : many (`AccountEmail`) | An account has one refresh token per signed-in session |
+| RefreshTokens | RefreshTokens | 0..1 : 0..1 (`ReplacedByTokenId`) | A used token points to the token that replaced it |
 | Admins | StudentVerifications | 0..1 : many (`ReviewedByAdminId`) | An Admin reviews many applications |
 | Admins | Challenges | 0..1 : many (`ModeratedByAdminId`) | An Admin can unblock or manually check challenges |
 | Admins | SupportThreads | 0..1 : many (`AssignedAdminId`) | An Admin handles many threads |
@@ -596,6 +623,7 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 - **Enums** are stored as text through `HasConversion<string>()` and keep their C# casing in the database.
 - **Passwords** are stored only as hashes (`Accounts.PasswordHash`), never in plain text. An applicant's hash waits in `StudentVerifications.PasswordHash`: it moves to `Accounts` on approval, and a rejected application keeps it only until the retention period ends.
 - **Accounts:** every login has one `Accounts` row keyed by email and one profile row (`Admins`, `Students`, `Representatives` or `Evaluators`) that matches `Accounts.Role`. Accounts that have history are disabled (`IsActive = false`), not deleted.
+- **Sessions:** access tokens are short-lived JWTs (`Jwt:AccessTokenMinutes`, default 15) and are not stored. Refresh tokens live in `RefreshTokens`, stored only as a SHA-256 hash. Every authenticated request checks `Accounts.IsActive`, so disabling an account takes effect at once. The JWT signing key is a secret kept in user secrets or an environment variable.
 - **Primary key types:** `Challenges.Id` and `Teams.Id` are `Guid` (`uuid` in PostgreSQL), generated in the application. `Accounts.Email` and `Students.Email` are email keys, so every reference to a student (`Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`) is an email.
 - **Email keys:** always trim and lowercase emails before saving, so the key stays consistent across tables. A changed email must propagate from `Accounts` to every referencing table, including through `Students`. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it in the migration SQL for every foreign key that references `Accounts.Email` or `Students.Email` (see "Working with the schema"). `StudentVerifications.Email` is a plain column, kept as it was at application time.
 - **Partner universities:** only a university can be a partner. A partner needs an `EmailDomain`. Students of non-partner universities can use the whole site except `University` challenges.
@@ -608,7 +636,7 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 - **Winners and rewards:** selecting a winner requires at least one reward, created in the same transaction, and sets every other submission of the challenge to `Rejected`. Evaluators can add `RejectionFeedback` when rejecting, or afterwards. Only the posting organization's evaluators can evaluate submissions, reject them, select the winner and grant rewards.
 - **Job offers:** only representatives and evaluators of a company can send one. `RewardId` and `SubmissionId` are either both set (offer attached to a win) or both empty (offer on its own). Representatives of that company and Admins can withdraw an offer, which sets every `Pending` recipient to `Withdrawn`.
 - **Representative console:** representatives manage their organization's evaluators and see its representatives, and its ongoing and evaluated challenges. Representatives of a partner university also get a read-only list of their verified students. Only Admins change or disable student accounts.
-- **Cascade rules** should be chosen deliberately in the EF Core configuration. `TeamMembers` cascades from `Teams`, `StudentSkills` from `Students`, `ChallengeCategories` and `ChallengeSkills` from `Challenges`, `JobOfferRecipients` from `JobOffers`, and `SupportMessages` from `SupportThreads`. Every other relationship uses `Restrict`, so deleting a team or challenge never silently deletes its submissions and evaluations.
+- **Cascade rules** should be chosen deliberately in the EF Core configuration. `TeamMembers` cascades from `Teams`, `StudentSkills` from `Students`, `ChallengeCategories` and `ChallengeSkills` from `Challenges`, `JobOfferRecipients` from `JobOffers`, `SupportMessages` from `SupportThreads`, and `RefreshTokens` from `Accounts`. `RefreshTokens.ReplacedByTokenId` is set to null when the token it points to is deleted. Every other relationship uses `Restrict`, so deleting a team or challenge never silently deletes its submissions and evaluations.
 - **Rules enforced by the database:** besides keys and unique indexes (`Admins.Email`, `Representatives.Email`, `Evaluators.Email`, `Skills.Name`, `Categories.Name`), check constraints enforce that only a university can be a partner (`CK_Organizations_PartnerIsUniversity`), that a partner has an `EmailDomain` (`CK_Organizations_PartnerHasEmailDomain`), that `TargetUniversityId` is set exactly for `University` challenges (`CK_Challenges_TargetMatchesVisibility`), and that a job offer has both or neither of `RewardId` and `SubmissionId` (`CK_JobOffers_WinLinkComplete`). A partial unique index (`IX_StudentVerifications_Email_Pending`) allows at most one `Pending` application per email.
 - **Deleting rewards:** rewards are never deleted by cascade (`Restrict`). Only an `Admin` (TalentBridge site moderators and managers) can delete a reward, and only through an explicit override in the API.
 - **Timestamps** use `DateTime` mapped to `timestamptz` and are always stored in UTC (`DateTime.UtcNow`). Npgsql rejects `DateTime` values with `Kind` other than `Utc` for `timestamptz` columns.
@@ -627,10 +655,10 @@ Changing primary key types (`int` to `Guid`, `Id` to `Email`) cannot be applied 
 
 In the migration's `Up()`, recreate these foreign keys with `ON UPDATE CASCADE ON DELETE RESTRICT`, because EF Core cannot set `ON UPDATE CASCADE`:
 
-- To `Accounts.Email`: `Admins.Email`, `Students.Email`, `Representatives.Email`, `Evaluators.Email`, `Challenges.PostedByEmail`, `JobOffers.SentByEmail`, `SupportThreads.OpenedByEmail`, `SupportMessages.SenderEmail`
+- To `Accounts.Email`: `Admins.Email`, `Students.Email`, `Representatives.Email`, `Evaluators.Email`, `Challenges.PostedByEmail`, `JobOffers.SentByEmail`, `SupportThreads.OpenedByEmail`, `SupportMessages.SenderEmail`, `RefreshTokens.AccountEmail`
 - To `Students.Email`: `Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`
 
-The one exception is `StudentSkills.StudentEmail`: a student's skills are deleted with the student, so use `ON UPDATE CASCADE ON DELETE CASCADE` there.
+The exceptions are `StudentSkills.StudentEmail` (a student's skills are deleted with the student) and `RefreshTokens.AccountEmail` (added by the `AddRefreshTokens` migration; tokens are deleted with their account): use `ON UPDATE CASCADE ON DELETE CASCADE` there.
 
 Keep the connection string out of the repository. Use user secrets locally:
 
@@ -641,3 +669,18 @@ Keep the connection string out of the repository. Use user secrets locally:
   }
 }
 ```
+
+Authentication needs two more secrets, and the first Admin is seeded from three more values (only when no Admin exists). Keep them in user secrets too, or in environment variables on a server (`Jwt__SigningKey`, `Seed__AdminEmail`, and so on):
+
+```json
+{
+  "Jwt": { "SigningKey": "AT_LEAST_32_RANDOM_CHARACTERS" },
+  "Seed": {
+    "AdminEmail": "admin@example.com",
+    "AdminPassword": "AT_LEAST_8_CHARACTERS",
+    "AdminName": "First Admin"
+  }
+}
+```
+
+The non-secret token settings (`Jwt:Issuer`, `Jwt:Audience`, `Jwt:AccessTokenMinutes`, `Jwt:RefreshTokenDays`) are in `appsettings.json`.

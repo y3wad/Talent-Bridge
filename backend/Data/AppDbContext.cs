@@ -35,6 +35,7 @@ public class AppDbContext : DbContext
     public DbSet<JobOfferRecipient> JobOfferRecipients => Set<JobOfferRecipient>();
     public DbSet<SupportThread> SupportThreads => Set<SupportThread>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -60,6 +61,23 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Account>(e =>
         {
             e.HasKey(a => a.Email);
+        });
+
+        // ---------- RefreshTokens (hashed, rotated; deleted with their account) ----------
+        modelBuilder.Entity<RefreshToken>(e =>
+        {
+            e.HasKey(t => t.Id);
+            e.HasIndex(t => t.TokenHash).IsUnique();
+            e.HasIndex(t => t.AccountEmail);
+            e.HasOne(t => t.Account)
+             .WithMany()
+             .HasForeignKey(t => t.AccountEmail)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(t => t.ReplacedByToken)
+             .WithMany()
+             .HasForeignKey(t => t.ReplacedByTokenId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.SetNull);
         });
 
         // ---------- Admins (profile of an Admin account) ----------

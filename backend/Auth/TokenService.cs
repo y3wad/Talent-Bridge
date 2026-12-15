@@ -1,0 +1,61 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using backend.Models;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+namespace backend.Auth;
+
+/// <summary>Creates access tokens (JWT) and refresh tokens (random, stored only as a hash).</summary>
+public class TokenService(IOptions<JwtOptions> options)
+{
+    private readonly JwtOptions _options = options.Value;
+
+    public static SymmetricSecurityKey CreateSigningKey(string key) => new(Encoding.UTF8.GetBytes(key));
+
+    public (string Token, DateTime ExpiresAt) CreateAccessToken(Account account)
+    {
+        var expiresAt = DateTime.UtcNow.AddMinutes(_options.AccessTokenMinutes);
+        var descriptor = new SecurityTokenDescriptor
+        {
+            Issuer = _options.Issuer,
+            Audience = _options.Audience,
+            Expires = expiresAt,
+            Subject = new ClaimsIdentity(
+            [
+                new Claim(JwtRegisteredClaimNames.Sub, account.Email),
+                new Claim(JwtRegisteredClaimNames.Email, account.Email),
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                new Claim(AuthClaims.Role, account.Role.ToString())
+            ]),
+            SigningCredentials = new SigningCredentials(CreateSigningKey(_options.SigningKey), SecurityAlgorithms.HmacSha256)
+        };
+        return (new JsonWebTokenHandler().CreateToken(descriptor), expiresAt);
+    }
+
+    /// <summary>Creates a refresh token. The plain value goes to the client; only its hash is saved.</summary>
+    public (string Token, RefreshToken Entity) CreateRefreshToken(string accountEmail)
+    {
+        var token = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
+        var entity = new RefreshToken
+        {
+            AccountEmail = accountEmail,
+            TokenHash = HashRefreshToken(token),
+            CreatedAt = DateTime.UtcNow,
+            ExpiresAt = DateTime.UtcNow.AddDays(_options.RefreshTokenDays)
+        };
+        return (token, entity);
+    }
+
+    public static string HashRefreshToken(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+}
+
+/// <summary>Claim names used in access tokens (inbound claim mapping is turned off).</summary>
+public static class AuthClaims
+{
+    public const string Email = JwtRegisteredClaimNames.Sub;
+    public const string Role = "role";
+}
