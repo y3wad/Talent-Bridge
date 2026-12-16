@@ -19,6 +19,7 @@ public class AuthController(AuthService auth) : ControllerBase
         {
             AuthOutcome.Success => StatusCode(StatusCodes.Status201Created, new { email = request.Email.Trim().ToLowerInvariant() }),
             AuthOutcome.UniversityNotFound => Problem(statusCode: 400, title: "University not found."),
+            AuthOutcome.MajorNotFound => Problem(statusCode: 400, title: "Major not found at this university."),
             AuthOutcome.NotPartnerUniversity => Problem(statusCode: 400, title: "This university is not a partner. Apply with student ID verification instead."),
             AuthOutcome.EmailDomainMismatch => Problem(statusCode: 400, title: "Use your university email address."),
             AuthOutcome.EmailTaken => Problem(statusCode: 409, title: "This email is already registered."),

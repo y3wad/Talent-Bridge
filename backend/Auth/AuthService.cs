@@ -13,6 +13,7 @@ public enum AuthOutcome
     NotPartnerUniversity,
     EmailDomainMismatch,
     UniversityNotFound,
+    MajorNotFound,
     EmailTaken
 }
 
@@ -40,6 +41,8 @@ public class AuthService(AppDbContext db, PasswordService passwords, TokenServic
             return AuthOutcome.NotPartnerUniversity;
         if (!email.EndsWith("@" + university.EmailDomain.Trim().ToLowerInvariant(), StringComparison.Ordinal))
             return AuthOutcome.EmailDomainMismatch;
+        if (request.MajorId is int majorId && !await db.Majors.AnyAsync(m => m.Id == majorId && m.College.UniversityId == university.Id, ct))
+            return AuthOutcome.MajorNotFound;
         if (await db.Accounts.AnyAsync(a => a.Email == email, ct))
             return AuthOutcome.EmailTaken;
 
@@ -56,6 +59,7 @@ public class AuthService(AppDbContext db, PasswordService passwords, TokenServic
             Email = email,
             OrganizationId = university.Id,
             FullName = fullName,
+            MajorId = request.MajorId,
             ProfileSetupCompleted = false
         });
         db.StudentVerifications.Add(StudentVerification.VerifiedByEmailDomain(email, fullName, university.Id));

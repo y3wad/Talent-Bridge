@@ -25,6 +25,13 @@ public class ApplyRequest
     [MaxLength(200)]
     public string? NewUniversityName { get; set; }
 
+    /// <summary>
+    /// The applicant's major, from the picked university's list. An Admin checks it against the ID image (D56).
+    /// Leave it empty for a typed university that is not listed.
+    /// </summary>
+    [Range(1, int.MaxValue)]
+    public int? MajorId { get; set; }
+
     /// <summary>A photo or scan of the student ID: JPEG, PNG or WebP, at most 5 MB (D53).</summary>
     [Required]
     public IFormFile? Proof { get; set; }
@@ -33,11 +40,18 @@ public class ApplyRequest
 /// <summary>What the applicant gets back. The AI flag and the Admin's review stay internal until the decision.</summary>
 public record ApplicationReceivedResponse(int Id, string Email, VerificationStatus Status, DateTime SubmittedAt);
 
-/// <summary>An Admin's decision. A rejection needs a note; an approval may link a different university (D53).</summary>
+/// <summary>
+/// An Admin's decision. A rejection needs a note; an approval may link a different university (D53) and correct the
+/// major after checking it against the ID image (D56).
+/// </summary>
 public record ReviewRequest(
     [Required] bool? Approve,
     [MaxLength(StudentVerification.MaxReviewNoteLength)] string? Note,
-    [Range(1, int.MaxValue)] int? UniversityId);
+    [Range(1, int.MaxValue)] int? UniversityId,
+    [Range(1, int.MaxValue)] int? MajorId = null);
+
+/// <summary>The applicant's major and its college.</summary>
+public record MajorChoice(int Id, string Name, string College);
 
 public record UniversityRef(int Id, string Name, bool IsPartner);
 
@@ -55,6 +69,7 @@ public record VerificationResponse(
     VerificationStatus Status,
     UniversityRef? University,
     string? NewUniversityName,
+    MajorChoice? Major,
     AiCheckResponse? AiCheck,
     bool ProofAvailable,
     DateTime? ProofDeletedAt,
@@ -73,8 +88,12 @@ public static class VerificationLimits
     /// <summary>Largest ID image, in bytes (5 MB).</summary>
     public const long MaxProofBytes = 5 * 1024 * 1024;
 
-    /// <summary>Largest whole request: the image plus the text fields.</summary>
-    public const long MaxRequestBytes = MaxProofBytes + 64 * 1024;
+    /// <summary>
+    /// Largest request the server reads in full (25 MB, D57). It is well above <see cref="MaxProofBytes"/> on purpose:
+    /// a photo straight from a phone is read to the end and refused with a clear "at most 5 MB" message the applicant
+    /// can act on. A request over this ceiling is cut off mid-upload, and the client may only see a dropped connection.
+    /// </summary>
+    public const long MaxRequestBytes = 25 * 1024 * 1024;
 }
 
 /// <summary>Settings from the "Verification" section.</summary>

@@ -10,6 +10,8 @@ using backend.Teams;
 using backend.Storage;
 using backend.Verification;
 using backend.Universities;
+using backend.Organizations;
+using backend.Support;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using backend.Common;
@@ -61,6 +63,14 @@ builder.Services
         };
         options.Events = new JwtBearerEvents
         {
+            // Browsers cannot set headers on WebSocket requests, so the hub accepts the access token in the query string.
+            OnMessageReceived = context =>
+            {
+                var token = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments(SupportHub.Path))
+                    context.Token = token;
+                return Task.CompletedTask;
+            },
             // A disabled account is blocked at once: every authenticated request checks Accounts.IsActive.
             OnTokenValidated = async context =>
             {
@@ -109,6 +119,15 @@ builder.Services.AddHttpClient<IIdVerificationAi, HttpIdVerificationAi>((service
 });
 builder.Services.AddSingleton<ApplicationRateLimiter>();
 builder.Services.AddScoped<UniversityService>();
+builder.Services.AddScoped<OrganizationService>();
+builder.Services.AddScoped<CollegeService>();
+builder.Services.AddScoped<MajorTransferService>();
+
+// ---------- Support threads (flow 11): REST plus the real-time SignalR hub ----------
+builder.Services.AddScoped<SupportService>();
+builder.Services.AddSingleton<SupportConnections>();
+builder.Services.AddSignalR()
+    .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddScoped<VerificationService>();
 builder.Services.AddHostedService<ProofRetentionService>();
 var verification = builder.Configuration.GetSection(VerificationOptions.SectionName).Get<VerificationOptions>() ?? new VerificationOptions();
@@ -138,6 +157,7 @@ builder.Services.AddRateLimiter(options =>
 
 // Enums are read and written as their names ("Public", "Open"), as stored in the database.
 builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(TooLargeRequests.Configure)
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -160,5 +180,6 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
+app.MapHub<SupportHub>(SupportHub.Path);
 
 app.Run();

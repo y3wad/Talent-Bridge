@@ -29,6 +29,12 @@ public class StudentVerification
     public string? NewUniversityName { get; set; }
 
     /// <summary>
+    /// ID route: the major the applicant picked from the listed university's majors. The Admin checks it against the
+    /// ID image and may correct it at approval; the approved student gets it (D56). Empty for a typed new university.
+    /// </summary>
+    public int? MajorId { get; set; }
+
+    /// <summary>
     /// Applicant's hashed password. Moved to the account and cleared on approval. Kept on a pending or
     /// rejected application so the applicant can log in to see the result, and cleared by the retention job.
     /// </summary>
@@ -51,6 +57,7 @@ public class StudentVerification
     public DateTime? ReviewedAt { get; private set; }
 
     public Organization? University { get; set; }
+    public Major? Major { get; set; }
     public Admin? ReviewedBy { get; private set; }
 
     /// <summary>Longest Admin note, in characters.</summary>
@@ -74,8 +81,11 @@ public class StudentVerification
     /// never both. The password is already hashed; the image is already stored under <paramref name="proofReference"/>.
     /// </summary>
     public static StudentVerification ApplyWithProof(
-        string email, string fullName, int? organizationId, string? newUniversityName, string passwordHash, string proofReference)
+        string email, string fullName, int? organizationId, string? newUniversityName, string passwordHash, string proofReference,
+        int? majorId = null)
     {
+        if (majorId is not null && organizationId is null)
+            throw new ArgumentException("A major can only be picked for a listed university.");
         if ((organizationId is null) == string.IsNullOrWhiteSpace(newUniversityName))
             throw new ArgumentException("Pick a university from the list or type its name, not both.");
         if (string.IsNullOrWhiteSpace(fullName))
@@ -90,6 +100,7 @@ public class StudentVerification
             FullName = fullName.Trim(),
             OrganizationId = organizationId,
             NewUniversityName = newUniversityName?.Trim(),
+            MajorId = majorId,
             PasswordHash = passwordHash,
             ProofReference = proofReference
         };

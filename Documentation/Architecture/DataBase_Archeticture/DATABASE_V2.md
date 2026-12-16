@@ -31,6 +31,16 @@ erDiagram
     Representatives ||--o{ SupportThreads : "talks in"
     SupportThreads ||--|{ SupportMessages : contains
     Organizations ||--o{ Representatives : has
+    Organizations ||--o{ Colleges : has
+    Colleges ||--o{ Majors : teaches
+    Colleges |o--o{ Representatives : "belongs to"
+    Majors |o--o{ Students : studies
+    Students ||--o{ MajorTransfers : "moved by"
+    Majors ||--o{ MajorTransfers : "from / to"
+    Accounts ||--o{ MajorTransfers : "requested / decided"
+    Majors |o--o{ StudentVerifications : "applied with"
+    Categories |o--o{ Majors : "recommended as"
+    Colleges |o--o{ SupportThreads : "scope of"
     Organizations ||--o{ Evaluators : has
     Organizations ||--o{ Students : has
     Organizations |o--o{ StudentVerifications : "applied to"
@@ -51,6 +61,7 @@ erDiagram
     Teams ||--o| Submissions : submits
     Submissions ||--|{ SubmissionMembers : records
     Students ||--o{ SubmissionMembers : "recorded in"
+    Students |o--o{ SupportThreads : "reported in"
     Teams |o--o{ Challenges : completed
     Challenges ||--o{ ChallengeCategories : has
     Challenges ||--o{ ChallengeSkills : requires
@@ -100,6 +111,20 @@ erDiagram
         int OrganizationId FK
         string Email FK "unique"
         string Name
+        bool IsLead
+        int CollegeId FK "nullable"
+    }
+    Colleges {
+        int Id PK
+        int UniversityId FK
+        string Name
+        DateTime CreatedAt
+    }
+    Majors {
+        int Id PK
+        int CollegeId FK
+        string Name
+        int CategoryId FK "nullable"
     }
     Evaluators {
         int Id PK
@@ -112,7 +137,7 @@ erDiagram
         int OrganizationId FK
         string FullName
         string PhoneNumber
-        string Major
+        int MajorId FK "nullable"
         bool ProfileSetupCompleted
     }
     StudentVerifications {
@@ -122,6 +147,7 @@ erDiagram
         VerificationStatus Status
         string FullName
         int OrganizationId FK "nullable"
+        int MajorId FK "nullable"
         string NewUniversityName "nullable"
         string PasswordHash "nullable"
         string ProofReference "nullable"
@@ -264,6 +290,8 @@ erDiagram
         int AssignedAdminId FK "nullable"
         string OpenedByEmail FK
         string Subject
+        string ReportedStudentEmail FK "nullable"
+        int CollegeId FK "nullable"
         SupportThreadStatus Status
         DateTime CreatedAt
         DateTime ClosedAt "nullable"
@@ -275,12 +303,22 @@ erDiagram
         string Body
         DateTime SentAt
     }
+    MajorTransfers {
+        int Id PK
+        string StudentEmail FK
+        int FromMajorId FK
+        int ToMajorId FK
+        string RequestedByEmail FK
+        MajorTransferStatus Status
+        string DecidedByEmail FK "nullable"
+        DateTime CreatedAt
+    }
 ```
 
 ## How the platform works
 
 1. Everyone who logs in has one row in **`Accounts`** (email, password hash, role, active flag). The role is `Student`, `Representative`, `Evaluator` or `Admin`. Each role has a profile row that shares the account's email. **Admins** are TalentBridge staff (site moderators and managers); their profile tells staff members apart. A disabled account (`IsActive = false`) cannot log in, and its existing sessions stop working at once. Logging in returns a short-lived access token and a **refresh token**, which is stored hashed in `RefreshTokens` and replaced on every use. The first Admin is created at startup from configuration; later Admins are added by an Admin.
-2. **Organizations** are companies or universities. A **partner** university (`IsPartner = true`) has signed a collaboration agreement. Universities have no login of their own: like companies, they act through their **representatives** and **evaluators**.
+2. **Organizations** are companies or universities. A **partner** university (`IsPartner = true`) has signed a collaboration agreement. Universities have no login of their own: like companies, they act through their **representatives** and **evaluators**. A university is split into **colleges**, each with its list of **majors**. It has one **lead representative** for the whole university; its other representatives each belong to one college (D55).
 3. Only **verified** students get an account. A student registers in one of two ways:
    - **Partner university:** the email must match the university's `EmailDomain`. The account is created straight away.
    - **Non-partner university:** the applicant uploads proof (a student ID). The application is stored in `StudentVerifications`, with no account yet. The AI service may flag the image as suspicious, but an **Admin** always reviews the proof. On approval, the backend creates the account and student profile, and also creates the university with `IsPartner = false` if the applicant typed in a new one, unless the Admin links a listed university instead (D53). The applicant sees the result by logging in with the email and password they applied with. A rejected applicant can apply again; every attempt is kept.
@@ -295,7 +333,7 @@ erDiagram
 8. **Evaluators** of the posting organization score submissions through **evaluations**. They are always the final evaluators, including for company challenges that go through a partner university.
 9. Review starts after the deadline. Each evaluator gives one score from 0 to 100 with two required feedback texts; the team sees only the feedback, after the result. Selecting a winner sets the challenge's `CompletedByTeamId`, grants **at least one reward**, closes the challenge, and marks the other valid submissions `NotSelected`; invalid ones are `Rejected`. `Winner` and `NotSelected` count as participation on students' profiles. A reward always goes to the whole team through its submission, records the evaluator who granted it, and stays with the submission after the challenge is finished.
 10. A company's representatives or evaluators can send **job offers** to one or more students. An offer can be linked to a win (`RewardId`, `SubmissionId`) or sent on its own, for example to a student who did not win. Each recipient accepts or declines separately. Representatives and Admins can withdraw an offer.
-11. Representatives and Admins talk through **support threads**: a real-time direct channel for problems, kept with its messages.
+11. Representatives and Admins talk through **support threads**: a real-time direct channel for problems, kept with its messages. A university's thread belongs to one college (that college's representatives and the lead see it) or is university-wide (only the lead sees it); a company's thread is seen by the whole company. Admins see every thread (D55).
 
 ## Tables
 
@@ -354,7 +392,7 @@ Companies and universities. The `Type` column tells them apart.
 
 ### Representatives
 
-People who maintain their organization's presence and its relations with TalentBridge and universities. They manage its evaluators, post challenges and send job offers.
+People who maintain their organization's presence and its relations with TalentBridge and universities. They manage its evaluators, post challenges and send job offers. A university has one **lead** representative for the whole university, appointed by an Admin; its other representatives each belong to one college and are added by the lead (D55). Company representatives use neither column.
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
@@ -362,6 +400,30 @@ People who maintain their organization's presence and its relations with TalentB
 | OrganizationId | int | integer | FK → Organizations.Id | Organization represented |
 | Email | string | text | FK → Accounts.Email, unique | Login account (an organization email) |
 | Name | string | text | | Full name |
+| IsLead | bool | boolean | | `true` for the university's lead representative. At most one per organization, and a lead has no college (D55) |
+| CollegeId | int? | integer | FK → Colleges.Id, nullable | College of a university's non-lead representative. Empty for the lead and for companies (D55) |
+
+### Colleges
+
+A university's colleges (faculties) (D55). The lead representative adds and renames them. Each college's representatives handle its students' support threads and keep its list of majors.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier |
+| UniversityId | int | integer | FK → Organizations.Id | The university |
+| Name | string | varchar(150) | | College name, unique within the university ignoring case |
+| CreatedAt | DateTime | timestamptz | | When it was added (UTC) |
+
+### Majors
+
+The majors a college teaches (D55). Students pick their major from their university's list, which places them in its college. Admins, the university's lead and the college's representatives manage them.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier |
+| CollegeId | int | integer | FK → Colleges.Id | College that teaches it |
+| Name | string | varchar(150) | | Major name, unique within the university ignoring case |
+| CategoryId | int? | integer | FK → Categories.Id, nullable | Challenge category recommendations send to the AI for students of this major. Empty means the major's own name is sent. Cleared if the category is deleted |
 
 ### Evaluators
 
@@ -384,7 +446,7 @@ Only verified students have a row. The email is the primary key and also a forei
 | OrganizationId | int | integer | FK → Organizations.Id | The student's university |
 | FullName | string | text | | Full name |
 | PhoneNumber | string? | text | | Contact number |
-| Major | string? | text | | Field of study |
+| MajorId | int? | integer | FK → Majors.Id, nullable | Major from the university's list; its college is the student's college (D55). The student picks it once, at registration or later; an ID-verified student gets the major the Admin confirmed. After that, representatives change it, across colleges by a transfer (D56) |
 | ProfileSetupCompleted | bool | boolean | | `true` once the student finishes the setup walkthrough |
 
 ### StudentVerifications
@@ -399,6 +461,7 @@ Every verification attempt, newest last. For the ID proof route this row is the 
 | Status | VerificationStatus | text | | `Pending`, `Verified` or `Rejected` |
 | FullName | string | text | | Applicant's full name |
 | OrganizationId | int? | integer | FK → Organizations.Id, nullable | University picked from the list (a typed name that matches a listed university counts as picking it). On approval, the university the Admin linked, or the one created from `NewUniversityName` (D53). Either this or `NewUniversityName` is set (`CK_StudentVerifications_University`) |
+| MajorId | int? | integer | FK → Majors.Id, nullable | Major the applicant picked from the chosen university's list, or the one the Admin set at review after checking the ID image (D56). Only with a listed university; the student gets it on approval |
 | NewUniversityName | string? | text | | University name typed in by the applicant when it is not in the list (spaces collapsed). Kept after approval as a record of what was typed |
 | PasswordHash | string? | text | | Applicant's hashed password. Moved to `Accounts` and cleared on approval. Kept on a pending or rejected application so the applicant can log in to see the result, and cleared with the proof image after the retention period. Required while `Pending` (`CK_StudentVerifications_PendingHasPassword`) |
 | ProofReference | string? | text | | Key of the uploaded ID image in file storage: 32 random hex characters plus `.jpg`, `.png` or `.webp`. Required for `StudentIdProof` (`CK_StudentVerifications_ProofForIdRoute`), empty for `EmailDomain`. Kept after the image is deleted |
@@ -614,9 +677,29 @@ The students an offer is addressed to. Each recipient answers separately.
 | Status | JobOfferStatus | text | | `Pending`, `Accepted`, `Declined` or `Withdrawn` |
 | RespondedAt | DateTime? | timestamptz | | When the student answered or the offer was withdrawn (UTC) |
 
+### MajorTransfers
+
+Requests to move a student to a major in another college of the same university (D56). A representative of the student's current college requests it; a representative of the receiving college, the lead or an Admin accepts or declines it. Changes within one college, and changes by the lead or an Admin, are made directly and have no row here.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier |
+| StudentEmail | string | text | FK → Students.Email | Student to move. At most one `Pending` transfer per student (`IX_MajorTransfers_StudentEmail_Pending`) |
+| FromMajorId | int | integer | FK → Majors.Id | The student's major when the transfer was requested |
+| ToMajorId | int | integer | FK → Majors.Id | Requested major, in another college. Differs from `FromMajorId` (`CK_MajorTransfers_DifferentMajors`) |
+| RequestedByEmail | string | text | FK → Accounts.Email | Representative of the student's college who asked |
+| Note | string? | varchar(500) | | Reason given with the request |
+| Status | MajorTransferStatus | text | | `Pending`, `Accepted`, `Declined` or `Cancelled` |
+| DecidedByEmail | string? | text | FK → Accounts.Email, nullable | Who accepted, declined or cancelled it |
+| DecisionNote | string? | varchar(500) | | Note given with the decision |
+| CreatedAt | DateTime | timestamptz | | When it was requested (UTC) |
+| DecidedAt | DateTime? | timestamptz | | When it was decided (UTC) |
+
 ### SupportThreads
 
-A real-time direct channel between a representative and TalentBridge staff, for problems and partner relations. Messages are pushed to the other side as they are sent (SignalR) and stored here. Either side can open one. A university representative also uses it to report a student.
+A real-time direct channel between a representative's organization and TalentBridge staff, for problems and partner relations. Messages are stored here, then pushed through the SignalR hub (`/hubs/support`). Either side can open one. Every representative of the thread representative's organization and every Admin can read and reply; assigning only shows which Admin owns it. Admins close a thread (read-only) and can reopen it. A university representative also uses a thread to report one of the university's students (D54).
+
+Who sees a thread (D55): every Admin. For a company, every representative of the company. For a university, the thread belongs to one college (`CollegeId`), seen by that college's representatives and the university's lead, or is university-wide (no college), seen only by the lead. A thread about a student belongs to the student's college. College representatives can make their college's thread university-wide; the lead and Admins can move a thread to any of the university's colleges.
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
@@ -624,7 +707,9 @@ A real-time direct channel between a representative and TalentBridge staff, for 
 | RepresentativeId | int | integer | FK → Representatives.Id | Representative in the conversation |
 | AssignedAdminId | int? | integer | FK → Admins.Id, nullable | Staff member handling it. Empty until an Admin takes it |
 | OpenedByEmail | string | text | FK → Accounts.Email | Who opened the thread (the representative or an Admin) |
-| Subject | string | text | | Short subject |
+| Subject | string | text | | Short subject (at most 200 characters) |
+| ReportedStudentEmail | string? | text | FK → Students.Email, nullable | Student this thread reports (UC44). Must be a student of the thread representative's university (D54); for a college representative, of their college (D55) |
+| CollegeId | int? | integer | FK → Colleges.Id, nullable | College the thread belongs to. Empty on a university thread means university-wide; always empty for a company (D55) |
 | Status | SupportThreadStatus | text | | `Open` or `Closed` |
 | CreatedAt | DateTime | timestamptz | | When the thread was opened (UTC) |
 | ClosedAt | DateTime? | timestamptz | | When it was closed (UTC) |
@@ -636,7 +721,7 @@ A real-time direct channel between a representative and TalentBridge staff, for 
 | Id | int | integer | PK | Unique identifier |
 | ThreadId | int | integer | FK → SupportThreads.Id | Thread |
 | SenderEmail | string | text | FK → Accounts.Email | Representative or Admin who wrote it |
-| Body | string | text | | Message text |
+| Body | string | text | | Message text, trimmed, 1 to 4000 characters |
 | SentAt | DateTime | timestamptz | | When it was sent (UTC) |
 
 ## Enums
@@ -659,6 +744,7 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 | RewardType | `Cash`, `Internship`, `Certificate`, `Prize` |
 | JobOfferStatus | `Pending`, `Accepted`, `Declined`, `Withdrawn` |
 | SupportThreadStatus | `Open`, `Closed` |
+| MajorTransferStatus | `Pending`, `Accepted`, `Declined`, `Cancelled` |
 
 ## Relationships
 
@@ -679,9 +765,20 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 | Admins | SupportThreads | 0..1 : many (`AssignedAdminId`) | An Admin handles many threads |
 | Admins | Rewards | 0..1 : many (`UpdatedByAdminId`) | An Admin can change rewards; the last one to change it is recorded |
 | Representatives | SupportThreads | 1 : many | A representative can have many threads |
+| Students | SupportThreads | 0..1 : many (`ReportedStudentEmail`) | A thread can report one student of the university |
 | SupportThreads | SupportMessages | 1 : 1..many | A thread holds its messages |
 | Organizations | Representatives | 1 : many | An organization has many representatives |
 | Organizations | Evaluators | 1 : many | An organization has many evaluators |
+| Organizations | Colleges | 1 : many (`UniversityId`) | A university has many colleges (D55) |
+| Colleges | Majors | 1 : many | A college teaches many majors |
+| Colleges | Representatives | 0..1 : many | A university's non-lead representative belongs to one college |
+| Majors | Students | 0..1 : many | A student has one major from the list |
+| Students | MajorTransfers | 1 : many (`StudentEmail`) | A student can be moved between colleges many times, one pending request at a time (D56) |
+| Majors | MajorTransfers | 1 : many (`FromMajorId`, `ToMajorId`) | A transfer moves a student from one major to a major of another college |
+| Accounts | MajorTransfers | 1 : many (`RequestedByEmail`, `DecidedByEmail`) | Representatives request transfers; representatives, the lead or Admins decide them |
+| Majors | StudentVerifications | 0..1 : many | An ID application can name a major of the picked university (D56) |
+| Categories | Majors | 0..1 : many | A major can be linked to the category recommendations use |
+| Colleges | SupportThreads | 0..1 : many | A university's thread belongs to one college, or none (university-wide) |
 | Organizations | Students | 1 : many | A university has many students |
 | Organizations | StudentVerifications | 0..1 : many | An application names one university from the list |
 | Organizations | Challenges | 1 : many (`PostedByOrganizationId`) | A company or university posts many challenges |
@@ -733,9 +830,10 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 - **Challenge completion:** `Challenges.CompletedByTeamId` is null until a winner is selected, then holds the winning team's `Id`. Its foreign key, together with the challenge's own `Id`, points to `Teams (Id, ChallengeId)`, so only a team formed for the challenge can be its winner (D49). Set it through a single method on `Challenge` so it is not overwritten once set.
 - **Winners and rewards:** evaluation steps start after the deadline or once the challenge is closed (D48). Selecting a winner requires at least one reward, created in the same transaction with the challenge row locked; every other submission must already be evaluated or rejected, and the evaluated ones become `NotSelected`; the challenge is closed (D49). `Rejected` marks an invalid submission; evaluators can add `RejectionFeedback` when rejecting, or afterwards. An Admin can change any reward (type, description, amount, with the same rules) or delete any reward, including a winner's last one (D52). Only the posting organization's evaluators can evaluate submissions, reject them, select the winner and grant rewards.
 - **Job offers:** only representatives and evaluators of a company can send one. `RewardId` and `SubmissionId` are either both set (offer attached to a win) or both empty (offer on its own). Representatives of that company and Admins can withdraw an offer, which sets every `Pending` recipient to `Withdrawn`.
-- **Representative console:** representatives manage their organization's evaluators and see its representatives, and its ongoing and evaluated challenges. Representatives of a partner university also get a read-only list of their verified students. Only Admins change or disable student accounts.
+- **Representative console:** representatives manage their organization's evaluators and see its representatives, and its ongoing and evaluated challenges. University representatives also get a read-only list of their students with their activity: the lead sees all of the university's students, a college representative only their college's (D55). Only Admins change or disable student accounts.
+- **Colleges and representatives (D55):** an Admin creates organizations and appoints each university's lead; the lead adds colleges and their representatives, moves representatives between colleges and can disable them. Replacing the lead either moves the old lead into a college or removes them: no lead role, no college and a disabled account, with their history kept (D56). A student's college comes from their major, so it is not stored twice. Students pick their major only once; afterwards a college representative changes it within the college, a move to another college is a transfer the receiving college accepts, and the lead and Admins change it directly. An ID applicant's major is checked by the Admin against the ID image (D56). When a representative's college or lead role changes, or the account is disabled, their live support connections change groups at once.
 - **Cascade rules** should be chosen deliberately in the EF Core configuration. `TeamMembers` and `TeamInvitations` cascade from `Teams`, `SubmissionMembers` from `Submissions`, `StudentSkills` from `Students`, `ChallengeCategories` and `ChallengeSkills` from `Challenges`, `JobOfferRecipients` from `JobOffers`, `SupportMessages` from `SupportThreads`, and `RefreshTokens` from `Accounts`. `RefreshTokens.ReplacedByTokenId` is set to null when the token it points to is deleted. Every other relationship uses `Restrict`, so deleting a team or challenge never silently deletes its submissions and evaluations.
-- **Rules enforced by the database:** besides keys and unique indexes (`Admins.Email`, `Representatives.Email`, `Evaluators.Email`, `Skills.Name`, `Categories.Name`), check constraints enforce that only a university can be a partner (`CK_Organizations_PartnerIsUniversity`), that a partner has an `EmailDomain` (`CK_Organizations_PartnerHasEmailDomain`), that `TargetUniversityId` is set exactly for `University` challenges (`CK_Challenges_TargetMatchesVisibility`), that a challenge's team size is at least 1 with the maximum not below the minimum (`CK_Challenges_TeamSize`) and its estimated hours are above 0 (`CK_Challenges_EstimatedHours`), and that a job offer has both or neither of `RewardId` and `SubmissionId` (`CK_JobOffers_WinLinkComplete`). A partial unique index (`IX_StudentVerifications_Email_Pending`) allows at most one `Pending` application per email.
+- **Rules enforced by the database:** besides keys and unique indexes (`Admins.Email`, `Representatives.Email`, `Evaluators.Email`, `Skills.Name`, `Categories.Name`), a partial unique index allows one lead per organization (`IX_Representatives_OneLeadPerOrganization`), expression indexes keep college names unique within a university and major names unique within a college ignoring case (`IX_Colleges_UniversityId_LowerName`, `IX_Majors_CollegeId_LowerName`; major names are also unique within the university, which the API checks), and check constraints enforce that a lead has no college (`CK_Representatives_LeadHasNoCollege`), that only a university can be a partner (`CK_Organizations_PartnerIsUniversity`), that a partner has an `EmailDomain` (`CK_Organizations_PartnerHasEmailDomain`), that `TargetUniversityId` is set exactly for `University` challenges (`CK_Challenges_TargetMatchesVisibility`), that a challenge's team size is at least 1 with the maximum not below the minimum (`CK_Challenges_TeamSize`) and its estimated hours are above 0 (`CK_Challenges_EstimatedHours`), and that a job offer has both or neither of `RewardId` and `SubmissionId` (`CK_JobOffers_WinLinkComplete`). A partial unique index (`IX_StudentVerifications_Email_Pending`) allows at most one `Pending` application per email, another (`IX_MajorTransfers_StudentEmail_Pending`) at most one `Pending` transfer per student, and a check constraint (`CK_MajorTransfers_DifferentMajors`) keeps a transfer's two majors different (D56). A major that students, transfers or applications use cannot be deleted.
 - **Changing and deleting rewards:** rewards are never deleted by cascade (`Restrict`). Only an `Admin` (TalentBridge site moderators and managers) can change or delete a reward, through an explicit override in the API (D52). A change records the Admin and the time. Deleting a reward that a job offer is attached to keeps the offer and its answers, and clears the offer's `RewardId` and `SubmissionId` together, so it becomes an offer on its own.
 - **Timestamps** use `DateTime` mapped to `timestamptz` and are always stored in UTC (`DateTime.UtcNow`). Npgsql rejects `DateTime` values with `Kind` other than `Utc` for `timestamptz` columns.
 
@@ -753,8 +851,8 @@ Changing primary key types (`int` to `Guid`, `Id` to `Email`) cannot be applied 
 
 In the migration's `Up()`, recreate these foreign keys with `ON UPDATE CASCADE ON DELETE RESTRICT`, because EF Core cannot set `ON UPDATE CASCADE`:
 
-- To `Accounts.Email`: `Admins.Email`, `Students.Email`, `Representatives.Email`, `Evaluators.Email`, `Challenges.PostedByEmail`, `JobOffers.SentByEmail`, `SupportThreads.OpenedByEmail`, `SupportMessages.SenderEmail`, `RefreshTokens.AccountEmail`, `Teams.RepresentationDecidedByEmail` (added by the `TeamsAndSubmissions` migration)
-- To `Students.Email`: `Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `TeamInvitations.StudentEmail` and `SubmissionMembers.StudentEmail` (added by the `TeamsAndSubmissions` migration), `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`
+- To `Accounts.Email`: `Admins.Email`, `Students.Email`, `Representatives.Email`, `Evaluators.Email`, `Challenges.PostedByEmail`, `JobOffers.SentByEmail`, `SupportThreads.OpenedByEmail`, `SupportMessages.SenderEmail`, `RefreshTokens.AccountEmail`, `Teams.RepresentationDecidedByEmail` (added by the `TeamsAndSubmissions` migration), `MajorTransfers.RequestedByEmail` and `MajorTransfers.DecidedByEmail` (added by the `MajorTransfers` migration)
+- To `Students.Email`: `Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `TeamInvitations.StudentEmail` and `SubmissionMembers.StudentEmail` (added by the `TeamsAndSubmissions` migration), `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`, `SupportThreads.ReportedStudentEmail` (added by the `SupportThreadReports` migration), `MajorTransfers.StudentEmail` (added by the `MajorTransfers` migration)
 
 The exceptions are `StudentSkills.StudentEmail` (a student's skills are deleted with the student) and `RefreshTokens.AccountEmail` (added by the `AddRefreshTokens` migration; tokens are deleted with their account): use `ON UPDATE CASCADE ON DELETE CASCADE` there.
 

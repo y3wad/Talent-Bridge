@@ -29,7 +29,7 @@ gantt
     Teams and submissions API             :done, be7, 2026-12-16, 1d
     Evaluations rewards and job offers API :done, be8, 2026-12-16, 1d
     Student verification API              :done, be9, 2026-12-16, 1d
-    Support threads API                   :be11, 2026-12-28, 2d
+    Support threads API                   :done, be11, 2026-12-16, 1d
     API tests and Swagger documentation   :be10, 2026-12-27, 5d
 
     section Frontend
@@ -63,7 +63,7 @@ gantt
 | Teams and submissions API | 16 Dec | Done | Teams formed per challenge with invitations the student accepts, leader-only member changes, members fixed from submission to result and recorded with the submission; representing a university approved by its representatives; one submission per team, editable until the deadline, eligibility and team size checks; submission lists for organizations and student profiles |
 | Evaluations, rewards and job offers API | 16 Dec | Done | Review after the deadline, one evaluation per evaluator with a 0–100 score and two feedback texts, team feedback without scores or rankings, rejection only for invalid work, winner selection with at least one described reward and the others marked NotSelected, Admins change or delete rewards, job offers from company representatives and evaluators (attached offers to one, several or all recorded members) with answers and withdrawal |
 | Student verification API | 16 Dec | Done | Applications with student ID proof (no account until approved), private server file storage for ID images with retention, university list that narrows while typing (typed name kept when nothing matches), image check by a separate ID verification AI, Admin review with a required rejection note and linking a listed university at approval, result shown at login, reapplying, limits per email and per IP |
-| Support threads API | 28 Dec to 29 Dec | | Real-time threads between representatives and staff (SignalR hub and stored messages), assigning and closing, reporting a student |
+| Support threads API | 16 Dec | Done | Real-time threads between representatives and staff (SignalR hub with staff, organization and thread groups; messages stored, then pushed; REST fallback), any Admin replies, assigning, closing and reopening, reporting a student; university colleges with a lead representative, college representatives and majors, college-scoped threads (university-wide ones for the lead) and student list, Admin organization management; major changes and transfers between colleges, the Admin-checked major of ID applicants, removing a replaced lead (D56), clear errors for oversize ID uploads (D57) |
 | API tests and Swagger documentation | 27 Dec to 31 Dec | | Automated tests for key endpoints, documented API |
 
 ### Frontend

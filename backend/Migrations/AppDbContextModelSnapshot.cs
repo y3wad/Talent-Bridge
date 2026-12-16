@@ -233,6 +233,32 @@ namespace backend.Migrations
                     b.ToTable("ChallengeSkills");
                 });
 
+            modelBuilder.Entity("backend.Models.College", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("UniversityId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UniversityId");
+
+                    b.ToTable("Colleges");
+                });
+
             modelBuilder.Entity("backend.Models.Evaluation", b =>
                 {
                     b.Property<int>("Id")
@@ -372,6 +398,98 @@ namespace backend.Migrations
                     b.ToTable("JobOfferRecipients");
                 });
 
+            modelBuilder.Entity("backend.Models.Major", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CollegeId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("CollegeId");
+
+                    b.ToTable("Majors");
+                });
+
+            modelBuilder.Entity("backend.Models.MajorTransfer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DecidedByEmail")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("FromMajorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("RequestedByEmail")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("StudentEmail")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("ToMajorId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedByEmail");
+
+                    b.HasIndex("FromMajorId");
+
+                    b.HasIndex("RequestedByEmail");
+
+                    b.HasIndex("StudentEmail")
+                        .IsUnique()
+                        .HasDatabaseName("IX_MajorTransfers_StudentEmail_Pending")
+                        .HasFilter("\"Status\" = 'Pending'");
+
+                    b.HasIndex("ToMajorId");
+
+                    b.ToTable("MajorTransfers", t =>
+                        {
+                            t.HasCheckConstraint("CK_MajorTransfers_DifferentMajors", "\"FromMajorId\" <> \"ToMajorId\"");
+                        });
+                });
+
             modelBuilder.Entity("backend.Models.Organization", b =>
                 {
                     b.Property<int>("Id")
@@ -458,9 +576,15 @@ namespace backend.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("CollegeId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<bool>("IsLead")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -471,12 +595,21 @@ namespace backend.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CollegeId");
+
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.HasIndex("OrganizationId");
+                    b.HasIndex(new[] { "OrganizationId" }, "IX_Representatives_OneLeadPerOrganization")
+                        .IsUnique()
+                        .HasFilter("\"IsLead\"");
 
-                    b.ToTable("Representatives");
+                    b.HasIndex(new[] { "OrganizationId" }, "IX_Representatives_OrganizationId");
+
+                    b.ToTable("Representatives", t =>
+                        {
+                            t.HasCheckConstraint("CK_Representatives_LeadHasNoCollege", "NOT \"IsLead\" OR \"CollegeId\" IS NULL");
+                        });
                 });
 
             modelBuilder.Entity("backend.Models.Reward", b =>
@@ -559,8 +692,8 @@ namespace backend.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("Major")
-                        .HasColumnType("text");
+                    b.Property<int?>("MajorId")
+                        .HasColumnType("integer");
 
                     b.Property<int>("OrganizationId")
                         .HasColumnType("integer");
@@ -572,6 +705,8 @@ namespace backend.Migrations
                         .HasColumnType("boolean");
 
                     b.HasKey("Email");
+
+                    b.HasIndex("MajorId");
 
                     b.HasIndex("OrganizationId");
 
@@ -618,6 +753,9 @@ namespace backend.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int?>("MajorId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Method")
                         .IsRequired()
                         .HasColumnType("text");
@@ -659,6 +797,8 @@ namespace backend.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_StudentVerifications_Email_Pending")
                         .HasFilter("\"Status\" = 'Pending'");
+
+                    b.HasIndex("MajorId");
 
                     b.HasIndex("OrganizationId");
 
@@ -780,11 +920,17 @@ namespace backend.Migrations
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("CollegeId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("OpenedByEmail")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ReportedStudentEmail")
                         .HasColumnType("text");
 
                     b.Property<int>("RepresentativeId")
@@ -802,7 +948,11 @@ namespace backend.Migrations
 
                     b.HasIndex("AssignedAdminId");
 
+                    b.HasIndex("CollegeId");
+
                     b.HasIndex("OpenedByEmail");
+
+                    b.HasIndex("ReportedStudentEmail");
 
                     b.HasIndex("RepresentativeId");
 
@@ -1016,6 +1166,17 @@ namespace backend.Migrations
                     b.Navigation("Skill");
                 });
 
+            modelBuilder.Entity("backend.Models.College", b =>
+                {
+                    b.HasOne("backend.Models.Organization", "University")
+                        .WithMany("Colleges")
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("University");
+                });
+
             modelBuilder.Entity("backend.Models.Evaluation", b =>
                 {
                     b.HasOne("backend.Models.Evaluator", "Evaluator")
@@ -1106,6 +1267,66 @@ namespace backend.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("backend.Models.Major", b =>
+                {
+                    b.HasOne("backend.Models.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("backend.Models.College", "College")
+                        .WithMany("Majors")
+                        .HasForeignKey("CollegeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+
+                    b.Navigation("College");
+                });
+
+            modelBuilder.Entity("backend.Models.MajorTransfer", b =>
+                {
+                    b.HasOne("backend.Models.Account", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedByEmail")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("backend.Models.Major", "FromMajor")
+                        .WithMany()
+                        .HasForeignKey("FromMajorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.Account", "RequestedBy")
+                        .WithMany()
+                        .HasForeignKey("RequestedByEmail")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentEmail")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.Major", "ToMajor")
+                        .WithMany()
+                        .HasForeignKey("ToMajorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DecidedBy");
+
+                    b.Navigation("FromMajor");
+
+                    b.Navigation("RequestedBy");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("ToMajor");
+                });
+
             modelBuilder.Entity("backend.Models.RefreshToken", b =>
                 {
                     b.HasOne("backend.Models.Account", "Account")
@@ -1126,6 +1347,11 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Models.Representative", b =>
                 {
+                    b.HasOne("backend.Models.College", "College")
+                        .WithMany("Representatives")
+                        .HasForeignKey("CollegeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("backend.Models.Account", "Account")
                         .WithOne("Representative")
                         .HasForeignKey("backend.Models.Representative", "Email")
@@ -1139,6 +1365,8 @@ namespace backend.Migrations
                         .IsRequired();
 
                     b.Navigation("Account");
+
+                    b.Navigation("College");
 
                     b.Navigation("Organization");
                 });
@@ -1177,6 +1405,11 @@ namespace backend.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("backend.Models.Major", "Major")
+                        .WithMany("Students")
+                        .HasForeignKey("MajorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("backend.Models.Organization", "University")
                         .WithMany("Students")
                         .HasForeignKey("OrganizationId")
@@ -1184,6 +1417,8 @@ namespace backend.Migrations
                         .IsRequired();
 
                     b.Navigation("Account");
+
+                    b.Navigation("Major");
 
                     b.Navigation("University");
                 });
@@ -1209,6 +1444,11 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Models.StudentVerification", b =>
                 {
+                    b.HasOne("backend.Models.Major", "Major")
+                        .WithMany()
+                        .HasForeignKey("MajorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("backend.Models.Organization", "University")
                         .WithMany()
                         .HasForeignKey("OrganizationId")
@@ -1218,6 +1458,8 @@ namespace backend.Migrations
                         .WithMany("ReviewedVerifications")
                         .HasForeignKey("ReviewedByAdminId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Major");
 
                     b.Navigation("ReviewedBy");
 
@@ -1289,11 +1531,21 @@ namespace backend.Migrations
                         .HasForeignKey("AssignedAdminId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("backend.Models.College", "College")
+                        .WithMany()
+                        .HasForeignKey("CollegeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("backend.Models.Account", "OpenedBy")
                         .WithMany()
                         .HasForeignKey("OpenedByEmail")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("backend.Models.Student", "ReportedStudent")
+                        .WithMany()
+                        .HasForeignKey("ReportedStudentEmail")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("backend.Models.Representative", "Representative")
                         .WithMany("SupportThreads")
@@ -1303,7 +1555,11 @@ namespace backend.Migrations
 
                     b.Navigation("AssignedAdmin");
 
+                    b.Navigation("College");
+
                     b.Navigation("OpenedBy");
+
+                    b.Navigation("ReportedStudent");
 
                     b.Navigation("Representative");
                 });
@@ -1414,6 +1670,13 @@ namespace backend.Migrations
                     b.Navigation("Teams");
                 });
 
+            modelBuilder.Entity("backend.Models.College", b =>
+                {
+                    b.Navigation("Majors");
+
+                    b.Navigation("Representatives");
+                });
+
             modelBuilder.Entity("backend.Models.Evaluator", b =>
                 {
                     b.Navigation("Evaluations");
@@ -1426,8 +1689,15 @@ namespace backend.Migrations
                     b.Navigation("Recipients");
                 });
 
+            modelBuilder.Entity("backend.Models.Major", b =>
+                {
+                    b.Navigation("Students");
+                });
+
             modelBuilder.Entity("backend.Models.Organization", b =>
                 {
+                    b.Navigation("Colleges");
+
                     b.Navigation("Evaluators");
 
                     b.Navigation("JobOffers");

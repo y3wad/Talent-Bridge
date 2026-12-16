@@ -69,6 +69,16 @@ public class VerificationService(
             }
         }
 
+        // The major comes from the listed university's majors; a new typed university has none yet (D56).
+        if (request.MajorId is int majorId)
+        {
+            if (universityId is null)
+                return Fail<ApplicationReceivedResponse>(ServiceError.Validation,
+                    "A university that is not listed has no majors yet. Leave the major empty.");
+            if (!await db.Majors.AnyAsync(m => m.Id == majorId && m.College.UniversityId == universityId, ct))
+                return Fail<ApplicationReceivedResponse>(ServiceError.NotFound, "Major not found at this university.");
+        }
+
         if (await db.Accounts.AnyAsync(a => a.Email == email, ct))
             return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, "This email is already registered.");
         if (await db.StudentVerifications.AnyAsync(v => v.Email == email && v.Status == VerificationStatus.Pending, ct))
@@ -78,7 +88,7 @@ public class VerificationService(
         if (proof is null || proof.Length == 0)
             return Fail<ApplicationReceivedResponse>(ServiceError.Validation, "Attach a photo or scan of your student ID.");
         if (proof.Length > VerificationLimits.MaxProofBytes)
-            return Fail<ApplicationReceivedResponse>(ServiceError.Validation, "The ID image must be at most 5 MB.");
+            return Fail<ApplicationReceivedResponse>(ServiceError.Validation, "The ID image must be at most 5 MB. Make it smaller (crop it or lower the photo quality) and upload it again.");
 
         byte[] bytes;
         await using (var input = proof.OpenReadStream())
@@ -98,7 +108,7 @@ public class VerificationService(
         try
         {
             var application = StudentVerification.ApplyWithProof(
-                email, request.FullName, universityId, typedName, passwords.Hash(request.Password), key);
+                email, request.FullName, universityId, typedName, passwords.Hash(request.Password), key, request.MajorId);
 
             // The AI only adds a flag; when it is unavailable the fields stay empty and an Admin still reviews (D9).
             var check = await idAi.CheckIdImageAsync(bytes, format.ContentType, "id" + format.Extension, ct);
@@ -179,8 +189,8 @@ public class VerificationService(
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         if (!approve && note is null)
             return Fail<VerificationDetailResponse>(ServiceError.Validation, "Rejecting an application needs a note for the applicant.");
-        if (!approve && request.UniversityId is not null)
-            return Fail<VerificationDetailResponse>(ServiceError.Validation, "Only an approval links a university.");
+        if (!approve && (request.UniversityId is not null || request.MajorId is not null))
+            return Fail<VerificationDetailResponse>(ServiceError.Validation, "Only an approval links a university or sets a major.");
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var application = (await db.StudentVerifications
@@ -234,6 +244,17 @@ public class VerificationService(
             }
         }
 
+        // The Admin has checked the major against the ID image and may correct it (D56). The applicant's pick is
+        // dropped when the Admin links a university it does not belong to.
+        int? majorId = request.MajorId ?? application.MajorId;
+        if (majorId is not null && !await db.Majors.AnyAsync(m => m.Id == majorId && m.College.UniversityId == universityId, ct))
+        {
+            if (request.MajorId is not null)
+                return Fail<VerificationDetailResponse>(ServiceError.NotFound, "Major not found at this university.");
+            majorId = null;
+        }
+        application.MajorId = majorId;
+
         db.Accounts.Add(new Account
         {
             Email = application.Email,
@@ -246,6 +267,7 @@ public class VerificationService(
             Email = application.Email,
             OrganizationId = universityId,
             FullName = application.FullName,
+            MajorId = majorId,
             ProfileSetupCompleted = false
         });
         application.Approve(adminId, universityId, note);
@@ -255,7 +277,8 @@ public class VerificationService(
     }
 
     private IQueryable<StudentVerification> WithDetails() =>
-        db.StudentVerifications.AsNoTracking().Include(v => v.University).Include(v => v.ReviewedBy);
+        db.StudentVerifications.AsNoTracking().Include(v => v.University).Include(v => v.ReviewedBy)
+            .Include(v => v.Major).ThenInclude(m => m!.College);
 
     private async Task<VerificationDetailResponse> DetailAsync(StudentVerification application, CancellationToken ct)
     {
@@ -271,6 +294,7 @@ public class VerificationService(
         v.Id, v.Email, v.FullName, v.Method, v.Status,
         v.University is null ? null : new UniversityRef(v.University.Id, v.University.Name, v.University.IsPartner),
         v.NewUniversityName,
+        v.Major is null ? null : new MajorChoice(v.Major.Id, v.Major.Name, v.Major.College.Name),
         v.AiSuspicious is null ? null : new AiCheckResponse(v.AiSuspicious.Value, v.AiScore, v.AiReasonList()),
         v.ProofReference is not null && v.ProofDeletedAt is null,
         v.ProofDeletedAt, v.SubmittedAt, v.ReviewedAt,

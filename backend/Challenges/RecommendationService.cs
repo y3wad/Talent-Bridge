@@ -29,7 +29,7 @@ public class RecommendationService(AppDbContext db, ChallengeService challenges,
 
         var profile = await db.Students.AsNoTracking()
             .Where(s => s.Email == student.Email)
-            .Select(s => new { s.Major, Skills = s.Skills.Select(x => x.Skill.Name).ToList() })
+            .Select(s => new { Major = s.Major == null ? null : s.Major.Category != null ? s.Major.Category.Name : s.Major.Name, Skills = s.Skills.Select(x => x.Skill.Name).ToList() })
             .FirstAsync(ct);
         var email = student.Email;
         var categories = await db.Submissions

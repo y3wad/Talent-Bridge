@@ -40,10 +40,14 @@ flowchart TB
     subgraph M2["2. Organization Management"]
         direction TB
         F21["Register company or university, set partner status"]
-        F22["Manage representatives"]
+        F22["Manage representatives (Admin; a university's lead adds its college representatives, moves and disables them)"]
         F23["Manage evaluators"]
         F24["Representative console: staff, ongoing and evaluated challenges"]
-        F25["Read-only list of verified students (partner university representatives)"]
+        F25["Read-only list of students with their activity (the lead: whole university; a college representative: their college)"]
+        F27["Appoint and replace a university's lead representative; the old lead moves to a college or is removed and disabled (Admin)"]
+        F28["Manage a university's colleges (the lead) and each college's majors (its representatives)"]
+        F29["Pick a major from the university's list once, which sets the student's college (not for students verified by ID card)"]
+        F20["Change a student's major: within a college by its representatives, anywhere by the lead and Admins; between colleges by a transfer the receiving college accepts"]
         F26["Merge duplicate universities"]
     end
 
@@ -104,10 +108,11 @@ flowchart TB
 
     subgraph M9["9. Student Verification"]
         direction TB
-        F91["Apply with a student ID image: JPEG, PNG or WebP up to 5 MB (non-partner university only, no account yet, limited per email and per IP)"]
+        F91["Apply with a student ID image: JPEG, PNG or WebP up to 5 MB, with a clear error to upload a smaller one (non-partner university only, no account yet, limited per email and per IP)"]
         F92["Pick university from the list as it narrows while typing, or keep the typed name when nothing matches"]
         F93["Review application with the AI flag and the image; approve, or reject with a required note (Admin)"]
         F94["Create account, student and new university on approval, or link a listed university instead"]
+        F98["Check the applicant's major against the ID image and correct it on approval (Admin)"]
         F95["Show the result when the applicant logs in"]
         F96["Reapply with new proof after a rejection"]
         F97["Delete ID images 30 days (configurable) after the decision"]
@@ -115,10 +120,11 @@ flowchart TB
 
     subgraph M10["10. Support"]
         direction TB
-        F101["Open a support thread (Representative or Admin)"]
-        F102["Exchange messages in real time (SignalR)"]
-        F103["Assign a thread to a staff member and close it (Admin)"]
-        F104["Report a student to Admins (university representative)"]
+        F101["Open a support thread (Representative for themself, or Admin naming the representative)"]
+        F102["Exchange messages in real time (SignalR hub; the thread's college representatives and the lead, or the whole company, and every Admin)"]
+        F103["Assign a thread to a staff member, close and reopen it (Admin)"]
+        F104["Report a student to Admins (the lead: any of the university's students; a college representative: their college's)"]
+        F105["Move a thread between a college and university-wide (college representatives to the lead; the lead and Admins to any college)"]
     end
 
     M1 --> M2
@@ -146,15 +152,15 @@ flowchart TB
 | Module | Main entities | Functions |
 | :--- | :--- | :--- |
 | 1. Accounts and Access | `Account`, `RefreshToken`, `Admin`, `Student`, `Skill`, `StudentSkill` | Register, log in, refresh and log out, profile setup, manage profile and skills, authorize by `AccountRole`, disable accounts, manage staff profiles |
-| 2. Organization Management | `Organization`, `Representative`, `Evaluator`, `Student` | Register organizations and set partner status, manage representatives and evaluators, representative console, read-only student list, merge duplicate universities |
+| 2. Organization Management | `Organization`, `Representative`, `Evaluator`, `Student`, `College`, `Major`, `MajorTransfer` | Register organizations and set partner status, appoint a university's lead (moving or removing the old one), manage representatives, colleges, majors and evaluators, representative console, college-scoped read-only student list, students pick their major once, representatives change majors and transfer students between colleges, merge duplicate universities |
 | 3. Challenge Management | `Challenge`, `ChallengeCategory`, `ChallengeSkill` | Create from the template, edit with re-check, publish, close, search, mark completed, unblock, manual check by Admins when the AI service fails |
 | 4. Team Management | `Team`, `TeamMember`, `TeamInvitation` | Create a team per challenge, invite members (leader only) who accept or decline, remove members or leave while forming, view teams, ask to represent the university and have a university representative decide |
 | 5. Submission Management | `Submission`, `SubmissionMember` | Submit solutions (recording the team's members), edit the link until the deadline, track status and feedback on the profile, list submissions per challenge |
 | 6. Evaluation | `Evaluation`, `Submission` | Start review after the deadline, score with two feedback texts, reject invalid work, select the winner (others NotSelected), team feedback without scores |
 | 7. Rewards and Job Offers | `Reward`, `JobOffer`, `JobOfferRecipient` | Grant rewards; Admins change or delete them; send (to one, several or all of the winning team), answer and withdraw job offers |
 | 8. AI Services | `Challenge`, `ChallengeCategory`, `Category`, `Student`, `StudentVerification` | Recommend, classify, block low-effort challenges (text AI); flag suspicious ID images (separate ID verification AI) |
-| 9. Student Verification | `StudentVerification`, `Account`, `Student`, `Organization` | Apply with ID proof, Admin review, create the account on approval, show the result at login, reapply, delete old images |
-| 10. Support | `SupportThread`, `SupportMessage`, `Representative`, `Admin` | Open threads, exchange real-time messages, assign and close threads, report students |
+| 9. Student Verification | `StudentVerification`, `Account`, `Student`, `Organization`, `Major` | Apply with ID proof and an optional major, Admin review checking the image and the major, create the account on approval, show the result at login, reapply, delete old images |
+| 10. Support | `SupportThread`, `SupportMessage`, `Representative`, `Admin`, `College` | Open threads in a college or university-wide, exchange real-time messages, move threads between scopes, assign, close and reopen threads, report students |
 
 ---
 
@@ -162,8 +168,8 @@ flowchart TB
 
 | Actor | Modules |
 | :--- | :--- |
-| Student | 1, 4, 5, 9 (applicants from non-partner universities), plus browsing in 3, answering offers in 7, and recommendations in 8 |
-| Representative (company or university) | 1, 2 (console, evaluators, student list for partner universities), 3 (post and edit challenges), reading submissions in 5, sending (companies) and withdrawing offers in 7, 10 |
+| Student | 1, 4, 5, 9 (applicants from non-partner universities), picking a major in 2, plus browsing in 3, answering offers in 7, and recommendations in 8 |
+| Representative (company or university) | 1, 2 (console, evaluators, student list for universities; a university's lead also manages colleges and college representatives, college representatives their majors; changing students' majors and transfers between colleges), 3 (post and edit challenges), reading submissions in 5, sending (companies) and withdrawing offers in 7, 10 |
 | Evaluator (company or university) | 1, 3 (post and edit challenges), 6, 7 (rewards; job offers for company evaluators) |
 | Admin (`AccountRole.Admin`, TalentBridge staff with a profile) | 1 (staff, disabling accounts), 2, 9 (review), 10, unblocking in 3, deleting rewards and withdrawing offers in 7 |
 
@@ -190,5 +196,6 @@ flowchart TB
 - Selecting a winner requires at least one reward and every other submission already `Evaluated` or `Rejected`. The other evaluated submissions become `NotSelected`, an open challenge is closed, and `Challenge.CompletedByTeamId` holds the winning team's `Id` (a team of that challenge).
 - A reward goes to the whole team, has a description and records the evaluator who granted it. Rewards are never deleted by cascade. Only an Admin can change or delete one, through an explicit override that records who changed it; deleting a reward an offer is attached to keeps the offer as one on its own.
 - Job offers are optional and are not rewards. A company's representatives or evaluators send them, attached to a win or on their own, to one or more students; an attached offer goes only to the winning submission's recorded members, and the company chooses which: one, several or the whole team. Each recipient answers separately and sees only their own status. Representatives and Admins can withdraw an offer, which affects only pending recipients.
-- Partner university representatives can see, but not change, their verified students. They report problems to Admins through a support thread.
-- Support threads are real-time: new messages are pushed to the other side as they are sent.
+- A university has one lead representative, appointed by an Admin, and colleges with their own representatives, added by the lead. A student's major places them in a college. The lead sees all of the university's students and a college representative their college's, but neither can change them. They report problems to Admins through a support thread (D55).
+- Students pick their own major only once, and students verified by ID card not at all: the Admin checks the major against the ID card at review. Afterwards a college representative changes majors within the college, a move to another college needs the receiving college to accept a transfer, and the lead and Admins change majors directly. A lead who leaves the university is removed and disabled, keeping their history (D56).
+- Support threads are real-time: messages are stored, then pushed to everyone who joined the thread. Every Admin can read and reply. A company's threads are open to all its representatives. A university's thread belongs to a college (its representatives and the lead) or is university-wide (the lead only); a thread about a student goes to the student's college. College representatives can move their thread to the lead, and the lead and Admins move threads to any college. Only Admins assign, close and reopen; a closed thread is read-only until reopened (D54, D55).

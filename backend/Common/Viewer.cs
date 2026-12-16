@@ -11,6 +11,18 @@ public record Viewer(string Email, AccountRole Role, int? OrganizationId, int? A
 {
     public bool IsAdmin => Role == AccountRole.Admin;
     public bool IsPoster => Role is AccountRole.Representative or AccountRole.Evaluator;
+
+    /// <summary>Representatives only: the organization's type.</summary>
+    public OrganizationType? OrganizationType { get; init; }
+
+    /// <summary>Representatives only: the university's lead representative (D55).</summary>
+    public bool IsLead { get; init; }
+
+    /// <summary>Representatives only: the university college they belong to (D55).</summary>
+    public int? CollegeId { get; init; }
+
+    /// <summary>Representative id, for representatives.</summary>
+    public int? RepresentativeId { get; init; }
 }
 
 public class ViewerResolver(AppDbContext db)
@@ -21,18 +33,27 @@ public class ViewerResolver(AppDbContext db)
         var email = user.FindFirstValue(AuthClaims.Email);
         if (email is null || !Enum.TryParse<AccountRole>(user.FindFirstValue(AuthClaims.Role), out var role))
             return null;
+        return await ResolveAsync(email, role, ct);
+    }
 
-        return role switch
+    /// <summary>Loads the profile of <paramref name="email"/> in <paramref name="role"/>. Null if it has none.</summary>
+    public async Task<Viewer?> ResolveAsync(string email, AccountRole role, CancellationToken ct) =>
+        role switch
         {
-            AccountRole.Student => await db.Students.Where(s => s.Email == email)
+            AccountRole.Student => await db.Students.AsNoTracking().Where(s => s.Email == email)
                 .Select(s => new Viewer(email, role, s.OrganizationId, null)).FirstOrDefaultAsync(ct),
-            AccountRole.Representative => await db.Representatives.Where(r => r.Email == email)
-                .Select(r => new Viewer(email, role, r.OrganizationId, null)).FirstOrDefaultAsync(ct),
-            AccountRole.Evaluator => await db.Evaluators.Where(e => e.Email == email)
+            AccountRole.Representative => await db.Representatives.AsNoTracking().Where(r => r.Email == email)
+                .Select(r => new Viewer(email, role, r.OrganizationId, null)
+                {
+                    OrganizationType = r.Organization.Type,
+                    IsLead = r.IsLead,
+                    CollegeId = r.CollegeId,
+                    RepresentativeId = r.Id
+                }).FirstOrDefaultAsync(ct),
+            AccountRole.Evaluator => await db.Evaluators.AsNoTracking().Where(e => e.Email == email)
                 .Select(e => new Viewer(email, role, e.OrganizationId, null)).FirstOrDefaultAsync(ct),
-            AccountRole.Admin => await db.Admins.Where(a => a.Email == email)
+            AccountRole.Admin => await db.Admins.AsNoTracking().Where(a => a.Email == email)
                 .Select(a => new Viewer(email, role, null, a.Id)).FirstOrDefaultAsync(ct),
             _ => null
         };
-    }
 }

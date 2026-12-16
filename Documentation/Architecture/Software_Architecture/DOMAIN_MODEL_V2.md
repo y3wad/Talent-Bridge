@@ -129,6 +129,14 @@ classDiagram
         Closed
     }
 
+    class MajorTransferStatus {
+        <<enumeration>>
+        Pending
+        Accepted
+        Declined
+        Cancelled
+    }
+
     %% ==================== ENTITIES ====================
     class Account {
         +string Email  PK
@@ -182,6 +190,7 @@ classDiagram
         +ICollection~Representative~ Representatives
         +ICollection~Evaluator~ Evaluators
         +ICollection~Student~ Students
+        +ICollection~College~ Colleges
         +ICollection~Challenge~ PostedChallenges
         +ICollection~Challenge~ TargetedChallenges
         +ICollection~Team~ Teams
@@ -193,10 +202,60 @@ classDiagram
         +int OrganizationId
         +string Email
         +string Name
+        +bool IsLead
+        +int? CollegeId
         --
         +Organization Organization
+        +College? College
         +Account Account
         +ICollection~SupportThread~ SupportThreads
+    }
+
+    class College {
+        +int Id
+        +int UniversityId
+        +string Name
+        +DateTime CreatedAt
+        --
+        +Organization University
+        +ICollection~Major~ Majors
+        +ICollection~Representative~ Representatives
+    }
+
+    class Major {
+        +int Id
+        +int CollegeId
+        +string Name
+        +int? CategoryId
+        --
+        +College College
+        +Category? Category
+        +ICollection~Student~ Students
+    }
+
+    class MajorTransfer {
+        +int Id
+        +string StudentEmail
+        +int FromMajorId
+        +int ToMajorId
+        +string RequestedByEmail
+        +string? Note
+        +MajorTransferStatus Status
+        +string? DecidedByEmail
+        +string? DecisionNote
+        +DateTime CreatedAt
+        +DateTime? DecidedAt
+        --
+        +Student Student
+        +Major FromMajor
+        +Major ToMajor
+        +Account RequestedBy
+        +Account? DecidedBy
+        --
+        +Request(string studentEmail, int fromMajorId, int toMajorId, string requestedByEmail, string? note)$ MajorTransfer
+        +Accept(string byEmail) void
+        +Decline(string byEmail, string? note) void
+        +Cancel(string byEmail, string? note) void
     }
 
     class Evaluator {
@@ -216,11 +275,12 @@ classDiagram
         +int OrganizationId
         +string FullName
         +string? PhoneNumber
-        +string? Major
+        +int? MajorId
         +bool ProfileSetupCompleted
         --
         +Account Account
         +Organization University
+        +Major? Major
         +ICollection~StudentSkill~ Skills
         +ICollection~Team~ CreatedTeams
         +ICollection~TeamMember~ TeamMemberships
@@ -234,6 +294,7 @@ classDiagram
         +VerificationStatus Status
         +string FullName
         +int? OrganizationId
+        +int? MajorId
         +string? NewUniversityName
         +string? PasswordHash
         +string? ProofReference
@@ -247,10 +308,11 @@ classDiagram
         +DateTime? ReviewedAt
         --
         +Organization? University
+        +Major? Major
         +Admin? ReviewedBy
         --
         +VerifiedByEmailDomain(string email, string fullName, int organizationId)$ StudentVerification
-        +ApplyWithProof(string email, string fullName, int? organizationId, string? newUniversityName, string passwordHash, string proofReference)$ StudentVerification
+        +ApplyWithProof(string email, string fullName, int? organizationId, string? newUniversityName, string passwordHash, string proofReference, int? majorId)$ StudentVerification
         +RecordAiCheck(bool suspicious, double score, IEnumerable~string~? reasons) void
         +AiReasonList() IReadOnlyList~string~
         +Approve(int adminId, int organizationId, string? note) void
@@ -511,6 +573,8 @@ classDiagram
         +int? AssignedAdminId
         +string OpenedByEmail
         +string Subject
+        +string? ReportedStudentEmail
+        +int? CollegeId
         +SupportThreadStatus Status
         +DateTime CreatedAt
         +DateTime? ClosedAt
@@ -518,9 +582,12 @@ classDiagram
         +Representative Representative
         +Admin? AssignedAdmin
         +Account OpenedBy
+        +Student? ReportedStudent
+        +College? College
         +ICollection~SupportMessage~ Messages
         --
         +Close() void
+        +Reopen() void
     }
 
     class SupportMessage {
@@ -550,9 +617,19 @@ classDiagram
     Admin "0..1" o-- "0..*" SupportThread : handles
     Admin "0..1" o-- "0..*" Reward : "last changed"
     Representative "1" o-- "0..*" SupportThread : talks in
+    Student "0..1" o-- "0..*" SupportThread : reported in
     SupportThread "1" *-- "1..*" SupportMessage : contains
 
     Organization "1" *-- "0..*" Representative : has
+    Organization "1" *-- "0..*" College : has
+    College "1" *-- "0..*" Major : teaches
+    College "0..1" o-- "0..*" Representative : "belongs to"
+    Major "0..1" o-- "0..*" Student : studies
+    Student "1" o-- "0..*" MajorTransfer : "moved by"
+    Major "1" o-- "0..*" MajorTransfer : "from / to"
+    Major "0..1" o-- "0..*" StudentVerification : "applied with"
+    Category "0..1" o-- "0..*" Major : "recommended as"
+    College "0..1" o-- "0..*" SupportThread : "scope of"
     Organization "1" *-- "0..*" Evaluator : has
     Organization "1" o-- "0..*" Student : enrolls
     Organization "0..1" o-- "0..*" StudentVerification : applied to
@@ -608,6 +685,7 @@ classDiagram
     Reward ..> RewardType
     JobOfferRecipient ..> JobOfferStatus
     SupportThread ..> SupportThreadStatus
+    MajorTransfer ..> MajorTransferStatus
 ```
 
 ---
@@ -620,7 +698,10 @@ classDiagram
 | `RefreshToken` | `RefreshTokens` | `Id` (int) | One signed-in session's refresh token, stored only as a SHA-256 hash. Replaced on every refresh and revoked on logout or when the account is disabled. |
 | `Admin` | `Admins` | `Id` (int) | Profile of a TalentBridge staff member (site moderator or manager), with name and job title. |
 | `Organization` | `Organizations` | `Id` (int) | A company or a university (`OrganizationType`). `IsPartner` marks a university that signed a collaboration agreement. |
-| `Representative` | `Representatives` | `Id` (int) | Maintains an organization's presence and relations, manages its evaluators, posts challenges, and sends job offers for companies. Logs in through `Account`. |
+| `Representative` | `Representatives` | `Id` (int) | Maintains an organization's presence and relations, manages its evaluators, posts challenges, and sends job offers for companies. Logs in through `Account`. A university has one lead (`IsLead`); its other representatives each belong to one `College` (D55). |
+| `College` | `Colleges` | `Id` (int) | A college (faculty) of a university, with its majors and representatives (D55). |
+| `Major` | `Majors` | `Id` (int) | A major a college teaches. A student's major places them in its college; it may link to the `Category` recommendations use (D55). |
+| `MajorTransfer` | `MajorTransfers` | `Id` (int) | A request to move a student to a major in another college of the same university; the receiving college accepts or declines it (D56). |
 | `Evaluator` | `Evaluators` | `Id` (int) | Posts challenges, scores submissions, selects winners, grants rewards and (for companies) sends job offers. Logs in through `Account`. |
 | `Student` | `Students` | `Email` (string) | A verified university student. Shares its key with `Account`, so it is stored trimmed and lowercase. |
 | `StudentVerification` | `StudentVerifications` | `Id` (int) | One verification attempt. For the ID proof route it is the application, holding the applicant's data until an Admin decides. |
@@ -639,7 +720,7 @@ classDiagram
 | `Reward` | `Rewards` | `Id` (int) | Monetary or non-monetary prize for the whole team of a winning submission, with a description, recording the granting evaluator and the Admin who last changed it. An evaluator grants at least one when selecting a winner (D50, D52). |
 | `JobOffer` | `JobOffers` | `Id` (int) | An optional offer from a company, sent by one of its representatives or evaluators, either attached to a win or on its own. |
 | `JobOfferRecipient` | `JobOfferRecipients` | `(JobOfferId, StudentEmail)` | One student an offer is addressed to, with that student's own answer. |
-| `SupportThread` | `SupportThreads` | `Id` (int) | A real-time direct conversation between a representative and TalentBridge staff (SignalR pushes new messages). |
+| `SupportThread` | `SupportThreads` | `Id` (int) | A real-time direct conversation between a representative's organization and TalentBridge staff (SignalR pushes new messages); can report one student of the university (D54). A university's thread belongs to one college or is university-wide (D55). |
 | `SupportMessage` | `SupportMessages` | `Id` (int) | One message in a support thread. |
 
 ---
@@ -698,10 +779,10 @@ modelBuilder.Entity<TeamMember>()
 `Submission` changes status only through its methods: `StartReview()` (`Submitted` → `UnderReview`), `MarkEvaluated()` (→ `Evaluated`), `MarkWinner()` (`Evaluated` → `Winner`), `MarkNotSelected()` (`Evaluated` → `NotSelected`: valid, did not win) and `Reject(feedback)` (before the result → `Rejected`: invalid, with optional `RejectionFeedback`; D49). `Submission.Decided` (`Winner`, `NotSelected`, `Rejected`) is the result, and `Submission.Participation` (`Winner`, `NotSelected`) counts on profiles. `UpdateSolution(url)` replaces the link only while the status is `Submitted`; the service also checks that the challenge is still open (D43). `UpdateRejectionFeedback(feedback)` adds or changes the feedback of a rejected submission afterwards. Each method refuses a transition that is not allowed.
 
 ### 7. Student Verification
-`StudentVerification.VerifiedByEmailDomain(email, fullName, organizationId)` creates the `Verified` history row for a partner registration. `ApplyWithProof(...)` creates a `Pending` ID proof application with either a listed university or a typed name, never both; `RecordAiCheck` stores the AI flag (D53). `Approve(adminId, organizationId, note)` and `Reject(adminId, note)` work only on a `Pending` attempt. They set `Status`, `ReviewedByAdminId`, `ReviewNote` and `ReviewedAt`; a rejection needs a note, an approval may have one, and `organizationId` is the university the Admin linked or the one created from the typed name (D53). `Approve` clears `PasswordHash` after the service moves it to the new `Account`. A rejected attempt keeps it, so the applicant can log in to see the result, until the retention job calls `MarkProofDeleted`, which sets `ProofDeletedAt` and clears the hash once the image is deleted. The service creates the `Account`, `Student` and (if needed) the `Organization` in the same transaction as `Approve`, with the application row locked.
+`StudentVerification.VerifiedByEmailDomain(email, fullName, organizationId)` creates the `Verified` history row for a partner registration. `ApplyWithProof(...)` creates a `Pending` ID proof application with either a listed university or a typed name, never both; `RecordAiCheck` stores the AI flag (D53). The application may name a major of the listed university (`majorId`, never with a typed name); the Admin checks it against the ID image and may correct it at approval, and the final major is kept on the row and given to the student (D56). `Approve(adminId, organizationId, note)` and `Reject(adminId, note)` work only on a `Pending` attempt. They set `Status`, `ReviewedByAdminId`, `ReviewNote` and `ReviewedAt`; a rejection needs a note, an approval may have one, and `organizationId` is the university the Admin linked or the one created from the typed name (D53). `Approve` clears `PasswordHash` after the service moves it to the new `Account`. A rejected attempt keeps it, so the applicant can log in to see the result, until the retention job calls `MarkProofDeleted`, which sets `ProofDeletedAt` and clears the hash once the image is deleted. The service creates the `Account`, `Student` and (if needed) the `Organization` in the same transaction as `Approve`, with the application row locked.
 
 ### 8. Enum-to-String Conversions
-All C# enums (`AccountRole`, `OrganizationType`, `VerificationMethod`, `VerificationStatus`, `ChallengeVisibility`, `ChallengeStatus`, `ChallengeDifficulty`, `MemberRole`, `TeamInvitationStatus`, `RepresentationStatus`, `SubmissionStatus`, `RewardType`, `JobOfferStatus`, `SupportThreadStatus`) are persisted as strings in PostgreSQL using `.HasConversion<string>()`. The database holds the member name exactly as written in C# (for example `Leader`), which keeps raw records human-readable.
+All C# enums (`AccountRole`, `OrganizationType`, `VerificationMethod`, `VerificationStatus`, `ChallengeVisibility`, `ChallengeStatus`, `ChallengeDifficulty`, `MemberRole`, `TeamInvitationStatus`, `RepresentationStatus`, `SubmissionStatus`, `RewardType`, `JobOfferStatus`, `SupportThreadStatus`, `MajorTransferStatus`) are persisted as strings in PostgreSQL using `.HasConversion<string>()`. The database holds the member name exactly as written in C# (for example `Leader`), which keeps raw records human-readable.
 
 ### 9. Email Keys and Cascading Updates
 Because `Account.Email` and `Student.Email` are keys and foreign keys in several tables, normalize emails (trim, lowercase) before saving. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it to the migration SQL for the foreign keys that reference `Accounts.Email` or `Students.Email`. The full list is in `DATABASE_V2.md`.
@@ -723,6 +804,9 @@ Because `Account.Email` and `Student.Email` are keys and foreign keys in several
 - Only representatives and evaluators of a company can send job offers. `RewardId` and `SubmissionId` are either both set or both empty; an offer attached to a win goes only to students recorded in that submission, and the company chooses which of them: one, several or the whole team (D51).
 - Representatives of the company and Admins can withdraw a job offer.
 - Partner university representatives can read, but not change, their verified students. Only Admins change or disable student accounts.
+- Support threads (D54, D55): every Admin reads and replies in every thread. A company's representatives see its threads. A university's thread belongs to a college (its representatives and the lead see it) or is university-wide (only the lead); a thread about a student belongs to the student's college. College representatives can make their thread university-wide; the lead and Admins move threads between colleges. Only Admins assign, close and reopen; a closed thread takes no messages. A reported student must be a student of the thread representative's university, and of their college for a college representative. Messages are stored before they are pushed through the hub, and the hub re-checks `IsActive` on every call.
+- Colleges (D55): an Admin appoints a university's one lead representative; the lead adds colleges and college representatives; Admins, the lead and a college's representatives manage its majors. A student's college follows from their major. The lead sees all of the university's students; a college representative sees their college's.
+- Majors and transfers (D56): a student picks their own major only once, and a student verified by ID card never picks it (the Admin checked it at review; otherwise the lead or an Admin sets it). After that, a college representative changes it within their college, and a move to another college is a `MajorTransfer` that the receiving college's representatives, the lead or an Admin accept or decline; the requesting college, the lead or an Admin can cancel it. The lead and Admins change majors directly, which cancels a pending transfer. A transfer whose student has since changed major is not accepted: it is closed quietly as cancelled ("no longer needed"). Replacing a lead either moves the old lead to a college or removes them, which disables their account and keeps their history.
 - A disabled account (`IsActive = false`) cannot log in, and every authenticated request checks `IsActive`, so its access tokens stop working at once. Disabling also revokes its refresh tokens. An Admin cannot disable their own account.
 - The first Admin is created at startup from configuration when no Admin exists. Later Admins (staff profiles) are created by an Admin.
 

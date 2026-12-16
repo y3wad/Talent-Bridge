@@ -6,7 +6,8 @@ public record RegisterStudentRequest(
     [Required, EmailAddress, MaxLength(256)] string Email,
     [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string Password,
     [Required, MaxLength(200)] string FullName,
-    [Range(1, int.MaxValue)] int OrganizationId);
+    [Range(1, int.MaxValue)] int OrganizationId,
+    [Range(1, int.MaxValue)] int? MajorId = null);
 
 public record LoginRequest(
     [Required, MaxLength(256)] string Email,

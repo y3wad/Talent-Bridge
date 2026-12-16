@@ -623,12 +623,13 @@ sequenceDiagram
 
 This route is **only** for applicants whose university is not a partner. If the email domain matches a partner university, or the applicant picks or types a partner university, the route is refused and the applicant is sent to flow 1. No account exists until an Admin approves: the application holds the applicant's data (D10). The applicant picks the university from the list or types a new one; a typed name that matches a listed university counts as picking it.
 
-- **The image (D53):** a JPEG, PNG or WebP image of at most 5 MB, recognised by its content. It is stored under a random key in private file storage (D11).
+- **The image (D53):** a JPEG, PNG or WebP image of at most 5 MB, recognised by its content. It is stored under a random key in private file storage (D11). The server reads uploads up to 25 MB, so a larger photo gets a clear 400 asking for a smaller image; above 25 MB the answer is 413 with the same advice (D57).
 - **University list:** the form searches `GET /api/universities?search=` as the applicant types; the list narrows to universities whose name contains every typed word. When nothing matches, the typed name is kept, as GitHub Education and Gemini student verification do.
 - **Limits:** each applicant email may make 5 attempts per 15 minutes, refused ones included; a wider per-IP guard (30 per 15 minutes) stops floods without blocking students who share a campus network. More answer 429.
 - **AI check:** a separate ID verification AI, not the text AI of the challenge flows, only adds a suspicious flag (`POST /verify-id`, D53). When it is unavailable the fields stay empty and the application still goes to an Admin.
 - **The result:** the applicant sees it by logging in with the email and password used to apply (flow 2). A rejected applicant applies again with new proof through the same endpoint, which adds a new `StudentVerifications` row.
 - **Admin review:** Admins list applications (pending ones oldest first), open one with the AI flag and the same email's other attempts, and view the ID image while it is kept. A rejection needs a note for the applicant. On approval the Admin may link a listed non-partner university instead of the one chosen or typed, so no duplicate is created.
+- **The major (D56):** with a listed university the applicant may pick a major from its list. The Admin checks it against the ID image and may correct it on approval; the student gets the final major. With a typed university there is no list yet, so the lead or an Admin sets the major later (flow 13).
 
 ```mermaid
 sequenceDiagram
@@ -648,6 +649,8 @@ sequenceDiagram
     C->>A: POST /api/verifications (multipart form)
     alt Too many applications from this IP address
         A-->>C: 429 Too Many Requests
+    else Request over 25 MB
+        A-->>C: 413 Payload Too Large ("make it smaller and upload it again")
     else Within the rate limit
         A->>SV: Apply(form)
         SV->>SV: Normalize email
@@ -660,17 +663,17 @@ sequenceDiagram
         alt Email domain matches a partner university
             SV-->>A: Use email registration instead
             A-->>C: 400 Bad Request
-        else Both or neither of university and typed name, or a partner chosen or typed
+        else Both or neither of university and typed name, a partner chosen or typed, or a major with a typed name
             SV-->>A: Validation error
             A-->>C: 400 Bad Request
-        else Picked university does not exist
+        else Picked university, or picked major at that university, does not exist
             A-->>C: 404 Not Found
         else Email has an account or a Pending application
             SV-->>A: Conflict
             A-->>C: 409 Conflict
         else Image missing, over 5 MB, or not JPEG, PNG or WebP by content
             SV-->>A: Validation error
-            A-->>C: 400 Bad Request
+            A-->>C: 400 Bad Request ("make it smaller and upload it again")
         else Valid
             SV->>ST: Save image under a random key
             ST-->>SV: ProofReference
@@ -710,10 +713,10 @@ sequenceDiagram
         A-->>C: 200 OK (image, Cache-Control: no-store)
     end
 
-    AD->>C: Approve (optionally linking a listed university) or reject with a note
+    AD->>C: Check the major against the ID image; approve (optionally linking a listed university or correcting the major) or reject with a note
     C->>A: PUT /api/verifications/{id}/review
-    A->>SV: Review(viewer, id, approve, note, universityId)
-    alt Reject without a note, or reject with a university
+    A->>SV: Review(viewer, id, approve, note, universityId, majorId)
+    alt Reject without a note, or reject with a university or a major
         A-->>C: 400 Bad Request
     else Request valid
         SV->>DB: Begin transaction
@@ -733,11 +736,15 @@ sequenceDiagram
             else Linked or chosen university is a partner (or not a university)
                 SV->>DB: Roll back
                 A-->>C: 400 or 404
+            else Corrected major is not of the final university
+                SV->>DB: Roll back
+                A-->>C: 404 Not Found
             else Allowed
                 opt No listed university: typed name not found in the list
                     SV->>SV: Create Organization (University, IsPartner false)
                 end
-                SV->>SV: Create Account (Role Student, PasswordHash from application) and Student
+                SV->>SV: Final major = corrected major, else the applied one if it belongs to the final university
+                SV->>SV: Create Account (Role Student, PasswordHash from application) and Student (MajorId)
                 SV->>SV: Application.Approve(adminId, universityId, note)
                 SV->>DB: SaveChanges and commit
                 DB-->>SV: Committed
@@ -858,68 +865,131 @@ sequenceDiagram
 
 ## 11. Support Thread Between a Representative and Staff
 
-A representative or an Admin opens a thread, and both sides exchange messages in it in real time. Both clients connect to the SignalR hub and join the thread's group; every saved message is pushed to the group at once. A client that was offline loads the stored messages when it opens the thread. A university representative also uses a thread to report a student.
+A representative (for themself) or an Admin (naming the representative) opens a thread with its first message (D23, D54, D55). An Admin's thread follows the same rules as if that representative opened it.
+
+- **Where a thread belongs (D55):**
+  - **Company:** every representative of the company sees it.
+  - **University:** the thread belongs to one college (that college's representatives and the university's lead see it) or is university-wide (only the lead sees it).
+  - **Opening:**
+    - A thread about a student goes to the student's college, or is university-wide when the student has no college.
+    - Otherwise a college representative picks their own college or university-wide.
+    - The lead picks university-wide or any of the university's colleges.
+  - **Moving:** a college's representatives can make its thread university-wide; the lead and Admins move a thread to any of the university's colleges.
+- **Who takes part:** every Admin reads and replies in every thread. Assigning only shows which Admin owns the thread. Only Admins assign, close and reopen; a closed thread takes no messages until it is reopened.
+- **Reporting a student (UC44):** a representative can name a student of the university; a college representative only one of their college's students. Any other email answers 404, like an unknown email.
+- **Real time:** clients connect to the hub at `/hubs/support` with their access token (`access_token` in the query string for WebSockets).
+  - On connect each client joins its inbox group: Admins `admins`, company representatives their company's group, the lead the university's lead group, a college representative their college's group. Inbox groups get `ThreadOpened` and `ThreadListChanged` for the threads they can see.
+  - `JoinThread` adds the caller to the thread's group, which gets `MessageAdded` and `ThreadUpdated`.
+  - Messages sent through the hub (`SendMessage`) or through REST (`POST /api/support/threads/{id}/messages`) are stored first, then pushed.
+  - When a thread moves, connections that can no longer see it leave its group. When a representative moves college, becomes or stops being the lead, or is disabled, their connections change groups at once and get `AccessChanged`.
+  - Every hub call re-checks that the account is still active, so a disabled account stops at once.
+- **Offline clients** load the stored messages with `GET /api/support/threads/{id}`.
 
 ```mermaid
 sequenceDiagram
-    actor R as Representative
+    actor R as College representative
+    actor L as University lead
     actor AD as Admin
     participant C as Client
     participant A as API
     participant SV as SupportService
-    participant H as Hub
+    participant H as SupportHub
     participant DB as DbContext
 
-    R->>C: Write subject and first message
+    R->>H: Connect with access token (joins the college's group)
+    L->>H: Connect (joins the university's lead group)
+    AD->>H: Connect (joins the admins group)
+
+    R->>C: Write subject and first message (optionally name a student, or mark it university-wide)
     C->>A: POST /api/support/threads
-    A->>SV: OpenThread(openerEmail, representativeId, subject, body)
-    alt Caller is a representative opening for someone else
-        SV-->>A: Forbidden
+    A->>SV: Open(viewer, subject, body, representativeId, reportedStudentEmail, collegeId, universityWide)
+    alt Representative names another representative, or another college
         A-->>C: 403 Forbidden
+    else Blank subject or message, college and university-wide together, or a company thread with a college
+        A-->>C: 400 Bad Request
+    else Reported student is not a student of this college (or university, for the lead)
+        A-->>C: 404 Not Found
     else Allowed
+        SV->>SV: Scope = student's college, or the chosen college, or university-wide
         SV->>SV: Create SupportThread (Open) and first SupportMessage
         SV->>DB: Add and SaveChanges
         DB-->>SV: Saved
-        A-->>C: 201 Created
+        SV->>H: ThreadOpened to admins, the lead's group and the college's group
+        H-->>L: ThreadOpened
+        H-->>AD: ThreadOpened
+        A-->>C: 201 Created (thread and messages)
     end
 
-    AD->>C: Take the thread
+    AD->>C: Take the thread (or give it to another Admin)
     C->>A: PUT /api/support/threads/{id}/assign
-    A->>SV: Assign(threadId, adminId)
+    A->>SV: Assign(viewer, threadId, adminId)
     SV->>DB: Set AssignedAdminId and SaveChanges
-    DB-->>SV: Saved
+    SV->>H: ThreadUpdated to the thread, ThreadListChanged to its inboxes
     A-->>C: 200 OK
 
-    R->>H: Connect and join thread group (authenticated)
-    AD->>H: Connect and join thread group (authenticated)
-    H->>SV: Check each caller is the thread's representative or an Admin
+    R->>H: JoinThread(threadId)
+    H->>SV: CanAccess(viewer, threadId)
+    alt Not an Admin, the lead, or a representative of the thread's college (or company)
+        H-->>R: HubException "Thread not found."
+    else Allowed
+        H->>H: Add to the thread group
+    end
 
     AD->>H: SendMessage(threadId, body)
-    H->>SV: AddMessage(threadId, senderEmail, body)
-    SV->>DB: Load SupportThread
-    DB-->>SV: Thread
-    alt Sender is not the thread's representative and not an Admin
-        SV-->>H: Forbidden
-        H-->>AD: Error
+    H->>H: Re-check the account is active
+    H->>SV: AddMessage(viewer, threadId, body)
+    SV->>DB: Load SupportThread visible to the viewer
+    alt Not visible to the sender
+        H-->>AD: HubException "Thread not found."
+    else Blank or over 4000 characters
+        H-->>AD: HubException
     else Thread is Closed
-        SV-->>H: Conflict
-        H-->>AD: Error
+        H-->>AD: HubException "closed"
     else Allowed
         SV->>DB: Add SupportMessage and SaveChanges
-        DB-->>SV: Saved
-        SV->>H: Push message to the thread group
-        H-->>R: New message
-        H-->>AD: New message
+        SV->>H: MessageAdded to the thread group
+        H-->>R: MessageAdded
+        SV->>H: ThreadUpdated to the thread, ThreadListChanged to its inboxes
+    end
+
+    opt The problem is university-wide
+        R->>C: Move the thread to the lead
+        C->>A: PUT /api/support/threads/{id}/scope (no college)
+        A->>SV: Move(viewer, threadId, null)
+        SV->>DB: Set CollegeId null and SaveChanges
+        SV->>H: Take connections that can no longer see it out of the thread group
+        SV->>H: ThreadUpdated to the thread, ThreadListChanged to the old and new inboxes
+        H-->>L: ThreadUpdated (university-wide)
+        A-->>C: 200 OK
+        L->>C: Later, move it to the right college
+        C->>A: PUT /api/support/threads/{id}/scope (collegeId)
+        alt Called by a college representative, or the college is not the university's
+            A-->>C: 403 Forbidden or 404 Not Found
+        else Lead or Admin
+            SV->>DB: Set CollegeId and SaveChanges
+            A-->>C: 200 OK
+        end
     end
 
     AD->>C: Close the thread
     C->>A: PUT /api/support/threads/{id}/close
-    A->>SV: Close(threadId, adminId)
-    SV->>SV: SupportThread.Close()
-    SV->>DB: SaveChanges
-    DB-->>SV: Saved
-    SV->>H: Push "thread closed" to the group
-    A-->>C: 200 OK
+    alt Already closed
+        A-->>C: 409 Conflict
+    else Open
+        SV->>SV: SupportThread.Close()
+        SV->>DB: SaveChanges
+        SV->>H: ThreadUpdated (Closed)
+        A-->>C: 200 OK
+    end
+
+    opt The problem comes back
+        AD->>C: Reopen the thread
+        C->>A: PUT /api/support/threads/{id}/reopen
+        SV->>SV: SupportThread.Reopen() (history kept)
+        SV->>DB: SaveChanges
+        SV->>H: ThreadUpdated (Open)
+        A-->>C: 200 OK
+    end
 ```
 
 ---
@@ -992,6 +1062,182 @@ sequenceDiagram
 
 ---
 
+## 13. Setting Up a University: Lead, Colleges, Representatives and Majors
+
+An Admin adds the organization and appoints the university's one lead representative (D55). The lead adds the colleges and each college's representatives; the college's representatives keep its list of majors. Students pick a major from that list, which places them in its college, and representatives see a read-only list of their students (D22).
+
+- **Admins:** add and change organizations (`POST`, `PUT /api/organizations`), add any representative, and appoint a new lead (`PUT /api/organizations/{id}/lead`). In the same transaction the old lead either moves into a college or is removed: no lead role, no college and a disabled account, with their history kept (D56).
+- **The lead:** adds and renames colleges, adds college representatives, moves them between colleges, and disables or enables them.
+- **College representatives, the lead and Admins:** add, rename and remove the college's majors (a major students have cannot be removed). A major may link to a challenge category for recommendations.
+- **Anyone:** reads a university's colleges and majors, for the registration form.
+- **Students:** pick a major once, when registering or later with `PUT /api/students/me/major`. Students verified by ID card do not pick it: the Admin checked it at review (flow 9), or the lead or an Admin sets it (D56).
+- **Changing a major (D56):** `PUT /api/universities/{id}/students/{email}/major`. A college representative changes it within their college; the lead and Admins change it to any major. A move to another college is a transfer (`/api/universities/{id}/major-transfers`): the student's college requests it, the receiving college accepts or declines it, and the requesting college can cancel it.
+- **Student list:** the lead sees all of the university's students (optionally one college's), a college representative their own college's, each with their activity.
+
+```mermaid
+sequenceDiagram
+    actor AD as Admin
+    actor L as University lead
+    actor R as College representative
+    actor R2 as Receiving college's representative
+    actor S as Student
+    participant C as Client
+    participant A as API
+    participant OS as OrganizationService
+    participant CS as CollegeService
+    participant MT as MajorTransferService
+    participant SV as SupportService
+    participant DB as DbContext
+
+    AD->>C: Add the university
+    C->>A: POST /api/organizations
+    A->>OS: Create(name, type, city, isPartner, emailDomain)
+    alt Partner company, partner without a domain, or a bad domain
+        A-->>C: 400 Bad Request
+    else Same name and type, or another partner's domain
+        A-->>C: 409 Conflict
+    else Valid
+        OS->>DB: Add Organization and SaveChanges
+        A-->>C: 201 Created
+    end
+
+    AD->>C: Appoint the lead
+    C->>A: POST /api/organizations/{id}/representatives (isLead)
+    A->>OS: AddRepresentative(viewer, orgId, email, password, name, isLead)
+    alt The university already has a lead, or the email is taken
+        A-->>C: 409 Conflict
+    else
+        OS->>DB: Add Account (Representative) and Representative (IsLead), SaveChanges
+        A-->>C: 201 Created
+    end
+
+    L->>C: Add a college
+    C->>A: POST /api/universities/{id}/colleges
+    A->>CS: CreateCollege(viewer, universityId, name)
+    alt Not the university's lead or an Admin
+        A-->>C: 403 Forbidden
+    else Name already used in the university (ignoring case)
+        A-->>C: 409 Conflict
+    else
+        CS->>DB: Add College and SaveChanges
+        A-->>C: 201 Created
+    end
+
+    L->>C: Add a college representative
+    C->>A: POST /api/organizations/{id}/representatives (collegeId)
+    A->>OS: AddRepresentative(viewer, orgId, email, password, name, collegeId)
+    alt College of another university
+        A-->>C: 404 Not Found
+    else
+        OS->>DB: Add Account and Representative (CollegeId), SaveChanges
+        A-->>C: 201 Created
+    end
+
+    R->>C: Add a major
+    C->>A: POST /api/colleges/{collegeId}/majors
+    A->>CS: CreateMajor(viewer, collegeId, name, categoryId)
+    alt Representative of another college
+        A-->>C: 403 Forbidden
+    else Name already used in the university
+        A-->>C: 409 Conflict
+    else
+        CS->>DB: Add Major and SaveChanges
+        A-->>C: 201 Created
+    end
+
+    S->>C: Pick a major
+    C->>A: PUT /api/students/me/major
+    A->>CS: SetStudentMajor(viewer, majorId)
+    alt Major already set
+        A-->>C: 409 Conflict
+    else Verified by ID card (the major was checked at review)
+        A-->>C: 403 Forbidden
+    else Major of another university
+        A-->>C: 404 Not Found
+    else
+        CS->>DB: Set Student.MajorId and SaveChanges
+        A-->>C: 200 OK (major and college)
+    end
+
+    R->>C: Change a student's major within the college
+    C->>A: PUT /api/universities/{id}/students/{email}/major
+    A->>MT: ChangeMajor(viewer, universityId, email, majorId)
+    alt Not a student of the representative's college
+        A-->>C: 404 Not Found
+    else Major in another college (a college representative)
+        A-->>C: 409 Conflict (request a transfer)
+    else Same college, or the lead or an Admin
+        MT->>DB: Set Student.MajorId, cancel a pending transfer, SaveChanges
+        A-->>C: 200 OK (major and college)
+    end
+
+    R->>C: Request a move to another college's major
+    C->>A: POST /api/universities/{id}/major-transfers
+    A->>MT: Request(viewer, universityId, studentEmail, toMajorId, note)
+    alt The lead or an Admin, or a major of the same college
+        A-->>C: 400 Bad Request (change it directly)
+    else Student already has a pending transfer
+        A-->>C: 409 Conflict
+    else
+        MT->>DB: Add MajorTransfer (Pending) and SaveChanges
+        A-->>C: 201 Created
+    end
+    R2->>C: Open transfers reaching the college
+    C->>A: GET /api/universities/{id}/major-transfers?status=Pending
+    A-->>C: 200 OK
+    R2->>C: Accept or decline
+    C->>A: PUT /api/universities/{id}/major-transfers/{tid}/accept (or decline)
+    A->>MT: Accept(viewer, universityId, tid)
+    alt Not the receiving college, the lead or an Admin
+        A-->>C: 403 Forbidden
+    else Already decided
+        A-->>C: 409 Conflict
+    else Student's major changed since the request (no longer needed)
+        MT->>DB: Transfer Cancelled ("No longer needed"), major untouched, SaveChanges
+        A-->>C: 200 OK (status Cancelled)
+    else
+        MT->>DB: Transfer Accepted, Student.MajorId = ToMajorId, SaveChanges
+        A-->>C: 200 OK
+    end
+
+    R->>C: Open the student list
+    C->>A: GET /api/universities/{id}/students
+    A->>CS: ListStudents(viewer, universityId, collegeId, search)
+    CS->>DB: Students of the university, only the viewer's college for a college representative
+    A-->>C: 200 OK (students with major, college and activity)
+
+    L->>C: Move a representative to another college
+    C->>A: PUT /api/organizations/{id}/representatives/{repId}/college
+    A->>OS: SetCollege(viewer, orgId, repId, collegeId)
+    OS->>DB: Set CollegeId and SaveChanges
+    OS->>SV: RefreshAccess(email)
+    SV->>SV: Move live connections to the new college's group, leave threads they can no longer see, send AccessChanged
+    A-->>C: 200 OK
+
+    AD->>C: Appoint a new lead
+    C->>A: PUT /api/organizations/{id}/lead
+    A->>OS: AppointLead(viewer, orgId, representativeId, formerLeadCollegeId, removeFormerLead)
+    alt Current lead and neither or both of a college and removal
+        A-->>C: 400 Bad Request
+    else
+        OS->>DB: Begin transaction
+        alt Move the old lead
+            OS->>DB: Old lead: IsLead false, CollegeId = formerLeadCollegeId, SaveChanges
+        else Remove the old lead
+            OS->>DB: Old lead: IsLead false, CollegeId null, SaveChanges
+        end
+        OS->>DB: New lead: IsLead true, CollegeId null, SaveChanges
+        opt Remove the old lead
+            OS->>OS: Disable the old lead's account (refresh tokens revoked, history kept)
+        end
+        OS->>DB: Commit
+        OS->>SV: RefreshAccess(new lead), RefreshAccess(old lead)
+        A-->>C: 200 OK
+    end
+```
+
+---
+
 ## Flow Summary
 
 | # | Flow | Main actor | Entities touched |
@@ -1004,7 +1250,8 @@ sequenceDiagram
 | 6 | Review after the deadline, evaluate (score and two feedback texts), reject invalid work, select a winner (others become NotSelected), team reads its feedback | Evaluator, Student | `Evaluation`, `Submission`, `SubmissionMember`, `Challenge`, `Reward` |
 | 7 | Send a job offer (attached ones only to recorded members), list received offers, answer, withdraw pending recipients | Company representative or evaluator, student, Admin | `JobOffer`, `JobOfferRecipient`, `Reward`, `SubmissionMember`, `Student` |
 | 8 | AI challenge recommendation | Student, AI service | `Challenge`, `ChallengeCategory`, `Student` |
-| 9 | Student application with ID proof (image checks, rate limit, AI flag), Admin review with the image and a required rejection note, approval linking or creating the university, retention job | Applicant, Admin, AI service | `StudentVerification`, `Account`, `Student`, `Organization` |
+| 9 | Student application with ID proof (image checks, rate limit, AI flag, optional major), Admin review with the image and a required rejection note, checking and correcting the major, approval linking or creating the university, retention job | Applicant, Admin, AI service | `StudentVerification`, `Account`, `Student`, `Organization`, `Major` |
 | 10 | Edit or close a challenge, with re-check, Admin unblock and manual check | Representative or evaluator, Admin, AI service | `Challenge`, `ChallengeCategory` |
-| 11 | Real-time support thread | Representative, Admin | `SupportThread`, `SupportMessage` |
+| 11 | Real-time support thread: open in a college or university-wide (optionally reporting a student), college-scoped access with the lead and shared staff, hub groups and events, move between scopes, assign, close and reopen | Representative (college or lead), Admin | `SupportThread`, `SupportMessage`, `Student`, `College` |
 | 12 | Refresh a session, log out, disable an account | All roles, Admin | `RefreshToken`, `Account` |
+| 13 | Set up a university: organization, lead, colleges, college representatives, majors, students' first pick, changing majors and transfers between colleges, the student list, moving representatives, replacing the lead (moving or removing the old one) | Admin, university lead, college representatives, student | `Organization`, `Representative`, `Account`, `College`, `Major`, `Student`, `MajorTransfer` |

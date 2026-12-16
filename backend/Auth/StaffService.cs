@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using backend.Data;
 using backend.Models;
+using backend.Support;
 using Microsoft.EntityFrameworkCore;
 
 namespace backend.Auth;
@@ -18,7 +19,7 @@ public record AccountStatusResponse(string Email, string Role, bool IsActive);
 public enum AccountChange { Success, NotFound, Conflict, SelfChange }
 
 /// <summary>Admin tools: staff profiles (UC40) and disabling or enabling any account (UC39).</summary>
-public class StaffService(AppDbContext db, PasswordService passwords, AuthService auth)
+public class StaffService(AppDbContext db, PasswordService passwords, AuthService auth, SupportService support)
 {
     public async Task<List<StaffResponse>> ListStaffAsync(CancellationToken ct) =>
         await db.Admins.AsNoTracking()
@@ -64,6 +65,8 @@ public class StaffService(AppDbContext db, PasswordService passwords, AuthServic
             if (!isActive)
                 await auth.RevokeAllAsync(normalized, ct);
             await db.SaveChangesAsync(ct);
+            // Live support connections leave or rejoin their groups at once (D55).
+            await support.RefreshAccessAsync(normalized, ct);
         }
         return (AccountChange.Success, new AccountStatusResponse(account.Email, account.Role.ToString(), account.IsActive));
     }

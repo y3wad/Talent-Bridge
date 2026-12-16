@@ -20,6 +20,7 @@ public class Organization
     public ICollection<Representative> Representatives { get; set; } = new List<Representative>();
     public ICollection<Evaluator> Evaluators { get; set; } = new List<Evaluator>();
     public ICollection<Student> Students { get; set; } = new List<Student>();
+    public ICollection<College> Colleges { get; set; } = new List<College>();
     public ICollection<Challenge> PostedChallenges { get; set; } = new List<Challenge>();
     public ICollection<Challenge> TargetedChallenges { get; set; } = new List<Challenge>();
     public ICollection<Team> Teams { get; set; } = new List<Team>();

@@ -64,6 +64,10 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D51 | Job offer details: who receives attached offers, what students see | 16 Dec 2026 | Accepted |
 | D52 | Admins can change or delete any reward | 16 Dec 2026 | Accepted |
 | D53 | Student verification API: university list, ID images, separate ID AI, limits, Admin review, retention | 16 Dec 2026 | Accepted |
+| D54 | Support threads API: organization-wide access, shared staff inbox, reopening, reporting a student | 16 Dec 2026 | Accepted |
+| D55 | University colleges: a lead representative, college representatives, majors, college-scoped support threads and student list | 16 Dec 2026 | Accepted |
+| D56 | Major changes and transfers, the Admin-checked major of ID applicants, removing a replaced lead | 16 Dec 2026 | Accepted |
+| D57 | Oversize ID uploads get a clear error the applicant can act on | 16 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -193,12 +197,14 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Gives universities useful insight without the privacy and abuse risks of letting them edit student accounts.
 - **Source:** Step 3 review.
 - **Affects:** FUNCTION_DIAGRAM, UC33, UC42, UC44.
+- **Changed by:** D54 (a reported student must be one of the university's students; the report is a link on the thread). D55 (the student list is scoped: the lead sees the whole university, a college representative their college; non-partner universities get it too).
 
 ### D23. Support threads between representatives and staff
 - **Decision:** `SupportThreads` and `SupportMessages` give representatives and Admins a real-time direct channel for problems. Either side can open a thread; an Admin can take and close it. Messages are stored, then pushed at once to both sides through a SignalR hub (one group per thread); a client that was offline loads the stored messages.
 - **Why:** A built-in channel keeps who talked to whom on record, and real-time messaging lets staff and representatives solve problems while they happen.
 - **Source:** Step 3 review.
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 11, UC43, UC44.
+- **Changed by:** D54 (every representative of the organization and every Admin can read and reply; only Admins assign, close and reopen). D55 (a university's threads are scoped to a college or university-wide).
 
 ### D24. Email key updates cascade through migration SQL
 - **Decision:** Foreign keys that reference `Accounts.Email` or `Students.Email` use `ON UPDATE CASCADE ON DELETE RESTRICT` (`StudentSkills` uses `ON DELETE CASCADE`), added in the migration's `Up()` because EF Core cannot set it. The schema starts fresh with an `InitialSchema` migration. The connection string stays in user secrets.
@@ -426,7 +432,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 
 ### D53. Student verification API: ID images, AI check, Admin review, retention
 - **Decision:**
-  - **University list:** `GET /api/universities?search=  - **Applying** (`POST /api/verifications`, anonymous, multipart form): email, password, full name, a university from the list (`universityId`) or a typed name (`newUniversityName`), never both, and the ID image (`proof`). A typed name that matches a listed university (ignoring case and extra spaces) counts as picking it.limit=` (anonymous) returns universities whose name contains every typed word, ignoring case and extra spaces, names starting with the text first (10 by default, at most 50). Partners show their email domain so students know to register with it. As the applicant types, the form narrows the list; when nothing matches, the typed text is kept as the university name, as GitHub Education and Gemini student verification do.
+  - **University list:** `GET /api/universities?search=&limit=` (anonymous) returns universities whose name contains every typed word, ignoring case and extra spaces, names starting with the text first (10 by default, at most 50). Partners show their email domain so students know to register with it. As the applicant types, the form narrows the list; when nothing matches, the typed text is kept as the university name, as GitHub Education and Gemini student verification do.
   - **Applying** (`POST /api/verifications`, anonymous, multipart form): email, password, full name, a university from the list (`universityId`) or the typed name (`newUniversityName`), never both, and the ID image (`proof`). A typed name that exactly matches a listed university (ignoring case and extra spaces) counts as picking it. The route is refused (400) when the email domain matches a partner university, or a partner university is picked or typed; 409 when the email has an account or a pending application.
   - **The image:** JPEG, PNG or WebP, at most 5 MB, recognised by its first bytes rather than the file name or declared type. It is stored in private file storage (`IFileStorage`, folder `FileStorage:RootPath`, by default `App_Data/private` under the app, never committed) under a random key: 32 hex characters plus the extension.
   - **Limits:** each applicant email may make `Verification:ApplyPerEmailLimit` attempts per `Verification:ApplyWindowMinutes` (5 per 15 minutes), refused ones included, so one applicant cannot flood the review queue or storage. A wider per-IP guard (`Verification:ApplyPerIpLimit`, 30 per window) stops floods that rotate emails without blocking students who share a campus network. Both answer 429. The limits are kept in memory, per server instance.
@@ -440,3 +446,134 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Images only, so the AI check and the Admin's browser view both work; 5 MB is enough for a phone photo. 30 days leaves time for disputes without keeping personal documents long. Linking at approval prevents duplicates at the source, which is cheaper and safer than a merge tool. A required note tells the applicant what to fix before applying again. A list that narrows while typing steers applicants to existing universities, which keeps duplicates down. Limiting per email is narrow and fair to students on shared networks; the IP guard only catches floods. ID checks are a different model and workload from the text AI, so they run as a separate service.
 - **Source:** Step 5, student verification API (user chose: images up to 5 MB, 30 days, pick at approval, note required; then: "the text should be within the list scope ... if there is indeed no university within the name it leaves it as a text like what github/gemini verification does", "it should be per university email address as that narrows the scope", "there are two ai in this project one for texts per the talentbridge ai model and another separate one for id verifications").
 - **Affects:** DATABASE_V2 (`StudentVerifications`, notes), DOMAIN_MODEL_V2 (`StudentVerification`), sequence 9, FUNCTION_DIAGRAM modules 8 and 9, USE_CASE_DIAGRAM (UC30, UC31, UC32 and a new ID Verification AI actor), CHANGE_PLAN, D9, D10, D11, D38. Migration `StudentVerificationRules`.
+- **Changed by:** D56 (an ID application may name a major, which the Admin checks against the ID image and may correct at review). D57 (the server reads uploads up to 25 MB, so an oversize photo gets a clear "at most 5 MB, upload it again" error rather than a dropped connection).
+
+### D54. Support threads API: organization-wide access, shared staff inbox, reopening, reporting a student
+- **Decision:**
+  - **Endpoints** (`api/support/threads`, Representative or Admin):
+    - `POST` opens a thread with its first message (201).
+    - `GET ?status=` lists the threads the caller can see, latest activity first.
+    - `GET {id}` returns the thread with its messages.
+    - `POST {id}/messages` adds a message (201).
+    - Admin only: `PUT {id}/assign` (`{ adminId }`, the caller when empty; the target must be an active Admin), `PUT {id}/close` and `PUT {id}/reopen`. Closing or reopening a thread already in that state answers 409.
+  - **Opening:** a representative opens a thread for themself; naming another representative answers 403. An Admin must name the representative (`representativeId`) and is assigned the thread. The subject is 1 to 200 characters and each message 1 to 4000, both trimmed.
+  - **Who sees a thread:** every representative of the thread representative's organization, so a colleague can take over, and every Admin. Anyone else gets 404, as for a missing thread. Any Admin can reply; assigning only shows which Admin owns the thread.
+  - **Closed threads** take no messages (409) until an Admin reopens them. The history is kept.
+  - **Reporting a student:**
+    - A university representative may name a student (`reportedStudentEmail`) when opening a thread. It is stored as `SupportThreads.ReportedStudentEmail`, linked to `Students`.
+    - Only threads of a university may name a student (400 otherwise).
+    - The student must belong to that university. Any other email answers 404, so representatives cannot probe other universities' students.
+  - **Real time:**
+    - SignalR hub at `/hubs/support`, for Representatives and Admins. The access token comes from the `access_token` query string, which is read only on this path.
+    - On connect, Admins join the `admins` group and representatives `org-{organizationId}`.
+    - `JoinThread(threadId)` joins `thread-{id}` after the same visibility check, otherwise it fails with "Thread not found." `LeaveThread` leaves the group. `SendMessage(threadId, body)` adds a message like the REST call.
+    - Events: `MessageAdded` and `ThreadUpdated` go to the thread group; `ThreadOpened` and `ThreadListChanged` go to the `admins` and organization groups.
+    - Messages are stored first, then pushed. REST changes push the same events.
+    - Every hub call re-checks that the account is still active and ends the connection if it is not (D30).
+  - **Migration** `SupportThreadReports` adds the column, its index and a foreign key. The key's `ON UPDATE CASCADE ON DELETE RESTRICT` is written by hand (D24).
+- **Why:**
+  - Organization-wide access keeps a thread going when the representative who opened it is away.
+  - A shared staff inbox answers faster than waiting for one Admin, and assigning still shows who owns the thread.
+  - Reopening keeps a problem that comes back in one history.
+  - Linking the reported student, limited to the university's own students, lets Admins act on the right account without exposing other students.
+  - Organization and staff groups keep inboxes live without each client joining every thread.
+- **Source:** Step 5, support threads API (user chose: link the student, whole organization, all Admins with assign marking the owner, Admin can reopen).
+- **Affects:** DATABASE_V2 (`SupportThreads.ReportedStudentEmail`, `SupportMessages.Body`), DOMAIN_MODEL_V2 (`SupportThread.Reopen()`, reported student), sequence 11, FUNCTION_DIAGRAM module 10, UC43, UC44, CHANGE_PLAN, D22, D23. Migration `SupportThreadReports`.
+- **Changed by:** D55 (for universities, "every representative of the organization" became the thread's college representatives and the lead; university-wide threads are the lead's only).
+
+### D55. University colleges: a lead representative, college representatives, majors, college-scoped support threads and student list
+- **Decision:**
+  - **Structure:**
+    - A university has one **lead representative** (`Representatives.IsLead`) for the whole university.
+    - It is split into **colleges** (`Colleges`), each with its own representatives (`Representatives.CollegeId`) and its list of **majors** (`Majors`).
+    - A student picks a major from the university's list (`Students.MajorId`, replacing the free-text major), and the major's college is the student's college.
+    - A major may link to a challenge category (`Majors.CategoryId`); recommendations send that category's name to the AI, or the major's own name when there is no link.
+    - Companies are unchanged: no lead, no colleges.
+  - **Who manages what:**
+    - Admins add and change organizations (`POST`, `PUT /api/organizations`), add any representative, and appoint the lead.
+    - Admins replace the lead with `PUT /api/organizations/{id}/lead`; the old lead moves to a college named in the request, in the same transaction.
+    - The lead adds and renames colleges (`/api/universities/{id}/colleges`) and adds college representatives (`POST /api/organizations/{id}/representatives`).
+    - The lead moves college representatives (`PUT .../representatives/{repId}/college`) and disables or enables them (`PUT .../representatives/{repId}/active`).
+    - Admins, the lead and a college's representatives add, rename and remove its majors (`/api/colleges/{id}/majors`). A major students have cannot be removed (409).
+    - Anyone reads a university's colleges and majors. A student picks a major at registration (`majorId`) or later (`PUT /api/students/me/major`).
+    - Representative accounts are created with an email, name and starting password, like Admin staff accounts.
+  - **Support threads (changes D54 for universities):**
+    - A university thread belongs to one college (`SupportThreads.CollegeId`), seen by that college's representatives and the lead, or is university-wide (no college), seen only by the lead. Every Admin sees every thread; a company's representatives see its threads.
+    - A thread about a student goes to the student's college, or is university-wide when the student has no college. A college representative can only report their own college's students; any other email answers 404.
+    - Otherwise a college representative opens in their own college or university-wide, and the lead opens university-wide or in any of the university's colleges. An Admin's thread follows the named representative's rules.
+    - `PUT /api/support/threads/{id}/scope` moves a thread: a college's representatives can make it university-wide; the lead and Admins move it to any of the university's colleges.
+    - Hub inbox groups follow the scope: `admins`, the company's group, the university's lead group, and each college's group.
+    - When a thread moves, connections that can no longer see it leave its group.
+    - When a representative is moved, made or replaced as lead, or disabled, their live connections change groups at once and get `AccessChanged`.
+  - **Student list** (`GET /api/universities/{id}/students?collegeId=&search=`): read-only, with major, college and activity counts (teams, submissions, rewards, job offers), at most 500 by name. The lead and Admins see the whole university, optionally one college; a college representative sees only their college.
+  - **Database rules:**
+    - At most one lead per organization (partial unique index).
+    - A lead has no college (check constraint).
+    - College names are unique within a university and major names within a college, ignoring case (expression indexes); the API also keeps major names unique within the university.
+    - Migration `UniversityColleges`. The free-text `Students.Major` column is dropped; it held no data.
+- **Why:**
+  - A whole university is too wide a scope for one group of representatives. Colleges narrow each representative's inbox and student list to the students they actually look after, and the lead still sees everything, so nothing gets stuck.
+  - Taking the college from the major avoids storing it twice and keeps the student's own choice the single source.
+  - Linking majors to challenge categories keeps recommendations working with the AI's category names.
+  - Moving connections at once means a moved or disabled representative cannot keep reading threads they no longer handle.
+- **Source:** Step 5, support threads review. The user asked: "every lead rep and sub rep for the certain college with the student problem can see the thread and reply but not all the organization reps, also there should be a lead rep and sub representative for each college within a university". The user then chose: one whole-university lead with each college's own representatives managing the college's majors; Admin appoints the lead, the lead adds the rest; a college's own threads stay in the college, and university-wide problems go to the lead only; companies unchanged; the major sets the college; the lead sees all of the university's threads; the opener picks the scope and the thread can be transferred.
+- **Affects:** DATABASE_V2 (`Colleges`, `Majors`, `Representatives`, `Students`, `SupportThreads`), DOMAIN_MODEL_V2 (`College`, `Major`, `Representative`, `Student`, `SupportThread`), sequences 11 and 13, FUNCTION_DIAGRAM modules 2 and 10, USE_CASE_DIAGRAM (UC5, UC42, UC43, UC44, new UC46 and UC47), CHANGE_PLAN, D22, D23, D54. Migration `UniversityColleges`.
+- **Changed by:** D56 (students pick their own major only once; after that representatives change it, across colleges by a transfer the receiving college accepts. A replaced lead is either moved to a college or removed).
+
+### D56. Major changes and transfers, the Admin-checked major of ID applicants, removing a replaced lead
+- **Decision:**
+  - **Who sets a student's major:**
+    - A student picks their own major only once: at registration or later with `PUT /api/students/me/major`. When a major is already set, the call answers 409.
+    - Students verified with a university ID card (D53) cannot pick it themselves (403). Their major is the one the Admin confirmed at review. If they have none, the lead or an Admin sets it.
+    - After that, representatives change it with `PUT /api/universities/{id}/students/{email}/major` (`{ majorId }`):
+      - The lead and Admins change it directly to any major of the university.
+      - A college representative changes it directly only for their own college's students and only to another major of the same college. A major in another college answers 409 and points to a transfer.
+    - A direct change cancels the student's pending transfer, if any.
+  - **Transfers between colleges** (`/api/universities/{id}/major-transfers`):
+    - `POST` (`{ studentEmail, toMajorId, note }`): a representative of the student's current college requests a move to a major of another college. The lead and Admins get 400, because they change majors directly. A student may have only one pending transfer (409).
+    - `GET ?status=`: the lead and Admins see all of the university's transfers; a college representative sees those leaving or reaching their college. Pending transfers come first, then the newest.
+    - `PUT {id}/accept` and `PUT {id}/decline` (`{ note }`): the receiving college's representatives, the lead or an Admin decide. Accepting changes the student's major. If the major changed since the request, the transfer is no longer needed: nothing is accepted, the transfer is closed as `Cancelled` with the note "No longer needed" and the call answers 200. (A direct change already closes the pending transfer, so this only covers a change made at the same moment.)
+    - `PUT {id}/cancel` (`{ note }`): the requesting college's representatives, the lead or an Admin withdraw it.
+    - A decided transfer cannot be decided again (409). A transfer of another college answers 404 to a college representative.
+  - **The major of ID applicants (changes D53):**
+    - The application may name a major of the picked university (`majorId`). It cannot be named with a typed new university (400), and it must belong to the picked university (404).
+    - At review the Admin checks it against the ID image and may correct it (`majorId` in the review). A correction must be a major of the final university (404 otherwise). A rejection cannot carry a university or a major (400).
+    - On approval the student gets the corrected major, or else the applied one if it belongs to the final university. When the Admin links another university, a major of the first one is dropped.
+    - A partner-email student's first pick is trusted, because the email already proves the university.
+  - **Replacing the lead (changes D55):** `PUT /api/organizations/{id}/lead` with a current lead needs exactly one of these (400 otherwise):
+    - `formerLeadCollegeId`: the old lead becomes a representative of that college.
+    - `removeFormerLead: true`: the old lead loses the lead role, gets no college and their account is disabled, in the same transaction. Their threads, messages and decisions stay, and their live connections are cut off as with any disabled account.
+  - **Database:**
+    - New table `MajorTransfers` (`StudentEmail`, `FromMajorId`, `ToMajorId`, `RequestedByEmail`, `Note`, `Status`, `DecidedByEmail`, `DecisionNote`, `CreatedAt`, `DecidedAt`), with status `Pending`, `Accepted`, `Declined` or `Cancelled`.
+    - At most one pending transfer per student (partial unique index). The two majors must differ (check constraint). The email keys follow email changes (`ON UPDATE CASCADE`, D24).
+    - `StudentVerifications.MajorId` is new.
+    - A major used by students, transfers or applications cannot be deleted (409).
+    - Migration `MajorTransfers`.
+  - **Future work:**
+    - Live hub connections (`SupportConnections`) and the application rate limits (D53) are kept in memory, per server instance. Running more than one server needs a shared store (for example Redis) and a SignalR backplane.
+- **Why:**
+  - The major decides the student's college, and with it who supports them and who sees them. So after the first pick it changes only through the people responsible. Within a college the representative already covers both majors. Across colleges both sides agree: the old college releases the student and the new college accepts them.
+  - The lead and Admins cover both colleges, so a request to themselves would add a step for nothing.
+  - An ID card shows the student's faculty or major, so the Admin who checks the card checks the major too. A partner email does not show the major, but the student is already proven to belong to the university.
+  - A lead who leaves the university should not keep access. Disabling the account instead of deleting it keeps the history the threads and decisions point to.
+- **Source:** Step 5, D55 review. The user said: "keeping a scenario that he quits from that uni he doesnt relocate but gets removed entirely". On major changes: "reps from the moved from college should move them and the rep from the other college should accept". The user then chose:
+  - "Replace and disable".
+  - "students pick their major only the first time, within the same college that college's representative changes it directly, across college: request then accept. the lead and admins, who cover both colleges can change it directly ... the first pick that the student done gets verified by his university id card so his major should be checked by admins".
+  - "Only ID applicants are checked".
+  - In-memory connection tracking: "list as future work".
+  - Confirmed in review: an ID-verified student with no major (for example after typing a new university with no majors yet) gets it from the lead or an Admin ("yes confirm thats right"). A transfer whose student's major changed is not accepted: "if it changes just skip accepting as there is no need", closed quietly without an error.
+- **Affects:**
+  - DATABASE_V2 (`MajorTransfers`, `StudentVerifications`) and DOMAIN_MODEL_V2 (`MajorTransfer`, `StudentVerification`).
+  - Sequences 9 and 13, FUNCTION_DIAGRAM modules 2 and 9, USE_CASE_DIAGRAM (UC5, UC31, UC47, new UC48).
+  - CHANGE_PLAN, D53 and D55. Migration `MajorTransfers`.
+
+### D57. Oversize ID uploads get a clear error the applicant can act on
+- **Decision:**
+  - The ID image limit stays 5 MB (D53), but the application endpoint now reads requests up to **25 MB** (`VerificationLimits.MaxRequestBytes`) before refusing them. Before, the hard limit was 5 MB plus 64 KB.
+  - A photo between 5 MB and 25 MB is read in full and refused with 400: "The ID image must be at most 5 MB. Make it smaller (crop it or lower the photo quality) and upload it again."
+  - A request over 25 MB is refused with 413 and a ProblemDetails title telling the applicant to make the image smaller and upload it again (`Common/TooLargeRequests`), instead of the framework's raw form-reading error. Other invalid requests keep the default answer.
+  - Uploads are buffered to disk past 64 KB, so the higher ceiling does not hold large photos in memory.
+  - The frontend should also check the file size before uploading, so the applicant does not wait for a large upload that will be refused.
+- **Why:** with the old hard limit, a normal phone photo (8 MB or more) was cut off in the middle of the upload, and the client often saw only a dropped connection. The applicant got no message and did not know what to fix. 25 MB covers photos from current phones, including 48 MP cameras.
+- **Source:** Step 5, D56 review. The user said: "it should not crash recheck it should return the error to the user to act and reupload not crash". The user then chose a 25 MB ceiling.
+- **Affects:** sequence 9, FUNCTION_DIAGRAM module 9 (F91), USE_CASE_DIAGRAM UC30, CHANGE_PLAN, D53. No database change.

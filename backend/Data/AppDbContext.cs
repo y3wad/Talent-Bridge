@@ -16,6 +16,9 @@ public class AppDbContext : DbContext
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Admin> Admins => Set<Admin>();
     public DbSet<Organization> Organizations => Set<Organization>();
+    public DbSet<College> Colleges => Set<College>();
+    public DbSet<Major> Majors => Set<Major>();
+    public DbSet<MajorTransfer> MajorTransfers => Set<MajorTransfer>();
     public DbSet<Representative> Representatives => Set<Representative>();
     public DbSet<Evaluator> Evaluators => Set<Evaluator>();
     public DbSet<Student> Students => Set<Student>();
@@ -56,6 +59,7 @@ public class AppDbContext : DbContext
         configurationBuilder.Properties<RewardType>().HaveConversion<string>();
         configurationBuilder.Properties<JobOfferStatus>().HaveConversion<string>();
         configurationBuilder.Properties<SupportThreadStatus>().HaveConversion<string>();
+        configurationBuilder.Properties<MajorTransferStatus>().HaveConversion<string>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -123,6 +127,83 @@ public class AppDbContext : DbContext
              .WithOne(acc => acc.Representative)
              .HasForeignKey<Representative>(r => r.Email)
              .OnDelete(DeleteBehavior.Restrict);
+
+            // A university's representatives: one lead for the whole university, the others each in one college (D55).
+            e.HasOne(r => r.College)
+             .WithMany(c => c.Representatives)
+             .HasForeignKey(r => r.CollegeId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(r => r.OrganizationId, "IX_Representatives_OrganizationId");
+            e.HasIndex(r => r.OrganizationId, "IX_Representatives_OneLeadPerOrganization")
+             .IsUnique()
+             .HasFilter("\"IsLead\"");
+            e.ToTable(t => t.HasCheckConstraint("CK_Representatives_LeadHasNoCollege",
+                "NOT \"IsLead\" OR \"CollegeId\" IS NULL"));
+        });
+
+        // ---------- Colleges and majors (D55) ----------
+        // Names are unique ignoring case: colleges within their university, majors within their college. These are
+        // expression indexes on lower("Name"), created in the UniversityColleges migration's SQL.
+        modelBuilder.Entity<College>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Name).HasMaxLength(College.MaxNameLength);
+            e.HasOne(c => c.University)
+             .WithMany(o => o.Colleges)
+             .HasForeignKey(c => c.UniversityId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Major>(e =>
+        {
+            e.HasKey(m => m.Id);
+            e.Property(m => m.Name).HasMaxLength(Major.MaxNameLength);
+            e.HasOne(m => m.College)
+             .WithMany(c => c.Majors)
+             .HasForeignKey(m => m.CollegeId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(m => m.Category)
+             .WithMany()
+             .HasForeignKey(m => m.CategoryId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // ---------- MajorTransfers (D56) ----------
+        // The email keys update through migration SQL (D24).
+        modelBuilder.Entity<MajorTransfer>(e =>
+        {
+            e.HasKey(t => t.Id);
+            e.Property(t => t.Note).HasMaxLength(MajorTransfer.MaxNoteLength);
+            e.Property(t => t.DecisionNote).HasMaxLength(MajorTransfer.MaxNoteLength);
+            // At most one pending request per student.
+            e.HasIndex(t => t.StudentEmail)
+             .IsUnique()
+             .HasFilter("\"Status\" = 'Pending'")
+             .HasDatabaseName("IX_MajorTransfers_StudentEmail_Pending");
+            e.ToTable(t => t.HasCheckConstraint("CK_MajorTransfers_DifferentMajors", "\"FromMajorId\" <> \"ToMajorId\""));
+            e.HasOne(t => t.Student)
+             .WithMany()
+             .HasForeignKey(t => t.StudentEmail)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(t => t.FromMajor)
+             .WithMany()
+             .HasForeignKey(t => t.FromMajorId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(t => t.ToMajor)
+             .WithMany()
+             .HasForeignKey(t => t.ToMajorId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(t => t.RequestedBy)
+             .WithMany()
+             .HasForeignKey(t => t.RequestedByEmail)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(t => t.DecidedBy)
+             .WithMany()
+             .HasForeignKey(t => t.DecidedByEmail)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
         });
 
         // ---------- Evaluators ----------
@@ -152,6 +233,12 @@ public class AppDbContext : DbContext
              .WithMany(o => o.Students)
              .HasForeignKey(s => s.OrganizationId)
              .OnDelete(DeleteBehavior.Restrict);
+            // The major, from the university's list; its college is the student's college (D55).
+            e.HasOne(s => s.Major)
+             .WithMany(m => m.Students)
+             .HasForeignKey(s => s.MajorId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
         });
 
         // ---------- StudentVerifications (history and pending applications) ----------
@@ -169,6 +256,12 @@ public class AppDbContext : DbContext
             e.HasOne(v => v.University)
              .WithMany()
              .HasForeignKey(v => v.OrganizationId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
+            // The major picked in an ID application; the Admin checks it against the ID image (D56).
+            e.HasOne(v => v.Major)
+             .WithMany()
+             .HasForeignKey(v => v.MajorId)
              .IsRequired(false)
              .OnDelete(DeleteBehavior.Restrict);
             e.HasOne(v => v.ReviewedBy)
@@ -565,6 +658,20 @@ public class AppDbContext : DbContext
             e.HasOne(t => t.OpenedBy)
              .WithMany()
              .HasForeignKey(t => t.OpenedByEmail)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // A reported student (UC44, D54); the email key updates through migration SQL (D24).
+            e.HasOne(t => t.ReportedStudent)
+             .WithMany()
+             .HasForeignKey(t => t.ReportedStudentEmail)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // The college the thread belongs to; null on a university thread means university-wide (D55).
+            e.HasOne(t => t.College)
+             .WithMany()
+             .HasForeignKey(t => t.CollegeId)
+             .IsRequired(false)
              .OnDelete(DeleteBehavior.Restrict);
         });
 

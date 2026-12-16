@@ -47,6 +47,9 @@ flowchart LR
             UC6(["Manage evaluators"])
             UC33(["Use representative console"])
             UC42(["View university students"])
+            UC46(["Manage colleges and majors"])
+            UC47(["Pick major"])
+            UC48(["Change student major"])
             UC34(["Merge duplicate universities"])
         end
 
@@ -108,6 +111,7 @@ flowchart LR
     ST --- UC29
     ST --- UC30
     ST --- UC45
+    ST --- UC47
     ST --- UC9
     ST --- UC11
     ST --- UC12
@@ -119,8 +123,11 @@ flowchart LR
 
     %% Representative
     RP --- UC2
+    RP --- UC5
     RP --- UC6
     RP --- UC33
+    RP --- UC46
+    RP --- UC48
     RP --- UC42
     RP --- UC7
     RP --- UC8
@@ -146,6 +153,8 @@ flowchart LR
     AD --- UC4
     AD --- UC5
     AD --- UC6
+    AD --- UC46
+    AD --- UC48
     AD --- UC31
     AD --- UC34
     AD --- UC35
@@ -199,7 +208,7 @@ flowchart LR
 | Actor | Type | Description |
 | :--- | :--- | :--- |
 | Student | Primary | A verified university student (`Student`, role `Student`). Joins or forms teams and submits solutions. Applicants from non-partner universities apply with student ID proof before they have an account. |
-| Representative | Primary | A person from a company or university (`Representative`) who maintains the organization's presence and relations, manages its evaluators, posts challenges, sends (companies) and withdraws job offers, and talks to staff through support threads. |
+| Representative | Primary | A person from a company or university (`Representative`) who maintains the organization's presence and relations, manages its evaluators, posts challenges, sends (companies) and withdraws job offers, and talks to staff through support threads. A university has one lead representative for the whole university; its other representatives each belong to one college (D55). |
 | Evaluator | Primary | A person from a company or university (`Evaluator`) who posts challenges, scores and rejects submissions, selects winners and grants rewards. Company evaluators also send job offers. |
 | Admin | Primary | TalentBridge staff (site moderators and managers, role `Admin`) with a staff profile. Manages organizations, people and staff, reviews student applications, unblocks and manually checks challenges, changes and deletes rewards, withdraws job offers, and answers support threads. |
 | AI Service (text) | Secondary | The model-backed text service (TalentBridge AI model) that classifies, screens and ranks challenges. |
@@ -215,7 +224,7 @@ flowchart LR
 | UC2 | Log in | All human actors | Authenticate with email and password. Disabled accounts are refused. | `Account` |
 | UC3 | Manage profile and skills | Student | Update name, phone number, major and skills. | `Student`, `StudentSkill` |
 | UC4 | Register organization | Admin | Add a company or university and set whether a university is a partner. | `Organization` |
-| UC5 | Manage representatives | Admin | Add, edit, or disable representatives of an organization. | `Representative`, `Account` |
+| UC5 | Manage representatives | Admin, Representative (university lead) | Add, edit, or disable representatives of an organization. Admins add any representative and appoint or replace a university's lead; the lead adds college representatives, moves them between colleges and disables or enables them (D55). When replacing the lead, the Admin moves the old lead to a college or removes them: no lead role, no college and a disabled account, with their history kept (D56). | `Representative`, `Account`, `College` |
 | UC6 | Manage evaluators | Admin, Representative | Add, edit, or disable evaluators. A representative manages only their own organization's evaluators. | `Evaluator`, `Account` |
 | UC7 | Post challenge | Representative, Evaluator | Create a challenge for their organization from the template (description, deliverables, evaluation criteria, required skills), `Public` or through a partner university (`University`). | `Challenge`, `ChallengeCategory`, `ChallengeSkill` |
 | UC8 | Edit or close challenge | Representative, Evaluator | Change a challenge, or close it to new submissions. Every edit runs the AI checks again. | `Challenge` |
@@ -240,8 +249,8 @@ flowchart LR
 | UC27 | Block low-effort challenge | AI Service | Check a challenge and block it if it looks low-effort. A blocked challenge is hidden, not deleted. | `Challenge` |
 | UC28 | Rank challenges for a student | AI Service | Order challenges by fit for a student, based on the categories the student contributes to. | `Challenge`, `Student` |
 | UC29 | Complete profile setup | Student | Walk through the profile setup after registration, including skills. | `Student`, `StudentSkill` |
-| UC30 | Apply with student ID proof | Student (applicant) | Apply as a student of a non-partner university: pick the university from the list as it narrows while typing, or keep the typed name when nothing matches, and upload a student ID image (JPEG, PNG or WebP, at most 5 MB). Limited per email and per IP address. Refused if the email domain matches a partner university, or a partner university is picked or typed. No account exists until approval. A rejected applicant can apply again. | `StudentVerification` |
-| UC31 | Review student application | Admin | Look at the ID image and the AI flag, then approve, or reject with a required note for the applicant. Approval creates the account, the student and, if typed in, the university, unless the Admin links a listed university instead. | `StudentVerification`, `Account`, `Student`, `Organization` |
+| UC30 | Apply with student ID proof | Student (applicant) | Apply as a student of a non-partner university: pick the university from the list as it narrows while typing, or keep the typed name when nothing matches, and upload a student ID image (JPEG, PNG or WebP, at most 5 MB). A larger image is refused with a clear message to make it smaller and upload it again (D57). With a listed university the applicant may also pick a major from its list (D56). Limited per email and per IP address. Refused if the email domain matches a partner university, or a partner university is picked or typed. No account exists until approval. A rejected applicant can apply again. | `StudentVerification` |
+| UC31 | Review student application | Admin | Look at the ID image and the AI flag, then approve, or reject with a required note for the applicant. Approval creates the account, the student and, if typed in, the university, unless the Admin links a listed university instead. The Admin checks the applicant's major against the ID image and may correct it; the student gets the final major (D56). | `StudentVerification`, `Account`, `Student`, `Organization`, `Major` |
 | UC32 | Check ID image authenticity | ID Verification AI | Check whether the ID image may be AI-generated or edited, and add a suspicious flag with a score and reasons. Never rejects on its own. | `StudentVerification` |
 | UC33 | Use representative console | Representative | See and manage the organization's evaluators, see its representatives, and see its ongoing and evaluated challenges. | `Organization`, `Evaluator`, `Representative`, `Challenge` |
 | UC34 | Merge duplicate universities | Admin | Merge universities that were created twice. | `Organization` |
@@ -252,7 +261,10 @@ flowchart LR
 | UC39 | Disable or enable account | Admin | Disable an account so it cannot log in, or enable it again. Used instead of deleting accounts with history. | `Account` |
 | UC40 | Manage admin staff | Admin | Add or edit TalentBridge staff profiles (name, job title). | `Admin`, `Account` |
 | UC41 | Reject submission | Evaluator | Reject an invalid submission (off-topic, broken, against the rules), with optional feedback for the team. | `Submission` |
-| UC42 | View university students | Representative (partner university) | See a read-only list of the university's verified students and their activity. | `Student`, `TeamMember`, `Submission` |
-| UC43 | Use support thread | Representative, Admin | Open a thread, exchange real-time messages, and (Admin) assign and close it. | `SupportThread`, `SupportMessage` |
-| UC44 | Report a student | Representative (university) | Report a problem with a student to TalentBridge staff through a support thread. | `SupportThread`, `SupportMessage` |
+| UC42 | View university students | Representative (university), Admin | See a read-only list of the university's students with their major, college and activity. The lead sees the whole university, a college representative only their college (D55). | `Student`, `Major`, `College`, `TeamMember`, `SubmissionMember`, `Reward`, `JobOfferRecipient` |
+| UC43 | Use support thread | Representative, Admin | Open a thread in a college or university-wide, exchange real-time messages (the thread's college representatives and the university's lead, or the whole company, and every Admin), move it between scopes (D55), and (Admin) assign, close and reopen it. | `SupportThread`, `SupportMessage` |
+| UC44 | Report a student | Representative (university) | Report a problem with one of the university's students (for a college representative, one of their college's) to TalentBridge staff through a support thread that names the student; the thread goes to the student's college (D55). | `SupportThread`, `SupportMessage` |
 | UC45 | See application result | Student (applicant) | Log in with the email and password used to apply and see whether the application is pending or rejected, with the Admin's note. Approved applicants simply log in. | `StudentVerification` |
+| UC46 | Manage colleges and majors | Representative (university), Admin | The university's lead adds and renames colleges. Admins, the lead and a college's representatives add, rename and remove the college's majors, optionally linking each to a challenge category; a major students have cannot be removed (D55). | `College`, `Major`, `Category` |
+| UC47 | Pick major | Student | Pick a major from the university's list, at registration or later; it places the student in its college (D55). Only once, and not for students verified by ID card, whose major the Admin checked at review (D56). | `Student`, `Major` |
+| UC48 | Change student major | Representative (university), Admin | A college representative changes the major of their college's students to another major of the same college. To move a student to another college's major, they request a transfer, which the receiving college's representatives accept or decline and the requesting college can cancel. The lead and Admins change any student's major directly, which cancels a pending transfer (D56). | `Student`, `Major`, `MajorTransfer` |

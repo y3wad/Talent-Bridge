@@ -123,3 +123,12 @@ public enum SupportThreadStatus
     Open,
     Closed
 }
+
+/// <summary>A request to move a student to a major in another college (D56).</summary>
+public enum MajorTransferStatus
+{
+    Pending,
+    Accepted,
+    Declined,
+    Cancelled
+}
