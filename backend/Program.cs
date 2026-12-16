@@ -3,6 +3,8 @@ using System.Text.Json.Serialization;
 using backend.Ai;
 using backend.Auth;
 using backend.Challenges;
+using backend.Submissions;
+using backend.Teams;
 using backend.Common;
 using backend.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -79,6 +81,8 @@ builder.Services.AddScoped<ViewerResolver>();
 builder.Services.AddScoped<ChallengeService>();
 builder.Services.AddScoped<RecommendationService>();
 builder.Services.AddScoped<CategoryService>();
+builder.Services.AddScoped<TeamService>();
+builder.Services.AddScoped<SubmissionService>();
 
 // Enums are read and written as their names ("Public", "Open"), as stored in the database.
 builder.Services.AddControllers()

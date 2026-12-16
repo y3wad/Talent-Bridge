@@ -10,7 +10,7 @@ namespace backend.Controllers;
 [ApiController]
 [Route("api/challenges")]
 [Authorize]
-public class ChallengesController(ChallengeService challenges, RecommendationService recommendations, ViewerResolver viewers) : ControllerBase
+public class ChallengesController(ChallengeService challenges, RecommendationService recommendations, ViewerResolver viewers) : ViewerController(viewers)
 {
     private const string Posters = Roles.Representative + "," + Roles.Evaluator;
 
@@ -65,10 +65,4 @@ public class ChallengesController(ChallengeService challenges, RecommendationSer
     [Authorize(Roles = Roles.Admin)]
     public Task<IActionResult> ManualReview(Guid id, ManualReviewRequest request, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await challenges.ManualReviewAsync(v, id, request, ct), Ok), ct);
-
-    private async Task<IActionResult> WithViewer(Func<Viewer, Task<IActionResult>> action, CancellationToken ct)
-    {
-        var viewer = await viewers.ResolveAsync(User, ct);
-        return viewer is null ? Problem(statusCode: 403, title: "This account has no profile.") : await action(viewer);
-    }
 }

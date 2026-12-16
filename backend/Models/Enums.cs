@@ -59,6 +59,35 @@ public enum MemberRole
     Member
 }
 
+public enum TeamInvitationStatus
+{
+    Pending,
+    Accepted,
+    Declined,
+    Cancelled
+}
+
+/// <summary>A team's request to represent its university (D47).</summary>
+public enum RepresentationStatus
+{
+    Pending,
+    Approved,
+    Declined
+}
+
+/// <summary>Where a challenge team stands (D46). Computed, not stored.</summary>
+public enum TeamStage
+{
+    /// <summary>Not submitted yet and the challenge still takes submissions: members can change.</summary>
+    Forming,
+    /// <summary>Submitted, result not given yet: members are fixed.</summary>
+    Submitted,
+    /// <summary>The submission won or was rejected: the team is closed.</summary>
+    Finished,
+    /// <summary>The challenge stopped taking submissions before the team submitted: the team is closed.</summary>
+    Missed
+}
+
 public enum SubmissionStatus
 {
     Submitted,

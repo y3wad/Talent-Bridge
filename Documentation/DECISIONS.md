@@ -52,6 +52,12 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D39 | Closing challenges and choosing categories | 16 Dec 2026 | Accepted |
 | D40 | Students do not browse ended challenges | 16 Dec 2026 | Accepted |
 | D41 | A more thorough challenge template | 16 Dec 2026 | Accepted |
+| D42 | Students join teams by accepting an invitation | 16 Dec 2026 | Accepted |
+| D43 | One submission per team and challenge, editable until the deadline | 16 Dec 2026 | Accepted |
+| D44 | Every member eligible; one team per student per challenge | 16 Dec 2026 | Accepted |
+| D45 | Team members locked while a submission is in progress | 16 Dec 2026 | Superseded by D46 |
+| D46 | Teams belong to one challenge; members fixed from submission, recorded with it | 16 Dec 2026 | Accepted |
+| D47 | Representing a university needs a university representative's approval | 16 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -153,6 +159,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Decision:** Only the team leader can add or remove members. The service checks it before calling the `Team` aggregate.
 - **Source:** planning chat.
 - **Affects:** sequence 4, UC13.
+- **Changed by:** D42 (the leader invites instead of adding; members can leave).
 
 ### D19. Submission status flow and rejection feedback
 - **Decision:** `Submitted` → `UnderReview` → `Evaluated` → `Winner` or `Rejected`. An evaluator can reject a submission with optional feedback (`RejectionFeedback`). Selecting a winner rejects the challenge's other submissions, with optional feedback each.
@@ -285,6 +292,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Ended challenges clutter browsing for students who can no longer take part; the students who took part still need them for their history.
 - **Source:** Step 5, challenges review (user chose "Closed or deadline passed").
 - **Affects:** FUNCTION_DIAGRAM (business rules), sequence 8, the profile part of the teams and submissions API.
+- **Changed by:** D46 (the students who submitted are the members recorded with the submission, so a student keeps access after the team changes).
 
 ### D41. A more thorough challenge template
 - **Decision:** The challenge template has these sections:
@@ -296,3 +304,56 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** A thorough template makes challenges clearer for students and evaluators, and gives the rules and the AI checks more to judge.
 - **Source:** Step 5, challenges review (user chose "Add Goals + Objectives" with lists, and optional team size, difficulty and effort).
 - **Affects:** DATABASE_V2 (`Challenges`), DOMAIN_MODEL_V2 (`Challenge`), sequence 3, D17, D37, D38.
+
+### D42. Students join teams by accepting an invitation
+- **Decision:** The team leader invites a student by email (`POST /api/teams/{id}/invitations`) instead of adding them directly. The student sees pending invitations (`GET /api/invitations`) and accepts or declines; the leader can cancel a pending one. A new `TeamInvitations` table keeps the history (`Pending`, `Accepted`, `Declined`, `Cancelled`), with at most one pending invitation per team and student. Invitations are part of the `Team` aggregate (`Team.Invite`, `Team.AcceptInvitation`) and are deleted with the team. Only the leader invites, cancels, renames the team and removes members; any other member can leave (`POST /api/teams/{id}/leave`). The leader cannot leave or be removed. A team can be marked as representing the leader's university when it is created. Members see their own teams; Admins can open any team.
+- **Why:** Nobody should end up in a team, or be credited on its submissions and rewards, without agreeing.
+- **Source:** Step 5, teams and submissions API (user chose "Invite, student accepts").
+- **Affects:** DATABASE_V2 (`TeamInvitations`), DOMAIN_MODEL_V2 (`Team`, `TeamInvitation`), sequence 4, FUNCTION_DIAGRAM module 4, D18.
+- **Changed by:** D46 (a team belongs to one challenge and its members change only while it is forming), D47 (students can no longer mark a team as representing their university; a university representative approves it).
+
+### D43. One submission per team and challenge, editable until the deadline
+- **Decision:** A team submits once per challenge (unique index on `Submissions (ChallengeId, TeamId)`). Any member can replace the solution link (`PUT /api/submissions/{id}`, `Submission.UpdateSolution`) while the challenge is `Open`, before its deadline, and while the submission is still `Submitted`; once review starts the link is fixed. The link must be a full `http` or `https` address of at most 2000 characters. Team members, the posting organization and Admins can open a submission; the posting organization and Admins list a challenge's submissions (optionally by status); a student's profile lists the submissions of their current teams, won or not (`GET /api/submissions/mine`, D40).
+- **Why:** Teams can fix a wrong link or improve their work before the deadline, and evaluators always judge one current version.
+- **Source:** Step 5, teams and submissions API (user chose "One, editable until deadline").
+- **Affects:** DATABASE_V2 (`Submissions`), DOMAIN_MODEL_V2 (`Submission`), sequence 5, FUNCTION_DIAGRAM module 5.
+- **Changed by:** D46 (a team submits once, for its own challenge, so the unique index is on `TeamId`; access and the profile list follow the members recorded with the submission, not the team's current members).
+
+### D44. Every member eligible; one team per student per challenge
+- **Decision:** When a team submits, every member, not only the submitter, must be eligible: for a `University` challenge all members must be students of the target university. The team size must fit the challenge's optional `MinTeamSize` and `MaxTeamSize` (D41). A student can submit to a given challenge through one team only: if any member already belongs to another team that submitted to it, the submission is refused (409), naming the members. Ineligible members are named in the 400 answer.
+- **Why:** Keeps `University` challenges for their university's students and stops one student from competing several times on the same challenge.
+- **Source:** Step 5, teams and submissions API (user chose "Everyone eligible, one team each").
+- **Affects:** sequence 5, FUNCTION_DIAGRAM (business rules), DOMAIN_MODEL_V2 (business rules).
+- **Changed by:** D46 (one team per student and challenge is enforced when a student joins, by a unique index; the university rule and the maximum size are checked when joining, and again at submission).
+
+### D45. Team members locked while a submission is in progress
+- **Decision:** While any of a team's submissions is `Submitted`, `UnderReview` or `Evaluated`, its members cannot change: inviting, accepting an invitation, removing a member and leaving all answer 409. Members can change again once every submission is decided (`Winner` or `Rejected`). The team response shows `locked`.
+- **Why:** Stops students joining a team just to share its result or reward, and keeps the team that is evaluated the same as the team that submitted.
+- **Source:** Step 5, teams and submissions API (user chose "Locked while a submission is in progress").
+- **Affects:** DATABASE_V2 (team aggregate note), DOMAIN_MODEL_V2 (section 3), sequence 4.
+- **Superseded by:** D46. It assumed a team lives on across challenges and unlocks after its results; teams now belong to one challenge, and history comes from the members recorded with each submission.
+
+### D46. Teams belong to one challenge; members fixed from submission, recorded with it
+- **Decision:**
+  - A team is formed for one challenge (`POST /api/challenges/{id}/teams`, `Teams.ChallengeId`) that the student can browse. The students decide who is in it, and a student is in at most one team per challenge (unique index on `TeamMembers (ChallengeId, StudentEmail)`), but can be in other teams for other challenges.
+  - `TeamMembers.ChallengeId` and `Submissions.ChallengeId` copy the team's challenge; composite foreign keys to `Teams (Id, ChallengeId)` keep the copies right. A team submits once (unique index on `Submissions.TeamId`), only to its own challenge.
+  - A team's stage is computed, not stored: `Forming` (no submission, challenge still taking submissions), `Submitted` (result not given), `Finished` (`Winner` or `Rejected`), `Missed` (the challenge stopped taking submissions before the team submitted).
+  - Members, invitations and the name change only while the team is `Forming`. From submission to result the team is fixed; after the result, or a missed deadline, it is closed. Changes answer 409.
+  - When a student joins (invite and accept), the challenge's university rule (`University` challenges) and maximum team size are checked; pending invitations count towards the size when inviting. The minimum size is checked at submission.
+  - Submitting records the team's members and roles in a new `SubmissionMembers` table and cancels the team's pending invitations. Since members are fixed until the result, these are the members who won or were rejected.
+  - A student's profile list (`GET /api/submissions/mine`), access to a submission, access to an ended challenge (D40) and the categories used for recommendations all come from `SubmissionMembers`, so a student keeps every challenge they took part in, with its teammates, whatever happens to teams afterwards.
+  - Students then go on to other challenges, together in a new team or apart.
+- **Why:** Teams are decided by the students for each project, not kept as a standing group. Fixing members from submission to result keeps the evaluated team the same as the team that submitted, and recording them keeps each student's history.
+- **Source:** Step 5, teams and submissions review (user: "team making is rather only a per project thing"; members are fixed from submission until the result, then the team's member names are recorded with the finished project and students move on).
+- **Affects:** DATABASE_V2 (`Teams`, `TeamMembers`, `SubmissionMembers`, `Submissions`), DOMAIN_MODEL_V2 (`Team`, `TeamMember`, `SubmissionMember`, `Submission`, `TeamStage`), sequences 4 and 5, FUNCTION_DIAGRAM modules 4 and 5, D40, D42, D43, D44, D45.
+
+### D47. Representing a university needs a university representative's approval
+- **Decision:**
+  - A student can no longer mark a team as representing their university. The leader asks (`POST /api/teams/{id}/representation`) while the team is forming; the request is for the leader's university.
+  - It is refused (400, naming the students) if any member is from another university, or if an invitation to a student from another university is pending.
+  - A representative of that university lists requests (`GET /api/representation-requests`, pending unless a status is given), opens the team, and approves or declines it (`POST /api/teams/{id}/representation/approve` or `/decline`) until the team's result. Representatives of other organizations, and evaluators, cannot.
+  - While a request is pending or approved, students from other universities cannot be invited or accept. The leader can withdraw it while the team is forming, and can ask again after a decline.
+  - Stored on `Teams`: `UniversityId`, `RepresentationStatus` (`Pending`, `Approved`, `Declined`), `RepresentationRequestedAt`, `RepresentationDecidedByEmail` and `RepresentationDecidedAt`, kept consistent by the `CK_Teams_Representation` check.
+- **Why:** Representing a university speaks for it, so the university decides, not any student.
+- **Source:** Step 5, teams and submissions review (user: "representing universities can't be decided by students, that needs a representative"; chose "Team asks, rep approves").
+- **Affects:** DATABASE_V2 (`Teams`), DOMAIN_MODEL_V2 (`Team`, `RepresentationStatus`), sequence 4, FUNCTION_DIAGRAM module 4, D7, D42.

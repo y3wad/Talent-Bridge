@@ -60,17 +60,21 @@ flowchart TB
 
     subgraph M4["4. Team Management"]
         direction TB
-        F41["Create team (leader added automatically)"]
-        F42["Add and remove members (leader only)"]
+        F41["Create a team for one challenge (leader added automatically; one team per student per challenge)"]
+        F42["Invite members (leader only); students accept or decline; remove (leader) or leave"]
         F43["View team and its members"]
         F44["Solo team for individual work"]
+        F45["Members change only while forming; fixed from submission to result, then closed"]
+        F46["Ask to represent the university; a university representative approves or declines"]
     end
 
     subgraph M5["5. Submission Management"]
         direction TB
-        F51["Submit solution URL for a challenge"]
+        F51["Submit solution URL for a challenge (once per team; all members eligible)"]
         F52["Track submission status and rejection feedback"]
         F53["View submissions per challenge"]
+        F54["Edit the solution link until the deadline"]
+        F55["Profile: every submission the student was recorded in, won or not"]
     end
 
     subgraph M6["6. Evaluation"]
@@ -144,8 +148,8 @@ flowchart TB
 | 1. Accounts and Access | `Account`, `RefreshToken`, `Admin`, `Student`, `Skill`, `StudentSkill` | Register, log in, refresh and log out, profile setup, manage profile and skills, authorize by `AccountRole`, disable accounts, manage staff profiles |
 | 2. Organization Management | `Organization`, `Representative`, `Evaluator`, `Student` | Register organizations and set partner status, manage representatives and evaluators, representative console, read-only student list, merge duplicate universities |
 | 3. Challenge Management | `Challenge`, `ChallengeCategory`, `ChallengeSkill` | Create from the template, edit with re-check, publish, close, search, mark completed, unblock, manual check by Admins when the AI service fails |
-| 4. Team Management | `Team`, `TeamMember` | Create teams, add and remove members (leader only), view teams |
-| 5. Submission Management | `Submission` | Submit solutions, track status and feedback, list submissions per challenge |
+| 4. Team Management | `Team`, `TeamMember`, `TeamInvitation` | Create a team per challenge, invite members (leader only) who accept or decline, remove members or leave while forming, view teams, ask to represent the university and have a university representative decide |
+| 5. Submission Management | `Submission`, `SubmissionMember` | Submit solutions (recording the team's members), edit the link until the deadline, track status and feedback on the profile, list submissions per challenge |
 | 6. Evaluation | `Evaluation`, `Submission` | Start review, score, write feedback, reject with feedback, select winners |
 | 7. Rewards and Job Offers | `Reward`, `JobOffer`, `JobOfferRecipient` | Grant and (Admin) delete rewards, send, answer and withdraw job offers |
 | 8. AI Services | `Challenge`, `ChallengeCategory`, `Category`, `Student`, `StudentVerification` | Recommend, classify, block low-effort challenges, flag suspicious ID images |
@@ -173,8 +177,10 @@ flowchart TB
 - An applicant from a non-partner university applies with student ID proof. This route is refused if the email domain matches a partner university. An Admin reviews every application, and the AI check only adds a suspicious flag. The account, the student and (if typed in) the university are created on approval. The applicant sees the result by logging in with the email and password used to apply. A rejected applicant can apply again.
 - ID images are kept in private file storage on the server and deleted a set time after the decision.
 - Students of non-partner universities can use the whole site except `University` challenges.
-- A team is created with its creator as the `Leader`, and only the leader can add or remove members. A team of one is allowed, so solo and group work use the same functions.
-- Challenges are shown only to signed-in users. Students browse only running challenges: `Open`, deadline not passed, `Public` or targeting their own university. A challenge that is closed or past its deadline drops out of browsing and is reachable only by students whose team submitted to it, from their profile (D40). Representatives and evaluators see `Open` and `Closed` challenges for their audience and every challenge of their own organization, and Admins see all. Check results and moderation details are shown only to the posting organization and to Admins.
+- A team is formed for one challenge, with its creator as the `Leader`; a student is in at most one team per challenge and forms new teams for other challenges (D46). Only the leader invites and removes members; a student joins only by accepting an invitation, and any member except the leader can leave (D42). Members change only while the team is forming: they are fixed from submission to result, and the team is closed afterwards (D46). A team of one is allowed, so solo and group work use the same functions.
+- Only a representative of a university approves a team's request to represent it; every member must come from that university (D47).
+- A team submits once, to its own challenge, while it is `Open` and before the deadline, and can replace its link until then (D43). Every member must be eligible for the challenge and the team size must fit its optional limits (D44). Submitting records the members; a student's history comes from that record (D46).
+- Challenges are shown only to signed-in users. Students browse only running challenges: `Open`, deadline not passed, `Public` or targeting their own university. A challenge that is closed or past its deadline drops out of browsing and is reachable only by students recorded in a submission to it, from their profile (D40, D46). Representatives and evaluators see `Open` and `Closed` challenges for their audience and every challenge of their own organization, and Admins see all. Check results and moderation details are shown only to the posting organization and to Admins.
 - Representatives and evaluators of a company or university can post challenges using the challenge template. A company challenge is either `Public` or goes through one partner university (`University`). A `University` challenge is visible only to students of that partner university.
 - The AI service assigns one or more categories to every challenge. Every post and every edit is checked for low effort; a failing challenge is blocked, not deleted, and an Admin can unblock it. If the AI service fails, the challenge waits in `PendingReview` until an Admin checks it by hand.
 - Only the posting organization's evaluators evaluate its challenges. For company challenges, they are always the final evaluators.

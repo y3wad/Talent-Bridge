@@ -28,7 +28,9 @@ public class AppDbContext : DbContext
     public DbSet<ChallengeSkill> ChallengeSkills => Set<ChallengeSkill>();
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
+    public DbSet<TeamInvitation> TeamInvitations => Set<TeamInvitation>();
     public DbSet<Submission> Submissions => Set<Submission>();
+    public DbSet<SubmissionMember> SubmissionMembers => Set<SubmissionMember>();
     public DbSet<Evaluation> Evaluations => Set<Evaluation>();
     public DbSet<Reward> Rewards => Set<Reward>();
     public DbSet<JobOffer> JobOffers => Set<JobOffer>();
@@ -48,7 +50,9 @@ public class AppDbContext : DbContext
         configurationBuilder.Properties<ChallengeStatus>().HaveConversion<string>();
         configurationBuilder.Properties<ChallengeDifficulty>().HaveConversion<string>();
         configurationBuilder.Properties<MemberRole>().HaveConversion<string>();
+        configurationBuilder.Properties<TeamInvitationStatus>().HaveConversion<string>();
         configurationBuilder.Properties<SubmissionStatus>().HaveConversion<string>();
+        configurationBuilder.Properties<RepresentationStatus>().HaveConversion<string>();
         configurationBuilder.Properties<RewardType>().HaveConversion<string>();
         configurationBuilder.Properties<JobOfferStatus>().HaveConversion<string>();
         configurationBuilder.Properties<SupportThreadStatus>().HaveConversion<string>();
@@ -287,6 +291,36 @@ public class AppDbContext : DbContext
             e.HasKey(t => t.Id);
             e.Property(t => t.Id).ValueGeneratedNever();
 
+            // (Id, ChallengeId) is the target of the members' and the submission's composite foreign keys (D46),
+            // so their copy of the challenge always matches the team's.
+            e.HasAlternateKey(t => new { t.Id, t.ChallengeId });
+
+            // A team belongs to one challenge (D46).
+            e.HasOne(t => t.Challenge)
+             .WithMany(c => c.Teams)
+             .HasForeignKey(t => t.ChallengeId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // Representative who decided the representation request (D47).
+            e.HasOne(t => t.RepresentationDecidedBy)
+             .WithMany()
+             .HasForeignKey(t => t.RepresentationDecidedByEmail)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.ToTable(t =>
+            {
+                // University and request time are set exactly when there is a request; the decision fields
+                // exactly when it was approved or declined (D47).
+                t.HasCheckConstraint("CK_Teams_Representation",
+                    "(\"RepresentationStatus\" IS NULL) = (\"UniversityId\" IS NULL) AND " +
+                    "(\"RepresentationStatus\" IS NULL) = (\"RepresentationRequestedAt\" IS NULL) AND " +
+                    "COALESCE(\"RepresentationStatus\" IN ('Approved', 'Declined'), FALSE) = (\"RepresentationDecidedByEmail\" IS NOT NULL) AND " +
+                    "(\"RepresentationDecidedByEmail\" IS NULL) = (\"RepresentationDecidedAt\" IS NULL)");
+            });
+
+            e.HasIndex(t => new { t.UniversityId, t.RepresentationStatus });
+
             e.HasOne(t => t.Creator)
              .WithMany(s => s.CreatedTeams)
              .HasForeignKey(t => t.CreatedByEmail)
@@ -299,14 +333,45 @@ public class AppDbContext : DbContext
              .OnDelete(DeleteBehavior.Restrict);
 
             // Members live in the private _members field; deleted together with the team.
+            // Composite key so a member's ChallengeId always equals the team's (D46).
             e.HasMany(t => t.Members)
              .WithOne(m => m.Team)
-             .HasForeignKey(m => m.TeamId)
+             .HasForeignKey(m => new { m.TeamId, m.ChallengeId })
+             .HasPrincipalKey(t => new { t.Id, t.ChallengeId })
              .OnDelete(DeleteBehavior.Cascade);
 
             e.Navigation(t => t.Members)
              .HasField("_members")
              .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            // Invitations live in the private _invitations field; deleted together with the team (D42).
+            e.HasMany(t => t.Invitations)
+             .WithOne(i => i.Team)
+             .HasForeignKey(i => i.TeamId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.Navigation(t => t.Invitations)
+             .HasField("_invitations")
+             .UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        // ---------- TeamInvitations (D42) ----------
+        modelBuilder.Entity<TeamInvitation>(e =>
+        {
+            e.HasKey(i => i.Id);
+
+            e.HasOne(i => i.Student)
+             .WithMany()
+             .HasForeignKey(i => i.StudentEmail)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // At most one pending invitation per team and student.
+            e.HasIndex(i => new { i.TeamId, i.StudentEmail })
+             .IsUnique()
+             .HasFilter("\"Status\" = 'Pending'")
+             .HasDatabaseName("IX_TeamInvitations_TeamId_StudentEmail_Pending");
+
+            e.HasIndex(i => new { i.StudentEmail, i.Status });
         });
 
         // ---------- TeamMembers (composite PK) ----------
@@ -318,6 +383,9 @@ public class AppDbContext : DbContext
              .WithMany(s => s.TeamMemberships)
              .HasForeignKey(tm => tm.StudentEmail)
              .OnDelete(DeleteBehavior.Restrict);
+
+            // A student is in at most one team per challenge (D46).
+            e.HasIndex(tm => new { tm.ChallengeId, tm.StudentEmail }).IsUnique();
         });
 
         // ---------- Submissions ----------
@@ -330,10 +398,34 @@ public class AppDbContext : DbContext
              .HasForeignKey(s => s.ChallengeId)
              .OnDelete(DeleteBehavior.Restrict);
 
+            // Composite key so the submission's challenge is the one the team was formed for (D46).
             e.HasOne(s => s.Team)
              .WithMany(t => t.Submissions)
-             .HasForeignKey(s => s.TeamId)
+             .HasForeignKey(s => new { s.TeamId, s.ChallengeId })
+             .HasPrincipalKey(t => new { t.Id, t.ChallengeId })
              .OnDelete(DeleteBehavior.Restrict);
+
+            // One submission per team (D43, D46).
+            e.HasIndex(s => s.TeamId).IsUnique();
+            e.HasIndex(s => s.ChallengeId);
+        });
+
+        // ---------- SubmissionMembers (D46: the team's members when it submitted) ----------
+        modelBuilder.Entity<SubmissionMember>(e =>
+        {
+            e.HasKey(sm => new { sm.SubmissionId, sm.StudentEmail });
+
+            e.HasOne(sm => sm.Submission)
+             .WithMany(s => s.Members)
+             .HasForeignKey(sm => sm.SubmissionId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(sm => sm.Student)
+             .WithMany()
+             .HasForeignKey(sm => sm.StudentEmail)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(sm => sm.StudentEmail);
         });
 
         // ---------- Evaluations ----------

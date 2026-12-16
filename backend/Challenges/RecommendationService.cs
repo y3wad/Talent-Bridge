@@ -31,9 +31,9 @@ public class RecommendationService(AppDbContext db, ChallengeService challenges,
             .Where(s => s.Email == student.Email)
             .Select(s => new { s.Major, Skills = s.Skills.Select(x => x.Skill.Name).ToList() })
             .FirstAsync(ct);
-        var teamIds = db.TeamMembers.Where(m => m.StudentEmail == student.Email).Select(m => m.TeamId);
+        var email = student.Email;
         var categories = await db.Submissions
-            .Where(s => teamIds.Contains(s.TeamId))
+            .Where(s => s.Members.Any(m => m.StudentEmail == email))
             .SelectMany(s => s.Challenge.Categories.Select(c => c.Category.Name))
             .Distinct()
             .ToListAsync(ct);

@@ -35,7 +35,7 @@ erDiagram
     Organizations |o--o{ StudentVerifications : "applied to"
     Organizations ||--o{ Challenges : posts
     Organizations |o--o{ Challenges : targetedBy
-    Organizations |o--o{ Teams : represents
+    Organizations |o--o{ Teams : "represented by"
     Organizations ||--o{ JobOffers : makes
     Students ||--o{ StudentSkills : has
     Skills ||--o{ StudentSkills : "used in"
@@ -44,7 +44,12 @@ erDiagram
     Students ||--o{ TeamMembers : joins
     Students ||--o{ JobOfferRecipients : receives
     Teams ||--|{ TeamMembers : contains
-    Teams ||--o{ Submissions : submits
+    Teams ||--o{ TeamInvitations : sends
+    Students ||--o{ TeamInvitations : receives
+    Challenges ||--o{ Teams : "teams for"
+    Teams ||--o| Submissions : submits
+    Submissions ||--|{ SubmissionMembers : records
+    Students ||--o{ SubmissionMembers : "recorded in"
     Teams |o--o{ Challenges : completed
     Challenges ||--o{ ChallengeCategories : has
     Challenges ||--o{ ChallengeSkills : requires
@@ -177,15 +182,30 @@ erDiagram
     }
     Teams {
         Guid Id PK
+        Guid ChallengeId FK
         string CreatedByEmail FK
-        int UniversityId FK "nullable"
         string Name
+        DateTime CreatedAt
+        int UniversityId FK "nullable"
+        RepresentationStatus RepresentationStatus "nullable"
+        DateTime RepresentationRequestedAt "nullable"
+        string RepresentationDecidedByEmail FK "nullable"
+        DateTime RepresentationDecidedAt "nullable"
     }
     TeamMembers {
         Guid TeamId PK, FK
         string StudentEmail PK, FK
+        Guid ChallengeId FK
         MemberRole MemberRole
         DateTime JoinedAt
+    }
+    TeamInvitations {
+        int Id PK
+        Guid TeamId FK
+        string StudentEmail FK
+        TeamInvitationStatus Status
+        DateTime CreatedAt
+        DateTime RespondedAt "nullable"
     }
     Submissions {
         int Id PK
@@ -195,6 +215,11 @@ erDiagram
         SubmissionStatus Status
         string RejectionFeedback "nullable"
         DateTime SubmittedAt
+    }
+    SubmissionMembers {
+        int SubmissionId PK, FK
+        string StudentEmail PK, FK
+        MemberRole MemberRole
     }
     Evaluations {
         int Id PK
@@ -258,8 +283,8 @@ erDiagram
    - A university can post its own challenges, either `Public` or `University` (for its own students only).
    - A `University` challenge is visible only to students of that partner university.
 5. When a challenge is posted or edited, the AI service assigns one or more **categories** (a project can need several majors), and checks whether the challenge is low-effort. A low-effort challenge is **blocked**: it is hidden from students but not deleted. Every edit is checked again, and an Admin can also unblock it. If the AI service fails, the challenge waits in `PendingReview` and Admins do the check by hand.
-6. **Students** form **teams**. A team of one is allowed, so solo and group work use the same tables. A team and its members are managed together as one unit. The creator is added automatically as the leader, and only the leader can add or remove members.
-7. A team sends a **submission** to a challenge. The submission moves through `Submitted`, `UnderReview` and `Evaluated`, then ends as `Winner` or `Rejected`. A rejected submission can carry feedback for the team.
+6. **Students** form a **team** for each challenge they take part in; the next challenge gets a new team, with the same students or others. A team of one is allowed, so solo and group work use the same tables. A team and its members are managed together as one unit. The creator is added automatically as the leader; only the leader invites or removes members, and students join by accepting. A team can ask to represent its university, and one of the university's representatives approves it.
+7. A team sends one **submission** to its challenge, which records its members; they stay fixed until the result. The submission moves through `Submitted`, `UnderReview` and `Evaluated`, then ends as `Winner` or `Rejected`. A rejected submission can carry feedback for the team.
 8. **Evaluators** of the posting organization score submissions through **evaluations**. They are always the final evaluators, including for company challenges that go through a partner university.
 9. Selecting a winner sets the challenge's `CompletedByTeamId`, grants **at least one reward**, and rejects the challenge's other submissions. A reward always goes to the whole team through its submission, records the evaluator who granted it, and stays with the submission after the challenge is finished.
 10. A company's representatives or evaluators can send **job offers** to one or more students. An offer can be linked to a win (`RewardId`, `SubmissionId`) or sent on its own, for example to a student who did not win. Each recipient accepts or declines separately. Representatives and Admins can withdraw an offer.
@@ -426,7 +451,7 @@ The text fields follow the challenge template (D41) that the template rules and 
 | Difficulty | ChallengeDifficulty? | text | | Optional: `Beginner`, `Intermediate` or `Advanced` |
 | EstimatedHours | int? | integer | | Optional estimate of the work, in hours (more than 0) |
 | MinTeamSize | int? | integer | | Optional minimum team size (at least 1), checked when a team submits |
-| MaxTeamSize | int? | integer | | Optional maximum team size (not below the minimum), checked when a team submits |
+| MaxTeamSize | int? | integer | | Optional maximum team size (not below the minimum), checked when a student joins a team for the challenge and when the team submits |
 | Visibility | ChallengeVisibility | text | | `Public` or `University` |
 | Status | ChallengeStatus | text | | Lifecycle state, including `Blocked` for low-effort challenges and `PendingReview` while waiting for an Admin's manual check |
 | Deadline | DateTime | timestamptz | | Submission deadline (UTC) |
@@ -458,37 +483,73 @@ The skills a challenge requires (part of the challenge template).
 
 ### Teams
 
-Teams are created and hosted on the platform itself. A team owns its members (see `TeamMembers`) and is always loaded and changed together with them.
+Teams are created and hosted on the platform itself, each for one challenge (D46): the students decide who is in it, and form a new team for each challenge. A team owns its members (see `TeamMembers`) and invitations, and is always loaded and changed together with them.
+
+A team's **stage** is computed, not stored: `Forming` (no submission yet and the challenge still takes submissions), `Submitted` (submitted, no result yet), `Finished` (the submission won or was rejected) or `Missed` (the challenge stopped taking submissions before the team submitted). Members, invitations and the name change only while the team is `Forming`; it is fixed from submission to result and closed afterwards.
+
+A team can ask to represent its leader's university; a representative of that university approves or declines (D47). The `CK_Teams_Representation` check keeps the representation columns consistent: `UniversityId` and `RepresentationRequestedAt` are set exactly when there is a request, and `RepresentationDecidedByEmail` and `RepresentationDecidedAt` exactly when it was approved or declined.
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
-| Id | Guid | uuid | PK | Unique identifier |
+| Id | Guid | uuid | PK; with `ChallengeId`, alternate key `AK_Teams_Id_ChallengeId` | Unique identifier |
+| ChallengeId | Guid | uuid | FK → Challenges.Id | Challenge the team was formed for. Never changes |
 | CreatedByEmail | string | text | FK → Students.Email | Student who created the team (its leader) |
-| UniversityId | int? | integer | FK → Organizations.Id, nullable | Optional: university the team represents |
 | Name | string | text | | Team name |
+| CreatedAt | DateTime | timestamptz | | When the team was created (UTC) |
+| UniversityId | int? | integer | FK → Organizations.Id, nullable | University the team asked to represent; null when it never asked or withdrew |
+| RepresentationStatus | RepresentationStatus? | text | | `Pending`, `Approved` or `Declined`; null when there is no request |
+| RepresentationRequestedAt | DateTime? | timestamptz | | When the leader asked (UTC) |
+| RepresentationDecidedByEmail | string? | text | FK → Accounts.Email, nullable | University representative who approved or declined |
+| RepresentationDecidedAt | DateTime? | timestamptz | | When the request was approved or declined (UTC) |
 
 ### TeamMembers
 
-The members of a team. Together with `Teams` it forms one unit: a team is created with its leader as the first member, and members are added or removed only through the team, by its leader.
+The members of a team. Together with `Teams` it forms one unit: a team is created with its leader as the first member, and members are added only by accepting the leader's invitation (`TeamInvitations`, D42) and removed by the leader or by leaving, all while the team is `Forming` (D46). `ChallengeId` copies the team's challenge: the foreign key (`TeamId`, `ChallengeId`) → `Teams (Id, ChallengeId)` keeps it right, and a unique index on (`ChallengeId`, `StudentEmail`) keeps a student in one team per challenge.
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
-| TeamId | Guid | uuid | PK, FK → Teams.Id | Team |
+| TeamId | Guid | uuid | PK, FK → Teams.Id (with `ChallengeId`) | Team |
 | StudentEmail | string | text | PK, FK → Students.Email | Student |
+| ChallengeId | Guid | uuid | FK → Teams.ChallengeId (with `TeamId`) | The team's challenge |
 | MemberRole | MemberRole | text | | Role inside the team (`Leader` or `Member`) |
 | JoinedAt | DateTime | timestamptz | | When the student joined the team (UTC) |
 
-### Submissions
+### TeamInvitations
+
+The team leader's invitations (D42). A student joins a team only by accepting one. Part of the team unit: deleted with the team. A partial unique index (`IX_TeamInvitations_TeamId_StudentEmail_Pending`) allows at most one `Pending` invitation per team and student.
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
 | Id | int | integer | PK | Unique identifier |
-| ChallengeId | Guid | uuid | FK → Challenges.Id | Challenge being answered |
-| TeamId | Guid | uuid | FK → Teams.Id | Team that submitted |
+| TeamId | Guid | uuid | FK → Teams.Id | Inviting team |
+| StudentEmail | string | text | FK → Students.Email | Invited student |
+| Status | TeamInvitationStatus | text | | `Pending`, `Accepted`, `Declined` or `Cancelled` |
+| CreatedAt | DateTime | timestamptz | | When the leader sent it (UTC) |
+| RespondedAt | DateTime? | timestamptz | | When it was accepted, declined or cancelled (UTC) |
+
+### Submissions
+
+One submission per team (unique index on `TeamId`; D43, D46), for the challenge the team was formed for: the foreign key (`TeamId`, `ChallengeId`) → `Teams (Id, ChallengeId)` refuses any other challenge. The team replaces `SolutionUrl` until the deadline, while the status is still `Submitted`. Every member must be eligible for the challenge (D44). Submitting records the team's members in `SubmissionMembers`.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier |
+| ChallengeId | Guid | uuid | FK → Challenges.Id; with `TeamId`, FK → Teams (Id, ChallengeId) | Challenge being answered |
+| TeamId | Guid | uuid | FK → Teams.Id (with `ChallengeId`), unique | Team that submitted |
 | SolutionUrl | string | text | | Link to the submitted solution |
 | Status | SubmissionStatus | text | | `Submitted`, `UnderReview`, `Evaluated`, `Winner` or `Rejected` |
 | RejectionFeedback | string? | text | | Optional feedback for the team when the submission is rejected |
 | SubmittedAt | DateTime | timestamptz | | Submission time (UTC) |
+
+### SubmissionMembers
+
+The team's members as they were when it submitted (D46), written once with the submission and deleted only with it. Members are fixed from submission to result, so these are also the members who won or were rejected. A student's profile list, their access to a submission and to an ended challenge (D40), and the categories used for their recommendations all come from this table, so a student keeps every challenge they took part in, with its teammates, whatever happens to the team afterwards.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| SubmissionId | int | integer | PK, FK → Submissions.Id | Submission |
+| StudentEmail | string | text | PK, FK → Students.Email | Member when the team submitted |
+| MemberRole | MemberRole | text | | `Leader` or `Member` at that time |
 
 ### Evaluations
 
@@ -577,6 +638,8 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 | ChallengeStatus | `Draft`, `PendingReview`, `Open`, `Blocked`, `Closed`, `Archived` |
 | ChallengeDifficulty | `Beginner`, `Intermediate`, `Advanced` |
 | MemberRole | `Leader`, `Member` |
+| TeamInvitationStatus | `Pending`, `Accepted`, `Declined`, `Cancelled` |
+| RepresentationStatus | `Pending`, `Approved`, `Declined` |
 | SubmissionStatus | `Submitted`, `UnderReview`, `Evaluated`, `Winner`, `Rejected` |
 | RewardType | `Cash`, `Internship`, `Certificate`, `Prize` |
 | JobOfferStatus | `Pending`, `Accepted`, `Declined`, `Withdrawn` |
@@ -607,20 +670,25 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 | Organizations | StudentVerifications | 0..1 : many | An application names one university from the list |
 | Organizations | Challenges | 1 : many (`PostedByOrganizationId`) | A company or university posts many challenges |
 | Organizations | Challenges | 0..1 : many (`TargetUniversityId`) | A `University` challenge targets one partner university |
-| Organizations | Teams | 0..1 : many (`UniversityId`) | A team may represent one university |
+| Organizations | Teams | 0..1 : many (`UniversityId`) | A team may ask to represent one university; its representatives decide (D47) |
+| Challenges | Teams | 1 : many | A team is formed for one challenge (D46) |
 | Organizations | JobOffers | 1 : many | A company makes many offers |
 | Students | StudentSkills | 1 : many | A student lists many skills |
 | Skills | StudentSkills | 1 : many | A skill is listed by many students |
 | Skills | ChallengeSkills | 1 : many | A skill is required by many challenges |
 | Students | Teams | 1 : many (`CreatedByEmail`) | A student can create many teams |
-| Students | TeamMembers | 1 : many | A student can join many teams |
+| Students | TeamMembers | 1 : many | A student can join many teams, one per challenge |
 | Teams | TeamMembers | 1 : 1..many | A team has at least one member (its leader) |
+| Teams | TeamInvitations | 1 : many | The leader invites students to the team |
+| Students | TeamInvitations | 1 : many | A student can be invited to many teams |
 | Teams | Challenges | 0..1 : many (`CompletedByTeamId`) | A challenge is won by at most one team; a team can win many challenges |
 | Challenges | ChallengeCategories | 1 : many | A challenge can belong to several categories |
 | Challenges | ChallengeSkills | 1 : many | A challenge can require several skills |
 | Categories | ChallengeCategories | 1 : many | A category groups many challenges |
 | Challenges | Submissions | 1 : many | A challenge receives many submissions |
-| Teams | Submissions | 1 : many | A team can submit to many challenges |
+| Teams | Submissions | 1 : 0..1 | A team submits once, to its own challenge |
+| Submissions | SubmissionMembers | 1 : 1..many | A submission records the team's members when it was sent (D46) |
+| Students | SubmissionMembers | 1 : many | A student is recorded in every submission they took part in |
 | Submissions | Evaluations | 1 : many | A submission can have several evaluations |
 | Evaluators | Evaluations | 1 : many | An evaluator writes many evaluations |
 | Submissions | Rewards | 1 : many | A winning submission earns at least one reward |
@@ -637,19 +705,20 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 - **Passwords** are stored only as hashes (`Accounts.PasswordHash`), never in plain text. An applicant's hash waits in `StudentVerifications.PasswordHash`: it moves to `Accounts` on approval, and a rejected application keeps it only until the retention period ends.
 - **Accounts:** every login has one `Accounts` row keyed by email and one profile row (`Admins`, `Students`, `Representatives` or `Evaluators`) that matches `Accounts.Role`. Accounts that have history are disabled (`IsActive = false`), not deleted.
 - **Sessions:** access tokens are short-lived JWTs (`Jwt:AccessTokenMinutes`, default 15) and are not stored. Refresh tokens live in `RefreshTokens`, stored only as a SHA-256 hash. Every authenticated request checks `Accounts.IsActive`, so disabling an account takes effect at once. The JWT signing key is a secret kept in user secrets or an environment variable.
-- **Primary key types:** `Challenges.Id` and `Teams.Id` are `Guid` (`uuid` in PostgreSQL), generated in the application. `Accounts.Email` and `Students.Email` are email keys, so every reference to a student (`Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`) is an email.
+- **Primary key types:** `Challenges.Id` and `Teams.Id` are `Guid` (`uuid` in PostgreSQL), generated in the application. `Accounts.Email` and `Students.Email` are email keys, so every reference to a student (`Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `TeamInvitations.StudentEmail`, `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`) is an email.
 - **Email keys:** always trim and lowercase emails before saving, so the key stays consistent across tables. A changed email must propagate from `Accounts` to every referencing table, including through `Students`. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it in the migration SQL for every foreign key that references `Accounts.Email` or `Students.Email` (see "Working with the schema"). `StudentVerifications.Email` is a plain column, kept as it was at application time.
 - **Partner universities:** only a university can be a partner. A partner needs an `EmailDomain`. Students of non-partner universities can use the whole site except `University` challenges.
 - **Student verification:** only verified students have an account. The ID proof route is refused when the email domain matches a partner university's `EmailDomain`, and when the email already has an account or a `Pending` application. The AI check only sets `AiSuspicious`, `AiScore` and `AiReasons`. It never approves or rejects. An Admin reviews every proof. The applicant sees the result by logging in with the email and password used to apply: login finds no account but a `Pending` or `Rejected` application, and shows its status and `ReviewNote`. A partner registration also writes a `Verified` row with method `EmailDomain`, so the history covers both routes.
 - **Proof files:** ID images are stored on the server's disk, in a private folder outside the web root, behind an `IFileStorage` interface. The database stores only the key in `ProofReference`. The image (and a rejected application's `PasswordHash`) is deleted a set number of days after the decision (configurable), and `ProofDeletedAt` records when. Moving to cloud object storage is future work; only the `IFileStorage` implementation changes.
 - **Categories:** the AI classifier assigns one or more categories (at most five, highest scores first) when a challenge is posted or edited. If it is unsure, the poster chooses them, and `Score` stays empty. The poster can also replace the categories at any time, which clears the scores. Recommendations learn which categories a student contributes to from their team submissions, so no extra table is needed.
 - **Low-effort challenges:** every post and every content edit first runs the template rules in the backend (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections). A rule failure blocks the challenge with `QualityScore = 0` and the rule reasons, even when the AI service is down. Then the AI check runs. A challenge that fails it gets `Status = Blocked`: hidden from students but never deleted. A passing check opens it again. An Admin can also unblock it. If the AI service is unavailable (for example during a mass failure), the new or edited challenge goes to `PendingReview`, hidden from students, and Admins check it by hand: they open it or block it with reasons. Admin decisions are recorded in `ModeratedByAdminId` and `ModeratedAt`. An unchecked version never goes live.
-- **Team aggregate:** `Team` is the aggregate root and owns its `TeamMember` rows. Members are added and removed only through methods on `Team`, which enforce the rules: no duplicate members, the leader cannot be removed, and the creator is added as leader on creation. Only the leader can add or remove members, which the service checks. `CreatedByEmail` must always match the member whose `MemberRole` is `Leader`.
+- **Team aggregate:** `Team` is the aggregate root and owns its `TeamMember` rows. Members join and leave only through methods on `Team`, which enforce the rules: no duplicate members or pending invitations, the leader cannot be removed, and the creator is added as leader on creation. A student joins by accepting an invitation (`Team.Invite`, `Team.AcceptInvitation`; D42). Only the leader invites and removes members, which the service checks; a member can leave. A team belongs to one challenge, and members change only while it is `Forming`: they are fixed from submission to result, and the team is closed afterwards (D46). Representation requests also go through `Team` methods (`RequestRepresentation`, `WithdrawRepresentation`, `ApproveRepresentation`, `DeclineRepresentation`; D47). `CreatedByEmail` must always match the member whose `MemberRole` is `Leader`.
+- **Student history:** a student's record of challenges comes from `SubmissionMembers`, written when the team submits (D46), never from the team's current members.
 - **Challenge completion:** `Challenges.CompletedByTeamId` is null until a winner is selected, then holds the winning team's `Id`. Set it through a single method on `Challenge` so it is not overwritten once set.
 - **Winners and rewards:** selecting a winner requires at least one reward, created in the same transaction, and sets every other submission of the challenge to `Rejected`. Evaluators can add `RejectionFeedback` when rejecting, or afterwards. Only the posting organization's evaluators can evaluate submissions, reject them, select the winner and grant rewards.
 - **Job offers:** only representatives and evaluators of a company can send one. `RewardId` and `SubmissionId` are either both set (offer attached to a win) or both empty (offer on its own). Representatives of that company and Admins can withdraw an offer, which sets every `Pending` recipient to `Withdrawn`.
 - **Representative console:** representatives manage their organization's evaluators and see its representatives, and its ongoing and evaluated challenges. Representatives of a partner university also get a read-only list of their verified students. Only Admins change or disable student accounts.
-- **Cascade rules** should be chosen deliberately in the EF Core configuration. `TeamMembers` cascades from `Teams`, `StudentSkills` from `Students`, `ChallengeCategories` and `ChallengeSkills` from `Challenges`, `JobOfferRecipients` from `JobOffers`, `SupportMessages` from `SupportThreads`, and `RefreshTokens` from `Accounts`. `RefreshTokens.ReplacedByTokenId` is set to null when the token it points to is deleted. Every other relationship uses `Restrict`, so deleting a team or challenge never silently deletes its submissions and evaluations.
+- **Cascade rules** should be chosen deliberately in the EF Core configuration. `TeamMembers` and `TeamInvitations` cascade from `Teams`, `SubmissionMembers` from `Submissions`, `StudentSkills` from `Students`, `ChallengeCategories` and `ChallengeSkills` from `Challenges`, `JobOfferRecipients` from `JobOffers`, `SupportMessages` from `SupportThreads`, and `RefreshTokens` from `Accounts`. `RefreshTokens.ReplacedByTokenId` is set to null when the token it points to is deleted. Every other relationship uses `Restrict`, so deleting a team or challenge never silently deletes its submissions and evaluations.
 - **Rules enforced by the database:** besides keys and unique indexes (`Admins.Email`, `Representatives.Email`, `Evaluators.Email`, `Skills.Name`, `Categories.Name`), check constraints enforce that only a university can be a partner (`CK_Organizations_PartnerIsUniversity`), that a partner has an `EmailDomain` (`CK_Organizations_PartnerHasEmailDomain`), that `TargetUniversityId` is set exactly for `University` challenges (`CK_Challenges_TargetMatchesVisibility`), that a challenge's team size is at least 1 with the maximum not below the minimum (`CK_Challenges_TeamSize`) and its estimated hours are above 0 (`CK_Challenges_EstimatedHours`), and that a job offer has both or neither of `RewardId` and `SubmissionId` (`CK_JobOffers_WinLinkComplete`). A partial unique index (`IX_StudentVerifications_Email_Pending`) allows at most one `Pending` application per email.
 - **Deleting rewards:** rewards are never deleted by cascade (`Restrict`). Only an `Admin` (TalentBridge site moderators and managers) can delete a reward, and only through an explicit override in the API.
 - **Timestamps** use `DateTime` mapped to `timestamptz` and are always stored in UTC (`DateTime.UtcNow`). Npgsql rejects `DateTime` values with `Kind` other than `Utc` for `timestamptz` columns.
@@ -668,8 +737,8 @@ Changing primary key types (`int` to `Guid`, `Id` to `Email`) cannot be applied 
 
 In the migration's `Up()`, recreate these foreign keys with `ON UPDATE CASCADE ON DELETE RESTRICT`, because EF Core cannot set `ON UPDATE CASCADE`:
 
-- To `Accounts.Email`: `Admins.Email`, `Students.Email`, `Representatives.Email`, `Evaluators.Email`, `Challenges.PostedByEmail`, `JobOffers.SentByEmail`, `SupportThreads.OpenedByEmail`, `SupportMessages.SenderEmail`, `RefreshTokens.AccountEmail`
-- To `Students.Email`: `Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`
+- To `Accounts.Email`: `Admins.Email`, `Students.Email`, `Representatives.Email`, `Evaluators.Email`, `Challenges.PostedByEmail`, `JobOffers.SentByEmail`, `SupportThreads.OpenedByEmail`, `SupportMessages.SenderEmail`, `RefreshTokens.AccountEmail`, `Teams.RepresentationDecidedByEmail` (added by the `TeamsAndSubmissions` migration)
+- To `Students.Email`: `Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `TeamInvitations.StudentEmail` and `SubmissionMembers.StudentEmail` (added by the `TeamsAndSubmissions` migration), `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`
 
 The exceptions are `StudentSkills.StudentEmail` (a student's skills are deleted with the student) and `RefreshTokens.AccountEmail` (added by the `AddRefreshTokens` migration; tokens are deleted with their account): use `ON UPDATE CASCADE ON DELETE CASCADE` there.
 

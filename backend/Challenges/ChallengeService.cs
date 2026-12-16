@@ -17,7 +17,7 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
     /// <summary>
     /// Challenges the viewer may open by id.
     /// Students: running challenges (Open, deadline not passed) that are Public or target their university, plus any
-    /// Open, Closed or Archived challenge that one of their teams submitted to (reached from their profile, D40).
+    /// Open, Closed or Archived challenge whose submissions recorded them as a member (reached from their profile, D40, D46).
     /// Representatives and evaluators: Open or Closed challenges that are Public or target their organization, plus
     /// every challenge of their own organization. Admins: all.
     /// </summary>
@@ -32,11 +32,11 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         {
             var now = DateTime.UtcNow;
             var afterSubmission = new[] { ChallengeStatus.Open, ChallengeStatus.Closed, ChallengeStatus.Archived };
-            var myTeams = db.TeamMembers.Where(m => m.StudentEmail == viewer.Email).Select(m => m.TeamId);
+            var email = viewer.Email;
             return challenges.Where(c =>
                 (c.Status == ChallengeStatus.Open && c.Deadline > now
                     && (c.Visibility == ChallengeVisibility.Public || c.TargetUniversityId == orgId))
-                || (afterSubmission.Contains(c.Status) && c.Submissions.Any(s => myTeams.Contains(s.TeamId))));
+                || (afterSubmission.Contains(c.Status) && c.Submissions.Any(s => s.Members.Any(m => m.StudentEmail == email))));
         }
 
         var listed = new[] { ChallengeStatus.Open, ChallengeStatus.Closed };

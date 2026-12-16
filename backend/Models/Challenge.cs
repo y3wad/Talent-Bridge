@@ -81,6 +81,9 @@ public class Challenge
     public ICollection<ChallengeSkill> RequiredSkills { get; set; } = new List<ChallengeSkill>();
     public ICollection<Submission> Submissions { get; set; } = new List<Submission>();
 
+    /// <summary>Teams formed for this challenge (D46).</summary>
+    public ICollection<Team> Teams { get; set; } = new List<Team>();
+
     /// <summary>
     /// The only way to set <see cref="CompletedByTeamId"/>. Refuses to overwrite a value that is already set.
     /// </summary>

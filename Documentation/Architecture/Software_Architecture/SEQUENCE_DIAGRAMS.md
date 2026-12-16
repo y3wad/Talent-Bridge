@@ -165,64 +165,115 @@ sequenceDiagram
 
 ---
 
-## 4. Student Creates a Team and Adds a Member
+## 4. Student Creates a Team and Invites a Member
 
-`Team` is the aggregate root. Its constructor adds the creator as `Leader`, and members are added only through `Team.AddMember`. Only the team leader can add or remove members, which `TeamService` checks before calling the aggregate. Removing a member follows the same steps with `Team.RemoveMember`.
+A team is formed for one challenge (D46). `Team` is the aggregate root. Its constructor takes the challenge and adds the creator as `Leader`. A student is in at most one team per challenge, and joins only by accepting the leader's invitation (D42): `Team.Invite` creates a `Pending` `TeamInvitation`, and `Team.AcceptInvitation` closes it and adds the member. Only the team leader invites, cancels invitations, renames the team and removes members, which `TeamService` checks before calling the aggregate; any other member can leave. Members change only while the team is `Forming`: they are fixed once it submits, and the team is closed after the result or a missed deadline (D46). Removing a member and leaving follow the same stage check with `Team.RemoveMember`. The leader can ask to represent the university, and a representative of that university decides (D47).
 
 ```mermaid
 sequenceDiagram
     actor L as Student (Leader)
+    actor I as Student (Invited)
+    actor R as University Representative
     participant C as Client
     participant A as API
     participant SV as TeamService
     participant T as Team (aggregate)
     participant DB as DbContext
 
-    L->>C: Enter team name
-    C->>A: POST /api/teams
-    A->>SV: CreateTeam(leaderEmail, name)
-    SV->>T: new Team(name, leaderEmail)
-    T->>T: Add leader as first TeamMember
-    SV->>DB: Add Team and SaveChanges
-    DB-->>SV: Saved
-    SV-->>A: Team
-    A-->>C: 201 Created
-
-    L->>C: Add member by email
-    C->>A: POST /api/teams/{id}/members
-    A->>SV: AddMember(teamId, callerEmail, memberEmail)
-    SV->>DB: Load Team with Members
-    DB-->>SV: Team
-    alt Caller is not the team leader (CreatedByEmail)
-        SV-->>A: Forbidden
-        A-->>C: 403 Forbidden
-    else Caller is the leader
-        SV->>DB: Find student by Email
-        DB-->>SV: Student or null
-        alt Student not found
-            SV-->>A: Not found
-            A-->>C: 404 Not Found
-        else Student exists
-            SV->>T: AddMember(memberEmail)
-            alt Already a member
-                T-->>SV: Throws InvalidOperationException
-                SV-->>A: Conflict
-                A-->>C: 409 Conflict
-            else New member
-                T-->>SV: Member added
-                SV->>DB: SaveChanges
-                DB-->>SV: Saved
-                A-->>C: 200 OK
-            end
-        end
+    L->>C: Open a challenge, enter team name
+    C->>A: POST /api/challenges/{challengeId}/teams
+    A->>SV: Create(leader, challengeId, name)
+    alt Challenge not browsable by the student (not running, or not for their university)
+        A-->>C: 404 Not Found
+    else Student already in a team for this challenge
+        A-->>C: 409 Conflict
+    else
+        SV->>T: new Team(name, leaderEmail, challengeId)
+        T->>T: Add leader as first TeamMember
+        SV->>DB: Add Team and SaveChanges
+        Note over SV,DB: The unique index (ChallengeId, StudentEmail) turns a racing duplicate into 409
+        A-->>C: 201 Created (stage Forming)
     end
+
+    L->>C: Invite a student by email
+    C->>A: POST /api/teams/{id}/invitations
+    A->>SV: Invite(teamId, leader, email)
+    SV->>DB: Load Team with Members and pending Invitations
+    alt Caller is not the team leader (CreatedByEmail)
+        A-->>C: 403 Forbidden
+    else Team is not Forming (submitted, finished or missed)
+        A-->>C: 409 Conflict
+    else Student not found
+        A-->>C: 404 Not Found
+    else Already a member, already invited, or in another team for this challenge
+        A-->>C: 409 Conflict
+    else Not eligible: University challenge or represented university, or team full (pending invitations count)
+        A-->>C: 400 Bad Request
+    else
+        SV->>T: Invite(email)
+        T-->>SV: TeamInvitation (Pending)
+        SV->>DB: SaveChanges
+        A-->>C: 201 Created
+    end
+
+    I->>C: Open my invitations
+    C->>A: GET /api/invitations
+    A-->>C: Pending invitations, each with its challenge
+    I->>C: Accept
+    C->>A: POST /api/invitations/{id}/accept
+    A->>SV: Accept(invitationId, student)
+    alt Not this student's invitation
+        A-->>C: 404 Not Found
+    else Invitation no longer Pending, team not Forming, or already in a team for this challenge
+        A-->>C: 409 Conflict
+    else Not eligible or team full (checked again)
+        A-->>C: 400 Bad Request
+    else
+        SV->>T: AcceptInvitation(invitation)
+        T->>T: Invitation Accepted, AddMember(email)
+        SV->>DB: SaveChanges
+        A-->>C: 200 OK (team)
+    end
+    Note over I,A: Declining (POST /api/invitations/{id}/decline) and the leader cancelling<br/>(DELETE /api/teams/{id}/invitations/{invitationId}) close a Pending invitation the same way.
+
+    L->>C: Ask to represent my university
+    C->>A: POST /api/teams/{id}/representation
+    A->>SV: RequestRepresentation(teamId, leader)
+    alt Not the leader
+        A-->>C: 403 Forbidden
+    else Team not Forming, or a request is already pending or approved
+        A-->>C: 409 Conflict
+    else A member, or a pending invitee, is from another university
+        A-->>C: 400 Bad Request (names them)
+    else
+        SV->>T: RequestRepresentation(leader's universityId)
+        SV->>DB: SaveChanges
+        A-->>C: 200 OK (representation Pending)
+    end
+
+    R->>C: Open representation requests
+    C->>A: GET /api/representation-requests
+    A-->>C: Pending requests for the representative's university
+    R->>C: Approve (or decline)
+    C->>A: POST /api/teams/{id}/representation/approve
+    A->>SV: DecideRepresentation(teamId, representative, approve)
+    alt Team did not ask to represent this representative's university
+        A-->>C: 404 Not Found
+    else Request already decided, or the team is closed
+        A-->>C: 409 Conflict
+    else
+        SV->>T: ApproveRepresentation(representativeEmail)
+        SV->>DB: SaveChanges
+        A-->>C: 200 OK (Approved, decided by and when)
+    end
+    Note over L,R: While a request is pending or approved, students from other universities cannot join.<br/>The leader can withdraw it while forming (DELETE /api/teams/{id}/representation) and ask again after a decline.
 ```
 
 ---
 
 ## 5. Team Submits a Solution
 
-Only a member of the team can submit for it. The challenge must be open, before its deadline, and visible to the student: a `University` challenge is visible only to students of its partner university.
+Only a member of the team can submit for it, and only to the challenge the team was formed for, while that challenge is `Open` and before its deadline. A team submits once and can replace its solution link until the deadline, while the submission is still `Submitted` (D43). The team size must fit the challenge's optional limits, and for a `University` challenge every member must be a student of its university (D44). Submitting records the team's members with the submission and cancels its pending invitations; the members stay fixed until the result (D46).
 
 ```mermaid
 sequenceDiagram
@@ -230,35 +281,51 @@ sequenceDiagram
     participant C as Client
     participant A as API
     participant SV as SubmissionService
+    participant S as Submission
     participant DB as DbContext
 
-    M->>C: Enter solution URL
+    M->>C: Enter solution URL for my team
     C->>A: POST /api/challenges/{challengeId}/submissions
-    A->>SV: Submit(challengeId, teamId, solutionUrl, studentEmail)
-    SV->>DB: Load Team with Members
-    DB-->>SV: Team
-    alt Student is not a member of the team
-        SV-->>A: Forbidden
-        A-->>C: 403 Forbidden
-    else Student is a member
-        SV->>DB: Load Challenge and Student
-        DB-->>SV: Challenge, Student
-        alt Challenge is not visible to the student
-            SV-->>A: Not found
-            A-->>C: 404 Not Found
-        else Challenge is not Open or Deadline has passed
-            SV-->>A: Challenge closed
-            A-->>C: 400 Bad Request
-        else Challenge is open
-            SV->>SV: Create Submission with status Submitted
-            SV->>DB: Add Submission and SaveChanges
-            DB-->>SV: Saved
-            SV-->>A: Submission
-            A-->>C: 201 Created
-        end
+    A->>SV: Submit(challengeId, teamId, solutionUrl, student)
+    SV->>DB: Load Team with Members and pending Invitations
+    alt Team not found, or student is not a member
+        A-->>C: 404 Not Found
+    else Team was formed for another challenge
+        A-->>C: 400 Bad Request
+    else Challenge is not Open or Deadline has passed
+        A-->>C: 400 Bad Request
+    else Link is not a full http or https address
+        A-->>C: 400 Bad Request
+    else Team already submitted
+        A-->>C: 409 Conflict
+    else Team size outside the challenge's limits, or a member is not eligible
+        A-->>C: 400 Bad Request (names the members)
+    else
+        SV->>S: Submission.For(team, url)
+        S->>S: Status Submitted, record each member and role (SubmissionMembers)
+        SV->>SV: team.CancelPendingInvitations()
+        SV->>DB: Add Submission and SaveChanges
+        Note over SV,DB: The unique index on TeamId turns a racing duplicate into 409
+        A-->>C: 201 Created (with the recorded members)
+    end
+
+    M->>C: Replace the solution link
+    C->>A: PUT /api/submissions/{id}
+    A->>SV: Update(id, solutionUrl, student)
+    alt Student is not recorded in the submission
+        A-->>C: 404 Not Found
+    else Review has started (status is not Submitted)
+        A-->>C: 409 Conflict
+    else Challenge closed or deadline passed
+        A-->>C: 400 Bad Request
+    else
+        SV->>DB: Submission.UpdateSolution(url), SaveChanges
+        A-->>C: 200 OK
     end
     C-->>M: Show submission status
 ```
+
+The student's profile lists every submission they were recorded in, won or not, through `GET /api/submissions/mine` (D40, D46); later changes to a team never remove that history. The posting organization and Admins list a challenge's submissions with `GET /api/challenges/{challengeId}/submissions`; recorded members, the posting organization and Admins can open one with `GET /api/submissions/{id}`. After the result the team is `Finished` and closed; its students go on to other challenges in new teams, together or apart.
 
 ---
 
@@ -821,8 +888,8 @@ sequenceDiagram
 | 1 | Student registration (partner university) | Student | `Account`, `Student`, `StudentVerification`, `Organization` |
 | 2 | Login (and application status for applicants) | All roles, applicants | `Account`, `StudentVerification`, `RefreshToken` |
 | 3 | Post a challenge | Representative or evaluator, AI service | `Challenge`, `ChallengeCategory`, `ChallengeSkill`, `Organization` |
-| 4 | Create a team and add a member | Student (leader) | `Team`, `TeamMember`, `Student` |
-| 5 | Submit a solution | Student | `Submission`, `Team`, `Challenge` |
+| 4 | Create a team for a challenge, invite and accept a member, ask to represent the university | Student (leader), Student (invited), university representative | `Team`, `TeamMember`, `TeamInvitation`, `Student`, `Challenge`, `Organization` |
+| 5 | Submit or edit a solution | Student | `Submission`, `SubmissionMember`, `Team`, `TeamInvitation`, `Challenge` |
 | 6 | Review, evaluate, reject and select a winner | Evaluator | `Evaluation`, `Submission`, `Challenge`, `Reward` |
 | 7 | Send, answer and withdraw a job offer | Company representative or evaluator, student, Admin | `JobOffer`, `JobOfferRecipient`, `Reward`, `Student` |
 | 8 | AI challenge recommendation | Student, AI service | `Challenge`, `ChallengeCategory`, `Student` |

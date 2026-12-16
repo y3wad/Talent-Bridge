@@ -26,7 +26,7 @@ gantt
     Entity update and InitialSchema migration :done, be4, 2026-12-15, 2d
     Authentication, accounts and roles    :done, be5, 2026-12-16, 1d
     Challenges API and AI hooks           :done, be6, 2026-12-16, 1d
-    Teams and submissions API             :be7, 2026-12-22, 3d
+    Teams and submissions API             :done, be7, 2026-12-16, 1d
     Evaluations rewards and job offers API :be8, 2026-12-24, 3d
     Student verification API              :be9, 2026-12-26, 3d
     Support threads API                   :be11, 2026-12-28, 2d
@@ -60,7 +60,7 @@ gantt
 | Entity update and InitialSchema migration | 15 Dec to 16 Dec | Done | Entities match the updated docs, `InitialSchema` migration with `ON UPDATE CASCADE` for email keys |
 | Authentication, accounts and roles | 16 Dec | Done | `Accounts` with `IsActive`, admin staff profiles, registration for partner students, login with JWT access and rotated refresh tokens, immediate account disabling, first Admin seeded from configuration, role-based authorization for the four roles |
 | Challenges API and AI hooks | 16 Dec | Done | Post, edit, close and browse challenges with visibility rules; AI classification into categories, low-effort blocking, Admin unblock and manual check when the AI fails, recommendations with fallback |
-| Teams and submissions API | 22 Dec to 24 Dec | | Create teams, leader-only member changes, submit solutions |
+| Teams and submissions API | 16 Dec | Done | Teams formed per challenge with invitations the student accepts, leader-only member changes, members fixed from submission to result and recorded with the submission; representing a university approved by its representatives; one submission per team, editable until the deadline, eligibility and team size checks; submission lists for organizations and student profiles |
 | Evaluations, rewards and job offers API | 24 Dec to 26 Dec | | Review, scoring, rejection with feedback, winner selection with at least one reward, Admin reward deletion, job offers from company representatives and evaluators with recipients and withdrawal |
 | Student verification API | 26 Dec to 28 Dec | | Applications with student ID proof (no account until approved), private server file storage for ID images with retention, AI image check, Admin review, result shown at login, reapplying |
 | Support threads API | 28 Dec to 29 Dec | | Real-time threads between representatives and staff (SignalR hub and stored messages), assigning and closing, reporting a student |

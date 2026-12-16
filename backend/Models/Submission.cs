@@ -22,6 +22,41 @@ public class Submission
     public ICollection<Reward> Rewards { get; set; } = new List<Reward>();
     public ICollection<JobOffer> JobOffers { get; set; } = new List<JobOffer>();
 
+    /// <summary>The team's members when it submitted (D46).</summary>
+    public ICollection<SubmissionMember> Members { get; private set; } = new List<SubmissionMember>();
+
+    /// <summary>
+    /// The team's submission for its challenge. Records the current members (load them first); from here on the
+    /// service keeps the team's members fixed (D46).
+    /// </summary>
+    public static Submission For(Team team, string solutionUrl)
+    {
+        if (string.IsNullOrWhiteSpace(solutionUrl))
+            throw new ArgumentException("A solution link is required.", nameof(solutionUrl));
+        if (team.Members.Count == 0)
+            throw new ArgumentException("Load the team's members before submitting.", nameof(team));
+
+        var submission = new Submission { ChallengeId = team.ChallengeId, TeamId = team.Id, SolutionUrl = solutionUrl };
+        foreach (var member in team.Members)
+            submission.Members.Add(new SubmissionMember(member.StudentEmail, member.MemberRole));
+        return submission;
+    }
+
+    /// <summary>Replaces the solution link. Allowed only while the submission is still Submitted (D43); the service also checks the deadline.</summary>
+    public void UpdateSolution(string solutionUrl)
+    {
+        if (string.IsNullOrWhiteSpace(solutionUrl))
+            throw new ArgumentException("A solution link is required.", nameof(solutionUrl));
+        if (Status != SubmissionStatus.Submitted)
+            throw new InvalidOperationException("A submission can be changed only before its review starts.");
+
+        SolutionUrl = solutionUrl;
+    }
+
+    /// <summary>Statuses before the result: the team is <see cref="TeamStage.Submitted"/> (D46).</summary>
+    public static readonly SubmissionStatus[] InProgress =
+        [SubmissionStatus.Submitted, SubmissionStatus.UnderReview, SubmissionStatus.Evaluated];
+
     /// <summary>Submitted → UnderReview.</summary>
     public void StartReview()
     {

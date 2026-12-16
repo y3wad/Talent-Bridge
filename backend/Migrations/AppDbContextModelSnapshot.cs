@@ -667,9 +667,31 @@ namespace backend.Migrations
 
                     b.HasIndex("ChallengeId");
 
-                    b.HasIndex("TeamId");
+                    b.HasIndex("TeamId")
+                        .IsUnique();
+
+                    b.HasIndex("TeamId", "ChallengeId");
 
                     b.ToTable("Submissions");
+                });
+
+            modelBuilder.Entity("backend.Models.SubmissionMember", b =>
+                {
+                    b.Property<int>("SubmissionId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StudentEmail")
+                        .HasColumnType("text");
+
+                    b.Property<string>("MemberRole")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("SubmissionId", "StudentEmail");
+
+                    b.HasIndex("StudentEmail");
+
+                    b.ToTable("SubmissionMembers");
                 });
 
             modelBuilder.Entity("backend.Models.SupportMessage", b =>
@@ -751,6 +773,12 @@ namespace backend.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("ChallengeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("CreatedByEmail")
                         .IsRequired()
                         .HasColumnType("text");
@@ -759,16 +787,72 @@ namespace backend.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("RepresentationDecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RepresentationDecidedByEmail")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("RepresentationRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RepresentationStatus")
+                        .HasColumnType("text");
+
                     b.Property<int?>("UniversityId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ChallengeId");
+
                     b.HasIndex("CreatedByEmail");
 
-                    b.HasIndex("UniversityId");
+                    b.HasIndex("RepresentationDecidedByEmail");
 
-                    b.ToTable("Teams");
+                    b.HasIndex("UniversityId", "RepresentationStatus");
+
+                    b.ToTable("Teams", t =>
+                        {
+                            t.HasCheckConstraint("CK_Teams_Representation", "(\"RepresentationStatus\" IS NULL) = (\"UniversityId\" IS NULL) AND (\"RepresentationStatus\" IS NULL) = (\"RepresentationRequestedAt\" IS NULL) AND COALESCE(\"RepresentationStatus\" IN ('Approved', 'Declined'), FALSE) = (\"RepresentationDecidedByEmail\" IS NOT NULL) AND (\"RepresentationDecidedByEmail\" IS NULL) = (\"RepresentationDecidedAt\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("backend.Models.TeamInvitation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("StudentEmail")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentEmail", "Status");
+
+                    b.HasIndex("TeamId", "StudentEmail")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TeamInvitations_TeamId_StudentEmail_Pending")
+                        .HasFilter("\"Status\" = 'Pending'");
+
+                    b.ToTable("TeamInvitations");
                 });
 
             modelBuilder.Entity("backend.Models.TeamMember", b =>
@@ -778,6 +862,9 @@ namespace backend.Migrations
 
                     b.Property<string>("StudentEmail")
                         .HasColumnType("text");
+
+                    b.Property<Guid>("ChallengeId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("JoinedAt")
                         .HasColumnType("timestamp with time zone");
@@ -789,6 +876,11 @@ namespace backend.Migrations
                     b.HasKey("TeamId", "StudentEmail");
 
                     b.HasIndex("StudentEmail");
+
+                    b.HasIndex("ChallengeId", "StudentEmail")
+                        .IsUnique();
+
+                    b.HasIndex("TeamId", "ChallengeId");
 
                     b.ToTable("TeamMembers");
                 });
@@ -1093,13 +1185,33 @@ namespace backend.Migrations
 
                     b.HasOne("backend.Models.Team", "Team")
                         .WithMany("Submissions")
-                        .HasForeignKey("TeamId")
+                        .HasForeignKey("TeamId", "ChallengeId")
+                        .HasPrincipalKey("Id", "ChallengeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Challenge");
 
                     b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("backend.Models.SubmissionMember", b =>
+                {
+                    b.HasOne("backend.Models.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentEmail")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.Submission", "Submission")
+                        .WithMany("Members")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Submission");
                 });
 
             modelBuilder.Entity("backend.Models.SupportMessage", b =>
@@ -1149,20 +1261,54 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Models.Team", b =>
                 {
+                    b.HasOne("backend.Models.Challenge", "Challenge")
+                        .WithMany("Teams")
+                        .HasForeignKey("ChallengeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("backend.Models.Student", "Creator")
                         .WithMany("CreatedTeams")
                         .HasForeignKey("CreatedByEmail")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("backend.Models.Account", "RepresentationDecidedBy")
+                        .WithMany()
+                        .HasForeignKey("RepresentationDecidedByEmail")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("backend.Models.Organization", "University")
                         .WithMany("Teams")
                         .HasForeignKey("UniversityId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.Navigation("Challenge");
+
                     b.Navigation("Creator");
 
+                    b.Navigation("RepresentationDecidedBy");
+
                     b.Navigation("University");
+                });
+
+            modelBuilder.Entity("backend.Models.TeamInvitation", b =>
+                {
+                    b.HasOne("backend.Models.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentEmail")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.Team", "Team")
+                        .WithMany("Invitations")
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Team");
                 });
 
             modelBuilder.Entity("backend.Models.TeamMember", b =>
@@ -1175,7 +1321,8 @@ namespace backend.Migrations
 
                     b.HasOne("backend.Models.Team", "Team")
                         .WithMany("Members")
-                        .HasForeignKey("TeamId")
+                        .HasForeignKey("TeamId", "ChallengeId")
+                        .HasPrincipalKey("Id", "ChallengeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -1214,6 +1361,8 @@ namespace backend.Migrations
                     b.Navigation("RequiredSkills");
 
                     b.Navigation("Submissions");
+
+                    b.Navigation("Teams");
                 });
 
             modelBuilder.Entity("backend.Models.Evaluator", b =>
@@ -1272,6 +1421,8 @@ namespace backend.Migrations
 
                     b.Navigation("JobOffers");
 
+                    b.Navigation("Members");
+
                     b.Navigation("Rewards");
                 });
 
@@ -1283,6 +1434,8 @@ namespace backend.Migrations
             modelBuilder.Entity("backend.Models.Team", b =>
                 {
                     b.Navigation("CompletedChallenges");
+
+                    b.Navigation("Invitations");
 
                     b.Navigation("Members");
 
