@@ -176,6 +176,20 @@ public class AppDbContext : DbContext
              .HasForeignKey(v => v.ReviewedByAdminId)
              .IsRequired(false)
              .OnDelete(DeleteBehavior.Restrict);
+
+            // D53: every application names a university (from the list or typed); an ID proof application has an
+            // image; a pending one keeps the password hash; a rejection always has a note for the applicant.
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_StudentVerifications_University",
+                    "\"OrganizationId\" IS NOT NULL OR \"NewUniversityName\" IS NOT NULL");
+                t.HasCheckConstraint("CK_StudentVerifications_ProofForIdRoute",
+                    "\"Method\" <> 'StudentIdProof' OR \"ProofReference\" IS NOT NULL");
+                t.HasCheckConstraint("CK_StudentVerifications_PendingHasPassword",
+                    "\"Status\" <> 'Pending' OR \"PasswordHash\" IS NOT NULL");
+                t.HasCheckConstraint("CK_StudentVerifications_RejectionHasNote",
+                    "\"Status\" <> 'Rejected' OR \"ReviewNote\" IS NOT NULL");
+            });
         });
 
         // ---------- Skills and StudentSkills ----------

@@ -99,18 +99,18 @@ flowchart TB
         F81["Recommend challenges by the categories a student contributes to"]
         F82["Classify challenges into one or more categories"]
         F83["Detect and block low-effort challenges"]
-        F84["Flag student ID images that may be AI-generated"]
+        F84["Flag student ID images that may be AI-generated (separate ID verification AI)"]
     end
 
     subgraph M9["9. Student Verification"]
         direction TB
-        F91["Apply with student ID proof (non-partner university only, no account yet)"]
-        F92["Pick university from the list or type a new one"]
-        F93["Review application and approve or reject (Admin)"]
-        F94["Create account, student and new university on approval"]
+        F91["Apply with a student ID image: JPEG, PNG or WebP up to 5 MB (non-partner university only, no account yet, limited per email and per IP)"]
+        F92["Pick university from the list as it narrows while typing, or keep the typed name when nothing matches"]
+        F93["Review application with the AI flag and the image; approve, or reject with a required note (Admin)"]
+        F94["Create account, student and new university on approval, or link a listed university instead"]
         F95["Show the result when the applicant logs in"]
         F96["Reapply with new proof after a rejection"]
-        F97["Delete ID images after the retention period"]
+        F97["Delete ID images 30 days (configurable) after the decision"]
     end
 
     subgraph M10["10. Support"]
@@ -152,7 +152,7 @@ flowchart TB
 | 5. Submission Management | `Submission`, `SubmissionMember` | Submit solutions (recording the team's members), edit the link until the deadline, track status and feedback on the profile, list submissions per challenge |
 | 6. Evaluation | `Evaluation`, `Submission` | Start review after the deadline, score with two feedback texts, reject invalid work, select the winner (others NotSelected), team feedback without scores |
 | 7. Rewards and Job Offers | `Reward`, `JobOffer`, `JobOfferRecipient` | Grant rewards; Admins change or delete them; send (to one, several or all of the winning team), answer and withdraw job offers |
-| 8. AI Services | `Challenge`, `ChallengeCategory`, `Category`, `Student`, `StudentVerification` | Recommend, classify, block low-effort challenges, flag suspicious ID images |
+| 8. AI Services | `Challenge`, `ChallengeCategory`, `Category`, `Student`, `StudentVerification` | Recommend, classify, block low-effort challenges (text AI); flag suspicious ID images (separate ID verification AI) |
 | 9. Student Verification | `StudentVerification`, `Account`, `Student`, `Organization` | Apply with ID proof, Admin review, create the account on approval, show the result at login, reapply, delete old images |
 | 10. Support | `SupportThread`, `SupportMessage`, `Representative`, `Admin` | Open threads, exchange real-time messages, assign and close threads, report students |
 
@@ -174,7 +174,7 @@ flowchart TB
 - Every login is one `Account`, identified by its normalized email, with one `AccountRole` and one matching profile. Admins have a staff profile (name, job title). A disabled account cannot log in, and its open sessions stop working at once. A session uses a short-lived access token and a refresh token that is replaced on every use.
 - Only verified students get an account.
 - A student of a partner university registers with an email that matches the university's `EmailDomain` and is verified at once.
-- An applicant from a non-partner university applies with student ID proof. This route is refused if the email domain matches a partner university. An Admin reviews every application, and the AI check only adds a suspicious flag. The account, the student and (if typed in) the university are created on approval. The applicant sees the result by logging in with the email and password used to apply. A rejected applicant can apply again.
+- An applicant from a non-partner university applies with a student ID image (JPEG, PNG or WebP, at most 5 MB). This route is refused if the email domain matches a partner university, or a partner university is picked or typed, and attempts are limited per applicant email (5 per 15 minutes) with a wider per-IP guard. The university list narrows as the applicant types; when nothing matches, the typed name is kept. The ID image check runs on a separate ID verification AI, not the text AI. An Admin reviews every application, and the AI check only adds a suspicious flag. A rejection needs a note for the applicant. The account, the student and (if typed in) the university are created on approval; the Admin may link a listed university instead, so no duplicate is created. The applicant sees the result by logging in with the email and password used to apply. A rejected applicant can apply again.
 - ID images are kept in private file storage on the server and deleted a set time after the decision.
 - Students of non-partner universities can use the whole site except `University` challenges.
 - A team is formed for one challenge, with its creator as the `Leader`; a student is in at most one team per challenge and forms new teams for other challenges (D46). Only the leader invites and removes members; a student joins only by accepting an invitation, and any member except the leader can leave (D42). Members change only while the team is forming: they are fixed from submission to result, and the team is closed afterwards (D46). A team of one is allowed, so solo and group work use the same functions.

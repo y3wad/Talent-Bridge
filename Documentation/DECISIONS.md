@@ -63,6 +63,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D50 | Rewards carry a description; amount rules; Admin deletion limits | 16 Dec 2026 | Accepted |
 | D51 | Job offer details: who receives attached offers, what students see | 16 Dec 2026 | Accepted |
 | D52 | Admins can change or delete any reward | 16 Dec 2026 | Accepted |
+| D53 | Student verification API: university list, ID images, separate ID AI, limits, Admin review, retention | 16 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -113,18 +114,21 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Lets students of any university join, as with GitHub Education or Gemini student verification, while a person makes every decision.
 - **Source:** planning chat.
 - **Affects:** DATABASE_V2, sequence 9, UC30–UC32.
+- **Changed by:** D53 (image types and size, limits per email and per IP, a separate ID verification AI, a searchable university list, partner universities also refused when picked or typed).
 
 ### D10. Only verified students get an account
 - **Decision:** No account or student row exists for a pending or rejected applicant. The application row in `StudentVerifications` holds the applicant's data (name, email, university, password hash, proof, AI flag). On approval, the backend creates the account, the student, and the university if the applicant typed in a new one (`IsPartner = false`), and moves the password hash to the account. The applicant sees the result by logging in with the email and password used to apply: login finds no account but a pending or rejected application, and shows its status and the Admin's note. A rejected application keeps its password hash only until the retention period ends (see D11).
 - **Why:** Keeps the database free of pending and rejected students. Creating the university only on approval means rejected applications leave nothing behind. Showing the result at login needs no email service, which is out of budget for this release (D27).
 - **Source:** Step 3 review. This refines the planning chat's "the backend creates the university immediately".
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequences 2 and 9, UC30, UC31, UC45.
+- **Changed by:** D53 (a rejection needs a note; on approval the Admin may link a listed university instead of creating the typed one).
 
 ### D11. ID images in private server file storage with retention
 - **Decision:** ID images are stored on the server's disk, in a private folder outside the web root, behind an `IFileStorage` interface. The database stores only the file key (`ProofReference`). Images (and a rejected application's password hash) are deleted a configurable number of days after the decision (`ProofDeletedAt`). Submissions stay as links for this release.
 - **Why:** Files do not belong in PostgreSQL. Cloud object storage is the right answer at scale but is out of budget for this release (D27); the `IFileStorage` interface lets it replace the disk storage later without other changes. Deleting ID images limits how long personal documents are kept.
 - **Source:** Step 3 review.
 - **Affects:** DATABASE_V2, sequence 9.
+- **Changed by:** D53 (retention set to 30 days by default; the job runs at startup and then daily).
 
 ### D12. Student skills and profile setup
 - **Decision:** Students list skills on their profile (`Skills`, `StudentSkills`) and go through a setup walkthrough after registration. `Students.ProfileSetupCompleted` records when it is done.
@@ -288,6 +292,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** The AI service is not built yet, so the contract is fixed here, following the AI pipeline design (sections 3 to 5 and 8).
 - **Source:** Step 5, challenges API.
 - **Affects:** `TalentBridge AI Model.docx` (the service must implement this), sequences 3, 8 and 10.
+- **Changed by:** D53 (ID image checks go to a separate ID verification AI service with its own settings, `IdVerificationAi`, not to this text AI).
 
 ### D39. Closing challenges and choosing categories
 - **Decision:** Representatives and evaluators of the posting organization close a challenge with `POST /api/challenges/{id}/close` (`Challenge.Close()`); a closed or archived challenge can no longer be edited, re-categorized or closed again (409). They can replace a challenge's categories at any time with `PUT /api/challenges/{id}/categories` (1 to 5 existing categories, scores cleared); this does not re-run the checks, because the content did not change. The API reads and writes enums by name (`"Public"`, `"Open"`), as stored in the database.
@@ -418,3 +423,20 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Staff must be able to correct or remove a reward (a wrong amount, a withdrawn prize) without being blocked by records that depend on it. Recording who changed it keeps the override accountable.
 - **Source:** Step 5, review of the evaluations, rewards and job offers API (user: "an admin should have the ability to modify or edit or delete a reward Talent bridge staff").
 - **Affects:** DATABASE_V2 (`Rewards`, relationships, notes), DOMAIN_MODEL_V2 (`Reward`, rules), sequence 7, FUNCTION_DIAGRAM module 7, USE_CASE_DIAGRAM (UC37), D20, D50. Migration `RewardAdminEdits`.
+
+### D53. Student verification API: ID images, AI check, Admin review, retention
+- **Decision:**
+  - **University list:** `GET /api/universities?search=  - **Applying** (`POST /api/verifications`, anonymous, multipart form): email, password, full name, a university from the list (`universityId`) or a typed name (`newUniversityName`), never both, and the ID image (`proof`). A typed name that matches a listed university (ignoring case and extra spaces) counts as picking it.limit=` (anonymous) returns universities whose name contains every typed word, ignoring case and extra spaces, names starting with the text first (10 by default, at most 50). Partners show their email domain so students know to register with it. As the applicant types, the form narrows the list; when nothing matches, the typed text is kept as the university name, as GitHub Education and Gemini student verification do.
+  - **Applying** (`POST /api/verifications`, anonymous, multipart form): email, password, full name, a university from the list (`universityId`) or the typed name (`newUniversityName`), never both, and the ID image (`proof`). A typed name that exactly matches a listed university (ignoring case and extra spaces) counts as picking it. The route is refused (400) when the email domain matches a partner university, or a partner university is picked or typed; 409 when the email has an account or a pending application.
+  - **The image:** JPEG, PNG or WebP, at most 5 MB, recognised by its first bytes rather than the file name or declared type. It is stored in private file storage (`IFileStorage`, folder `FileStorage:RootPath`, by default `App_Data/private` under the app, never committed) under a random key: 32 hex characters plus the extension.
+  - **Limits:** each applicant email may make `Verification:ApplyPerEmailLimit` attempts per `Verification:ApplyWindowMinutes` (5 per 15 minutes), refused ones included, so one applicant cannot flood the review queue or storage. A wider per-IP guard (`Verification:ApplyPerIpLimit`, 30 per window) stops floods that rotate emails without blocking students who share a campus network. Both answer 429. The limits are kept in memory, per server instance.
+  - **Two AI services:** the text AI (TalentBridge AI model: classify, quality, recommend; D38, settings `Ai`) and a separate **ID verification AI** (settings `IdVerificationAi`: `BaseUrl`, `TimeoutSeconds` 15). The backend sends the image to the ID verification AI's `POST /verify-id` as multipart form data (field `image`) and expects `{ suspicious, score (0 to 1), reasons[] }`. Not configured, no answer in time or an error means no flag; the application still goes to an Admin (D9). The ID verification AI must implement this call.
+  - **Admin review:** `GET /api/verifications?status=&method=` lists applications (pending ones oldest first); `GET /api/verifications/{id}` adds the same email's other attempts; `GET /api/verifications/{id}/proof` returns the image while it is kept (`Cache-Control: no-store`). `PUT /api/verifications/{id}/review` takes `{ approve, note, universityId }` and runs in one transaction with the application row locked.
+    - A rejection needs a note, which the applicant sees at login; an approval may have one.
+    - On approval the Admin may link a listed non-partner university (`universityId`) instead of the one chosen or typed, which avoids duplicate universities. Otherwise a typed name creates a university with `IsPartner = false`, unless the same name now exists.
+  - **Retention:** `ProofRetentionService` runs at startup and then every `Verification:RetentionCheckInterval` (daily). `Verification:RetentionDays` (30) after the decision it deletes the image, clears the password hash and sets `ProofDeletedAt`.
+  - **Database rules:** check constraints require a university or typed name, an image for the ID route, a password hash while pending, and a note on a rejection.
+  - **Future work:** a tool to merge duplicate universities.
+- **Why:** Images only, so the AI check and the Admin's browser view both work; 5 MB is enough for a phone photo. 30 days leaves time for disputes without keeping personal documents long. Linking at approval prevents duplicates at the source, which is cheaper and safer than a merge tool. A required note tells the applicant what to fix before applying again. A list that narrows while typing steers applicants to existing universities, which keeps duplicates down. Limiting per email is narrow and fair to students on shared networks; the IP guard only catches floods. ID checks are a different model and workload from the text AI, so they run as a separate service.
+- **Source:** Step 5, student verification API (user chose: images up to 5 MB, 30 days, pick at approval, note required; then: "the text should be within the list scope ... if there is indeed no university within the name it leaves it as a text like what github/gemini verification does", "it should be per university email address as that narrows the scope", "there are two ai in this project one for texts per the talentbridge ai model and another separate one for id verifications").
+- **Affects:** DATABASE_V2 (`StudentVerifications`, notes), DOMAIN_MODEL_V2 (`StudentVerification`), sequence 9, FUNCTION_DIAGRAM modules 8 and 9, USE_CASE_DIAGRAM (UC30, UC31, UC32 and a new ID Verification AI actor), CHANGE_PLAN, D9, D10, D11, D38. Migration `StudentVerificationRules`.

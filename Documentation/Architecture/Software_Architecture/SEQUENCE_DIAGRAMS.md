@@ -621,7 +621,14 @@ sequenceDiagram
 
 ## 9. Student Application with ID Proof (Non-Partner University)
 
-This route is **only** for applicants whose university is not a partner. If the email domain matches a partner university, the route is refused and the applicant is sent to flow 1. No account exists until an Admin approves: the application holds the applicant's data. The applicant picks the university from the list or types a new one, which is created only on approval. The AI service only adds a suspicious flag. The applicant sees the result by logging in with the email and password used to apply (flow 2). A rejected applicant applies again with new proof through the same endpoint, which adds a new `StudentVerifications` row.
+This route is **only** for applicants whose university is not a partner. If the email domain matches a partner university, or the applicant picks or types a partner university, the route is refused and the applicant is sent to flow 1. No account exists until an Admin approves: the application holds the applicant's data (D10). The applicant picks the university from the list or types a new one; a typed name that matches a listed university counts as picking it.
+
+- **The image (D53):** a JPEG, PNG or WebP image of at most 5 MB, recognised by its content. It is stored under a random key in private file storage (D11).
+- **University list:** the form searches `GET /api/universities?search=` as the applicant types; the list narrows to universities whose name contains every typed word. When nothing matches, the typed name is kept, as GitHub Education and Gemini student verification do.
+- **Limits:** each applicant email may make 5 attempts per 15 minutes, refused ones included; a wider per-IP guard (30 per 15 minutes) stops floods without blocking students who share a campus network. More answer 429.
+- **AI check:** a separate ID verification AI, not the text AI of the challenge flows, only adds a suspicious flag (`POST /verify-id`, D53). When it is unavailable the fields stay empty and the application still goes to an Admin.
+- **The result:** the applicant sees it by logging in with the email and password used to apply (flow 2). A rejected applicant applies again with new proof through the same endpoint, which adds a new `StudentVerifications` row.
+- **Admin review:** Admins list applications (pending ones oldest first), open one with the AI flag and the same email's other attempts, and view the ID image while it is kept. A rejection needs a note for the applicant. On approval the Admin may link a listed non-partner university instead of the one chosen or typed, so no duplicate is created.
 
 ```mermaid
 sequenceDiagram
@@ -630,80 +637,116 @@ sequenceDiagram
     participant A as API
     participant SV as VerificationService
     participant ST as Storage
-    participant AI as AI Service
+    participant AI as ID Verification AI
     participant DB as DbContext
     actor AD as Admin
 
-    S->>C: Fill in form, pick or type university, upload student ID
-    C->>A: POST /api/verifications
-    A->>SV: Apply(request, proofFile)
-    SV->>SV: Normalize email
-    SV->>DB: Find partner university with this EmailDomain
-    DB-->>SV: Organization or null
-    alt Email domain matches a partner university
-        SV-->>A: Use email registration instead
-        A-->>C: 400 Bad Request
-    else No partner match
-        SV->>DB: Find account or Pending application by Email
-        DB-->>SV: null or existing
-        alt Email already has an account or a Pending application
+    S->>C: Type the university name
+    C->>A: GET /api/universities?search=...
+    A-->>C: 200 OK, matching universities (partners show their email domain)
+    S->>C: Pick one, or keep the typed name; fill in the form and attach the student ID image
+    C->>A: POST /api/verifications (multipart form)
+    alt Too many applications from this IP address
+        A-->>C: 429 Too Many Requests
+    else Within the rate limit
+        A->>SV: Apply(form)
+        SV->>SV: Normalize email
+        alt Too many attempts for this email
+            SV-->>A: Too many requests
+            A-->>C: 429 Too Many Requests
+        end
+        SV->>DB: Find partner university with this EmailDomain
+        DB-->>SV: Organization or null
+        alt Email domain matches a partner university
+            SV-->>A: Use email registration instead
+            A-->>C: 400 Bad Request
+        else Both or neither of university and typed name, or a partner chosen or typed
+            SV-->>A: Validation error
+            A-->>C: 400 Bad Request
+        else Picked university does not exist
+            A-->>C: 404 Not Found
+        else Email has an account or a Pending application
             SV-->>A: Conflict
             A-->>C: 409 Conflict
-        else Email is free
-            opt University picked from the list is a partner
-                SV-->>A: Use email registration instead
-                A-->>C: 400 Bad Request
-            end
-            SV->>ST: Save image in private file storage
-            ST-->>SV: ProofReference (object key)
-            SV->>AI: POST /verify-id (image)
+        else Image missing, over 5 MB, or not JPEG, PNG or WebP by content
+            SV-->>A: Validation error
+            A-->>C: 400 Bad Request
+        else Valid
+            SV->>ST: Save image under a random key
+            ST-->>SV: ProofReference
+            SV->>AI: POST /verify-id (multipart field "image")
             alt AI service responds
-                AI-->>SV: Suspicious flag, score, reasons
+                AI-->>SV: suspicious, score, reasons
+                SV->>SV: RecordAiCheck(...)
             else AI service unavailable
                 SV->>SV: Leave AI fields empty
             end
-            SV->>SV: Hash password
-            SV->>SV: Create StudentVerification (StudentIdProof, Pending) with applicant data
+            SV->>SV: Hash password, ApplyWithProof(...) (Pending)
             SV->>DB: Add and SaveChanges
-            DB-->>SV: Saved
-            A-->>C: 201 Created (application pending)
+            alt Unique index: a parallel Pending application
+                SV->>ST: Delete the image
+                A-->>C: 409 Conflict
+            else Saved
+                A-->>C: 201 Created (id, email, Pending)
+            end
         end
     end
 
     AD->>C: Open pending applications
     C->>A: GET /api/verifications?status=Pending
-    A->>SV: GetPending()
-    SV->>DB: Query StudentVerifications with Status Pending
-    DB-->>SV: Applications with AI flags
+    A->>SV: List(status, method)
+    SV->>DB: Query StudentVerifications with University and ReviewedBy
+    DB-->>SV: Applications with AI flags, oldest first
     A-->>C: 200 OK
-
-    AD->>C: Approve or reject, with a note
-    C->>A: PUT /api/verifications/{id}/review
-    A->>SV: Review(id, adminId, approve, note)
-    SV->>DB: Begin transaction
-    SV->>DB: Load StudentVerification
-    DB-->>SV: Application
-    alt Status is not Pending
-        SV->>DB: Roll back
-        SV-->>A: Conflict
-        A-->>C: 409 Conflict
-    else Approve
-        opt NewUniversityName is set
-            SV->>SV: Create Organization (University, IsPartner false)
-        end
-        SV->>SV: Create Account (Role Student, PasswordHash from application) and Student
-        SV->>SV: Application.Approve(adminId, organizationId)
-        SV->>DB: SaveChanges and commit
-        DB-->>SV: Committed
-        A-->>C: 200 OK
-    else Reject
-        SV->>SV: Application.Reject(adminId, note)
-        SV->>DB: SaveChanges and commit
-        DB-->>SV: Committed
-        A-->>C: 200 OK
+    AD->>C: Open one application and its ID image
+    C->>A: GET /api/verifications/{id}
+    A-->>C: 200 OK (application and the email's other attempts)
+    C->>A: GET /api/verifications/{id}/proof
+    A->>SV: OpenProof(id)
+    SV->>ST: Open file by ProofReference
+    alt Image deleted after retention, or none
+        A-->>C: 404 Not Found
+    else Kept
+        A-->>C: 200 OK (image, Cache-Control: no-store)
     end
 
-    Note over SV,ST: A scheduled job deletes ID images a set number of days after the decision, clears a rejected application's PasswordHash, and sets ProofDeletedAt.
+    AD->>C: Approve (optionally linking a listed university) or reject with a note
+    C->>A: PUT /api/verifications/{id}/review
+    A->>SV: Review(viewer, id, approve, note, universityId)
+    alt Reject without a note, or reject with a university
+        A-->>C: 400 Bad Request
+    else Request valid
+        SV->>DB: Begin transaction
+        SV->>DB: SELECT application FOR UPDATE (row lock)
+        DB-->>SV: Application
+        alt Status is not Pending
+            SV->>DB: Roll back
+            A-->>C: 409 Conflict
+        else Reject
+            SV->>SV: Application.Reject(adminId, note)
+            SV->>DB: SaveChanges and commit
+            A-->>C: 200 OK
+        else Approve
+            alt Email already has an account
+                SV->>DB: Roll back
+                A-->>C: 409 Conflict
+            else Linked or chosen university is a partner (or not a university)
+                SV->>DB: Roll back
+                A-->>C: 400 or 404
+            else Allowed
+                opt No listed university: typed name not found in the list
+                    SV->>SV: Create Organization (University, IsPartner false)
+                end
+                SV->>SV: Create Account (Role Student, PasswordHash from application) and Student
+                SV->>SV: Application.Approve(adminId, universityId, note)
+                SV->>DB: SaveChanges and commit
+                DB-->>SV: Committed
+                A-->>C: 200 OK
+            end
+        end
+    end
+
+    Note over SV,ST: ProofRetentionService runs at startup and daily: 30 days (configurable) after the decision it deletes the ID image, clears a rejected application's PasswordHash and sets ProofDeletedAt.
 ```
 
 ---
@@ -961,7 +1004,7 @@ sequenceDiagram
 | 6 | Review after the deadline, evaluate (score and two feedback texts), reject invalid work, select a winner (others become NotSelected), team reads its feedback | Evaluator, Student | `Evaluation`, `Submission`, `SubmissionMember`, `Challenge`, `Reward` |
 | 7 | Send a job offer (attached ones only to recorded members), list received offers, answer, withdraw pending recipients | Company representative or evaluator, student, Admin | `JobOffer`, `JobOfferRecipient`, `Reward`, `SubmissionMember`, `Student` |
 | 8 | AI challenge recommendation | Student, AI service | `Challenge`, `ChallengeCategory`, `Student` |
-| 9 | Student application with ID proof | Applicant, Admin, AI service | `StudentVerification`, `Account`, `Student`, `Organization` |
+| 9 | Student application with ID proof (image checks, rate limit, AI flag), Admin review with the image and a required rejection note, approval linking or creating the university, retention job | Applicant, Admin, AI service | `StudentVerification`, `Account`, `Student`, `Organization` |
 | 10 | Edit or close a challenge, with re-check, Admin unblock and manual check | Representative or evaluator, Admin, AI service | `Challenge`, `ChallengeCategory` |
 | 11 | Real-time support thread | Representative, Admin | `SupportThread`, `SupportMessage` |
 | 12 | Refresh a session, log out, disable an account | All roles, Admin | `RefreshToken`, `Account` |

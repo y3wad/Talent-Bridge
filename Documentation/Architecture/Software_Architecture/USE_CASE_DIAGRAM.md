@@ -19,7 +19,8 @@ flowchart LR
     RP["Representative"]
     EV["Evaluator"]
     AD["Admin"]
-    AI["AI Service"]
+    AI["AI Service (text)"]
+    IDAI["ID Verification AI"]
 
     subgraph SYS["TalentBridge Platform"]
         direction TB
@@ -158,7 +159,8 @@ flowchart LR
     UC26 --- AI
     UC27 --- AI
     UC28 --- AI
-    UC32 --- AI
+    %% ID Verification AI (a separate service)
+    UC32 --- IDAI
 
     %% Include relationships (base --> included)
     UC1 -.->|include| UC29
@@ -200,7 +202,8 @@ flowchart LR
 | Representative | Primary | A person from a company or university (`Representative`) who maintains the organization's presence and relations, manages its evaluators, posts challenges, sends (companies) and withdraws job offers, and talks to staff through support threads. |
 | Evaluator | Primary | A person from a company or university (`Evaluator`) who posts challenges, scores and rejects submissions, selects winners and grants rewards. Company evaluators also send job offers. |
 | Admin | Primary | TalentBridge staff (site moderators and managers, role `Admin`) with a staff profile. Manages organizations, people and staff, reviews student applications, unblocks and manually checks challenges, changes and deletes rewards, withdraws job offers, and answers support threads. |
-| AI Service | Secondary | The model-backed service that classifies, screens and ranks challenges, and flags suspicious student ID images. |
+| AI Service (text) | Secondary | The model-backed text service (TalentBridge AI model) that classifies, screens and ranks challenges. |
+| ID Verification AI | Secondary | A separate model-backed service that flags student ID images that may be AI-generated or edited (D53). It never decides. |
 
 ---
 
@@ -237,9 +240,9 @@ flowchart LR
 | UC27 | Block low-effort challenge | AI Service | Check a challenge and block it if it looks low-effort. A blocked challenge is hidden, not deleted. | `Challenge` |
 | UC28 | Rank challenges for a student | AI Service | Order challenges by fit for a student, based on the categories the student contributes to. | `Challenge`, `Student` |
 | UC29 | Complete profile setup | Student | Walk through the profile setup after registration, including skills. | `Student`, `StudentSkill` |
-| UC30 | Apply with student ID proof | Student (applicant) | Apply as a student of a non-partner university by uploading a student ID. Refused if the email domain matches a partner university. No account exists until approval. A rejected applicant can apply again. | `StudentVerification` |
-| UC31 | Review student application | Admin | Look at the proof and the AI flag, then approve or reject. Approval creates the account, the student and, if typed in, the university. | `StudentVerification`, `Account`, `Student`, `Organization` |
-| UC32 | Check ID image authenticity | AI Service | Check whether the ID image may be AI-generated or edited, and add a suspicious flag with a score and reasons. Never rejects on its own. | `StudentVerification` |
+| UC30 | Apply with student ID proof | Student (applicant) | Apply as a student of a non-partner university: pick the university from the list as it narrows while typing, or keep the typed name when nothing matches, and upload a student ID image (JPEG, PNG or WebP, at most 5 MB). Limited per email and per IP address. Refused if the email domain matches a partner university, or a partner university is picked or typed. No account exists until approval. A rejected applicant can apply again. | `StudentVerification` |
+| UC31 | Review student application | Admin | Look at the ID image and the AI flag, then approve, or reject with a required note for the applicant. Approval creates the account, the student and, if typed in, the university, unless the Admin links a listed university instead. | `StudentVerification`, `Account`, `Student`, `Organization` |
+| UC32 | Check ID image authenticity | ID Verification AI | Check whether the ID image may be AI-generated or edited, and add a suspicious flag with a score and reasons. Never rejects on its own. | `StudentVerification` |
 | UC33 | Use representative console | Representative | See and manage the organization's evaluators, see its representatives, and see its ongoing and evaluated challenges. | `Organization`, `Evaluator`, `Representative`, `Challenge` |
 | UC34 | Merge duplicate universities | Admin | Merge universities that were created twice. | `Organization` |
 | UC35 | Unblock or manually check challenge | Admin | Open a challenge that the AI blocked by mistake, or, when the AI service fails, check `PendingReview` challenges by hand and open or block them. | `Challenge` |

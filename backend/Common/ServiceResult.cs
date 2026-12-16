@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace backend.Common;
 
-public enum ServiceError { None, Validation, NotFound, Forbidden, Conflict }
+public enum ServiceError { None, Validation, NotFound, Forbidden, Conflict, TooManyRequests }
 
 /// <summary>Outcome of a service call: a value, or an error kind with a message for the client.</summary>
 public record ServiceResult<T>(T? Value, ServiceError Error = ServiceError.None, string? Message = null)
@@ -29,6 +29,7 @@ public static class ServiceResultExtensions
             ServiceError.NotFound => StatusCodes.Status404NotFound,
             ServiceError.Forbidden => StatusCodes.Status403Forbidden,
             ServiceError.Conflict => StatusCodes.Status409Conflict,
+            ServiceError.TooManyRequests => StatusCodes.Status429TooManyRequests,
             _ => StatusCodes.Status500InternalServerError
         };
         return controller.Problem(statusCode: status, title: result.Message);

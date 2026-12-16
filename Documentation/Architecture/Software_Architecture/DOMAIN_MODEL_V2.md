@@ -250,8 +250,12 @@ classDiagram
         +Admin? ReviewedBy
         --
         +VerifiedByEmailDomain(string email, string fullName, int organizationId)$ StudentVerification
-        +Approve(int adminId, int organizationId) void
-        +Reject(int adminId, string? note) void
+        +ApplyWithProof(string email, string fullName, int? organizationId, string? newUniversityName, string passwordHash, string proofReference)$ StudentVerification
+        +RecordAiCheck(bool suspicious, double score, IEnumerable~string~? reasons) void
+        +AiReasonList() IReadOnlyList~string~
+        +Approve(int adminId, int organizationId, string? note) void
+        +Reject(int adminId, string note) void
+        +MarkProofDeleted() void
     }
 
     class Skill {
@@ -694,7 +698,7 @@ modelBuilder.Entity<TeamMember>()
 `Submission` changes status only through its methods: `StartReview()` (`Submitted` → `UnderReview`), `MarkEvaluated()` (→ `Evaluated`), `MarkWinner()` (`Evaluated` → `Winner`), `MarkNotSelected()` (`Evaluated` → `NotSelected`: valid, did not win) and `Reject(feedback)` (before the result → `Rejected`: invalid, with optional `RejectionFeedback`; D49). `Submission.Decided` (`Winner`, `NotSelected`, `Rejected`) is the result, and `Submission.Participation` (`Winner`, `NotSelected`) counts on profiles. `UpdateSolution(url)` replaces the link only while the status is `Submitted`; the service also checks that the challenge is still open (D43). `UpdateRejectionFeedback(feedback)` adds or changes the feedback of a rejected submission afterwards. Each method refuses a transition that is not allowed.
 
 ### 7. Student Verification
-`StudentVerification.VerifiedByEmailDomain(email, fullName, organizationId)` creates the `Verified` history row for a partner registration. `Approve(adminId, organizationId)` and `Reject(adminId, note)` work only on a `Pending` attempt. They set `Status`, `ReviewedByAdminId` and `ReviewedAt`. `Approve` clears `PasswordHash` after the service moves it to the new `Account`. A rejected attempt keeps it, so the applicant can log in to see the result, until the retention job clears it with the proof image. The service creates the `Account`, `Student` and (if needed) the `Organization` in the same transaction as `Approve`.
+`StudentVerification.VerifiedByEmailDomain(email, fullName, organizationId)` creates the `Verified` history row for a partner registration. `ApplyWithProof(...)` creates a `Pending` ID proof application with either a listed university or a typed name, never both; `RecordAiCheck` stores the AI flag (D53). `Approve(adminId, organizationId, note)` and `Reject(adminId, note)` work only on a `Pending` attempt. They set `Status`, `ReviewedByAdminId`, `ReviewNote` and `ReviewedAt`; a rejection needs a note, an approval may have one, and `organizationId` is the university the Admin linked or the one created from the typed name (D53). `Approve` clears `PasswordHash` after the service moves it to the new `Account`. A rejected attempt keeps it, so the applicant can log in to see the result, until the retention job calls `MarkProofDeleted`, which sets `ProofDeletedAt` and clears the hash once the image is deleted. The service creates the `Account`, `Student` and (if needed) the `Organization` in the same transaction as `Approve`, with the application row locked.
 
 ### 8. Enum-to-String Conversions
 All C# enums (`AccountRole`, `OrganizationType`, `VerificationMethod`, `VerificationStatus`, `ChallengeVisibility`, `ChallengeStatus`, `ChallengeDifficulty`, `MemberRole`, `TeamInvitationStatus`, `RepresentationStatus`, `SubmissionStatus`, `RewardType`, `JobOfferStatus`, `SupportThreadStatus`) are persisted as strings in PostgreSQL using `.HasConversion<string>()`. The database holds the member name exactly as written in C# (for example `Leader`), which keeps raw records human-readable.

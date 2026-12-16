@@ -28,7 +28,7 @@ gantt
     Challenges API and AI hooks           :done, be6, 2026-12-16, 1d
     Teams and submissions API             :done, be7, 2026-12-16, 1d
     Evaluations rewards and job offers API :done, be8, 2026-12-16, 1d
-    Student verification API              :be9, 2026-12-26, 3d
+    Student verification API              :done, be9, 2026-12-16, 1d
     Support threads API                   :be11, 2026-12-28, 2d
     API tests and Swagger documentation   :be10, 2026-12-27, 5d
 
@@ -62,7 +62,7 @@ gantt
 | Challenges API and AI hooks | 16 Dec | Done | Post, edit, close and browse challenges with visibility rules; AI classification into categories, low-effort blocking, Admin unblock and manual check when the AI fails, recommendations with fallback |
 | Teams and submissions API | 16 Dec | Done | Teams formed per challenge with invitations the student accepts, leader-only member changes, members fixed from submission to result and recorded with the submission; representing a university approved by its representatives; one submission per team, editable until the deadline, eligibility and team size checks; submission lists for organizations and student profiles |
 | Evaluations, rewards and job offers API | 16 Dec | Done | Review after the deadline, one evaluation per evaluator with a 0–100 score and two feedback texts, team feedback without scores or rankings, rejection only for invalid work, winner selection with at least one described reward and the others marked NotSelected, Admins change or delete rewards, job offers from company representatives and evaluators (attached offers to one, several or all recorded members) with answers and withdrawal |
-| Student verification API | 26 Dec to 28 Dec | | Applications with student ID proof (no account until approved), private server file storage for ID images with retention, AI image check, Admin review, result shown at login, reapplying |
+| Student verification API | 16 Dec | Done | Applications with student ID proof (no account until approved), private server file storage for ID images with retention, university list that narrows while typing (typed name kept when nothing matches), image check by a separate ID verification AI, Admin review with a required rejection note and linking a listed university at approval, result shown at login, reapplying, limits per email and per IP |
 | Support threads API | 28 Dec to 29 Dec | | Real-time threads between representatives and staff (SignalR hub and stored messages), assigning and closing, reporting a student |
 | API tests and Swagger documentation | 27 Dec to 31 Dec | | Automated tests for key endpoints, documented API |
 

@@ -7,6 +7,11 @@ using backend.Evaluations;
 using backend.JobOffers;
 using backend.Submissions;
 using backend.Teams;
+using backend.Storage;
+using backend.Verification;
+using backend.Universities;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Mvc;
 using backend.Common;
 using backend.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -89,6 +94,48 @@ builder.Services.AddScoped<EvaluationService>();
 builder.Services.AddScoped<RewardService>();
 builder.Services.AddScoped<JobOfferService>();
 
+// ---------- Student ID verification (flow 9): private file storage, retention job, rate limit ----------
+builder.Services.Configure<FileStorageOptions>(builder.Configuration.GetSection(FileStorageOptions.SectionName));
+builder.Services.Configure<VerificationOptions>(builder.Configuration.GetSection(VerificationOptions.SectionName));
+builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();
+builder.Services.Configure<IdVerificationAiOptions>(builder.Configuration.GetSection(IdVerificationAiOptions.SectionName));
+// The ID verification AI is a separate service from the text AI above (D53).
+builder.Services.AddHttpClient<IIdVerificationAi, HttpIdVerificationAi>((services, client) =>
+{
+    var idAi = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<IdVerificationAiOptions>>().Value;
+    if (!string.IsNullOrWhiteSpace(idAi.BaseUrl))
+        client.BaseAddress = new Uri(idAi.BaseUrl.TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(Math.Max(1, idAi.TimeoutSeconds));
+});
+builder.Services.AddSingleton<ApplicationRateLimiter>();
+builder.Services.AddScoped<UniversityService>();
+builder.Services.AddScoped<VerificationService>();
+builder.Services.AddHostedService<ProofRetentionService>();
+var verification = builder.Configuration.GetSection(VerificationOptions.SectionName).Get<VerificationOptions>() ?? new VerificationOptions();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // Anonymous uploads: a wide per-IP guard (campus networks share addresses); the per-email limit is in VerificationService.
+    options.AddPolicy(backend.Controllers.VerificationsController.ApplyRateLimitPolicy, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = Math.Max(1, verification.ApplyPerIpLimit),
+                Window = TimeSpan.FromMinutes(Math.Max(1, verification.ApplyWindowMinutes)),
+                QueueLimit = 0
+            }));
+    options.OnRejected = async (context, ct) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        await context.HttpContext.Response.WriteAsJsonAsync(new ProblemDetails
+        {
+            Status = StatusCodes.Status429TooManyRequests,
+            Title = "Too many applications from this address. Try again later."
+        }, ct);
+    };
+});
+
 // Enums are read and written as their names ("Public", "Open"), as stored in the database.
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -110,6 +157,7 @@ app.UseHttpsRedirection();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 

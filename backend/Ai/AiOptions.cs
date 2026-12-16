@@ -1,7 +1,8 @@
 namespace backend.Ai;
 
 /// <summary>
-/// Settings for the separate AI service (FastAPI), from the "Ai" configuration section.
+/// Settings for the text AI service (FastAPI; classify, quality, recommend), from the "Ai" configuration section.
+/// ID image checks use a separate service (<see cref="IdVerificationAiOptions"/>).
 /// With no <see cref="BaseUrl"/>, the service counts as unavailable: new and edited challenges wait for an Admin check.
 /// </summary>
 public class AiOptions

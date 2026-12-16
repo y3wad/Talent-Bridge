@@ -1,7 +1,8 @@
 namespace backend.Ai;
 
 /// <summary>
-/// The AI service contract (see Documentation/DECISIONS.md, D38). Every method returns null when the
+/// The text AI service contract (see Documentation/DECISIONS.md, D38). ID image checks use a separate service
+/// (<see cref="IIdVerificationAi"/>, D53). Every method returns null when the
 /// service is not configured, does not answer in time, or answers with an error, so callers can fall back.
 /// </summary>
 public interface IAiService

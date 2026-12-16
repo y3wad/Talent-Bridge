@@ -53,6 +53,9 @@ public class StudentVerification
     public Organization? University { get; set; }
     public Admin? ReviewedBy { get; private set; }
 
+    /// <summary>Longest Admin note, in characters.</summary>
+    public const int MaxReviewNoteLength = 1000;
+
     /// <summary>
     /// Creates the history row for a partner-university registration, which is verified at once.
     /// </summary>
@@ -67,30 +70,85 @@ public class StudentVerification
     };
 
     /// <summary>
+    /// Creates a pending ID proof application (flow 9, D53): either a university from the list or a typed name,
+    /// never both. The password is already hashed; the image is already stored under <paramref name="proofReference"/>.
+    /// </summary>
+    public static StudentVerification ApplyWithProof(
+        string email, string fullName, int? organizationId, string? newUniversityName, string passwordHash, string proofReference)
+    {
+        if ((organizationId is null) == string.IsNullOrWhiteSpace(newUniversityName))
+            throw new ArgumentException("Pick a university from the list or type its name, not both.");
+        if (string.IsNullOrWhiteSpace(fullName))
+            throw new ArgumentException("A full name is required.", nameof(fullName));
+        ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
+        ArgumentException.ThrowIfNullOrWhiteSpace(proofReference);
+
+        return new StudentVerification
+        {
+            Email = email,
+            Method = VerificationMethod.StudentIdProof,
+            FullName = fullName.Trim(),
+            OrganizationId = organizationId,
+            NewUniversityName = newUniversityName?.Trim(),
+            PasswordHash = passwordHash,
+            ProofReference = proofReference
+        };
+    }
+
+    /// <summary>Stores the AI flag on the image (D9). Reasons are kept one per line.</summary>
+    public void RecordAiCheck(bool suspicious, double score, IEnumerable<string>? reasons)
+    {
+        AiSuspicious = suspicious;
+        AiScore = Math.Clamp(score, 0, 1);
+        var lines = (reasons ?? []).Select(r => r.Trim()).Where(r => r.Length > 0).ToList();
+        AiReasons = lines.Count == 0 ? null : string.Join('\n', lines);
+    }
+
+    /// <summary>The AI reasons as a list (empty when there are none).</summary>
+    public IReadOnlyList<string> AiReasonList() =>
+        string.IsNullOrEmpty(AiReasons) ? [] : AiReasons.Split('\n');
+
+    /// <summary>
     /// Approves a pending application. The service creates the Account, Student and (if needed)
     /// the Organization in the same transaction, moving <see cref="PasswordHash"/> to the account first.
+    /// The Admin may link it to a different university than the applicant chose (D53); the note is optional.
     /// </summary>
-    public void Approve(int adminId, int organizationId)
+    public void Approve(int adminId, int organizationId, string? note = null)
     {
         EnsurePending();
         Status = VerificationStatus.Verified;
         OrganizationId = organizationId;
         ReviewedByAdminId = adminId;
+        ReviewNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
         ReviewedAt = DateTime.UtcNow;
         PasswordHash = null;
     }
 
     /// <summary>
-    /// Rejects a pending application. The password hash is kept so the applicant can log in
-    /// to see the result until the retention period ends.
+    /// Rejects a pending application with a required note, shown to the applicant at login (D53). The password hash
+    /// is kept so the applicant can log in to see the result until the retention period ends.
     /// </summary>
-    public void Reject(int adminId, string? note)
+    public void Reject(int adminId, string note)
     {
+        if (string.IsNullOrWhiteSpace(note))
+            throw new ArgumentException("Rejecting an application needs a note.", nameof(note));
         EnsurePending();
         Status = VerificationStatus.Rejected;
         ReviewedByAdminId = adminId;
-        ReviewNote = note;
+        ReviewNote = note.Trim();
         ReviewedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Records that the retention job deleted the ID image (D11): sets <see cref="ProofDeletedAt"/> and clears a
+    /// rejected application's password hash. The key stays as a record of what was stored.
+    /// </summary>
+    public void MarkProofDeleted()
+    {
+        if (Status == VerificationStatus.Pending)
+            throw new InvalidOperationException("A pending application keeps its ID image.");
+        ProofDeletedAt = DateTime.UtcNow;
+        PasswordHash = null;
     }
 
     private void EnsurePending()

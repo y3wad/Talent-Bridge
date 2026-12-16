@@ -1,0 +1,292 @@
+using backend.Ai;
+using backend.Auth;
+using backend.Common;
+using backend.Data;
+using backend.Models;
+using backend.Storage;
+using Microsoft.EntityFrameworkCore;
+
+namespace backend.Verification;
+
+/// <summary>
+/// Student ID proof applications for non-partner universities (flow 9; D9, D10, D11, D53). No account exists until an
+/// Admin approves: the application row holds the applicant's data. The ID verification AI (a service separate from the
+/// text AI) only flags the image.
+/// </summary>
+public class VerificationService(
+    AppDbContext db, PasswordService passwords, IFileStorage files, IIdVerificationAi idAi,
+    ApplicationRateLimiter limiter, ILogger<VerificationService> logger)
+{
+    private const string UsePartnerRegistration =
+        "This university is a TalentBridge partner. Register with your university email address instead.";
+
+    /// <summary>Flow 9: an applicant sends their details and a student ID image.</summary>
+    public async Task<ServiceResult<ApplicationReceivedResponse>> ApplyAsync(ApplyRequest request, CancellationToken ct)
+    {
+        string email;
+        try { email = EmailNormalizer.Normalize(request.Email); }
+        catch (ArgumentException) { return Fail<ApplicationReceivedResponse>(ServiceError.Validation, "Enter a valid email address."); }
+
+        // Narrow limit per applicant email, refused attempts included (D53); the per-IP limit is a wider guard.
+        if (!limiter.TryAcquire(email))
+            return Fail<ApplicationReceivedResponse>(ServiceError.TooManyRequests,
+                "Too many attempts for this email address. Try again later.");
+
+        if (string.IsNullOrWhiteSpace(request.FullName))
+            return Fail<ApplicationReceivedResponse>(ServiceError.Validation, "A full name is required.");
+
+        // The ID route is only for non-partner universities (D9).
+        var domain = email[(email.LastIndexOf('@') + 1)..];
+        if (await db.Organizations.AnyAsync(o => o.IsPartner && o.EmailDomain != null && o.EmailDomain.ToLower() == domain, ct))
+            return Fail<ApplicationReceivedResponse>(ServiceError.Validation,
+                "This email belongs to a TalentBridge partner university. Register with it instead of applying with an ID.");
+
+        var typedName = NormalizeName(request.NewUniversityName);
+        if ((request.UniversityId is null) == (typedName is null))
+            return Fail<ApplicationReceivedResponse>(ServiceError.Validation,
+                "Pick your university from the list, or type its name if it is not there (not both).");
+
+        int? universityId = request.UniversityId;
+        if (universityId is not null)
+        {
+            var picked = await db.Organizations.AsNoTracking()
+                .FirstOrDefaultAsync(o => o.Id == universityId && o.Type == OrganizationType.University, ct);
+            if (picked is null)
+                return Fail<ApplicationReceivedResponse>(ServiceError.NotFound, "University not found.");
+            if (picked.IsPartner)
+                return Fail<ApplicationReceivedResponse>(ServiceError.Validation, UsePartnerRegistration);
+        }
+        else
+        {
+            // A typed name that matches a listed university counts as picking it.
+            var existing = await FindUniversityByNameAsync(typedName!, ct);
+            if (existing is { IsPartner: true })
+                return Fail<ApplicationReceivedResponse>(ServiceError.Validation, UsePartnerRegistration);
+            if (existing is not null)
+            {
+                universityId = existing.Id;
+                typedName = null;
+            }
+        }
+
+        if (await db.Accounts.AnyAsync(a => a.Email == email, ct))
+            return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, "This email is already registered.");
+        if (await db.StudentVerifications.AnyAsync(v => v.Email == email && v.Status == VerificationStatus.Pending, ct))
+            return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, "An application for this email is already waiting for review.");
+
+        var proof = request.Proof;
+        if (proof is null || proof.Length == 0)
+            return Fail<ApplicationReceivedResponse>(ServiceError.Validation, "Attach a photo or scan of your student ID.");
+        if (proof.Length > VerificationLimits.MaxProofBytes)
+            return Fail<ApplicationReceivedResponse>(ServiceError.Validation, "The ID image must be at most 5 MB.");
+
+        byte[] bytes;
+        await using (var input = proof.OpenReadStream())
+        using (var buffer = new MemoryStream((int)proof.Length))
+        {
+            await input.CopyToAsync(buffer, ct);
+            bytes = buffer.ToArray();
+        }
+        // Checked by content, not by the file name or the declared type.
+        if (ProofImage.Detect(bytes) is not { } format)
+            return Fail<ApplicationReceivedResponse>(ServiceError.Validation, "The ID image must be a JPEG, PNG or WebP image.");
+
+        string key;
+        using (var content = new MemoryStream(bytes, writable: false))
+            key = await files.SaveAsync(content, format.Extension, ct);
+
+        try
+        {
+            var application = StudentVerification.ApplyWithProof(
+                email, request.FullName, universityId, typedName, passwords.Hash(request.Password), key);
+
+            // The AI only adds a flag; when it is unavailable the fields stay empty and an Admin still reviews (D9).
+            var check = await idAi.CheckIdImageAsync(bytes, format.ContentType, "id" + format.Extension, ct);
+            if (check is not null)
+                application.RecordAiCheck(check.Suspicious, check.Score, check.Reasons);
+
+            db.StudentVerifications.Add(application);
+            if (!await DbErrors.TrySaveAsync(db, ct))
+            {
+                // A parallel request created a pending application for this email (unique index).
+                await files.DeleteAsync(key, CancellationToken.None);
+                return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, "An application for this email is already waiting for review.");
+            }
+            return new ApplicationReceivedResponse(application.Id, application.Email, application.Status, application.SubmittedAt);
+        }
+        catch
+        {
+            await files.DeleteAsync(key, CancellationToken.None);
+            throw;
+        }
+    }
+
+    /// <summary>Admin: applications, optionally by status and method. Pending ones come oldest first, others newest first.</summary>
+    public async Task<IReadOnlyList<VerificationResponse>> ListAsync(
+        VerificationStatus? status, VerificationMethod? method, CancellationToken ct)
+    {
+        var query = WithDetails();
+        if (status is not null)
+            query = query.Where(v => v.Status == status);
+        if (method is not null)
+            query = query.Where(v => v.Method == method);
+        query = status == VerificationStatus.Pending
+            ? query.OrderBy(v => v.SubmittedAt).ThenBy(v => v.Id)
+            : query.OrderByDescending(v => v.SubmittedAt).ThenByDescending(v => v.Id);
+
+        return (await query.ToListAsync(ct)).Select(ToResponse).ToList();
+    }
+
+    /// <summary>Admin: one application with the same email's other attempts.</summary>
+    public async Task<ServiceResult<VerificationDetailResponse>> GetAsync(int id, CancellationToken ct)
+    {
+        var application = await WithDetails().FirstOrDefaultAsync(v => v.Id == id, ct);
+        if (application is null)
+            return Fail<VerificationDetailResponse>(ServiceError.NotFound, "Application not found.");
+        return await DetailAsync(application, ct);
+    }
+
+    /// <summary>Admin: the stored ID image, while it is kept.</summary>
+    public async Task<ServiceResult<(Stream Content, string ContentType)>> OpenProofAsync(int id, CancellationToken ct)
+    {
+        var application = await db.StudentVerifications.AsNoTracking().FirstOrDefaultAsync(v => v.Id == id, ct);
+        if (application is null)
+            return Fail<(Stream, string)>(ServiceError.NotFound, "Application not found.");
+        if (application.ProofReference is null)
+            return Fail<(Stream, string)>(ServiceError.NotFound, "This application has no ID image.");
+        if (application.ProofDeletedAt is not null)
+            return Fail<(Stream, string)>(ServiceError.NotFound, "The ID image was deleted after the retention period.");
+
+        var stream = await files.OpenReadAsync(application.ProofReference, ct);
+        if (stream is null)
+        {
+            logger.LogWarning("ID image for application {Id} is missing from file storage.", id);
+            return Fail<(Stream, string)>(ServiceError.NotFound, "The ID image is missing from file storage.");
+        }
+        return (stream, ProofImage.ContentTypeOf(application.ProofReference));
+    }
+
+    /// <summary>
+    /// Admin: approve or reject a pending application, in one transaction with the application row locked (flow 9).
+    /// Approval creates the account and student, and the university only if no listed one is used.
+    /// </summary>
+    public async Task<ServiceResult<VerificationDetailResponse>> ReviewAsync(Viewer admin, int id, ReviewRequest request, CancellationToken ct)
+    {
+        if (admin.AdminId is not int adminId)
+            return Fail<VerificationDetailResponse>(ServiceError.Forbidden, "Only TalentBridge staff review applications.");
+
+        var approve = request.Approve!.Value;
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (!approve && note is null)
+            return Fail<VerificationDetailResponse>(ServiceError.Validation, "Rejecting an application needs a note for the applicant.");
+        if (!approve && request.UniversityId is not null)
+            return Fail<VerificationDetailResponse>(ServiceError.Validation, "Only an approval links a university.");
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var application = (await db.StudentVerifications
+            .FromSqlInterpolated($"SELECT * FROM \"StudentVerifications\" WHERE \"Id\" = {id} FOR UPDATE")
+            .ToListAsync(ct)).SingleOrDefault();
+        if (application is null)
+            return Fail<VerificationDetailResponse>(ServiceError.NotFound, "Application not found.");
+        if (application.Status != VerificationStatus.Pending)
+            return Fail<VerificationDetailResponse>(ServiceError.Conflict, "This application has already been reviewed.");
+
+        if (!approve)
+        {
+            application.Reject(adminId, note!);
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return await GetAsync(id, ct);
+        }
+
+        if (await db.Accounts.AnyAsync(a => a.Email == application.Email, ct))
+            return Fail<VerificationDetailResponse>(ServiceError.Conflict, "An account with this email already exists.");
+
+        // The Admin can link a listed university instead of the one chosen or typed, which avoids duplicates (D53).
+        int universityId;
+        var chosenId = request.UniversityId ?? application.OrganizationId;
+        if (chosenId is not null)
+        {
+            var university = await db.Organizations.AsNoTracking()
+                .FirstOrDefaultAsync(o => o.Id == chosenId && o.Type == OrganizationType.University, ct);
+            if (university is null)
+                return Fail<VerificationDetailResponse>(ServiceError.NotFound, "University not found.");
+            if (university.IsPartner)
+                return Fail<VerificationDetailResponse>(ServiceError.Validation,
+                    "A partner university's students register with their university email; link a non-partner university or reject.");
+            universityId = university.Id;
+        }
+        else
+        {
+            var name = NormalizeName(application.NewUniversityName)!;
+            var existing = await FindUniversityByNameAsync(name, ct);
+            if (existing is { IsPartner: true })
+                return Fail<VerificationDetailResponse>(ServiceError.Validation,
+                    "The typed name matches a partner university; link a non-partner university or reject.");
+            if (existing is not null)
+                universityId = existing.Id;
+            else
+            {
+                var created = new Organization { Name = name, Type = OrganizationType.University, IsPartner = false };
+                db.Organizations.Add(created);
+                await db.SaveChangesAsync(ct);
+                universityId = created.Id;
+            }
+        }
+
+        db.Accounts.Add(new Account
+        {
+            Email = application.Email,
+            PasswordHash = application.PasswordHash!,
+            Role = AccountRole.Student,
+            IsActive = true
+        });
+        db.Students.Add(new Student
+        {
+            Email = application.Email,
+            OrganizationId = universityId,
+            FullName = application.FullName,
+            ProfileSetupCompleted = false
+        });
+        application.Approve(adminId, universityId, note);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return await GetAsync(id, ct);
+    }
+
+    private IQueryable<StudentVerification> WithDetails() =>
+        db.StudentVerifications.AsNoTracking().Include(v => v.University).Include(v => v.ReviewedBy);
+
+    private async Task<VerificationDetailResponse> DetailAsync(StudentVerification application, CancellationToken ct)
+    {
+        var others = await db.StudentVerifications.AsNoTracking()
+            .Where(v => v.Email == application.Email && v.Id != application.Id)
+            .OrderByDescending(v => v.SubmittedAt)
+            .Select(v => new AttemptSummary(v.Id, v.Method, v.Status, v.SubmittedAt, v.ReviewedAt, v.ReviewNote))
+            .ToListAsync(ct);
+        return new VerificationDetailResponse(ToResponse(application), others);
+    }
+
+    private static VerificationResponse ToResponse(StudentVerification v) => new(
+        v.Id, v.Email, v.FullName, v.Method, v.Status,
+        v.University is null ? null : new UniversityRef(v.University.Id, v.University.Name, v.University.IsPartner),
+        v.NewUniversityName,
+        v.AiSuspicious is null ? null : new AiCheckResponse(v.AiSuspicious.Value, v.AiScore, v.AiReasonList()),
+        v.ProofReference is not null && v.ProofDeletedAt is null,
+        v.ProofDeletedAt, v.SubmittedAt, v.ReviewedAt,
+        v.ReviewedBy is null ? null : new AdminRef(v.ReviewedBy.Id, v.ReviewedBy.Name),
+        v.ReviewNote);
+
+    /// <summary>Trims and collapses spaces; null when blank.</summary>
+    private static string? NormalizeName(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? null : string.Join(' ', name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    private Task<Organization?> FindUniversityByNameAsync(string name, CancellationToken ct)
+    {
+        var lower = name.ToLowerInvariant();
+        return db.Organizations.AsNoTracking()
+            .FirstOrDefaultAsync(o => o.Type == OrganizationType.University && o.Name.ToLower() == lower, ct);
+    }
+
+    private static ServiceResult<T> Fail<T>(ServiceError error, string message) => ServiceResult<T>.Fail(error, message);
+}

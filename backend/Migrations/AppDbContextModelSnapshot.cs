@@ -664,7 +664,16 @@ namespace backend.Migrations
 
                     b.HasIndex("ReviewedByAdminId");
 
-                    b.ToTable("StudentVerifications");
+                    b.ToTable("StudentVerifications", t =>
+                        {
+                            t.HasCheckConstraint("CK_StudentVerifications_PendingHasPassword", "\"Status\" <> 'Pending' OR \"PasswordHash\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_StudentVerifications_ProofForIdRoute", "\"Method\" <> 'StudentIdProof' OR \"ProofReference\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_StudentVerifications_RejectionHasNote", "\"Status\" <> 'Rejected' OR \"ReviewNote\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_StudentVerifications_University", "\"OrganizationId\" IS NOT NULL OR \"NewUniversityName\" IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("backend.Models.Submission", b =>
