@@ -82,19 +82,24 @@ public enum TeamStage
     Forming,
     /// <summary>Submitted, result not given yet: members are fixed.</summary>
     Submitted,
-    /// <summary>The submission won or was rejected: the team is closed.</summary>
+    /// <summary>The submission won, was not selected or was rejected: the team is closed.</summary>
     Finished,
     /// <summary>The challenge stopped taking submissions before the team submitted: the team is closed.</summary>
     Missed
 }
 
+/// <summary>
+/// Submitted → UnderReview → Evaluated → Winner or NotSelected (valid, did not win); Rejected marks an invalid
+/// submission and can happen at any point of the review (D19, D49).
+/// </summary>
 public enum SubmissionStatus
 {
     Submitted,
     UnderReview,
     Evaluated,
     Winner,
-    Rejected
+    Rejected,
+    NotSelected
 }
 
 public enum RewardType

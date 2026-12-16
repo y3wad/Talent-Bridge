@@ -27,6 +27,7 @@ erDiagram
     Admins |o--o{ StudentVerifications : reviewed
     Admins |o--o{ Challenges : moderated
     Admins |o--o{ SupportThreads : "assigned to"
+    Admins |o--o{ Rewards : "last changed"
     Representatives ||--o{ SupportThreads : "talks in"
     SupportThreads ||--|{ SupportMessages : contains
     Organizations ||--o{ Representatives : has
@@ -226,15 +227,21 @@ erDiagram
         int SubmissionId FK
         int EvaluatorId FK
         int Score
-        string Feedback
+        string WhatWorkedWell
+        string WhatToImprove
+        DateTime CreatedAt
+        DateTime UpdatedAt "nullable"
     }
     Rewards {
         int Id PK
         int SubmissionId FK
         int GrantedByEvaluatorId FK
         RewardType RewardType
-        decimal Amount
+        string Description
+        decimal Amount "nullable"
         DateTime GrantedAt
+        DateTime UpdatedAt "nullable"
+        int UpdatedByAdminId FK "nullable"
     }
     JobOffers {
         int Id PK
@@ -284,9 +291,9 @@ erDiagram
    - A `University` challenge is visible only to students of that partner university.
 5. When a challenge is posted or edited, the AI service assigns one or more **categories** (a project can need several majors), and checks whether the challenge is low-effort. A low-effort challenge is **blocked**: it is hidden from students but not deleted. Every edit is checked again, and an Admin can also unblock it. If the AI service fails, the challenge waits in `PendingReview` and Admins do the check by hand.
 6. **Students** form a **team** for each challenge they take part in; the next challenge gets a new team, with the same students or others. A team of one is allowed, so solo and group work use the same tables. A team and its members are managed together as one unit. The creator is added automatically as the leader; only the leader invites or removes members, and students join by accepting. A team can ask to represent its university, and one of the university's representatives approves it.
-7. A team sends one **submission** to its challenge, which records its members; they stay fixed until the result. The submission moves through `Submitted`, `UnderReview` and `Evaluated`, then ends as `Winner` or `Rejected`. A rejected submission can carry feedback for the team.
+7. A team sends one **submission** to its challenge, which records its members; they stay fixed until the result. The submission moves through `Submitted`, `UnderReview` and `Evaluated`, then ends as `Winner` or `NotSelected` (valid, did not win). An invalid submission is `Rejected`, with optional feedback for the team.
 8. **Evaluators** of the posting organization score submissions through **evaluations**. They are always the final evaluators, including for company challenges that go through a partner university.
-9. Selecting a winner sets the challenge's `CompletedByTeamId`, grants **at least one reward**, and rejects the challenge's other submissions. A reward always goes to the whole team through its submission, records the evaluator who granted it, and stays with the submission after the challenge is finished.
+9. Review starts after the deadline. Each evaluator gives one score from 0 to 100 with two required feedback texts; the team sees only the feedback, after the result. Selecting a winner sets the challenge's `CompletedByTeamId`, grants **at least one reward**, closes the challenge, and marks the other valid submissions `NotSelected`; invalid ones are `Rejected`. `Winner` and `NotSelected` count as participation on students' profiles. A reward always goes to the whole team through its submission, records the evaluator who granted it, and stays with the submission after the challenge is finished.
 10. A company's representatives or evaluators can send **job offers** to one or more students. An offer can be linked to a win (`RewardId`, `SubmissionId`) or sent on its own, for example to a student who did not win. Each recipient accepts or declines separately. Representatives and Admins can withdraw an offer.
 11. Representatives and Admins talk through **support threads**: a real-time direct channel for problems, kept with its messages.
 
@@ -441,7 +448,7 @@ The text fields follow the challenge template (D41) that the template rules and 
 | PostedByOrganizationId | int | integer | FK → Organizations.Id | Company or university that posted the challenge |
 | PostedByEmail | string | text | FK → Accounts.Email | Representative or evaluator who posted it |
 | TargetUniversityId | int? | integer | FK → Organizations.Id, nullable | Partner university for `University` challenges, empty for `Public` ones |
-| CompletedByTeamId | Guid? | uuid | FK → Teams.Id, nullable | Team that won the challenge. Null until a winner is selected |
+| CompletedByTeamId | Guid? | uuid | FK (with `Id`) → Teams (Id, ChallengeId), nullable | Team that won the challenge, always one formed for it. Null until a winner is selected |
 | Title | string | text | | Short title |
 | Description | string | text | | Problem statement: background and the problem to solve |
 | Goals | string | text | | The overall aim: what the organization wants to achieve |
@@ -537,7 +544,7 @@ One submission per team (unique index on `TeamId`; D43, D46), for the challenge 
 | ChallengeId | Guid | uuid | FK → Challenges.Id; with `TeamId`, FK → Teams (Id, ChallengeId) | Challenge being answered |
 | TeamId | Guid | uuid | FK → Teams.Id (with `ChallengeId`), unique | Team that submitted |
 | SolutionUrl | string | text | | Link to the submitted solution |
-| Status | SubmissionStatus | text | | `Submitted`, `UnderReview`, `Evaluated`, `Winner` or `Rejected` |
+| Status | SubmissionStatus | text | | `Submitted`, `UnderReview`, `Evaluated`, then `Winner` or `NotSelected` (valid, did not win); `Rejected` marks an invalid submission |
 | RejectionFeedback | string? | text | | Optional feedback for the team when the submission is rejected |
 | SubmittedAt | DateTime | timestamptz | | Submission time (UTC) |
 
@@ -553,13 +560,18 @@ The team's members as they were when it submitted (D46), written once with the s
 
 ### Evaluations
 
+One evaluator's score and feedback for a submission (D48). Each evaluator writes at most one evaluation per submission (unique index on `SubmissionId`, `EvaluatorId`) and can change it until the result. Written only after the deadline or once the challenge is closed. The team sees only `WhatWorkedWell` and `WhatToImprove`, after the result; never scores, evaluator names, rankings or other teams' evaluations.
+
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
 | Id | int | integer | PK | Unique identifier |
 | SubmissionId | int | integer | FK → Submissions.Id | Submission being scored |
 | EvaluatorId | int | integer | FK → Evaluators.Id | Who wrote the evaluation |
-| Score | int | integer | | Numeric score |
-| Feedback | string? | text | | Written feedback |
+| Score | int | integer | | Overall score from 0 to 100 (`CK_Evaluations_Score`). Seen only by the posting organization and Admins |
+| WhatWorkedWell | string | text | | Required feedback: what the team did well |
+| WhatToImprove | string | text | | Required feedback: what the team should improve |
+| CreatedAt | DateTime | timestamptz | | When it was written (UTC) |
+| UpdatedAt | DateTime? | timestamptz | | When the evaluator last changed it (UTC) |
 
 ### Rewards
 
@@ -571,8 +583,11 @@ A reward always goes to the whole team, through its submission.
 | SubmissionId | int | integer | FK → Submissions.Id | Winning submission (a submission can earn several rewards) |
 | GrantedByEvaluatorId | int | integer | FK → Evaluators.Id | Evaluator who granted the reward |
 | RewardType | RewardType | text | | Kind of reward. `Internship` is a reward, separate from job offers |
-| Amount | decimal? | numeric(10,2) | | Monetary value, if any |
+| Description | string | text | | What the team receives, for example "Laptop" (required, at most 500 characters) |
+| Amount | decimal? | numeric(10,2) | | Monetary value: required and above zero for `Cash`, optional for `Prize`, none for `Certificate` and `Internship` (`CK_Rewards_Amount`) |
 | GrantedAt | DateTime | timestamptz | | When the reward was granted (UTC) |
+| UpdatedAt | DateTime? | timestamptz | | When an Admin last changed the reward (UTC); empty if never changed (D52). Shown to the team |
+| UpdatedByAdminId | int? | integer | FK → Admins.Id, nullable | Admin who last changed the reward. Set together with `UpdatedAt` (`CK_Rewards_UpdateRecorded`) |
 
 ### JobOffers
 
@@ -640,7 +655,7 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 | MemberRole | `Leader`, `Member` |
 | TeamInvitationStatus | `Pending`, `Accepted`, `Declined`, `Cancelled` |
 | RepresentationStatus | `Pending`, `Approved`, `Declined` |
-| SubmissionStatus | `Submitted`, `UnderReview`, `Evaluated`, `Winner`, `Rejected` |
+| SubmissionStatus | `Submitted`, `UnderReview`, `Evaluated`, `Winner`, `Rejected`, `NotSelected` |
 | RewardType | `Cash`, `Internship`, `Certificate`, `Prize` |
 | JobOfferStatus | `Pending`, `Accepted`, `Declined`, `Withdrawn` |
 | SupportThreadStatus | `Open`, `Closed` |
@@ -662,6 +677,7 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 | Admins | StudentVerifications | 0..1 : many (`ReviewedByAdminId`) | An Admin reviews many applications |
 | Admins | Challenges | 0..1 : many (`ModeratedByAdminId`) | An Admin can unblock or manually check challenges |
 | Admins | SupportThreads | 0..1 : many (`AssignedAdminId`) | An Admin handles many threads |
+| Admins | Rewards | 0..1 : many (`UpdatedByAdminId`) | An Admin can change rewards; the last one to change it is recorded |
 | Representatives | SupportThreads | 1 : many | A representative can have many threads |
 | SupportThreads | SupportMessages | 1 : 1..many | A thread holds its messages |
 | Organizations | Representatives | 1 : many | An organization has many representatives |
@@ -714,13 +730,13 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 - **Low-effort challenges:** every post and every content edit first runs the template rules in the backend (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections). A rule failure blocks the challenge with `QualityScore = 0` and the rule reasons, even when the AI service is down. Then the AI check runs. A challenge that fails it gets `Status = Blocked`: hidden from students but never deleted. A passing check opens it again. An Admin can also unblock it. If the AI service is unavailable (for example during a mass failure), the new or edited challenge goes to `PendingReview`, hidden from students, and Admins check it by hand: they open it or block it with reasons. Admin decisions are recorded in `ModeratedByAdminId` and `ModeratedAt`. An unchecked version never goes live.
 - **Team aggregate:** `Team` is the aggregate root and owns its `TeamMember` rows. Members join and leave only through methods on `Team`, which enforce the rules: no duplicate members or pending invitations, the leader cannot be removed, and the creator is added as leader on creation. A student joins by accepting an invitation (`Team.Invite`, `Team.AcceptInvitation`; D42). Only the leader invites and removes members, which the service checks; a member can leave. A team belongs to one challenge, and members change only while it is `Forming`: they are fixed from submission to result, and the team is closed afterwards (D46). Representation requests also go through `Team` methods (`RequestRepresentation`, `WithdrawRepresentation`, `ApproveRepresentation`, `DeclineRepresentation`; D47). `CreatedByEmail` must always match the member whose `MemberRole` is `Leader`.
 - **Student history:** a student's record of challenges comes from `SubmissionMembers`, written when the team submits (D46), never from the team's current members.
-- **Challenge completion:** `Challenges.CompletedByTeamId` is null until a winner is selected, then holds the winning team's `Id`. Set it through a single method on `Challenge` so it is not overwritten once set.
-- **Winners and rewards:** selecting a winner requires at least one reward, created in the same transaction, and sets every other submission of the challenge to `Rejected`. Evaluators can add `RejectionFeedback` when rejecting, or afterwards. Only the posting organization's evaluators can evaluate submissions, reject them, select the winner and grant rewards.
+- **Challenge completion:** `Challenges.CompletedByTeamId` is null until a winner is selected, then holds the winning team's `Id`. Its foreign key, together with the challenge's own `Id`, points to `Teams (Id, ChallengeId)`, so only a team formed for the challenge can be its winner (D49). Set it through a single method on `Challenge` so it is not overwritten once set.
+- **Winners and rewards:** evaluation steps start after the deadline or once the challenge is closed (D48). Selecting a winner requires at least one reward, created in the same transaction with the challenge row locked; every other submission must already be evaluated or rejected, and the evaluated ones become `NotSelected`; the challenge is closed (D49). `Rejected` marks an invalid submission; evaluators can add `RejectionFeedback` when rejecting, or afterwards. An Admin can change any reward (type, description, amount, with the same rules) or delete any reward, including a winner's last one (D52). Only the posting organization's evaluators can evaluate submissions, reject them, select the winner and grant rewards.
 - **Job offers:** only representatives and evaluators of a company can send one. `RewardId` and `SubmissionId` are either both set (offer attached to a win) or both empty (offer on its own). Representatives of that company and Admins can withdraw an offer, which sets every `Pending` recipient to `Withdrawn`.
 - **Representative console:** representatives manage their organization's evaluators and see its representatives, and its ongoing and evaluated challenges. Representatives of a partner university also get a read-only list of their verified students. Only Admins change or disable student accounts.
 - **Cascade rules** should be chosen deliberately in the EF Core configuration. `TeamMembers` and `TeamInvitations` cascade from `Teams`, `SubmissionMembers` from `Submissions`, `StudentSkills` from `Students`, `ChallengeCategories` and `ChallengeSkills` from `Challenges`, `JobOfferRecipients` from `JobOffers`, `SupportMessages` from `SupportThreads`, and `RefreshTokens` from `Accounts`. `RefreshTokens.ReplacedByTokenId` is set to null when the token it points to is deleted. Every other relationship uses `Restrict`, so deleting a team or challenge never silently deletes its submissions and evaluations.
 - **Rules enforced by the database:** besides keys and unique indexes (`Admins.Email`, `Representatives.Email`, `Evaluators.Email`, `Skills.Name`, `Categories.Name`), check constraints enforce that only a university can be a partner (`CK_Organizations_PartnerIsUniversity`), that a partner has an `EmailDomain` (`CK_Organizations_PartnerHasEmailDomain`), that `TargetUniversityId` is set exactly for `University` challenges (`CK_Challenges_TargetMatchesVisibility`), that a challenge's team size is at least 1 with the maximum not below the minimum (`CK_Challenges_TeamSize`) and its estimated hours are above 0 (`CK_Challenges_EstimatedHours`), and that a job offer has both or neither of `RewardId` and `SubmissionId` (`CK_JobOffers_WinLinkComplete`). A partial unique index (`IX_StudentVerifications_Email_Pending`) allows at most one `Pending` application per email.
-- **Deleting rewards:** rewards are never deleted by cascade (`Restrict`). Only an `Admin` (TalentBridge site moderators and managers) can delete a reward, and only through an explicit override in the API.
+- **Changing and deleting rewards:** rewards are never deleted by cascade (`Restrict`). Only an `Admin` (TalentBridge site moderators and managers) can change or delete a reward, through an explicit override in the API (D52). A change records the Admin and the time. Deleting a reward that a job offer is attached to keeps the offer and its answers, and clears the offer's `RewardId` and `SubmissionId` together, so it becomes an offer on its own.
 - **Timestamps** use `DateTime` mapped to `timestamptz` and are always stored in UTC (`DateTime.UtcNow`). Npgsql rejects `DateTime` values with `Kind` other than `Utc` for `timestamptz` columns.
 
 ## Working with the schema

@@ -1,8 +1,9 @@
 namespace backend.Models;
 
 /// <summary>
-/// A team's solution for a challenge. Status moves Submitted → UnderReview → Evaluated → Winner or Rejected,
-/// and changes only through the methods below, which refuse transitions that are not allowed.
+/// A team's solution for a challenge. Status moves Submitted → UnderReview → Evaluated → Winner or NotSelected;
+/// Rejected marks an invalid submission (D49). Status changes only through the methods below, which refuse
+/// transitions that are not allowed.
 /// </summary>
 public class Submission
 {
@@ -84,15 +85,34 @@ public class Submission
         Status = SubmissionStatus.Winner;
     }
 
-    /// <summary>Any state except Winner or Rejected → Rejected, with optional feedback.</summary>
+    /// <summary>Evaluated → NotSelected: valid, but another submission won (D49).</summary>
+    public void MarkNotSelected()
+    {
+        if (Status != SubmissionStatus.Evaluated)
+            throw new InvalidOperationException("Only an evaluated submission can be marked as not selected.");
+
+        Status = SubmissionStatus.NotSelected;
+    }
+
+    /// <summary>
+    /// Before the result → Rejected: the submission is invalid (D49), with optional feedback.
+    /// A decided submission (Winner, NotSelected or Rejected) cannot be rejected.
+    /// </summary>
     public void Reject(string? feedback)
     {
-        if (Status is SubmissionStatus.Winner or SubmissionStatus.Rejected)
-            throw new InvalidOperationException("A winning or already rejected submission cannot be rejected.");
+        if (Decided.Contains(Status))
+            throw new InvalidOperationException("A submission that already has its result cannot be rejected.");
 
         Status = SubmissionStatus.Rejected;
-        RejectionFeedback = feedback;
+        RejectionFeedback = string.IsNullOrWhiteSpace(feedback) ? null : feedback.Trim();
     }
+
+    /// <summary>Statuses that are the result: the team is <see cref="TeamStage.Finished"/> (D46, D49).</summary>
+    public static readonly SubmissionStatus[] Decided =
+        [SubmissionStatus.Winner, SubmissionStatus.NotSelected, SubmissionStatus.Rejected];
+
+    /// <summary>Valid submissions with a result: they count as participation on members' profiles (D49).</summary>
+    public static readonly SubmissionStatus[] Participation = [SubmissionStatus.Winner, SubmissionStatus.NotSelected];
 
     /// <summary>Adds or changes the feedback of a rejected submission afterwards.</summary>
     public void UpdateRejectionFeedback(string? feedback)
@@ -100,6 +120,6 @@ public class Submission
         if (Status != SubmissionStatus.Rejected)
             throw new InvalidOperationException("Only a rejected submission has rejection feedback.");
 
-        RejectionFeedback = feedback;
+        RejectionFeedback = string.IsNullOrWhiteSpace(feedback) ? null : feedback.Trim();
     }
 }

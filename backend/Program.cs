@@ -3,6 +3,8 @@ using System.Text.Json.Serialization;
 using backend.Ai;
 using backend.Auth;
 using backend.Challenges;
+using backend.Evaluations;
+using backend.JobOffers;
 using backend.Submissions;
 using backend.Teams;
 using backend.Common;
@@ -83,6 +85,9 @@ builder.Services.AddScoped<RecommendationService>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<TeamService>();
 builder.Services.AddScoped<SubmissionService>();
+builder.Services.AddScoped<EvaluationService>();
+builder.Services.AddScoped<RewardService>();
+builder.Services.AddScoped<JobOfferService>();
 
 // Enums are read and written as their names ("Public", "Open"), as stored in the database.
 builder.Services.AddControllers()

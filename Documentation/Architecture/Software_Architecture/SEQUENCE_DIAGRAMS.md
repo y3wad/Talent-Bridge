@@ -331,7 +331,19 @@ The student's profile lists every submission they were recorded in, won or not, 
 
 ## 6. Evaluation, Rejection and Selecting a Winner
 
-Only evaluators of the organization that posted the challenge can do these steps. A submission moves from `Submitted` to `UnderReview` when an evaluator starts reviewing it, then to `Evaluated` once it is scored. An evaluator can reject a submission at any point of the review, with optional feedback for the team. Selecting a winner requires **at least one reward**. The submission is marked `Winner`, the challenge is marked completed by that team (`CompletedByTeamId`), the rewards are created with the evaluator who granted them, and the challenge's other submissions are marked `Rejected`, with optional feedback each. These steps run in one database transaction. Feedback on a rejected submission can also be added or changed later.
+Only evaluators of the organization that posted the challenge can do these steps, and only once the **review window** is open: the deadline has passed, or the challenge was closed early (D48). A submission moves from `Submitted` to `UnderReview` when an evaluator starts reviewing it, then to `Evaluated` once it has at least one evaluation.
+
+- **Evaluations.** Each evaluator writes at most one evaluation per submission: one overall score from 0 to 100 and two required texts, "What worked well" and "What to improve". The author can change it until the submission has its result.
+- **Who sees what.** The posting organization and Admins see every evaluation and each submission's score summary (count and average). Students see only their own team's feedback texts, without scores and only once the result is out. They never see rankings or other teams' evaluations.
+- **Rejecting.** `Rejected` is only for invalid submissions (off-topic, broken link, rule breach), with optional feedback that can be changed later.
+- **Selecting a winner.** This needs **at least one reward**, each with a description. Every other submission of the challenge must already be `Evaluated` or `Rejected`. In one transaction, holding a row lock on the challenge:
+  - the submission is marked `Winner`;
+  - the challenge is marked completed by that team (`CompletedByTeamId`, checked by a composite foreign key so the team belongs to the challenge);
+  - the rewards are created with the evaluator who granted them;
+  - every other `Evaluated` submission becomes `NotSelected`;
+  - an `Open` challenge is closed.
+
+`Winner` and `NotSelected` submissions count as participation on their recorded members' profiles (D49).
 
 ```mermaid
 sequenceDiagram
@@ -340,15 +352,19 @@ sequenceDiagram
     participant A as API
     participant SV as EvaluationService
     participant DB as DbContext
+    actor S as Student (recorded member)
 
     E->>C: Open a submission for review
     C->>A: POST /api/submissions/{id}/review
-    A->>SV: StartReview(submissionId, evaluatorId)
-    SV->>DB: Load Submission with Challenge and Evaluator
+    A->>SV: StartReview(viewer, submissionId)
+    SV->>DB: Load Submission with Challenge and evaluator profile
     DB-->>SV: Submission, Challenge, Evaluator
     alt Evaluator is not from the posting organization
         SV-->>A: Forbidden
         A-->>C: 403 Forbidden
+    else Deadline not passed and challenge not closed
+        SV-->>A: Review starts after the deadline
+        A-->>C: 409 Conflict
     else Status is not Submitted
         SV-->>A: Conflict
         A-->>C: 409 Conflict
@@ -359,33 +375,54 @@ sequenceDiagram
         A-->>C: 200 OK
     end
 
-    E->>C: Enter score and feedback
+    E->>C: Enter score (0-100), what worked well, what to improve
     C->>A: POST /api/submissions/{id}/evaluations
-    A->>SV: Evaluate(submissionId, evaluatorId, score, feedback)
+    A->>SV: Evaluate(viewer, submissionId, score, whatWorkedWell, whatToImprove)
     SV->>DB: Load Submission with Challenge
     DB-->>SV: Submission
-    alt Evaluator is not from the posting organization
-        SV-->>A: Forbidden
-        A-->>C: 403 Forbidden
-    else Status is not UnderReview or Evaluated
+    alt Evaluator not from the posting organization, or window not open
+        SV-->>A: Forbidden or Conflict
+        A-->>C: 403 or 409
+    else Status is Submitted
+        SV-->>A: Start the review first
+        A-->>C: 409 Conflict
+    else Submission already Winner, NotSelected or Rejected
         SV-->>A: Conflict
         A-->>C: 409 Conflict
+    else This evaluator already evaluated it
+        SV-->>A: Conflict (unique SubmissionId, EvaluatorId)
+        A-->>C: 409 Conflict
     else Allowed
-        SV->>SV: Create Evaluation, Submission.MarkEvaluated()
+        SV->>SV: new Evaluation(...), Submission.MarkEvaluated()
         SV->>DB: Add Evaluation and SaveChanges
         DB-->>SV: Saved
         A-->>C: 201 Created
     end
 
-    E->>C: Reject a submission with optional feedback
+    opt Change an evaluation before the result
+        E->>C: Edit score or texts
+        C->>A: PUT /api/evaluations/{evaluationId}
+        A->>SV: UpdateEvaluation(viewer, evaluationId, ...)
+        alt Not the author
+            A-->>C: 403 Forbidden
+        else Submission already has its result
+            A-->>C: 409 Conflict
+        else Allowed
+            SV->>SV: Evaluation.Update(...) sets UpdatedAt
+            SV->>DB: SaveChanges
+            A-->>C: 200 OK
+        end
+    end
+
+    E->>C: Reject an invalid submission with optional feedback
     C->>A: POST /api/submissions/{id}/reject
-    A->>SV: Reject(submissionId, evaluatorId, feedback)
+    A->>SV: Reject(viewer, submissionId, feedback)
     SV->>DB: Load Submission with Challenge
     DB-->>SV: Submission
-    alt Evaluator is not from the posting organization
-        SV-->>A: Forbidden
-        A-->>C: 403 Forbidden
-    else Submission is already Winner or Rejected
+    alt Evaluator not from the posting organization, or window not open
+        SV-->>A: Forbidden or Conflict
+        A-->>C: 403 or 409
+    else Submission already Winner, NotSelected or Rejected
         SV-->>A: Conflict
         A-->>C: 409 Conflict
     else Allowed
@@ -394,44 +431,65 @@ sequenceDiagram
         DB-->>SV: Saved
         A-->>C: 200 OK
     end
+    Note over E,A: PUT /api/submissions/{id}/rejection-feedback changes the feedback later
 
-    E->>C: Select as winner, enter rewards and optional feedback for the others
+    E->>C: Select as winner and enter rewards (type, description, amount)
     C->>A: POST /api/submissions/{id}/winner
-    A->>SV: SelectWinner(submissionId, evaluatorId, rewards, feedbackPerSubmission)
-    alt No reward in the request
-        SV-->>A: At least one reward is required
+    A->>SV: SelectWinner(viewer, submissionId, rewards)
+    alt No reward, a reward without description, or a wrong amount
+        SV-->>A: Validation error
         A-->>C: 400 Bad Request
-    else One or more rewards
+    else Rewards are valid
         SV->>DB: Begin transaction
-        SV->>DB: Load Submission with Challenge and its other Submissions
+        SV->>DB: SELECT challenge FOR UPDATE (row lock)
+        SV->>DB: Load Submission and the challenge's other Submissions
         DB-->>SV: Submission, Challenge, other Submissions
-        alt Evaluator is not from the posting organization
+        alt Evaluator not from the posting organization, or window not open
             SV->>DB: Roll back
-            SV-->>A: Forbidden
-            A-->>C: 403 Forbidden
-        else Submission is not Evaluated or Challenge already has CompletedByTeamId
+            SV-->>A: Forbidden or Conflict
+            A-->>C: 403 or 409
+        else Challenge already has CompletedByTeamId
             SV->>DB: Roll back
-            SV-->>A: Conflict
+            A-->>C: 409 Conflict
+        else Submission is not Evaluated
+            SV->>DB: Roll back
+            A-->>C: 409 Conflict
+        else Another submission is still Submitted or UnderReview
+            SV->>DB: Roll back
+            SV-->>A: Conflict naming those submissions
             A-->>C: 409 Conflict
         else Allowed
             SV->>SV: Submission.MarkWinner()
             SV->>SV: Challenge.MarkCompleted(submission.TeamId)
             SV->>SV: Create each Reward with GrantedByEvaluatorId
-            SV->>SV: Reject(feedback) every other submission not already Rejected
+            SV->>SV: MarkNotSelected() every other Evaluated submission
+            SV->>SV: Close the challenge if it is still Open
             SV->>DB: SaveChanges and commit
             DB-->>SV: Committed
-            SV-->>A: Winner selected
+            SV-->>A: Winner, NotSelected count, challenge status
             A-->>C: 200 OK
         end
     end
     C-->>E: Show result
+
+    S->>C: Open my team's feedback
+    C->>A: GET /api/submissions/{id}/feedback
+    A->>SV: Feedback(student, submissionId)
+    SV->>DB: Load Submission with SubmissionMembers and Evaluations
+    alt Student is not a recorded member
+        A-->>C: 404 Not Found
+    else Result not out yet
+        A-->>C: 200 OK, Available = false, no texts
+    else Result is out
+        A-->>C: 200 OK, status and feedback texts (no scores, no rankings)
+    end
 ```
 
 ---
 
 ## 7. Company Sends a Job Offer
 
-A company's representative or evaluator sends the offer. It can be attached to a win (`RewardId` and `SubmissionId`) or sent on its own, to one student, several, or a whole team. Each recipient answers separately. A representative of the company or an Admin can withdraw the offer.
+A company's representative or evaluator sends the offer. It can be sent on its own to one student or several, or attached to a win with both `SubmissionId` and `RewardId` (D51). An attached offer must use a reward of that submission, on one of the company's own challenges, and can go only to the submission's recorded members; the company chooses which of them receive it, from one member to the whole team. If an Admin later deletes the reward, the offer and its answers are kept and it becomes an offer on its own (D52). Each recipient answers separately and sees only their own status. A representative of the company or an Admin can withdraw the offer, which affects only recipients who have not answered yet.
 
 ```mermaid
 sequenceDiagram
@@ -446,30 +504,33 @@ sequenceDiagram
     E->>C: Choose recipients and position title
     C->>A: POST /api/job-offers
     A->>A: Check role is Representative or Evaluator
-    A->>SV: SendOffer(senderEmail, title, recipientEmails, rewardId, submissionId)
-    SV->>DB: Load sender profile with Organization
-    DB-->>SV: Representative or Evaluator, Organization
+    A->>SV: Send(viewer, title, recipientEmails, submissionId, rewardId)
+    SV->>DB: Load sender's Organization
+    DB-->>SV: Organization
     alt Organization is not a Company
         SV-->>A: Forbidden
         A-->>C: 403 Forbidden
-    else No recipients
+    else No title or no recipients, or only one of SubmissionId and RewardId
         SV-->>A: Validation error
         A-->>C: 400 Bad Request
     else Company representative or evaluator
         opt Offer is attached to a win
             SV->>DB: Load Reward with Submission and Challenge
             DB-->>SV: Reward, Submission, Challenge
-            opt Reward does not belong to the submission, or challenge not posted by this company
+            opt Reward is not on that submission, or challenge not posted by this company
                 SV-->>A: Validation error
                 A-->>C: 400 Bad Request
             end
         end
         SV->>DB: Find students by recipient emails
         DB-->>SV: Students
-        alt A recipient is not found
-            SV-->>A: Not found
+        alt A recipient is not a student
+            SV-->>A: Not found, naming the emails
             A-->>C: 404 Not Found
-        else All recipients exist
+        else Attached offer and a recipient is not a recorded member
+            SV-->>A: Validation error, naming the emails
+            A-->>C: 400 Bad Request
+        else All recipients valid
             SV->>SV: Create JobOffer (SentByEmail) and one JobOfferRecipient per student (Pending)
             SV->>DB: Add JobOffer and SaveChanges
             DB-->>SV: Saved
@@ -477,19 +538,21 @@ sequenceDiagram
         end
     end
 
-    S->>C: Open offers
-    C->>A: GET /api/job-offers
-    A->>SV: GetOffers(studentEmail)
+    S->>C: Open my offers
+    C->>A: GET /api/job-offers/received
+    A->>SV: ListReceived(student)
     SV->>DB: Query JobOfferRecipients by StudentEmail with JobOffer
     DB-->>SV: Offers
-    A-->>C: 200 OK with offers
+    A-->>C: 200 OK, each with my own status only
 
     S->>C: Accept or decline
     C->>A: PUT /api/job-offers/{id}/response
-    A->>SV: Respond(offerId, studentEmail, accept)
+    A->>SV: Respond(student, offerId, accept)
     SV->>DB: Load JobOfferRecipient
     DB-->>SV: Recipient
-    alt Status is not Pending
+    alt Student is not a recipient
+        A-->>C: 404 Not Found
+    else Status is not Pending
         SV-->>A: Conflict
         A-->>C: 409 Conflict
     else Pending
@@ -501,12 +564,17 @@ sequenceDiagram
 
     R->>C: Withdraw offer
     C->>A: POST /api/job-offers/{id}/withdraw
-    A->>SV: Withdraw(offerId, callerEmail)
+    A->>SV: Withdraw(viewer, offerId)
     SV->>DB: Load JobOffer with Recipients
     DB-->>SV: JobOffer
-    alt Caller is not a representative of the company and not an Admin
+    alt Offer is from another company
+        A-->>C: 404 Not Found
+    else Caller is an evaluator
         SV-->>A: Forbidden
         A-->>C: 403 Forbidden
+    else Every recipient has already answered
+        SV-->>A: Conflict
+        A-->>C: 409 Conflict
     else Allowed
         SV->>SV: JobOffer.Withdraw() sets every Pending recipient to Withdrawn
         SV->>DB: SaveChanges
@@ -890,8 +958,8 @@ sequenceDiagram
 | 3 | Post a challenge | Representative or evaluator, AI service | `Challenge`, `ChallengeCategory`, `ChallengeSkill`, `Organization` |
 | 4 | Create a team for a challenge, invite and accept a member, ask to represent the university | Student (leader), Student (invited), university representative | `Team`, `TeamMember`, `TeamInvitation`, `Student`, `Challenge`, `Organization` |
 | 5 | Submit or edit a solution | Student | `Submission`, `SubmissionMember`, `Team`, `TeamInvitation`, `Challenge` |
-| 6 | Review, evaluate, reject and select a winner | Evaluator | `Evaluation`, `Submission`, `Challenge`, `Reward` |
-| 7 | Send, answer and withdraw a job offer | Company representative or evaluator, student, Admin | `JobOffer`, `JobOfferRecipient`, `Reward`, `Student` |
+| 6 | Review after the deadline, evaluate (score and two feedback texts), reject invalid work, select a winner (others become NotSelected), team reads its feedback | Evaluator, Student | `Evaluation`, `Submission`, `SubmissionMember`, `Challenge`, `Reward` |
+| 7 | Send a job offer (attached ones only to recorded members), list received offers, answer, withdraw pending recipients | Company representative or evaluator, student, Admin | `JobOffer`, `JobOfferRecipient`, `Reward`, `SubmissionMember`, `Student` |
 | 8 | AI challenge recommendation | Student, AI service | `Challenge`, `ChallengeCategory`, `Student` |
 | 9 | Student application with ID proof | Applicant, Admin, AI service | `StudentVerification`, `Account`, `Student`, `Organization` |
 | 10 | Edit or close a challenge, with re-check, Admin unblock and manual check | Representative or evaluator, Admin, AI service | `Challenge`, `ChallengeCategory` |

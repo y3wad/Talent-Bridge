@@ -232,10 +232,12 @@ public class AppDbContext : DbContext
              .IsRequired(false)
              .OnDelete(DeleteBehavior.Restrict);
 
-            // Team.CompletedChallenges <-> Challenge.CompletedByTeam (optional)
+            // Team.CompletedChallenges <-> Challenge.CompletedByTeam (optional). Composite key so the winning team
+            // is one formed for this challenge (D46); not checked while CompletedByTeamId is null.
             e.HasOne(c => c.CompletedByTeam)
              .WithMany(t => t.CompletedChallenges)
-             .HasForeignKey(c => c.CompletedByTeamId)
+             .HasForeignKey(c => new { c.CompletedByTeamId, c.Id })
+             .HasPrincipalKey(t => new { t.Id, t.ChallengeId })
              .IsRequired(false)
              .OnDelete(DeleteBehavior.Restrict);
 
@@ -442,6 +444,11 @@ public class AppDbContext : DbContext
              .WithMany(x => x.Evaluations)
              .HasForeignKey(ev => ev.EvaluatorId)
              .OnDelete(DeleteBehavior.Restrict);
+
+            // One evaluation per evaluator and submission; the score is 0 to 100 (D48).
+            e.HasIndex(ev => new { ev.SubmissionId, ev.EvaluatorId }).IsUnique();
+            e.ToTable(t => t.HasCheckConstraint("CK_Evaluations_Score",
+                $"\"Score\" BETWEEN {Evaluation.MinScore} AND {Evaluation.MaxScore}"));
         });
 
         // ---------- Rewards (1 : many with Submission; deletion only by Admin override) ----------
@@ -459,6 +466,23 @@ public class AppDbContext : DbContext
              .WithMany(ev => ev.GrantedRewards)
              .HasForeignKey(r => r.GrantedByEvaluatorId)
              .OnDelete(DeleteBehavior.Restrict);
+
+            // The Admin who last changed the reward (D52).
+            e.HasOne(r => r.UpdatedBy)
+             .WithMany()
+             .HasForeignKey(r => r.UpdatedByAdminId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // Both set or both empty: an Admin change records who and when.
+            e.ToTable(t => t.HasCheckConstraint("CK_Rewards_UpdateRecorded",
+                "(\"UpdatedAt\" IS NULL) = (\"UpdatedByAdminId\" IS NULL)"));
+
+            // Cash needs a positive amount, Prize may have one, Certificate and Internship have none (D50).
+            e.ToTable(t => t.HasCheckConstraint("CK_Rewards_Amount",
+                "(\"RewardType\" = 'Cash' AND \"Amount\" > 0) OR " +
+                "(\"RewardType\" = 'Prize' AND (\"Amount\" IS NULL OR \"Amount\" > 0)) OR " +
+                "(\"RewardType\" IN ('Certificate', 'Internship') AND \"Amount\" IS NULL)"));
         });
 
         // ---------- JobOffers ----------

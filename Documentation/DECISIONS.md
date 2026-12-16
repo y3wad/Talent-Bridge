@@ -58,6 +58,11 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D45 | Team members locked while a submission is in progress | 16 Dec 2026 | Superseded by D46 |
 | D46 | Teams belong to one challenge; members fixed from submission, recorded with it | 16 Dec 2026 | Accepted |
 | D47 | Representing a university needs a university representative's approval | 16 Dec 2026 | Accepted |
+| D48 | Evaluations: one 0–100 score, two required feedback texts, after the deadline | 16 Dec 2026 | Accepted |
+| D49 | NotSelected for valid non-winners; Rejected for invalid; participation on profiles | 16 Dec 2026 | Accepted |
+| D50 | Rewards carry a description; amount rules; Admin deletion limits | 16 Dec 2026 | Accepted |
+| D51 | Job offer details: who receives attached offers, what students see | 16 Dec 2026 | Accepted |
+| D52 | Admins can change or delete any reward | 16 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -165,16 +170,19 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Decision:** `Submitted` → `UnderReview` → `Evaluated` → `Winner` or `Rejected`. An evaluator can reject a submission with optional feedback (`RejectionFeedback`). Selecting a winner rejects the challenge's other submissions, with optional feedback each.
 - **Source:** planning chat (status flow); Step 3 review (feedback, rejecting the others).
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 6, UC36, UC41.
+- **Changed by:** D49 (valid submissions that do not win become `NotSelected`, not `Rejected`; `Rejected` now marks an invalid submission; every other submission must be evaluated or rejected before a winner is selected).
 
 ### D20. Rewards
 - **Decision:** A reward always goes to the whole team, records the evaluator who granted it, and stays with the submission after the challenge is finished. A submission can have several rewards. Selecting a winner requires at least one reward ("Grant reward" is an `include` of "Select winner"). Rewards use `Restrict`; only an Admin can delete one, through an explicit override. `Internship` stays a reward type: it is a reward, different from a job offer.
 - **Source:** planning chat; Step 3 review (`Internship`).
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 6, UC21, UC23, UC37.
+- **Changed by:** D50 (each reward has a required description and amount rules), D52 (Admins can change any reward and delete any reward, including a winner's last one).
 
 ### D21. Job offers
 - **Decision:** Job offers are not rewards and are optional. A company's representatives or evaluators send them, either attached to a win (`RewardId`, `SubmissionId`) or on their own to any student. The sender picks one student, several, or the whole team; each recipient accepts or declines in `JobOfferRecipients`. Representatives of the company and Admins can withdraw an offer. Evaluators cannot withdraw offers, even ones they sent.
 - **Source:** planning chat; Step 3 review (representatives can send offers too, not only evaluators; evaluators confirmed unable to withdraw).
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 7, UC24, UC25, UC38.
+- **Changed by:** D51 (an offer attached to a win goes only to students recorded in that submission; students see only their own answer; evaluators send but never withdraw).
 
 ### D22. Representative console
 - **Decision:** Representatives manage their organization's evaluators, see its representatives, and see its ongoing and evaluated challenges. Representatives of a partner university also see a read-only list of their verified students and their activity, and can report a student to Admins through a support thread. Only Admins change or disable student accounts.
@@ -292,7 +300,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Ended challenges clutter browsing for students who can no longer take part; the students who took part still need them for their history.
 - **Source:** Step 5, challenges review (user chose "Closed or deadline passed").
 - **Affects:** FUNCTION_DIAGRAM (business rules), sequence 8, the profile part of the teams and submissions API.
-- **Changed by:** D46 (the students who submitted are the members recorded with the submission, so a student keeps access after the team changes).
+- **Changed by:** D46 (the students who submitted are the members recorded with the submission, so a student keeps access after the team changes), D49 (`Winner` and `NotSelected` count as participation on the profile; `Rejected` does not).
 
 ### D41. A more thorough challenge template
 - **Decision:** The challenge template has these sections:
@@ -346,6 +354,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Teams are decided by the students for each project, not kept as a standing group. Fixing members from submission to result keeps the evaluated team the same as the team that submitted, and recording them keeps each student's history.
 - **Source:** Step 5, teams and submissions review (user: "team making is rather only a per project thing"; members are fixed from submission until the result, then the team's member names are recorded with the finished project and students move on).
 - **Affects:** DATABASE_V2 (`Teams`, `TeamMembers`, `SubmissionMembers`, `Submissions`), DOMAIN_MODEL_V2 (`Team`, `TeamMember`, `SubmissionMember`, `Submission`, `TeamStage`), sequences 4 and 5, FUNCTION_DIAGRAM modules 4 and 5, D40, D42, D43, D44, D45.
+- **Changed by:** D49 (a team is also `Finished` when its submission is `NotSelected`; the winning team's challenge is checked by a composite foreign key).
 
 ### D47. Representing a university needs a university representative's approval
 - **Decision:**
@@ -357,3 +366,55 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Representing a university speaks for it, so the university decides, not any student.
 - **Source:** Step 5, teams and submissions review (user: "representing universities can't be decided by students, that needs a representative"; chose "Team asks, rep approves").
 - **Affects:** DATABASE_V2 (`Teams`), DOMAIN_MODEL_V2 (`Team`, `RepresentationStatus`), sequence 4, FUNCTION_DIAGRAM module 4, D7, D42.
+
+### D48. Evaluations: one 0–100 score, two required feedback texts, after the deadline
+- **Decision:**
+  - An evaluation has one overall `Score` from 0 to 100 (`CK_Evaluations_Score`) and two required texts: `WhatWorkedWell` and `WhatToImprove`. They replace the single optional `Feedback` column.
+  - Each evaluator writes at most one evaluation per submission (unique index on `Evaluations (SubmissionId, EvaluatorId)`) and can change it (`PUT /api/evaluations/{id}`) until the submission has its result. `CreatedAt` and `UpdatedAt` are recorded.
+  - Review starts only after the deadline, or once the challenge is closed: starting a review, scoring, rejecting and selecting the winner answer 409 before then. Teams can therefore change their link right up to the deadline, and every team is judged on its final version.
+  - Only the posting organization and Admins see scores: each submission carries a score summary (number of evaluations, average) for them, and `GET /api/submissions/{id}/evaluations` lists scores and evaluator names.
+  - The team sees only the feedback texts of its own submission, after the result (`GET /api/submissions/{id}/feedback`), with the rejection reason if rejected. Teams never see scores, evaluator names, rankings or other teams' evaluations.
+- **Why:** One comparable score keeps judging simple; the two required texts make sure every team gets useful feedback; judging after the deadline is fair to every team.
+- **Source:** Step 5, evaluations, rewards and job offers API (user chose "One score 0–100", "After the deadline", and feedback only for students, with the two required fields, no rankings and no other teams' evaluations).
+- **Affects:** DATABASE_V2 (`Evaluations`), DOMAIN_MODEL_V2 (`Evaluation`), sequence 6, FUNCTION_DIAGRAM module 6, D19.
+
+### D49. NotSelected for valid non-winners; Rejected for invalid; participation on profiles
+- **Decision:**
+  - A new `SubmissionStatus.NotSelected` marks a valid submission that did not win. `Rejected` now marks an invalid submission (for example a broken link or off-topic work); an evaluator can reject one at any point of the review, with optional feedback.
+  - Selecting the winner (`POST /api/submissions/{id}/winner`) needs every other submission of the challenge to be evaluated or rejected first, so each team gets its feedback. In one transaction, with the challenge row locked: the submission becomes `Winner`, the challenge is completed by its team and closed, the rewards are granted, and every other evaluated submission becomes `NotSelected`.
+  - `Winner` and `NotSelected` count as participation: they appear on the members' profiles as challenges taken part in (`countsAsParticipation` in `GET /api/submissions/mine`). A `Rejected` submission stays visible to its own team with the reason, but does not count as participation.
+  - A team is `Finished` once its submission is `Winner`, `NotSelected` or `Rejected` (D46).
+  - `Challenges.CompletedByTeamId` now has a composite foreign key with the challenge's own `Id` to `Teams (Id, ChallengeId)`, so the database accepts only a winning team formed for that challenge.
+- **Why:** Not winning is not the same as being invalid: valid work deserves to count on a student's profile.
+- **Source:** Step 5, evaluations, rewards and job offers API (user: "add a NotSelected submission status for valid non-winning submissions, keep Rejected for invalid ones"; "every valid submission appears on members' profiles as participation").
+- **Affects:** DATABASE_V2 (`Submissions`, `Challenges`, enums), DOMAIN_MODEL_V2 (`Submission`, `SubmissionStatus`), sequences 5 and 6, FUNCTION_DIAGRAM modules 5 and 6, D19, D40, D46.
+
+### D50. Rewards carry a description; amount rules; Admin deletion limits
+- **Decision:**
+  - Each reward has a required `Description` (at most 500 characters), for example "Laptop" or "3-month paid internship". A winner gets 1 to 10 rewards.
+  - Amount rules (`CK_Rewards_Amount`): `Cash` needs an amount above zero, `Prize` may have one, `Certificate` and `Internship` have none.
+  - Rewards are shown on the winning submission to its team, the posting organization and Admins.
+  - An Admin can delete a reward (`DELETE /api/rewards/{id}`), but not the last reward of a winning submission (a winner always keeps at least one) and not one a job offer is attached to.
+- **Changed by:** D52 (the two deletion limits are removed, and Admins can also change a reward).
+- **Why:** The type alone does not say what the team receives; the amount rules keep the records meaningful.
+- **Source:** Step 5, evaluations, rewards and job offers API (user chose "Add a description").
+- **Affects:** DATABASE_V2 (`Rewards`), DOMAIN_MODEL_V2 (`Reward`), sequence 6, FUNCTION_DIAGRAM module 7, D20.
+
+### D51. Job offer details: who receives attached offers, what students see
+- **Decision:**
+  - An offer attached to a win (`SubmissionId` and `RewardId`, both or neither) must use a reward of that submission, on one of the sending company's challenges, and goes only to students recorded in that submission. The company chooses which of them receive it: one, several or the whole team. An offer on its own can go to any student (D21). Recipients are 1 to 50 existing students; unknown emails are named in a 404.
+  - Students list received offers at `GET /api/job-offers/received` and see only their own answer, never the other recipients. The company's representatives and evaluators list and open their company's offers with every recipient's answer (`GET /api/job-offers`, `GET /api/job-offers/{id}`); Admins see all.
+  - Each recipient answers once (`PUT /api/job-offers/{id}/response`). Withdrawing (`POST /api/job-offers/{id}/withdraw`, company representatives and Admins) sets only pending recipients to `Withdrawn`; answers already given stay; withdrawing with nobody pending answers 409.
+- **Why:** An offer tied to a win should reach that team; recipients' answers are private to them and the company.
+- **Source:** Step 5, evaluations, rewards and job offers API (details filled in within D21; user confirmed: "a job offer can be only offered to one/two/three or all team members at the companies offering discretion").
+- **Affects:** DOMAIN_MODEL_V2 (business rules), sequence 7, FUNCTION_DIAGRAM module 7, D21.
+
+### D52. Admins can change or delete any reward
+- **Decision:**
+  - TalentBridge staff (`Admin`) can change a reward's type, description and amount (`PUT /api/rewards/{id}`). The same rules as granting apply (required description, D50 amount rules). The change records the Admin and the time (`Rewards.UpdatedByAdminId` and `Rewards.UpdatedAt`, set together by `CK_Rewards_UpdateRecorded`). The team sees `UpdatedAt` on the reward.
+  - An Admin can delete any reward (`DELETE /api/rewards/{id}`), including a winner's last one. Evaluators still must grant at least one reward when selecting a winner (D20); an Admin override can leave a winner without rewards.
+  - Deleting a reward that a job offer is attached to keeps the offer and every recipient's answer. The offer's `RewardId` and `SubmissionId` are cleared together (`CK_JobOffers_WinLinkComplete`), so it becomes an offer on its own.
+  - Evaluators and representatives cannot change or delete rewards after granting them.
+- **Why:** Staff must be able to correct or remove a reward (a wrong amount, a withdrawn prize) without being blocked by records that depend on it. Recording who changed it keeps the override accountable.
+- **Source:** Step 5, review of the evaluations, rewards and job offers API (user: "an admin should have the ability to modify or edit or delete a reward Talent bridge staff").
+- **Affects:** DATABASE_V2 (`Rewards`, relationships, notes), DOMAIN_MODEL_V2 (`Reward`, rules), sequence 7, FUNCTION_DIAGRAM module 7, USE_CASE_DIAGRAM (UC37), D20, D50. Migration `RewardAdminEdits`.

@@ -79,19 +79,19 @@ flowchart TB
 
     subgraph M6["6. Evaluation"]
         direction TB
-        F61["Start review (UnderReview)"]
-        F62["Score a submission and write feedback"]
-        F63["Reject a submission with optional feedback"]
-        F64["Select winning submission (at least one reward, others rejected)"]
+        F61["Start review after the deadline (UnderReview)"]
+        F62["Score 0-100 and write what worked well and what to improve (one per evaluator, editable until the result)"]
+        F63["Reject an invalid submission with optional feedback"]
+        F64["Select winning submission (at least one reward, others become NotSelected, challenge closed)"]
     end
 
     subgraph M7["7. Rewards and Job Offers"]
         direction TB
-        F71["Grant one or more rewards to the winning team"]
-        F72["Delete a reward (Admin override)"]
-        F73["Send job offer to one, several or all team members"]
+        F71["Grant one or more rewards, each with a description, to the winning team"]
+        F72["Change or delete a reward (Admin override, change recorded)"]
+        F73["Send job offer to one or more students (attached to a win: any of the recorded members, company's choice)"]
         F74["Accept or decline an offer (each recipient)"]
-        F75["Withdraw an offer (Representative or Admin)"]
+        F75["Withdraw an offer from pending recipients (Representative or Admin)"]
     end
 
     subgraph M8["8. AI Services"]
@@ -150,8 +150,8 @@ flowchart TB
 | 3. Challenge Management | `Challenge`, `ChallengeCategory`, `ChallengeSkill` | Create from the template, edit with re-check, publish, close, search, mark completed, unblock, manual check by Admins when the AI service fails |
 | 4. Team Management | `Team`, `TeamMember`, `TeamInvitation` | Create a team per challenge, invite members (leader only) who accept or decline, remove members or leave while forming, view teams, ask to represent the university and have a university representative decide |
 | 5. Submission Management | `Submission`, `SubmissionMember` | Submit solutions (recording the team's members), edit the link until the deadline, track status and feedback on the profile, list submissions per challenge |
-| 6. Evaluation | `Evaluation`, `Submission` | Start review, score, write feedback, reject with feedback, select winners |
-| 7. Rewards and Job Offers | `Reward`, `JobOffer`, `JobOfferRecipient` | Grant and (Admin) delete rewards, send, answer and withdraw job offers |
+| 6. Evaluation | `Evaluation`, `Submission` | Start review after the deadline, score with two feedback texts, reject invalid work, select the winner (others NotSelected), team feedback without scores |
+| 7. Rewards and Job Offers | `Reward`, `JobOffer`, `JobOfferRecipient` | Grant rewards; Admins change or delete them; send (to one, several or all of the winning team), answer and withdraw job offers |
 | 8. AI Services | `Challenge`, `ChallengeCategory`, `Category`, `Student`, `StudentVerification` | Recommend, classify, block low-effort challenges, flag suspicious ID images |
 | 9. Student Verification | `StudentVerification`, `Account`, `Student`, `Organization` | Apply with ID proof, Admin review, create the account on approval, show the result at login, reapply, delete old images |
 | 10. Support | `SupportThread`, `SupportMessage`, `Representative`, `Admin` | Open threads, exchange real-time messages, assign and close threads, report students |
@@ -184,9 +184,11 @@ flowchart TB
 - Representatives and evaluators of a company or university can post challenges using the challenge template. A company challenge is either `Public` or goes through one partner university (`University`). A `University` challenge is visible only to students of that partner university.
 - The AI service assigns one or more categories to every challenge. Every post and every edit is checked for low effort; a failing challenge is blocked, not deleted, and an Admin can unblock it. If the AI service fails, the challenge waits in `PendingReview` until an Admin checks it by hand.
 - Only the posting organization's evaluators evaluate its challenges. For company challenges, they are always the final evaluators.
-- A submission moves from `Submitted` to `UnderReview` to `Evaluated`, then ends as `Winner` or `Rejected`. A rejection can carry feedback.
-- Selecting a winner requires at least one reward and rejects the other submissions. `Challenge.CompletedByTeamId` then holds the winning team's `Id`.
-- A reward goes to the whole team and records the evaluator who granted it. Rewards are never deleted by cascade. Only an Admin can delete one, through an explicit override.
-- Job offers are optional and are not rewards. A company's representatives or evaluators send them, attached to a win or on their own, to one or more students. Each recipient answers separately. Representatives and Admins can withdraw an offer.
+- A submission moves from `Submitted` to `UnderReview` to `Evaluated`, then ends as `Winner` or `NotSelected`. `Rejected` is only for invalid submissions and can carry feedback. Review starts after the deadline, or once the challenge is closed.
+- Each evaluator gives a submission at most one evaluation: a score from 0 to 100, "What worked well" and "What to improve". Students see only their own team's feedback texts once the result is out, never scores, rankings or other teams' evaluations.
+- Every `Winner` or `NotSelected` submission counts as participation on its recorded members' profiles.
+- Selecting a winner requires at least one reward and every other submission already `Evaluated` or `Rejected`. The other evaluated submissions become `NotSelected`, an open challenge is closed, and `Challenge.CompletedByTeamId` holds the winning team's `Id` (a team of that challenge).
+- A reward goes to the whole team, has a description and records the evaluator who granted it. Rewards are never deleted by cascade. Only an Admin can change or delete one, through an explicit override that records who changed it; deleting a reward an offer is attached to keeps the offer as one on its own.
+- Job offers are optional and are not rewards. A company's representatives or evaluators send them, attached to a win or on their own, to one or more students; an attached offer goes only to the winning submission's recorded members, and the company chooses which: one, several or the whole team. Each recipient answers separately and sees only their own status. Representatives and Admins can withdraw an offer, which affects only pending recipients.
 - Partner university representatives can see, but not change, their verified students. They report problems to Admins through a support thread.
 - Support threads are real-time: new messages are pushed to the other side as they are sent.

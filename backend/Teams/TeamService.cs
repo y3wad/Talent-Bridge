@@ -322,7 +322,7 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
 
     public static TeamStage StageOf(SubmissionStatus? submission, ChallengeStatus challenge, DateTime deadline) => submission switch
     {
-        SubmissionStatus.Winner or SubmissionStatus.Rejected => TeamStage.Finished,
+        SubmissionStatus.Winner or SubmissionStatus.NotSelected or SubmissionStatus.Rejected => TeamStage.Finished,
         not null => TeamStage.Submitted,
         null when challenge == ChallengeStatus.Open && deadline > DateTime.UtcNow => TeamStage.Forming,
         null => TeamStage.Missed

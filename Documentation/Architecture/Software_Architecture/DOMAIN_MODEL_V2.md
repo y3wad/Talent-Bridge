@@ -104,6 +104,7 @@ classDiagram
         Evaluated
         Winner
         Rejected
+        NotSelected
     }
 
     class RewardType {
@@ -417,6 +418,7 @@ classDiagram
         +StartReview() void
         +MarkEvaluated() void
         +MarkWinner() void
+        +MarkNotSelected() void
         +Reject(string? feedback) void
         +UpdateRejectionFeedback(string? feedback) void
     }
@@ -435,10 +437,16 @@ classDiagram
         +int SubmissionId
         +int EvaluatorId
         +int Score
-        +string? Feedback
+        +string WhatWorkedWell
+        +string WhatToImprove
+        +DateTime CreatedAt
+        +DateTime? UpdatedAt
         --
         +Submission Submission
         +Evaluator Evaluator
+        --
+        +Evaluation(int submissionId, int evaluatorId, int score, string whatWorkedWell, string whatToImprove)
+        +Update(int score, string whatWorkedWell, string whatToImprove) void
     }
 
     class Reward {
@@ -446,12 +454,20 @@ classDiagram
         +int SubmissionId
         +int GrantedByEvaluatorId
         +RewardType RewardType
+        +string Description
         +decimal? Amount
         +DateTime GrantedAt
+        +DateTime? UpdatedAt
+        +int? UpdatedByAdminId
         --
         +Submission Submission
         +Evaluator GrantedBy
+        +Admin? UpdatedBy
         +ICollection~JobOffer~ JobOffers
+        --
+        +Reward(int submissionId, int grantedByEvaluatorId, RewardType rewardType, string description, decimal? amount)
+        +UpdateByAdmin(int adminId, RewardType rewardType, string description, decimal? amount) void
+        +AmountError(RewardType rewardType, decimal? amount)$ string?
     }
 
     class JobOffer {
@@ -528,6 +544,7 @@ classDiagram
     Admin "0..1" o-- "0..*" StudentVerification : reviewed
     Admin "0..1" o-- "0..*" Challenge : moderated
     Admin "0..1" o-- "0..*" SupportThread : handles
+    Admin "0..1" o-- "0..*" Reward : "last changed"
     Representative "1" o-- "0..*" SupportThread : talks in
     SupportThread "1" *-- "1..*" SupportMessage : contains
 
@@ -614,8 +631,8 @@ classDiagram
 | `TeamInvitation` | `TeamInvitations` | `Id` (int) | Child of `Team`: the leader's invitation to a student, who joins only by accepting it (D42). |
 | `Submission` | `Submissions` | `Id` (int) | A team's solution for its challenge (one per team, D43, D46), with optional feedback when rejected. Records the team's members when sent. |
 | `SubmissionMember` | `SubmissionMembers` | `(SubmissionId, StudentEmail)` | Child of `Submission`: a member of the team when it submitted, with their role (D46). Student history comes from these rows. |
-| `Evaluation` | `Evaluations` | `Id` (int) | Score and qualitative feedback given to a submission by an evaluator. |
-| `Reward` | `Rewards` | `Id` (int) | Monetary or non-monetary prize for the whole team of a winning submission, recording the granting evaluator. A winning submission has at least one. |
+| `Evaluation` | `Evaluations` | `Id` (int) | One evaluator's score (0 to 100) and two required feedback texts for a submission; one per evaluator and submission (D48). |
+| `Reward` | `Rewards` | `Id` (int) | Monetary or non-monetary prize for the whole team of a winning submission, with a description, recording the granting evaluator and the Admin who last changed it. An evaluator grants at least one when selecting a winner (D50, D52). |
 | `JobOffer` | `JobOffers` | `Id` (int) | An optional offer from a company, sent by one of its representatives or evaluators, either attached to a win or on its own. |
 | `JobOfferRecipient` | `JobOfferRecipients` | `(JobOfferId, StudentEmail)` | One student an offer is addressed to, with that student's own answer. |
 | `SupportThread` | `SupportThreads` | `Id` (int) | A real-time direct conversation between a representative and TalentBridge staff (SignalR pushes new messages). |
@@ -653,7 +670,7 @@ modelBuilder.Entity<TeamMember>()
 - A student joins only by accepting an invitation (D42): `Invite` creates a `Pending` `TeamInvitation` (it rejects members and students who already have a pending invitation), and `AcceptInvitation` closes it and calls `AddMember`. The invited student can `Decline()`; the leader can `Cancel()`.
 - `AddMember` rejects duplicates, and `RemoveMember` rejects removing the leader.
 - Only the leader invites, cancels invitations, renames the team and removes members. `TeamService` checks that the caller's email equals `CreatedByEmail`. Any other member can leave.
-- The team's stage (`TeamStage`, computed by `TeamService.StageOf` from its submission and challenge, not stored) decides what can change (D46): `Forming` (no submission, challenge still taking submissions) allows inviting, accepting, removing, leaving and renaming; `Submitted` (result not given) fixes the members; `Finished` (`Winner` or `Rejected`) and `Missed` (the challenge stopped taking submissions first) close the team. `TeamService` refuses changes outside `Forming` with 409.
+- The team's stage (`TeamStage`, computed by `TeamService.StageOf` from its submission and challenge, not stored) decides what can change (D46): `Forming` (no submission, challenge still taking submissions) allows inviting, accepting, removing, leaving and renaming; `Submitted` (result not given) fixes the members; `Finished` (`Winner`, `NotSelected` or `Rejected`) and `Missed` (the challenge stopped taking submissions first) close the team. `TeamService` refuses changes outside `Forming` with 409.
 - When a student joins, `TeamService` also checks the challenge's university rule, the team's representation and the maximum team size (pending invitations count when inviting).
 - Submitting uses `Submission.For(team, url)`, which records the members as `SubmissionMember` rows, and `CancelPendingInvitations()`. Student history (profile list, access to ended challenges, recommendation categories) reads those rows, so it survives any later change to the team.
 - Representing a university (D47): the leader calls `RequestRepresentation(universityId)` (the service checks that every member, and every pending invitee, is from that university); a representative of that university calls `ApproveRepresentation` or `DeclineRepresentation`; the leader can `WithdrawRepresentation()` while forming. `RestrictedToUniversity` (pending or approved) keeps students from other universities out.
@@ -674,7 +691,7 @@ modelBuilder.Entity<TeamMember>()
 - `Close()` closes the challenge to new submissions. Only the posting organization can close it, and a closed or archived challenge cannot be edited or checked again.
 
 ### 6. Submission Status
-`Submission` changes status only through its methods: `StartReview()` (`Submitted` → `UnderReview`), `MarkEvaluated()` (→ `Evaluated`), `MarkWinner()` (`Evaluated` → `Winner`) and `Reject(feedback)` (→ `Rejected`, with optional `RejectionFeedback`). `UpdateSolution(url)` replaces the link only while the status is `Submitted`; the service also checks that the challenge is still open (D43). `UpdateRejectionFeedback(feedback)` adds or changes the feedback of a rejected submission afterwards. Each method refuses a transition that is not allowed.
+`Submission` changes status only through its methods: `StartReview()` (`Submitted` → `UnderReview`), `MarkEvaluated()` (→ `Evaluated`), `MarkWinner()` (`Evaluated` → `Winner`), `MarkNotSelected()` (`Evaluated` → `NotSelected`: valid, did not win) and `Reject(feedback)` (before the result → `Rejected`: invalid, with optional `RejectionFeedback`; D49). `Submission.Decided` (`Winner`, `NotSelected`, `Rejected`) is the result, and `Submission.Participation` (`Winner`, `NotSelected`) counts on profiles. `UpdateSolution(url)` replaces the link only while the status is `Submitted`; the service also checks that the challenge is still open (D43). `UpdateRejectionFeedback(feedback)` adds or changes the feedback of a rejected submission afterwards. Each method refuses a transition that is not allowed.
 
 ### 7. Student Verification
 `StudentVerification.VerifiedByEmailDomain(email, fullName, organizationId)` creates the `Verified` history row for a partner registration. `Approve(adminId, organizationId)` and `Reject(adminId, note)` work only on a `Pending` attempt. They set `Status`, `ReviewedByAdminId` and `ReviewedAt`. `Approve` clears `PasswordHash` after the service moves it to the new `Account`. A rejected attempt keeps it, so the applicant can log in to see the result, until the retention job clears it with the proof image. The service creates the `Account`, `Student` and (if needed) the `Organization` in the same transaction as `Approve`.
@@ -688,7 +705,7 @@ Because `Account.Email` and `Student.Email` are keys and foreign keys in several
 ### 10. Delete Behavior (Composition vs. Aggregation)
 - **Cascade Delete (`*--`):** Dependent child entities that have no standalone lifecycle: `TeamMember` and `TeamInvitation` with their `Team`, `SubmissionMember` with its `Submission`, `StudentSkill` with its `Student`, `ChallengeCategory` and `ChallengeSkill` with their `Challenge`, `JobOfferRecipient` with its `JobOffer`, `SupportMessage` with its `SupportThread`, and `RefreshToken` with its `Account`. `RefreshToken.ReplacedByToken` is set to null when the replacing token is deleted.
 - **Restrict / SetNull (`o--`):** Historical and audit-sensitive records, such as `Submission`, `Evaluation`, `StudentVerification`, `JobOffer` and `SupportThread`, use `DeleteBehavior.Restrict` so deleting a `Team`, `Student`, `Evaluator` or `Admin` does not erase historical data. Accounts with history are disabled (`IsActive = false`) instead of deleted. `Challenge.CompletedByTeam` also uses `Restrict`, so a team that won a challenge cannot be deleted without resolving that link first.
-- **Rewards:** `Reward` uses `Restrict` and is never deleted by cascade. Rewards stay with their submission after the challenge is finished. Only an `Admin` (TalentBridge site moderators and managers) can delete a reward, through an explicit override in the API.
+- **Rewards:** `Reward` uses `Restrict` and is never deleted by cascade. Rewards stay with their submission after the challenge is finished. Only an `Admin` (TalentBridge site moderators and managers) can change or delete a reward, through an explicit override in the API (D52): `UpdateByAdmin` applies the same rules as granting and records the Admin and the time; any reward can be deleted, including a winner's last one, and an offer attached to a deleted reward is kept as an offer on its own. The constructor checks the description and the amount rule (`Reward.AmountError`).
 
 ### 11. Business Rules Checked in Services
 - Only verified students get an `Account` and a `Student` row.
@@ -697,8 +714,9 @@ Because `Account.Email` and `Student.Email` are keys and foreign keys in several
 - A team is formed for one challenge and a student is in at most one team per challenge (D46). The team submits once, to its own challenge, only while it is `Open` and before the deadline. Every member must be eligible (for a `University` challenge, all members are students of the target university), and the team size must fit the challenge's optional limits (D43, D44). Members are fixed from submission to result and recorded with the submission (D46).
 - Only a representative of a university approves a team's request to represent it (D47).
 - Only the posting organization's evaluators can evaluate its challenges, reject submissions, select the winner and grant rewards.
-- Selecting a winner requires at least one reward and rejects the challenge's other submissions.
-- Only representatives and evaluators of a company can send job offers. `RewardId` and `SubmissionId` are either both set or both empty.
+- Evaluation steps start after the deadline or once the challenge is closed; each evaluator writes one evaluation (score 0 to 100, "what worked well", "what to improve") per submission; teams see only the feedback, after the result (D48).
+- Selecting a winner requires at least one reward and every other submission evaluated or rejected; the evaluated ones become `NotSelected` and the challenge is closed (D49).
+- Only representatives and evaluators of a company can send job offers. `RewardId` and `SubmissionId` are either both set or both empty; an offer attached to a win goes only to students recorded in that submission, and the company chooses which of them: one, several or the whole team (D51).
 - Representatives of the company and Admins can withdraw a job offer.
 - Partner university representatives can read, but not change, their verified students. Only Admins change or disable student accounts.
 - A disabled account (`IsActive = false`) cannot log in, and every authenticated request checks `IsActive`, so its access tokens stop working at once. Disabling also revokes its refresh tokens. An Admin cannot disable their own account.

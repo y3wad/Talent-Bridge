@@ -180,8 +180,6 @@ namespace backend.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CompletedByTeamId");
-
                     b.HasIndex("ModeratedByAdminId");
 
                     b.HasIndex("PostedByEmail");
@@ -189,6 +187,8 @@ namespace backend.Migrations
                     b.HasIndex("PostedByOrganizationId");
 
                     b.HasIndex("TargetUniversityId");
+
+                    b.HasIndex("CompletedByTeamId", "Id");
 
                     b.ToTable("Challenges", t =>
                         {
@@ -241,11 +241,11 @@ namespace backend.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("EvaluatorId")
                         .HasColumnType("integer");
-
-                    b.Property<string>("Feedback")
-                        .HasColumnType("text");
 
                     b.Property<int>("Score")
                         .HasColumnType("integer");
@@ -253,13 +253,28 @@ namespace backend.Migrations
                     b.Property<int>("SubmissionId")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("WhatToImprove")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("WhatWorkedWell")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EvaluatorId");
 
-                    b.HasIndex("SubmissionId");
+                    b.HasIndex("SubmissionId", "EvaluatorId")
+                        .IsUnique();
 
-                    b.ToTable("Evaluations");
+                    b.ToTable("Evaluations", t =>
+                        {
+                            t.HasCheckConstraint("CK_Evaluations_Score", "\"Score\" BETWEEN 0 AND 100");
+                        });
                 });
 
             modelBuilder.Entity("backend.Models.Evaluator", b =>
@@ -476,6 +491,10 @@ namespace backend.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
 
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("GrantedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -489,13 +508,26 @@ namespace backend.Migrations
                     b.Property<int>("SubmissionId")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("UpdatedByAdminId")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("GrantedByEvaluatorId");
 
                     b.HasIndex("SubmissionId");
 
-                    b.ToTable("Rewards");
+                    b.HasIndex("UpdatedByAdminId");
+
+                    b.ToTable("Rewards", t =>
+                        {
+                            t.HasCheckConstraint("CK_Rewards_Amount", "(\"RewardType\" = 'Cash' AND \"Amount\" > 0) OR (\"RewardType\" = 'Prize' AND (\"Amount\" IS NULL OR \"Amount\" > 0)) OR (\"RewardType\" IN ('Certificate', 'Internship') AND \"Amount\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_Rewards_UpdateRecorded", "(\"UpdatedAt\" IS NULL) = (\"UpdatedByAdminId\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("backend.Models.Skill", b =>
@@ -898,11 +930,6 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Models.Challenge", b =>
                 {
-                    b.HasOne("backend.Models.Team", "CompletedByTeam")
-                        .WithMany("CompletedChallenges")
-                        .HasForeignKey("CompletedByTeamId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("backend.Models.Admin", "ModeratedBy")
                         .WithMany()
                         .HasForeignKey("ModeratedByAdminId")
@@ -923,6 +950,12 @@ namespace backend.Migrations
                     b.HasOne("backend.Models.Organization", "TargetUniversity")
                         .WithMany("TargetedChallenges")
                         .HasForeignKey("TargetUniversityId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("backend.Models.Team", "CompletedByTeam")
+                        .WithMany("CompletedChallenges")
+                        .HasForeignKey("CompletedByTeamId", "Id")
+                        .HasPrincipalKey("Id", "ChallengeId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("CompletedByTeam");
@@ -1115,9 +1148,16 @@ namespace backend.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("backend.Models.Admin", "UpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("UpdatedByAdminId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("GrantedBy");
 
                     b.Navigation("Submission");
+
+                    b.Navigation("UpdatedBy");
                 });
 
             modelBuilder.Entity("backend.Models.Student", b =>

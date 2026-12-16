@@ -68,10 +68,13 @@ public class SubmissionService(AppDbContext db)
     {
         var access = await db.Submissions.AsNoTracking().Where(s => s.Id == id)
             .Select(s => new { s.Challenge.PostedByOrganizationId }).FirstOrDefaultAsync(ct);
-        var allowed = access is not null && (viewer.IsAdmin
-            || (viewer.IsPoster && viewer.OrganizationId == access.PostedByOrganizationId)
-            || await IsRecordedMemberAsync(viewer, id, ct));
-        return allowed ? (await LoadAsync(id, ct))! : Fail(ServiceError.NotFound, "Submission not found.");
+        if (access is null)
+            return Fail(ServiceError.NotFound, "Submission not found.");
+        if (SeesScores(viewer, access.PostedByOrganizationId))
+            return (await LoadForOrganizationAsync(id, ct))!;
+        return await IsRecordedMemberAsync(viewer, id, ct)
+            ? (await LoadAsync(id, ct))!
+            : Fail(ServiceError.NotFound, "Submission not found.");
     }
 
     /// <summary>The posting organization's representatives and evaluators, and Admins, list a challenge's submissions.</summary>
@@ -81,13 +84,14 @@ public class SubmissionService(AppDbContext db)
         var postedBy = await db.Challenges.Where(c => c.Id == challengeId).Select(c => (int?)c.PostedByOrganizationId).FirstOrDefaultAsync(ct);
         if (postedBy is null)
             return ServiceResult<IReadOnlyList<SubmissionResponse>>.Fail(ServiceError.NotFound, "Challenge not found.");
-        if (!viewer.IsAdmin && !(viewer.IsPoster && viewer.OrganizationId == postedBy))
+        if (!SeesScores(viewer, postedBy.Value))
             return ServiceResult<IReadOnlyList<SubmissionResponse>>.Fail(ServiceError.Forbidden, "Only the posting organization can see its submissions.");
 
         var query = db.Submissions.AsNoTracking().Where(s => s.ChallengeId == challengeId);
         if (status is { } wanted)
             query = query.Where(s => s.Status == wanted);
-        return await query.OrderBy(s => s.SubmittedAt).Select(Projection).ToListAsync(ct);
+        var list = await query.OrderBy(s => s.SubmittedAt).Select(Projection).ToListAsync(ct);
+        return ServiceResult<IReadOnlyList<SubmissionResponse>>.Ok(await WithReviewAsync(list, ct));
     }
 
     /// <summary>
@@ -147,6 +151,35 @@ public class SubmissionService(AppDbContext db)
     private Task<SubmissionResponse?> LoadAsync(int id, CancellationToken ct) =>
         db.Submissions.AsNoTracking().Where(s => s.Id == id).Select(Projection).FirstOrDefaultAsync(ct);
 
+    /// <summary>
+    /// The submission as the posting organization or an Admin sees it: with its score summary (D48). Used after
+    /// evaluation steps. Null if it does not exist.
+    /// </summary>
+    public async Task<SubmissionResponse?> LoadForOrganizationAsync(int id, CancellationToken ct)
+    {
+        var response = await LoadAsync(id, ct);
+        return response is null ? null : (await WithReviewAsync([response], ct))[0];
+    }
+
+    private static bool SeesScores(Viewer viewer, int postedByOrganizationId) =>
+        viewer.IsAdmin || (viewer.IsPoster && viewer.OrganizationId == postedByOrganizationId);
+
+    /// <summary>Adds the score summary (count and average) to each submission (D48).</summary>
+    private async Task<IReadOnlyList<SubmissionResponse>> WithReviewAsync(IReadOnlyList<SubmissionResponse> responses, CancellationToken ct)
+    {
+        var ids = responses.Select(r => r.Id).ToList();
+        var stats = await db.Evaluations.AsNoTracking().Where(e => ids.Contains(e.SubmissionId))
+            .GroupBy(e => e.SubmissionId)
+            .Select(g => new { SubmissionId = g.Key, Count = g.Count(), Average = g.Average(e => (double)e.Score) })
+            .ToDictionaryAsync(x => x.SubmissionId, ct);
+        return responses.Select(r => r with
+        {
+            Review = stats.TryGetValue(r.Id, out var s)
+                ? new ReviewSummary(s.Count, Math.Round(s.Average, 1))
+                : new ReviewSummary(0, null)
+        }).ToList();
+    }
+
     private static readonly Expression<Func<Submission, SubmissionResponse>> Projection = s => new SubmissionResponse(
         s.Id,
         new ChallengeSummary(s.Challenge.Id, s.Challenge.Title,
@@ -156,6 +189,9 @@ public class SubmissionService(AppDbContext db)
             .Select(m => new SubmissionMemberResponse(m.StudentEmail, m.Student.FullName, m.MemberRole)).ToList()),
         s.SolutionUrl,
         s.Status,
+        s.Status == SubmissionStatus.Winner || s.Status == SubmissionStatus.NotSelected,
         s.RejectionFeedback,
-        s.SubmittedAt);
+        s.SubmittedAt,
+        s.Rewards.OrderBy(r => r.Id).Select(r => new RewardResponse(r.Id, r.RewardType, r.Description, r.Amount, r.GrantedAt, r.UpdatedAt)).ToList(),
+        null);
 }
