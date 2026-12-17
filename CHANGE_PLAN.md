@@ -39,12 +39,13 @@ This file hands off the decisions made in a planning chat on 15 Dec 2026, update
   2. **Auth rate limits (D70, changed by D82):** login: 60 per IP per minute, 10 failures per email and IP in 15 minutes (reset on success), and above 50 failures per email in an hour a 2–5 s slowdown instead of a block; registration: 100 per IP (trusted networks higher) and 5 per email in 15 minutes; refresh: 120 per IP per minute. 429 ProblemDetails with Retry-After; bounded in-memory counters, per instance.
   3. **Forwarded headers (D71):** `UseForwardedHeaders` first, trusting only `ForwardedHeaders:KnownProxies`/`KnownNetworks`.
   4. **Errors (D72):** `AddProblemDetails` + `UseExceptionHandler` outside Development: ProblemDetails with a trace id, no stack trace; details only in the logs.
+  4a. **Faster tests (D83):** one shared API instance per limit configuration where tests do not interfere; the slow limit tests marked `Category=Limits`; a documented fast local run, while CI runs everything.
   5. **Logs (D73):** `access_token` redacted from logged URLs; no tokens, passwords, ID names, image keys or file paths in logs; checked by a test.
   6. **HSTS (D74):** `UseHsts` outside Development; production `AllowedHosts` documented.
   7. **Production configuration (D75):** environment variables, documented in `backend/Readme.md`.
   8. **Migrations (D76):** `dotnet ef migrations bundle` as a deploy step, documented.
   9. **Health (D77):** `GET /health` with a database check; the AI services reported as Degraded when down, never failing the check.
-  10. **Docker (D78):** Dockerfiles for the backend and both AI services; `docker-compose.yml` with PostgreSQL 18, volumes for the database and the ID files, the AI services in an optional profile.
+  10. **Docker (D78):** Dockerfiles for the backend and both AI services; `docker-compose.yml` with PostgreSQL 18, volumes for the database and the ID files, the AI services in an optional profile. The Compose network's subnet is pinned and listed in `ForwardedHeaders:KnownNetworks`; `backend/Readme.md` documents the proxy settings for nginx on the same host (`127.0.0.1` in `KnownProxies`) and for Cloudflare in front of nginx (`ForwardLimit` 2 plus Cloudflare's published ranges).
   11. **Backups (D79):** PostgreSQL and ID file backups documented, within the 30-day ID retention.
   12. **CI (D80):** GitHub Actions runs `backend.Tests` against a PostgreSQL service on every push and builds the images (changes D61).
   13. **Build output (D81):** the committed `4. frontend/bin` and `obj` files untracked; `.gitignore` already covers `bin/` and `obj/`. |

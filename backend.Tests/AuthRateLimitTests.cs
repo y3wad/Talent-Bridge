@@ -32,7 +32,10 @@ public class AuthRateLimitTests(ApiFactory api) : ApiTest(api)
         using var response = await client.SendAsync(request);
         var answer = await Read(response);
         if (answer.Code == 429)
+        {
             Assert.True(int.Parse(response.Headers.GetValues("Retry-After").Single()) > 0);
+            Assert.False(string.IsNullOrEmpty(answer["traceId"].GetString())); // D72
+        }
         return answer;
     }
 

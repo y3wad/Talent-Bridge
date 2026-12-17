@@ -174,13 +174,21 @@ builder.Services.AddRateLimiter(options =>
         var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName;
         response.StatusCode = StatusCodes.Status429TooManyRequests;
         RateLimitAnswers.SetRetryAfter(response, retryAfter);
-        await response.WriteAsJsonAsync(new ProblemDetails
+        // Same writer as every other error, so the answer carries a trace id too (D72).
+        await context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(new ProblemDetailsContext
         {
-            Status = StatusCodes.Status429TooManyRequests,
-            Title = RateLimitAnswers.ForAddress(policy, retryAfter)
-        }, ct);
+            HttpContext = context.HttpContext,
+            ProblemDetails = new ProblemDetails
+            {
+                Status = StatusCodes.Status429TooManyRequests,
+                Title = RateLimitAnswers.ForAddress(policy, retryAfter)
+            }
+        });
     };
 });
+
+// Errors answer ProblemDetails with a trace id; unexpected exceptions are logged, never shown (D72).
+builder.Services.AddTalentBridgeErrors();
 
 // Behind a reverse proxy: the client's address and scheme, trusted only from the configured proxies (D71).
 builder.Services.AddTalentBridgeForwardedHeaders(builder.Configuration);
@@ -203,6 +211,8 @@ await CategorySeeder.SeedAsync(app.Services, app.Logger);
 // Configure the HTTP request pipeline.
 // First: everything after it (HTTPS redirection, CORS, the per-IP rate limits) sees the real client address and scheme.
 app.UseForwardedHeaders();
+// Outside Development: exceptions and bodiless error codes become ProblemDetails with a trace id (D72).
+app.UseTalentBridgeErrors();
 
 if (app.Environment.IsDevelopment())
 {

@@ -93,6 +93,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D80 | Continuous integration on GitHub Actions | 17 Dec 2026 | Accepted |
 | D81 | Build output out of git | 17 Dec 2026 | Accepted |
 | D82 | Login limits count failures per email and address; bounded in-memory counters | 17 Dec 2026 | Accepted |
+| D83 | Faster tests: shared instances per limit configuration, slow limit tests marked, a fast local run | 17 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -838,6 +839,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - A Dockerfile for the backend (multi-stage .NET 10 SDK build, ASP.NET runtime image, non-root user, the migrations bundle in a `migrate` target) and one for each AI service (Python 3.12 slim, CPU-only PyTorch, non-root user, model cache on a volume).
   - `docker-compose.yml` at the repository root: PostgreSQL 18 with a volume for its data; the `migrate` step; the backend with a volume for the ID files (`FileStorage__RootPath`) and a health check on `/health`; the two AI services in a Compose profile `ai`, so they start only when asked.
   - Secrets come from an untracked `.env` file; a committed `.env.example` names every variable with placeholders.
+  - **Proxies (D71):** the Compose network's subnet is pinned, and that subnet is the backend's `ForwardedHeaders:KnownNetworks`, so a proxy container is trusted and nothing else. `backend/Readme.md` documents the two other set-ups: nginx on the same host (`127.0.0.1` in `KnownProxies`), and Cloudflare in front of nginx (`ForwardLimit` 2, with Cloudflare's published IP ranges in `KnownNetworks` next to nginx).
 - **Why:** one command brings up the whole platform the same way on any machine and on the host. The AI services need about 2 GB of memory each, so they are optional (D58, D59).
 - **Source:** Step 6, backend completion pass (item 10).
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`, the AI services' READMEs. No database change.
@@ -875,3 +877,12 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 6, review of item 2. The user asked for failures-only counting per email and IP with a reset on success, a 50-per-hour cap with a progressive delay instead of a block, registration 100 per IP with trusted ranges, bounded expiring counters, and the same messages.
 - **Changes:** D70.
 - **Affects:** CHANGE_PLAN, sequence 1 and 2 notes, `backend/Readme.md`. No database change.
+
+### D83. Faster tests: shared instances per limit configuration, slow limit tests marked, a fast local run
+- **Decision:**
+  - Tests that need lowered limits share one API instance per limit configuration (an xUnit class fixture) instead of starting one per test, wherever they cannot interfere: each test uses its own client addresses and emails, so the counters of one test never reach another's.
+  - The rate-limit, forwarded-header and other slow configuration tests are marked with the xUnit trait `Category=Limits`.
+  - Locally, `dotnet test backend.Tests --filter "Category!=Limits"` runs the fast set; the full suite still runs before each commit of limit-related changes, and CI (D80) always runs everything.
+- **Why:** the suite grew from about three to six minutes, mostly from the limit tests each starting their own API instance. A fast set keeps the everyday loop short without dropping any test.
+- **Source:** Step 6, after item 3. The user asked to share one instance per limit configuration, mark the slow tests with a trait and document the fast local run.
+- **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.

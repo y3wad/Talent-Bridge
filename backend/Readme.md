@@ -44,6 +44,10 @@ dotnet run --launch-profile http
 
 The API listens on `http://localhost:5076`.
 
+## Errors
+
+Every error answer is a ProblemDetails body (`application/problem+json`, D72) with `status`, `title` and a `traceId`, whether a controller refused the request (400, 403, 404, 409), sign-in is missing (401), the route or method is unknown (404, 405) or a rate limit refused it (429). Outside Development an unexpected exception answers 500 with only "Something went wrong on our side. Try again later." and the `traceId`: no exception message, stack trace or file path reaches the client. The full exception is written once to the error log with the same trace id, so a user can quote the id and it leads straight to the log entry. In Development the detailed exception page is shown instead.
+
 ## API documentation (development only)
 
 - Swagger UI: `http://localhost:5076/swagger`
