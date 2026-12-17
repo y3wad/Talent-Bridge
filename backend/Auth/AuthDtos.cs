@@ -41,6 +41,9 @@ public record TwoFactorEnabledResponse(IReadOnlyList<string> RecoveryCodes, Toke
 
 public record RecoveryCodesResponse(IReadOnlyList<string> RecoveryCodes);
 
+/// <summary>The password is needed only when setup starts with a normal access token (D87).</summary>
+public record TwoFactorSetupRequest([MaxLength(PasswordRules.MaxLength)] string? Password);
+
 public record TwoFactorCodeRequest([Required, MaxLength(16)] string Code);
 
 /// <summary>A code from the app, or one recovery code (not both).</summary>

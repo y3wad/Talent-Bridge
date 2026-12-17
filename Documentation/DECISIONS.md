@@ -96,7 +96,8 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D83 | Faster tests: shared instances per limit configuration, slow limit tests marked, a fast local run | 17 Dec 2026 | Changed by D84 |
 | D84 | Faster tests from measurements: a delete-based reset and a smaller counter test instead of shared instances | 17 Dec 2026 | Accepted |
 | D85 | Startup checks outside Development: a writable ID image folder is required; open settings are warned about | 17 Dec 2026 | Accepted |
-| D86 | Two-factor authentication with TOTP: required for Admins and Representatives, optional for the others | 17 Dec 2026 | Accepted |
+| D86 | Two-factor authentication with TOTP: required for Admins and Representatives, optional for the others | 17 Dec 2026 | Accepted; changed by D87 |
+| D87 | Starting 2FA setup with a normal access token requires the password | 17 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -928,7 +929,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Decision:**
   - **Codes:** TOTP as in RFC 6238 (SHA-1, 6 digits, 30-second steps, one step of tolerance either side), compatible with Google Authenticator and similar apps, through the Otp.NET package.
   - **Who:** the roles in `TwoFactor:RequiredRoles` (default `Admin,Representative`) must use it; Evaluators and Students may turn it on. A required role without 2FA is sent to setup straight after a correct password and can use nothing else until setup is finished; access tokens of such an account are refused on every request, and its refresh fails, so sessions from before the requirement end. Outside Development the startup warns if `Admin` is not in the list.
-  - **Setup:** the server generates a 20-byte secret, keeps it encrypted with ASP.NET Core Data Protection, and returns an `otpauth://totp/` URI (issuer `TalentBridge`, account = the email), the key for typing in by hand, and a QR code as a PNG (QRCoder). 2FA is turned on only when the first valid code is confirmed; until then the pending secret can be replaced by starting setup again.
+  - **Setup** (changed by D87: with a normal access token, the password is needed too): the server generates a 20-byte secret, keeps it encrypted with ASP.NET Core Data Protection, and returns an `otpauth://totp/` URI (issuer `TalentBridge`, account = the email), the key for typing in by hand, and a QR code as a PNG (QRCoder). 2FA is turned on only when the first valid code is confirmed; until then the pending secret can be replaced by starting setup again.
   - **Data Protection keys:** kept in the folder `DataProtection:KeysPath`, with the application name fixed to `TalentBridge`. Outside Development an empty or unwritable folder stops the startup, as for D85. Documented in the production settings and in the backups: losing this folder makes every stored secret unreadable and locks every user out of 2FA.
   - **Login:** a correct password for an account with 2FA on returns only a short-lived 2FA token (5 minutes), never access or refresh tokens; `POST /api/auth/2fa/verify` with that token and a code (or a recovery code) returns the normal tokens. A required role without 2FA gets a setup token (15 minutes) instead, accepted only by the setup endpoints; confirming setup returns the normal tokens and the recovery codes. Both tokens are JWTs with their own audience, so the rest of the API refuses them.
   - **Replay:** the last accepted time step is stored per account; a code of the same or an earlier step is refused. The check and the update are one database statement, so two requests with the same code cannot both pass.
@@ -952,3 +953,10 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** an Admin or Representative account controls other people's data and organizations; a password alone is too weak for them. TOTP needs no SMS provider or email delivery and works offline with common apps.
 - **Source:** Step 6, item 7a, asked for by the user after item 7.
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`, SEQUENCE_DIAGRAMS (flows 2 and 12, and a new flow for setup), database (new columns on `Accounts` and two new tables, one migration), the frontend later (new login steps).
+
+### D87. Starting 2FA setup with a normal access token requires the password
+- **Decision:** `POST /api/auth/2fa/setup` with a normal access token (a role that may turn 2FA on) needs the account's password in the body (`{ "password": … }`); without it, or with a wrong one, it answers 400 and changes nothing. With the setup token from login (a role that must use 2FA) no password is needed, because login checked it moments before. A wrong password counts as a failure against the account's two-factor limit (D86: 5 in 15 minutes), and the attempt against the address's limit, so the endpoint cannot be used to guess passwords. Confirming the first code is unchanged.
+- **Why:** with only an access token, someone who stole one (it lasts 15 minutes) could turn 2FA on with their own app and lock the owner out until an Admin reset. Asking for the password, which a stolen token does not carry, closes that.
+- **Source:** Step 6, after item 7a. Suggested when D86 was finished; the user asked for it.
+- **Changes:** D86 (setup with a normal access token).
+- **Affects:** CHANGE_PLAN, `backend/Readme.md`, SEQUENCE_DIAGRAMS (flow 14). No database change. Tested: no password and a wrong password refused without starting setup, wrong passwords reaching the limit, the right password accepted, and the setup token still working without a body.

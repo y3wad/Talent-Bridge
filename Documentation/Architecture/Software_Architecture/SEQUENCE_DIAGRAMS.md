@@ -1289,10 +1289,12 @@ sequenceDiagram
     participant DB as DbContext
 
     Note over U,A: Setup (after login answered SetupRequired, or any role with a normal token)
-    C->>A: POST /api/auth/2fa/setup (setup token or access token)
-    A->>TF: BeginSetup(email)
+    C->>A: POST /api/auth/2fa/setup (setup token, or access token with the password, D87)
+    A->>TF: BeginSetup(email, password when an access token is used)
     alt 2FA already on
         A-->>C: 409 Conflict
+    else Access token without the right password (D87)
+        A-->>C: 400 Bad Request; counts against the account's code limit
     else
         TF->>TF: New 20-byte secret, encrypted with Data Protection
         TF->>DB: Save Accounts.TwoFactorSecret (TwoFactorEnabledAt stays null)

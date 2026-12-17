@@ -28,21 +28,37 @@ public class TwoFactorController(TwoFactorService twoFactor, TwoFactorAttemptLim
 
     /// <summary>
     /// Starts setup: a new secret as an otpauth:// URI, a key to type in, and a QR code (PNG, Base64 in JSON).
-    /// Takes the setup token from login (a role that requires 2FA) or a normal access token (any other role).
+    /// Takes the setup token from login (a role that requires 2FA; no body needed) or a normal access token with the
+    /// account's password in the body (D87). A wrong password counts against the account's code limit.
     /// </summary>
     [HttpPost("setup")]
     [Authorize(AuthenticationSchemes = NormalOrTwoFactor)]
-    public async Task<IActionResult> Setup(CancellationToken ct)
+    public async Task<IActionResult> Setup([FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] TwoFactorSetupRequest? request, CancellationToken ct)
     {
         if (Purpose is not (null or TwoFactorTokens.Setup))
             return Forbid();
-        var result = await twoFactor.BeginSetupAsync(Email, ct);
-        return result.Outcome switch
+        var passwordRequired = Purpose is null; // the setup token comes straight from a checked password
+        if (passwordRequired)
         {
-            TwoFactorOutcome.Success => Ok(result.Value),
-            TwoFactorOutcome.AlreadyEnabled => Problem(statusCode: 409, title: "Two-factor authentication is already on."),
-            _ => Problem(statusCode: 403, title: "This account is disabled.")
-        };
+            if (limits.Blocked(Email, Address) is { } blocked)
+                return TooMany(blocked);
+            limits.Attempt(Address);
+        }
+        var result = await twoFactor.BeginSetupAsync(Email, request?.Password, passwordRequired, ct);
+        switch (result.Outcome)
+        {
+            case TwoFactorOutcome.Success:
+                if (passwordRequired)
+                    limits.Succeeded(Email);
+                return Ok(result.Value);
+            case TwoFactorOutcome.InvalidPassword:
+                limits.Failed(Email);
+                return Problem(statusCode: 400, title: "Enter your password to set up two-factor authentication.");
+            case TwoFactorOutcome.AlreadyEnabled:
+                return Problem(statusCode: 409, title: "Two-factor authentication is already on.");
+            default:
+                return Problem(statusCode: 403, title: "This account is disabled.");
+        }
     }
 
     /// <summary>

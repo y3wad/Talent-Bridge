@@ -189,6 +189,7 @@ public enum TwoFactorOutcome
     Success,
     NotFound,
     InvalidCode,
+    InvalidPassword,
     InvalidPasswordOrCode,
     AlreadyEnabled,
     NotEnabled,
@@ -219,14 +220,20 @@ public class TwoFactorService(
         return new TwoFactorStatusResponse(account.TwoFactorEnabled, policy.IsRequired(account.Role), account.TwoFactorEnabled ? left : 0);
     }
 
-    /// <summary>Starts setup with a new secret; starting again replaces a secret that was never confirmed.</summary>
-    public async Task<TwoFactorResult<TwoFactorSetupResponse>> BeginSetupAsync(string email, CancellationToken ct)
+    /// <summary>
+    /// Starts setup with a new secret; starting again replaces a secret that was never confirmed. With a normal
+    /// access token the password is checked too (<paramref name="password"/> not null, D87), so a stolen access
+    /// token alone cannot turn 2FA on and lock the owner out; the setup token from login needs none.
+    /// </summary>
+    public async Task<TwoFactorResult<TwoFactorSetupResponse>> BeginSetupAsync(string email, string? password, bool passwordRequired, CancellationToken ct)
     {
         var account = await db.Accounts.FirstOrDefaultAsync(a => a.Email == email, ct);
         if (account is null || !account.IsActive)
             return TwoFactorResult<TwoFactorSetupResponse>.Fail(TwoFactorOutcome.AccountDisabled);
         if (account.TwoFactorEnabled)
             return TwoFactorResult<TwoFactorSetupResponse>.Fail(TwoFactorOutcome.AlreadyEnabled);
+        if (passwordRequired && (string.IsNullOrEmpty(password) || !passwords.Verify(account.PasswordHash, password, out _)))
+            return TwoFactorResult<TwoFactorSetupResponse>.Fail(TwoFactorOutcome.InvalidPassword);
 
         var (base32, protectedSecret) = totp.NewSecret();
         account.TwoFactorSecret = protectedSecret;

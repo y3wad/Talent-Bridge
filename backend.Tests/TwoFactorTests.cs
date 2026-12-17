@@ -77,6 +77,30 @@ public class TwoFactorTests(ApiFactory api) : ApiTest(api)
         Assert.Equal(TwoFactorEventKind.Enabled, (await db.TwoFactorEvents.SingleAsync(e => e.AccountEmail == ApiFactory.AdminEmail)).Kind);
     }
 
+    [Fact]
+    public async Task Starting_setup_with_a_normal_access_token_needs_the_password()
+    {
+        var (uni, domain) = await CreatePartnerUniversity();
+        var student = await RegisterStudent(uni, domain);
+        await using var api = new TwoFactorTestApi(Api, ("RateLimits:TwoFactorFailuresPerAccount", "3"));
+
+        // Without the password, or with a wrong one, a stolen access token cannot start setup (D87).
+        Expect(await api.Call(POST, "/api/auth/2fa/setup", token: student.AccessToken), 400, "Enter your password");
+        Expect(await api.Call(POST, "/api/auth/2fa/setup", new { password = "Wrong-Passw0rd!" }, student.AccessToken), 400, "Enter your password");
+        await using (var db = Api.CreateDb())
+            Assert.Null((await db.Accounts.SingleAsync(a => a.Email == student.Email)).TwoFactorSecret);
+
+        // Wrong passwords count against the account's code limit.
+        Expect(await api.Call(POST, "/api/auth/2fa/setup", new { password = "Wrong-Passw0rd!" }, student.AccessToken), 400);
+        Expect(await api.Call(POST, "/api/auth/2fa/setup", new { password = Password }, student.AccessToken), 429, "Too many two-factor attempts for this account");
+
+        // With the password it works (another student, so the limit above does not apply).
+        var other = await RegisterStudent(uni, domain);
+        var setup = await api.Call(POST, "/api/auth/2fa/setup", new { password = Password }, other.AccessToken);
+        Expect(setup, 200);
+        Assert.StartsWith("otpauth://totp/", setup["otpAuthUri"].GetString());
+    }
+
     // ---------- signing in ----------
 
     [Fact]

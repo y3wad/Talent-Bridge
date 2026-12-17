@@ -97,10 +97,13 @@ public sealed class TwoFactorTestApi : IAsyncDisposable
         return await SetUp(email, password, login["twoFactorToken"].GetString()!);
     }
 
-    /// <summary>Sets 2FA up with a setup token or a normal access token, and returns what the account got.</summary>
+    /// <summary>
+    /// Sets 2FA up with a setup token or a normal access token (sending the password, which a normal token needs,
+    /// D87), and returns what the account got.
+    /// </summary>
     public async Task<TwoFactorAccount> SetUp(string email, string password, string token)
     {
-        var setup = await Call(HttpMethod.Post, "/api/auth/2fa/setup", token: token);
+        var setup = await Call(HttpMethod.Post, "/api/auth/2fa/setup", new { password }, token);
         Assert.Equal(200, setup.Code);
         var secret = setup["manualKey"].GetString()!.Replace(" ", "");
         var confirm = await Call(HttpMethod.Post, "/api/auth/2fa/confirm", new { code = Code(secret) }, token);
