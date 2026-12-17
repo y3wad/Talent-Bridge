@@ -106,6 +106,8 @@ The API listens on `http://localhost:5076`.
 
 `dotnet ef` and the migrations bundle do not start the app. They create the `AppDbContext` through `Data/DesignTimeDbContextFactory.cs`, which reads only the connection string: the `ConnectionStrings__Default` environment variable first, then the backend's user secrets. So they never run the startup checks in `Program.cs`, need no JWT key, ID image folder or Data Protection keys, and need no `ASPNETCORE_ENVIRONMENT=Development` (D76). With no connection string they stop with a message naming the environment variable and the user-secrets command.
 
+Before anything runs, they print the database they will use, for example `Target database: 'talentbridge' on host 'localhost:5432'.` Only the host, port and database name are printed, never the user name, the password or the connection string. Check this line before you let a migration run: if it names the wrong database, stop (Ctrl+C) and fix `ConnectionStrings__Default`.
+
 On a development machine the user secret is enough:
 
 ```bash
@@ -135,7 +137,8 @@ set -a; . /etc/talentbridge/backend.env; set +a   # the file from "Production se
 ./efbundle
 ```
 
-- It applies only the pending migrations and prints each one. A second run prints "No migrations were applied" and exits 0. It exits non-zero on any failure.
+- Its first line is the target database and host. Read it before trusting the run, especially on a machine that can reach more than one database.
+- It applies only the pending migrations and prints each one. On an empty database it first logs a failed `SELECT` from `__EFMigrationsHistory`: that is EF finding no history table yet, and is expected. A second run prints "No migrations were applied" and exits 0. It exits non-zero on any failure.
 - It takes a database lock while it migrates, so two deploys never migrate at the same time.
 - Pass the connection string as `ConnectionStrings__Default`, not with `--connection`: a command line is visible to other users of the server (`ps`), and the factory refuses to start without the variable.
 - On a development machine with user secrets, a bundle run without `ConnectionStrings__Default` falls back to the user secret, which is the development database. Set the variable when you try a bundle locally.
