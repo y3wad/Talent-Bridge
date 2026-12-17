@@ -1,0 +1,16 @@
+@* Finds the page that matches the address (@page "...") and shows it inside its layout.
+   Pages without @layout use AppLayout (sidebar + top bar). *@
+<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.AppLayout)" />
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="typeof(Layout.PublicLayout)">
+            <main class="container not-found">
+                <h1>الصفحة غير موجودة</h1>
+                <a href="" class="btn btn-primary">العودة للرئيسية</a>
+            </main>
+        </LayoutView>
+    </NotFound>
+</Router>
