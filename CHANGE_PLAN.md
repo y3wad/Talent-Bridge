@@ -32,7 +32,9 @@ This file hands off the decisions made in a planning chat on 15 Dec 2026, update
   - **Tests:** 18 text and 38 ID service tests pass, with the real models too. The end-to-end check against the backend passed: 12 text and 5 ID checks.
   - **Note:** the earlier smoke-test scripts were lost when the scratch folder was cleared; the next step replaces them with tests in the repository.
 
-  Next: API tests and Swagger (D61): an xUnit project over the real HTTP pipeline against a separate local `talentbridge_test` database, every lost smoke suite rebuilt, fake AI services, and Swagger UI in development only. No CI for now. |
+  - **API tests (D61, 17 Dec 2026):** `backend.Tests`, an xUnit project over the real HTTP pipeline against a separate local `talentbridge_test` database (rebuilt each run, emptied before each test), with fake AI services. Every lost smoke suite is rebuilt: authentication, challenges, evaluations, college scope, teams, verification, support (REST and the live hub over WebSockets with the token in the query string) and organizations (representatives, the lead, colleges, majors, student list, major changes and transfers); 88 tests pass with `dotnet test backend.Tests`.
+
+  Next: Swagger UI in development only (D61). No CI for now. |
 
 ## Step 0: apply the Step 1 patch (already written)
 
