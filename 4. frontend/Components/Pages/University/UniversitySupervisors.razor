@@ -1,0 +1,206 @@
+@page "/university/supervisors"
+@layout UniversityLayout
+
+<PageTitle>المشرفون | TalentBridge</PageTitle>
+
+<main class="page">
+
+  <!-- ================= Title ================= -->
+  <div class="sv-title">
+    <div>
+      <h1><Icon Name="user-check" />المشرفون</h1>
+      <p>أعضاء هيئة التدريس الذين يتابعون فرق الطلاب في التحديات.</p>
+    </div>
+    <button type="button" class="btn btn-primary" @onclick="() => adding = !adding"><Icon Name="user-plus" />إضافة مشرف</button>
+  </div>
+
+  <!-- ================= Add a supervisor (shows after pressing the button) ================= -->
+  @if (adding)
+  {
+    <form class="add-form" @onsubmit="AddSupervisor">
+      <div class="field">
+        <label for="sv-name">اسم المشرف</label>
+        <div class="input-box"><Icon Name="user" /><input id="sv-name" placeholder="مثال: د. ليلى الزعبي" @bind="newName" @bind:event="oninput"></div>
+      </div>
+      <div class="field">
+        <label for="sv-dep">القسم</label>
+        <div class="input-box"><Icon Name="building" />
+          <select id="sv-dep" @bind="newDepartment">
+            @foreach (var d in departments)
+            {
+              <option>@d</option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="field small">
+        <label for="sv-max">أقصى عدد فرق</label>
+        <div class="input-box"><Icon Name="users" /><input id="sv-max" type="number" min="1" max="8" @bind="newMax"></div>
+      </div>
+      <div class="add-buttons">
+        <button type="button" class="btn btn-outline" @onclick="() => adding = false">إلغاء</button>
+        <button type="submit" class="btn btn-primary" disabled="@(newName.Trim().Length < 3)">إضافة</button>
+      </div>
+    </form>
+  }
+
+  <div class="sv-layout">
+
+    <!-- ================= Supervisors ================= -->
+    <section>
+      <div class="sv-grid">
+        @foreach (var s in supervisors)
+        {
+          var full = s.Teams.Count >= s.Max;
+          <article class="sv-card @(s.IsNew ? "new" : "")" @key="s.Name">
+            <div class="sv-head">
+              <span class="sv-av @s.Color">@Initial(s.Name)</span>
+              <div>
+                <h2>@s.Name</h2>
+                <p>@s.Department</p>
+              </div>
+            </div>
+
+            <div class="load">
+              <div class="load-top"><span>الفرق</span><b class="@(full ? "full" : "")">@s.Teams.Count / @s.Max</b></div>
+              <div class="load-bar @(full ? "full" : "")"><span style="width:@(s.Teams.Count * 100 / s.Max)%"></span></div>
+            </div>
+
+            @if (s.Teams.Count > 0)
+            {
+              <ul class="sv-teams">
+                @foreach (var t in s.Teams)
+                {
+                  <li><Icon Name="users-round" /><span>@t</span></li>
+                }
+              </ul>
+            }
+            else
+            {
+              <p class="no-teams">لا توجد فرق بعد</p>
+            }
+
+            <span class="sv-state @(full ? "full" : "")">@(full ? "مكتمل" : $"يستطيع الإشراف على {s.Max - s.Teams.Count} فرق أخرى")</span>
+          </article>
+        }
+      </div>
+    </section>
+
+    <!-- ================= Teams without a supervisor ================= -->
+    <aside class="need-card">
+      <div class="need-head">
+        <span class="need-icon"><Icon Name="user-round-x" /></span>
+        <div>
+          <h3>فرق بدون مشرف</h3>
+          <p>@(teamsWithout.Count > 0 ? $"{teamsWithout.Count} فرق بانتظار التعيين" : "كل الفرق لها مشرفون")</p>
+        </div>
+      </div>
+
+      @foreach (var t in teamsWithout)
+      {
+        <div class="need-team" @key="t.Name">
+          <strong>@t.Name</strong>
+          <small>@t.Challenge · @t.Members أعضاء</small>
+          <div class="assign">
+            <select @bind="t.Chosen" aria-label="اختر المشرف">
+              <option value="">اختر المشرف...</option>
+              @foreach (var s in supervisors.Where(s => s.Teams.Count < s.Max))
+              {
+                <option value="@s.Name">@s.Name (@s.Teams.Count/@s.Max)</option>
+              }
+            </select>
+            <button type="button" class="assign-btn" disabled="@(t.Chosen == "")" @onclick="() => Assign(t)">تعيين</button>
+          </div>
+        </div>
+      }
+
+      @if (teamsWithout.Count == 0)
+      {
+        <p class="all-set"><Icon Name="circle-check-big" />أحسنت! كل الفرق لها مشرف.</p>
+      }
+
+      @if (lastAssigned is not null)
+      {
+        <p class="assigned-msg"><Icon Name="circle-check" />@lastAssigned</p>
+      }
+    </aside>
+  </div>
+</main>
+
+@code {
+    // a class (not a record) so assigning can change it
+    private class Supervisor
+    {
+        public string Name { get; init; } = "";
+        public string Department { get; init; } = "";
+        public string Color { get; init; } = "blue";
+        public int Max { get; init; } = 4;
+        public List<string> Teams { get; init; } = new();
+        public bool IsNew { get; init; }
+    }
+
+    private class TeamWithout
+    {
+        public string Name { get; init; } = "";
+        public string Challenge { get; init; } = "";
+        public int Members { get; init; }
+        public string Chosen { get; set; } = "";   // the supervisor picked in the drop-down
+    }
+
+    private readonly List<Supervisor> supervisors = new()
+    {
+        new() { Name = "د. هالة المومني", Department = "علم الحاسوب", Color = "blue", Max = 4,
+                Teams = new() { "فريق نبض — إدارة استهلاك المياه", "فريق أمان — كشف أعطال الشبكة", "فريق رواء — إدارة استهلاك المياه" } },
+        new() { Name = "د. خالد الربابعة", Department = "نظم المعلومات الحاسوبية", Color = "purple", Max = 4,
+                Teams = new() { "فريق سند — تجربة العملاء", "فريق نَبرة — تحليل آراء العملاء", "فريق بيان — تجربة العملاء", "فريق شغف — ذاكر" } },
+        new() { Name = "د. سامي العزام", Department = "هندسة الحاسوب", Color = "green", Max = 4,
+                Teams = new() { "فريق نواة — إدارة استهلاك المياه", "فريق عزم — كشف أعطال الشبكة" } },
+        new() { Name = "د. ريم الخطيب", Department = "علم البيانات", Color = "orange", Max = 3,
+                Teams = new() { "فريق أرقام — تجربة العملاء" } },
+        new() { Name = "م. فادي بني هاني", Department = "تكنولوجيا المعلومات", Color = "blue", Max = 3 },
+    };
+
+    private readonly List<TeamWithout> teamsWithout = new()
+    {
+        new() { Name = "فريق ضياء", Challenge = "تطبيق ذاكر", Members = 4 },
+        new() { Name = "فريق قطرة", Challenge = "إدارة استهلاك المياه", Members = 3 },
+        new() { Name = "فريق مسار", Challenge = "تجربة العملاء", Members = 5 },
+        new() { Name = "فريق ومضة", Challenge = "إدارة استهلاك المياه", Members = 2 },
+    };
+
+    private readonly string[] departments =
+        { "علم الحاسوب", "هندسة الحاسوب", "هندسة البرمجيات", "نظم المعلومات الحاسوبية", "علم البيانات", "تكنولوجيا المعلومات", "الأمن السيبراني" };
+
+    private string? lastAssigned;
+
+    // first letter after the title ("د. هالة" → "ه")
+    private static string Initial(string name) => name.Replace("د.", "").Replace("م.", "").Trim()[..1];
+
+    private void Assign(TeamWithout team)
+    {
+        var supervisor = supervisors.FirstOrDefault(s => s.Name == team.Chosen);
+        if (supervisor is null || supervisor.Teams.Count >= supervisor.Max) return;
+
+        supervisor.Teams.Add($"{team.Name} — {team.Challenge}");
+        teamsWithout.Remove(team);
+        lastAssigned = $"تم تعيين {supervisor.Name} مشرفاً على {team.Name}";
+    }
+
+    // ---- add a supervisor ----
+    private bool adding;
+    private string newName = "";
+    private string newDepartment = "علم الحاسوب";
+    private int newMax = 3;
+
+    private void AddSupervisor()
+    {
+        if (newName.Trim().Length < 3) return;
+        supervisors.Add(new Supervisor
+        {
+            Name = newName.Trim(), Department = newDepartment, Color = "green",
+            Max = Math.Clamp(newMax, 1, 8), IsNew = true
+        });
+        newName = "";
+        adding = false;
+    }
+}
