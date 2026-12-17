@@ -1,0 +1,77 @@
+@*
+    Skills / technologies box: x removes one, + opens a small field to type a new one (Enter adds it).
+    Use:  <SkillsBox Skills="@(new[] { "Python", "UI/UX" })" Placeholder="اكتب المهارة ثم Enter" />
+*@
+<div class="skills-box @(typing ? "typing" : "")">
+    @foreach (var skill in skills)
+    {
+        <span @key="skill" class="skill @(removing.Contains(skill) ? "removing" : "") @(skill == lastAdded ? "added" : "")">
+            @skill
+            <button type="button" class="skill-remove" aria-label="حذف" @onclick="() => Remove(skill)"><Icon Name="x" /></button>
+        </span>
+    }
+    <input @ref="input" type="text" class="skill-input" placeholder="@Placeholder" dir="auto"
+           @bind="newSkill" @bind:event="oninput" @onkeydown="OnKey"
+           @onfocus="() => focused = true" @onblur="OnLeave" />
+    <button type="button" class="skill-add" aria-label="إضافة" @onclick="OnPlus"><Icon Name="plus" /></button>
+</div>
+
+@code {
+    [Parameter] public string[] Skills { get; set; } = Array.Empty<string>();
+    [Parameter] public string? Placeholder { get; set; }
+
+    private List<string> skills = new();
+    private readonly HashSet<string> removing = new();
+    private string newSkill = "";
+    private string? lastAdded;
+    private bool typing;
+    private bool focused;
+    private ElementReference input;
+
+    protected override void OnInitialized() => skills = Skills.ToList();
+
+    // x: fade out, then remove
+    private async Task Remove(string skill)
+    {
+        removing.Add(skill);
+        await Task.Delay(200);
+        skills.Remove(skill);
+        removing.Remove(skill);
+    }
+
+    // +: open the field, or add what was typed
+    private async Task OnPlus()
+    {
+        if (typing && !string.IsNullOrWhiteSpace(newSkill)) Add();
+        typing = true;
+        StateHasChanged();          // draw the field first
+        await Task.Delay(1);
+        await input.FocusAsync();
+    }
+
+    private void Add()
+    {
+        var name = newSkill.Trim();
+        var exists = skills.Any(s => s.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (name.Length > 0 && !exists)
+        {
+            skills.Add(name);
+            lastAdded = name;
+        }
+        newSkill = "";
+    }
+
+    private void OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") Add();
+        if (e.Key == "Escape") { newSkill = ""; typing = false; }
+    }
+
+    // leaving an empty field hides it again
+    private async Task OnLeave()
+    {
+        focused = false;
+        await Task.Delay(150);
+        if (!focused && string.IsNullOrWhiteSpace(newSkill)) typing = false;
+    }
+}

@@ -1,0 +1,17 @@
+@*
+    Draws one lucide icon from wwwroot/icons.svg.
+    Use:  <Icon Name="house" />   or with a class:  <Icon Name="star" class="on" />
+*@
+<svg class="lucide lucide-@Name @Class" width="24" height="24" viewBox="0 0 24 24"
+     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+     aria-hidden="true">
+    <use href="icons.svg#@Name" />
+</svg>
+
+@code {
+    // the icon name, as on lucide.dev (house, bell, users ...)
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    // extra CSS class (optional)
+    [Parameter] public string? Class { get; set; }
+}
