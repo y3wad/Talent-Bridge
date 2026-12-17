@@ -1,0 +1,207 @@
+@page "/challenge-details"
+
+<PageTitle>تفاصيل التحدي | TalentBridge</PageTitle>
+<main class="page">
+
+  <!-- ================= Breadcrumb ================= -->
+  <nav class="crumbs">
+    <a href="challenges"><Icon Name="target" />التحديات</a>
+    <Icon Name="chevron-left" />
+    <span>حلول مبتكرة لتحسين تجربة العملاء</span>
+  </nav>
+
+  <!-- ================= Challenge header ================= -->
+  <section class="cd-hero">
+    <div class="cd-cover">
+      <img src="assets/challenge-2.jpg" alt="">
+      <span class="cd-status"><span class="dot"></span>مفتوح للتسجيل</span>
+    </div>
+
+    <div class="cd-head">
+      <span class="cd-logo" style="color:#6d28d9">أفق</span>
+      <div class="cd-title">
+        <h1>حلول مبتكرة لتحسين تجربة العملاء باستخدام الذكاء الاصطناعي</h1>
+        <p class="cd-org"><Icon Name="building-2" />شركة أفق للاتصالات <Icon Name="badge-check" class="verified" /></p>
+        <div class="cd-tags">
+          <span class="tag"><Icon Name="globe" />عام</span>
+          <span class="tag red"><Icon Name="flame" />صعب</span>
+          <span class="tag"><Icon Name="tag" />الذكاء الاصطناعي</span>
+          <span class="tag"><Icon Name="calendar" />ينتهي في 30 ديسمبر 2026</span>
+        </div>
+      </div>
+
+      <!-- save button: a checkbox styled as a button (CSS only) -->
+      <label class="save-btn" title="حفظ التحدي">
+        <input type="checkbox">
+        <span class="save-off"><Icon Name="bookmark" />حفظ</span>
+        <span class="save-on"><Icon Name="bookmark-check" />محفوظ</span>
+      </label>
+    </div>
+
+    <div class="cd-numbers">
+      <div><Icon Name="users" /><strong>72</strong><small>مشارك</small></div>
+      <div><Icon Name="users-round" /><strong>18</strong><small>فريق</small></div>
+      <div><Icon Name="send" /><strong>9</strong><small>حلول مقدّمة</small></div>
+      <div><Icon Name="clock" /><strong>51</strong><small>يوم متبقي</small></div>
+    </div>
+  </section>
+
+  <div class="cd-grid">
+
+    <!-- ================= Main column ================= -->
+    <div class="cd-main">
+
+      <!-- Description -->
+      <section class="cd-card">
+        <h2><Icon Name="file-text" />وصف التحدي</h2>
+        <p>
+          تستقبل شركة أفق للاتصالات آلاف الاستفسارات يومياً عبر مركز الاتصال والتطبيق ووسائل التواصل.
+          يتأخر الرد على جزء كبير منها، ويتكرر نفس السؤال كثيراً، مما يؤثر على رضا العملاء.
+        </p>
+        <p>
+          نبحث عن حلول مبتكرة تعتمد على الذكاء الاصطناعي لفهم استفسارات العملاء باللغة العربية (الفصحى واللهجة المحلية)،
+          وتصنيفها، واقتراح الرد المناسب أو تحويلها للقسم المختص بسرعة.
+        </p>
+      </section>
+
+      <!-- Goals -->
+      <section class="cd-card">
+        <h2><Icon Name="crosshair" />أهداف التحدي</h2>
+        <ul class="goals">
+          <li><span>1</span>تقليل زمن الرد على استفسارات العملاء.</li>
+          <li><span>2</span>تصنيف الاستفسارات تلقائياً حسب نوعها وأولويتها.</li>
+          <li><span>3</span>فهم النصوص العربية باللهجة المحلية بدقة جيدة.</li>
+          <li><span>4</span>تقديم لوحة متابعة بسيطة لفريق خدمة العملاء.</li>
+        </ul>
+      </section>
+
+      <!-- Requirements + deliverables -->
+      <section class="cd-card">
+        <h2><Icon Name="list-checks" />المتطلبات والتسليمات</h2>
+        <div class="two-cols">
+          <div>
+            <h3>المتطلبات</h3>
+            <ul class="checks">
+              <li><Icon Name="check" />نموذج يعمل على عينة البيانات المرفقة</li>
+              <li><Icon Name="check" />دعم اللغة العربية واللهجة المحلية</li>
+              <li><Icon Name="check" />واجهة بسيطة لتجربة الحل</li>
+              <li><Icon Name="check" />الالتزام بخصوصية بيانات العملاء</li>
+            </ul>
+          </div>
+          <div>
+            <h3>ما يجب تسليمه</h3>
+            <ul class="checks files">
+              <li><Icon Name="file-code" />رابط الكود المصدري (GitHub)</li>
+              <li><Icon Name="presentation" />عرض تقديمي لا يزيد عن 10 شرائح</li>
+              <li><Icon Name="video" />فيديو قصير يشرح الحل (3 دقائق)</li>
+              <li><Icon Name="file-text" />تقرير فني مختصر</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Evaluation -->
+      <section class="cd-card">
+        <h2><Icon Name="scale" />معايير التقييم</h2>
+        <ul class="criteria">
+          <li><span>الابتكار وجودة الفكرة</span><div class="c-bar"><i style="width:30%"></i></div><b>30%</b></li>
+          <li><span>دقة النموذج وأداؤه</span><div class="c-bar"><i style="width:30%"></i></div><b>30%</b></li>
+          <li><span>قابلية التطبيق</span><div class="c-bar"><i style="width:25%"></i></div><b>25%</b></li>
+          <li><span>جودة العرض والتوثيق</span><div class="c-bar"><i style="width:15%"></i></div><b>15%</b></li>
+        </ul>
+      </section>
+
+      <!-- Timeline -->
+      <section class="cd-card">
+        <h2><Icon Name="calendar-range" />الجدول الزمني</h2>
+        <ol class="timeline">
+          <li class="done"><span class="t-dot"><Icon Name="check" /></span><div><strong>فتح التسجيل</strong><small>1 نوفمبر 2026</small></div></li>
+          <li class="now"><span class="t-dot"></span><div><strong>العمل على الحلول</strong><small>حتى 30 ديسمبر 2026</small></div></li>
+          <li><span class="t-dot"></span><div><strong>آخر موعد للتسليم</strong><small>30 ديسمبر 2026</small></div></li>
+          <li><span class="t-dot"></span><div><strong>التقييم</strong><small>1 - 15 يناير 2027</small></div></li>
+          <li><span class="t-dot"></span><div><strong>إعلان النتائج</strong><small>20 يناير 2027</small></div></li>
+        </ol>
+      </section>
+
+      <!-- FAQ (details / summary opens without JS) -->
+      <section class="cd-card">
+        <h2><Icon Name="circle-help" />الأسئلة الشائعة</h2>
+        <div class="faq">
+          <details>
+            <summary>هل يمكنني المشاركة بشكل فردي؟<Icon Name="chevron-down" /></summary>
+            <p>نعم، يمكنك المشاركة بشكل فردي، أو ضمن فريق من 2 إلى 5 أعضاء.</p>
+          </details>
+          <details>
+            <summary>هل يمكن أن يكون أعضاء الفريق من جامعات مختلفة؟<Icon Name="chevron-down" /></summary>
+            <p>نعم، لا يشترط أن يكون أعضاء الفريق من نفس الجامعة أو التخصص.</p>
+          </details>
+          <details>
+            <summary>من يملك الحل بعد انتهاء التحدي؟<Icon Name="chevron-down" /></summary>
+            <p>تبقى ملكية الحل لأصحابه، ويتم الاتفاق مع الشركة في حال رغبت بتطبيقه.</p>
+          </details>
+          <details>
+            <summary>هل يمكنني تعديل الحل بعد تسليمه؟<Icon Name="chevron-down" /></summary>
+            <p>يمكنك تعديل الحل وإعادة تسليمه حتى آخر موعد للتسليم.</p>
+          </details>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= Side column ================= -->
+    <aside class="cd-side">
+
+      <!-- Join -->
+      <section class="cd-card join-card">
+        <div class="countdown">
+          <span class="cd-ring" style="--p:85"><b>51<small>يوم</small></b></span>
+          <div>
+            <strong>متبقٍ على التسليم</strong>
+            <small>آخر موعد: 30 ديسمبر 2026</small>
+          </div>
+        </div>
+        <ul class="join-info">
+          <li><span><Icon Name="users" />حجم الفريق</span><b>2 - 5 أعضاء</b></li>
+          <li><span><Icon Name="graduation-cap" />الفئة</span><b>جميع الطلاب</b></li>
+          <li><span><Icon Name="languages" />لغة التسليم</span><b>العربية أو الإنجليزية</b></li>
+        </ul>
+        <a href="#" @onclick:preventDefault class="btn btn-primary btn-block btn-lg"><Icon Name="users-round" />انضم مع فريق</a>
+        <a href="#" @onclick:preventDefault class="btn btn-outline btn-block"><Icon Name="user" />مشاركة فردية</a>
+      </section>
+
+      <!-- Prizes -->
+      <section class="cd-card">
+        <h2><Icon Name="trophy" />الجوائز</h2>
+        <ul class="prizes">
+          <li class="first"><span class="medal">1</span><div><strong>المركز الأول</strong><small>1,500 دينار + فرصة تدريب</small></div></li>
+          <li class="second"><span class="medal">2</span><div><strong>المركز الثاني</strong><small>800 دينار + فرصة تدريب</small></div></li>
+          <li class="third"><span class="medal">3</span><div><strong>المركز الثالث</strong><small>400 دينار</small></div></li>
+        </ul>
+        <p class="note"><Icon Name="award" />جميع المشاركين يحصلون على شهادة مشاركة.</p>
+      </section>
+
+      <!-- Skills -->
+      <section class="cd-card">
+        <h2><Icon Name="sparkles" />المهارات المطلوبة</h2>
+        <div class="cd-skills"><span>AI</span><span>Machine Learning</span><span>Python</span><span>NLP</span><span>Data Analysis</span></div>
+      </section>
+
+      <!-- Files -->
+      <section class="cd-card">
+        <h2><Icon Name="paperclip" />الملفات المرفقة</h2>
+        <ul class="attachments">
+          <li><span class="f-icon pdf">PDF</span><div><strong>دليل التحدي</strong><small>2.4 MB</small></div><a href="#" @onclick:preventDefault aria-label="تحميل"><Icon Name="download" /></a></li>
+          <li><span class="f-icon csv">CSV</span><div><strong>عينة البيانات</strong><small>8.1 MB</small></div><a href="#" @onclick:preventDefault aria-label="تحميل"><Icon Name="download" /></a></li>
+        </ul>
+      </section>
+
+      <!-- Organizer -->
+      <section class="cd-card org-card">
+        <span class="cd-logo" style="color:#6d28d9">أفق</span>
+        <strong>شركة أفق للاتصالات</strong>
+        <small>الاتصالات · عمّان، الأردن</small>
+        <p>شركة اتصالات تقدم خدمات الإنترنت والهاتف المحمول، وتهتم بدعم الطلاب والابتكار المحلي.</p>
+        <div class="org-numbers"><div><b>6</b><small>تحديات</small></div><div><b>240</b><small>مشارك</small></div></div>
+      </section>
+    </aside>
+  </div>
+</main>

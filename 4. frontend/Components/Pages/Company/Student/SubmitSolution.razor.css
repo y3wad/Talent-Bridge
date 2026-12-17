@@ -1,0 +1,170 @@
+/* =========================================================
+   TalentBridge — SubmitSolution.razor.css (isolated: only for this page)
+   Submit solution page only (SubmitSolution.razor). Uses common.css for the
+   shared parts (colors, buttons, form fields, skills box, sidebar, top bar).
+   ========================================================= */
+
+/* colour helpers */
+.blue { background: var(--primary-soft); color: var(--primary); }
+.green { background: var(--green-soft); color: #13a07f; }
+.purple { background: var(--purple-soft); color: #6d4fe0; }
+.orange { background: var(--orange-soft); color: var(--orange); }
+.pink { background: #fde8f1; color: #d6336c; }
+[data-theme="dark"] .pink { background: #3d1a2a; color: #f06595; }
+
+/* =================== Breadcrumb =================== */
+.crumbs { display: flex; align-items: center; gap: 6px; margin-bottom: 16px; font-size: 13.5px; color: var(--muted); min-width: 0; }
+.crumbs ::deep a { display: inline-flex; align-items: center; gap: 6px; color: var(--primary); font-weight: 600; flex-shrink: 0; }
+.crumbs ::deep svg { width: 15px; height: 15px; flex-shrink: 0; }
+.crumbs ::deep span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crumbs ::deep .here { color: var(--navy); font-weight: 600; flex-shrink: 0; }
+
+/* =================== Challenge strip =================== */
+.ss-head {
+  display: flex; align-items: center; gap: 18px; padding: 18px 20px; margin-bottom: 20px;
+  border-radius: 20px; border: 1px solid var(--border);
+  background: linear-gradient(110deg, var(--tint-a) 0%, var(--tint-b) 55%, var(--tint-c) 100%);
+}
+.ss-img { position: relative; width: 84px; height: 84px; border-radius: 16px; overflow: hidden; flex-shrink: 0; }
+.ss-img ::deep img { position: absolute; top: 0; right: 0; height: 100%; width: auto; max-width: none; }
+.ss-info { flex: 1; min-width: 0; }
+.ss-info ::deep h1 { font-size: clamp(21px, 2.4vw, 26px); color: var(--navy); line-height: 1.4; }
+.ss-info ::deep p { color: var(--text-light); font-size: 14px; }
+.ss-info ::deep p b { color: var(--navy); }
+.ss-info ::deep ul { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: 13px; color: var(--muted); }
+.ss-info ::deep li { display: inline-flex; align-items: center; gap: 5px; }
+.ss-info ::deep li svg { width: 15px; height: 15px; }
+.ss-left {
+  flex-shrink: 0; width: 104px; height: 104px; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--surface); border: 6px solid var(--primary-soft); line-height: 1.2;
+}
+.ss-left ::deep strong { font-size: 30px; color: var(--primary); }
+.ss-left ::deep small { font-size: 11.5px; color: var(--muted); }
+
+/* =================== Layout =================== */
+.ss-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.ss-form { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.ss-side { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 92px; }
+
+.ss-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 22px; }
+.ss-card ::deep h2 { display: flex; align-items: center; gap: 10px; font-size: 17px; color: var(--navy); margin-bottom: 16px; }
+.num {
+  width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+  background: var(--primary); color: #fff; font-size: 14px;
+}
+.ss-card ::deep h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; color: var(--navy); margin-bottom: 12px; }
+.ss-card ::deep h3 svg { color: var(--primary); }
+.ss-hint { font-size: 13.5px; color: var(--text-light); margin: -6px 0 14px; }
+
+.ss-fields { display: flex; flex-direction: column; gap: 16px; }
+.ss-fields.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 14px; }
+.ss-fields ::deep .full, .uploads ::deep .full { grid-column: 1 / -1; }
+.counter { align-self: flex-end; font-size: 12px; color: var(--muted); }
+.counter ::deep b { color: var(--navy); }
+.counter.limit ::deep b { color: #e5484d; }
+
+/* =================== Files =================== */
+.uploads { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 14px; }
+.drop {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center;
+  padding: 18px 14px; border: 1.5px dashed var(--border-strong); border-radius: 14px; background: var(--surface-2);
+  cursor: pointer; transition: border-color .2s, background .2s;
+}
+.drop:hover { border-color: var(--primary); background: var(--primary-soft); }
+.drop ::deep input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.drop ::deep svg { width: 28px; height: 28px; color: var(--primary); margin-bottom: 4px; }
+.drop ::deep strong { font-size: 13.5px; color: var(--navy); }
+.drop ::deep span { font-size: 12px; color: var(--muted); }
+.drop:has(input:focus-visible) { outline: 3px solid rgba(47, 107, 255, .3); }
+/* turns green when a file is chosen */
+.drop:has(input:valid:required), .drop.has-file { border-style: solid; border-color: #16a34a; background: var(--success-soft); }
+.drop:has(input:valid:required) ::deep svg, .drop.has-file ::deep svg { color: #16a34a; }
+
+.file-list { display: flex; flex-direction: column; gap: 6px; }
+.file-list ::deep li {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--border); font-size: 13px; color: var(--text); animation: pop .25s;
+}
+@keyframes pop { from { opacity: 0; transform: scale(.96); } }
+.file-list ::deep li svg { width: 16px; height: 16px; color: #16a34a; }
+.file-list ::deep li span { flex: 1; min-width: 0; direction: ltr; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-list ::deep li small { color: var(--muted); direction: ltr; }
+
+/* =================== Team =================== */
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.person ::deep input { position: absolute; opacity: 0; pointer-events: none; }
+.p-box {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; height: 100%;
+  border: 1.5px solid var(--border); border-radius: 14px; cursor: pointer; transition: border-color .2s, background .2s, opacity .2s;
+}
+.p-box ::deep > span:nth-child(2) { flex: 1; min-width: 0; line-height: 1.4; }
+.p-box ::deep strong { display: block; font-size: 13.5px; color: var(--navy); }
+.p-box ::deep small { font-size: 12px; color: var(--muted); }
+.p-av { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; font-weight: 700; }
+.p-box ::deep > svg {
+  width: 22px; height: 22px; padding: 3px; border-radius: 6px; flex-shrink: 0;
+  border: 1.5px solid var(--border-strong); color: transparent; stroke-width: 3;
+}
+.person ::deep input:checked+.p-box { border-color: var(--primary); background: var(--tint-b); }
+.person ::deep input:checked+.p-box>svg { background: var(--primary); border-color: var(--primary); color: #fff; }
+.person ::deep input:not(:checked)+.p-box { opacity: .6; }
+.person ::deep input:focus-visible+.p-box { outline: 3px solid rgba(47, 107, 255, .3); }
+
+/* =================== Confirm =================== */
+.agree { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; color: var(--text); cursor: pointer; }
+.agree ::deep input { width: 18px; height: 18px; margin-top: 4px; accent-color: var(--primary); flex-shrink: 0; }
+.agree ::deep a { color: var(--primary); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.ss-buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); }
+
+/* =================== Side: checklist (ticks itself with CSS :has) =================== */
+.checklist ::deep li { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; color: var(--text-light); transition: color .2s; }
+.checklist ::deep li>span {
+  width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+  display: grid; place-items: center; border: 2px solid var(--border-strong); color: transparent;
+  transition: background .2s, border-color .2s;
+}
+.checklist ::deep li svg { width: 13px; height: 13px; stroke-width: 3; }
+.ss-layout:has(#sol-title:not(:placeholder-shown)) ::deep .ck-title,
+.ss-layout:has(#sol-summary:not(:placeholder-shown)) ::deep .ck-summary,
+.ss-layout:has(#sol-slides:valid) ::deep .ck-slides,
+.ss-layout:has(#sol-repo:valid:not(:placeholder-shown)) ::deep .ck-repo,
+.ss-layout:has(#sol-agree:checked) ::deep .ck-agree { color: var(--navy); }
+.ss-layout:has(#sol-title:not(:placeholder-shown)) ::deep .ck-title>span,
+.ss-layout:has(#sol-summary:not(:placeholder-shown)) ::deep .ck-summary>span,
+.ss-layout:has(#sol-slides:valid) ::deep .ck-slides>span,
+.ss-layout:has(#sol-repo:valid:not(:placeholder-shown)) ::deep .ck-repo>span,
+.ss-layout:has(#sol-agree:checked) ::deep .ck-agree>span { background: #16a34a; border-color: #16a34a; color: #fff; }
+
+.ready { display: none; align-items: center; gap: 6px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--success-soft); color: #16a34a; font-size: 13.5px; font-weight: 600; }
+.ss-layout:has(#sol-title:not(:placeholder-shown)):has(#sol-summary:not(:placeholder-shown)):has(#sol-slides:valid):has(#sol-repo:valid:not(:placeholder-shown)):has(#sol-agree:checked) ::deep .ready { display: flex; }
+
+.crit ::deep li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; font-size: 13.5px; color: var(--text-light); }
+.crit ::deep li+li { border-top: 1px dashed var(--border); }
+.crit ::deep b { color: var(--primary); }
+
+.tips ::deep ul { display: flex; flex-direction: column; gap: 8px; }
+.tips ::deep li { position: relative; padding-inline-start: 16px; font-size: 13.5px; color: var(--text-light); line-height: 1.6; }
+.tips ::deep li::before { content: ""; position: absolute; inset-inline-start: 0; top: 9px; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+
+/* =================== Responsive =================== */
+@media (max-width: 1150px) {
+  .ss-layout { grid-template-columns: 1fr; }
+  .ss-side { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .checklist { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .ss-side { grid-template-columns: 1fr; }
+  .uploads, .ss-fields.two { grid-template-columns: 1fr; }
+  .ss-head { flex-wrap: wrap; }
+  .ss-left { width: 100%; height: auto; flex-direction: row; gap: 8px; padding: 8px; border-radius: 14px; border-width: 2px; }
+  .ss-left ::deep strong { font-size: 22px; }
+}
+@media (max-width: 560px) {
+  .ss-card { padding: 18px 14px; }
+  .ss-img { width: 60px; height: 60px; }
+  .ss-info { flex-basis: calc(100% - 80px); }
+  .ss-buttons { flex-direction: column-reverse; }
+  .ss-buttons ::deep .btn { width: 100%; }
+  .crumbs ::deep > span:not(.here), .crumbs ::deep > span:not(.here)+svg { display: none; }
+}

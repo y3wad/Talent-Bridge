@@ -1,0 +1,104 @@
+/* =========================================================
+   TalentBridge — UniversitySupervisors.razor.css (isolated: only for this page)
+   The university's supervisors. Uses wwwroot/css/common.css for the shared parts.
+   Icons come from the <Icon> component, so their rules need ::deep.
+   ========================================================= */
+
+/* colour helpers */
+.blue { background: var(--primary-soft); color: var(--primary); }
+.green { background: var(--green-soft); color: #13a07f; }
+.purple { background: var(--purple-soft); color: #6d4fe0; }
+.orange { background: var(--orange-soft); color: var(--orange); }
+
+/* =================== Title + add form =================== */
+.sv-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.sv-title h1 { display: flex; align-items: center; gap: 10px; font-size: clamp(22px, 2.4vw, 28px); color: var(--navy); }
+.sv-title h1 ::deep svg { width: 28px; height: 28px; color: var(--primary); }
+.sv-title p { color: var(--text-light); }
+
+.add-form {
+  display: grid; grid-template-columns: 1.4fr 1fr 150px auto; align-items: end; gap: 12px;
+  padding: 18px; margin-bottom: 20px; border-radius: 18px;
+  background: var(--tint-b); border: 1px solid var(--border-strong); animation: fade-in .3s;
+}
+@keyframes fade-in { from { opacity: 0; transform: translateY(-6px); } }
+.add-buttons { display: flex; gap: 8px; }
+.add-buttons .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+/* =================== Layout =================== */
+.sv-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; }
+
+/* =================== Supervisor cards =================== */
+.sv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.sv-card {
+  display: flex; flex-direction: column; gap: 12px; padding: 18px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+  transition: transform .25s, box-shadow .25s;
+}
+.sv-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+.sv-card.new { border-color: #16a34a; animation: fade-in .4s; }
+.sv-head { display: flex; align-items: center; gap: 12px; }
+.sv-av { width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; font-weight: 700; font-size: 19px; }
+.sv-head h2 { font-size: 15.5px; color: var(--navy); }
+.sv-head p { font-size: 12.5px; color: var(--muted); }
+
+.load-top { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; }
+.load-top b { color: var(--navy); }
+.load-top b.full { color: var(--orange); }
+.load-bar { height: 8px; border-radius: 99px; background: var(--primary-soft); overflow: hidden; }
+.load-bar span { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width .4s; }
+.load-bar.full { background: var(--orange-soft); }
+.load-bar.full span { background: var(--orange); }
+
+.sv-teams { display: flex; flex-direction: column; gap: 6px; }
+.sv-teams li { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 9px; background: var(--surface-2); font-size: 12.5px; color: var(--text); }
+.sv-teams ::deep svg { width: 14px; height: 14px; color: var(--muted); flex-shrink: 0; }
+.sv-teams span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.no-teams { padding: 10px; border-radius: 9px; border: 1px dashed var(--border-strong); text-align: center; font-size: 12.5px; color: var(--muted); }
+.sv-state { margin-top: auto; align-self: flex-start; padding: 2px 10px; border-radius: 99px; background: var(--success-soft); color: #16a34a; font-size: 12px; font-weight: 600; }
+.sv-state.full { background: var(--orange-soft); color: var(--orange); }
+
+/* =================== Teams without a supervisor =================== */
+.need-card {
+  position: sticky; top: 92px; display: flex; flex-direction: column; gap: 12px; padding: 18px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+}
+.need-head { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.need-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--orange-soft); color: var(--orange); flex-shrink: 0; }
+.need-icon ::deep svg { width: 22px; height: 22px; }
+.need-head h3 { font-size: 16px; color: var(--navy); }
+.need-head p { font-size: 12.5px; color: var(--muted); }
+
+.need-team { padding: 12px; border: 1px solid var(--border); border-radius: 14px; animation: fade-in .3s; }
+.need-team strong { display: block; font-size: 14px; color: var(--navy); }
+.need-team small { font-size: 12px; color: var(--muted); }
+.assign { display: flex; gap: 6px; margin-top: 10px; }
+.assign select {
+  flex: 1; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 10px;
+  background: var(--surface); font-family: inherit; font-size: 13px; color: var(--text); cursor: pointer;
+}
+.assign-btn {
+  height: 38px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--primary); color: #fff;
+  font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .2s, opacity .2s;
+}
+.assign-btn:hover { background: var(--primary-dark); }
+.assign-btn:disabled { opacity: .45; cursor: not-allowed; }
+.all-set, .assigned-msg { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 600; animation: fade-in .3s; }
+.all-set { background: var(--success-soft); color: #16a34a; }
+.assigned-msg { background: var(--primary-soft); color: var(--primary); }
+.all-set ::deep svg, .assigned-msg ::deep svg { width: 17px; height: 17px; flex-shrink: 0; }
+
+/* =================== Responsive =================== */
+@media (max-width: 1150px) {
+  .sv-layout { grid-template-columns: 1fr; }
+  .need-card { position: static; order: -1; }
+}
+@media (max-width: 800px) {
+  .add-form { grid-template-columns: 1fr 1fr; }
+  .add-buttons { grid-column: 1 / -1; justify-content: flex-end; }
+}
+@media (max-width: 500px) {
+  .sv-title .btn { width: 100%; }
+  .add-form { grid-template-columns: 1fr; }
+  .add-buttons .btn { flex: 1; }
+}

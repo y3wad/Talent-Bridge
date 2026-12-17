@@ -1,0 +1,312 @@
+@page "/university/settings"
+@layout UniversityLayout
+@inject IJSRuntime JS
+
+<PageTitle>الإعدادات | TalentBridge</PageTitle>
+
+<main class="page">
+
+  <!-- ================= Page title ================= -->
+  <div class="page-title">
+    <h1><Icon Name="settings" />الإعدادات</h1>
+    <p>إعدادات حساب الجامعة، والأمان، وموظفي مكتب الابتكار، والإشعارات.</p>
+  </div>
+
+  <div class="settings-layout">
+
+    <!-- ================= Settings content ================= -->
+    <div class="settings-content">
+
+      <!-- Company account -->
+      <section class="s-card" id="account">
+        <div class="s-head">
+          <span class="s-icon"><Icon Name="landmark" /></span>
+          <div>
+            <h2>معلومات الحساب</h2>
+            <p>البيانات الأساسية لحساب الجامعة</p>
+          </div>
+        </div>
+
+        <div class="account-grid">
+          <div class="avatar-col">
+            <div class="big-logo uni">
+              YU
+              <label class="camera" aria-label="تغيير الشعار"><InputFile accept="image/*" /><Icon Name="camera" /></label>
+            </div>
+            <span class="verified"><Icon Name="badge-check" />حساب موثّق</span>
+          </div>
+
+          <form class="account-form" @onsubmit="SaveAccount">
+            <div class="field full">
+              <label for="cs-name">اسم الجامعة</label>
+              <div class="input-box"><Icon Name="building" /><input id="cs-name" type="text" value="جامعة اليرموك"></div>
+              <span class="hint">تغيير اسم الجامعة يحتاج موافقة فريق المنصة.</span>
+            </div>
+            <div class="field">
+              <label for="cs-email">البريد الرسمي</label>
+              <div class="input-box"><Icon Name="mail" /><input id="cs-email" type="email" dir="ltr" value="innovation@yu.edu.jo"></div>
+            </div>
+            <div class="field">
+              <label for="cs-phone">رقم الهاتف</label>
+              <div class="input-box"><Icon Name="phone" /><input id="cs-phone" type="tel" dir="ltr" value="+962 2 721 1111"></div>
+            </div>
+            <div class="field">
+              <label for="cs-sector">نوع الجامعة</label>
+              <div class="input-box"><Icon Name="landmark" />
+                <select id="cs-sector">
+                  <option selected>جامعة حكومية</option>
+                  <option>جامعة خاصة</option>
+                  <option>كلية جامعية</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="cs-city">المدينة</label>
+              <div class="input-box"><Icon Name="map-pin" /><input id="cs-city" type="text" value="إربد، الأردن"></div>
+            </div>
+            <div class="form-end full">
+              @if (accountSaved)
+              {
+                <span class="saved"><Icon Name="circle-check" />تم حفظ التغييرات</span>
+              }
+              <button type="submit" class="btn btn-primary"><Icon Name="save" />حفظ التغييرات</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Security -->
+      <section class="s-card" id="security">
+        <div class="s-head">
+          <span class="s-icon"><Icon Name="lock" /></span>
+          <div>
+            <h2>الأمان</h2>
+            <p>كلمة المرور وحماية الدخول للحساب</p>
+          </div>
+        </div>
+        <div class="security-grid">
+          <form class="password-form" @onsubmit:preventDefault>
+            <div class="field">
+              <label for="cp-old">كلمة المرور الحالية</label>
+              <PasswordInput Id="cp-old" Placeholder="أدخل كلمة المرور الحالية" />
+            </div>
+            <div class="field">
+              <label for="cp-new">كلمة المرور الجديدة</label>
+              <PasswordInput Id="cp-new" Placeholder="أدخل كلمة المرور الجديدة" />
+            </div>
+            <button type="button" class="btn btn-primary btn-block"><Icon Name="refresh-cw" />تحديث كلمة المرور</button>
+          </form>
+          <div class="security-side">
+            <div class="sec-item">
+              <span class="sec-icon"><Icon Name="smartphone" /></span>
+              <div><strong>التحقق بخطوتين</strong><small>رمز يصل إلى هاتف المسؤول عند كل دخول</small></div>
+              <label class="switch"><input type="checkbox" @bind="twoStep"><span></span></label>
+            </div>
+            <p class="sec-state @(twoStep ? "on" : "")">
+              <Icon Name="@(twoStep ? "shield-check" : "shield-alert")" />
+              @(twoStep ? "الحساب محمي بالتحقق بخطوتين" : "ننصح بتفعيل التحقق بخطوتين لحماية حساب الشركة")
+            </p>
+            <div class="sessions">
+              <strong>الأجهزة المتصلة</strong>
+              <div class="session"><Icon Name="monitor" /><span>Windows · Chrome — عمّان</span><small class="now">الآن</small></div>
+              <div class="session"><Icon Name="smartphone" /><span>iPhone · Safari — عمّان</span><small>منذ يومين</small></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Account managers -->
+      <section class="s-card" id="members">
+        <div class="s-head">
+          <span class="s-icon"><Icon Name="users" /></span>
+          <div>
+            <h2>موظفو مكتب الابتكار</h2>
+            <p>موظفو مكتب الابتكار الذين يديرون حساب الجامعة</p>
+          </div>
+        </div>
+
+        <ul class="members">
+          @foreach (var m in members)
+          {
+            <li @key="m.Email">
+              <span class="m-av @m.Color">@m.Name.Replace("د.", "").Trim()[0]</span>
+              <div class="m-info">
+                <strong>@m.Name @if (m.Pending) { <span class="pending">دعوة مرسلة</span> }</strong>
+                <small dir="ltr">@m.Email</small>
+              </div>
+              @if (m.Owner)
+              {
+                <span class="role owner"><Icon Name="crown" />مالك الحساب</span>
+              }
+              else
+              {
+                <select class="role-select" @bind="m.Role" aria-label="الصلاحية">
+                  @foreach (var r in roles)
+                  {
+                    <option>@r</option>
+                  }
+                </select>
+                <button type="button" class="m-remove" aria-label="إزالة" @onclick="() => members.Remove(m)"><Icon Name="trash-2" /></button>
+              }
+            </li>
+          }
+        </ul>
+
+        <!-- invite a new manager -->
+        <form class="invite" @onsubmit="Invite">
+          <div class="input-box"><Icon Name="mail-plus" /><input type="email" dir="ltr" placeholder="name@yu.edu.jo" @bind="inviteEmail" @bind:event="oninput"></div>
+          <select class="role-select" @bind="inviteRole" aria-label="الصلاحية">
+            @foreach (var r in roles)
+            {
+              <option>@r</option>
+            }
+          </select>
+          <button type="submit" class="btn btn-primary" disabled="@(!inviteEmail.Contains('@'))"><Icon Name="send" />إرسال دعوة</button>
+        </form>
+        <p class="roles-help"><Icon Name="info" /><b>منسق:</b> يوافق على طلبات الشركات ويعيّن المشرفين · <b>متابع:</b> يتابع الطلاب والفرق فقط</p>
+      </section>
+
+      <div class="s-row even">
+        <!-- Notifications -->
+        <section class="s-card" id="notifications">
+          <div class="s-head">
+            <span class="s-icon"><Icon Name="bell" /></span>
+            <div>
+              <h2>الإشعارات</h2>
+              <p>متى نرسل لك إشعاراً؟</p>
+            </div>
+          </div>
+          <ul class="switches">
+            <li><span>طلب تحدٍ جديد من شركة</span><label class="switch"><input type="checkbox" checked><span></span></label></li>
+            <li><span>تسليمات ونتائج فرق الجامعة</span><label class="switch"><input type="checkbox" checked><span></span></label></li>
+            <li><span>فرق بدون مشرف</span><label class="switch"><input type="checkbox" checked><span></span></label></li>
+            <li><span>ملخص أسبوعي بالبريد</span><label class="switch"><input type="checkbox"><span></span></label></li>
+          </ul>
+        </section>
+
+        <!-- Appearance (dark mode) -->
+        <section class="s-card" id="appearance">
+          <div class="s-head">
+            <span class="s-icon"><Icon Name="palette" /></span>
+            <div>
+              <h2>المظهر</h2>
+              <p>اختر شكل المنصة الذي يناسبك</p>
+            </div>
+          </div>
+          <div class="choice-grid">
+            <label class="choice">
+              <input type="radio" name="theme" value="light" checked="@(theme == "light")" @onchange='() => SetTheme("light")'>
+              <span class="choice-box">
+                <span class="preview light"><i></i><i></i><i></i></span>
+                <span class="choice-name"><Icon Name="sun" />الوضع النهاري</span>
+              </span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="theme" value="dark" checked="@(theme == "dark")" @onchange='() => SetTheme("dark")'>
+              <span class="choice-box">
+                <span class="preview dark"><i></i><i></i><i></i></span>
+                <span class="choice-name"><Icon Name="moon" />الوضع الليلي</span>
+              </span>
+            </label>
+          </div>
+        </section>
+      </div>
+
+      <!-- Close account -->
+      <section class="s-card danger-card" id="danger">
+        <span class="danger-icon"><Icon Name="circle-pause" /></span>
+        <div class="danger-text">
+          <h2>إيقاف حساب الجامعة</h2>
+          <p>تتوقف طلبات الشركات للجامعة، ويبقى طلابك قادرين على المشاركة في التحديات العامة. يمكنك إعادة التفعيل بالتواصل مع فريق المنصة.</p>
+        </div>
+        <button type="button" class="btn btn-danger"><Icon Name="circle-pause" />إيقاف الحساب</button>
+      </section>
+    </div>
+
+    <!-- ================= Settings menu ================= -->
+    <aside class="settings-menu">
+      @foreach (var item in menu)
+      {
+        <a href="university/settings#@item.Id" class="@(activeSection == item.Id ? "active" : "")" @onclick="() => activeSection = item.Id">
+          <Icon Name="@item.Icon" /><span>@item.Name</span>
+        </a>
+      }
+    </aside>
+  </div>
+</main>
+
+@code {
+    // the settings menu: section id, icon, text
+    private readonly (string Id, string Icon, string Name)[] menu =
+    {
+        ("account", "landmark", "معلومات الحساب"),
+        ("security", "shield", "الأمان"),
+        ("members", "users", "موظفو المكتب"),
+        ("notifications", "bell", "الإشعارات"),
+        ("appearance", "palette", "المظهر"),
+        ("danger", "circle-pause", "إيقاف الحساب"),
+    };
+    private string activeSection = "account";
+
+    // ---- account ----
+    private bool accountSaved;
+
+    private async Task SaveAccount()
+    {
+        accountSaved = true;
+        StateHasChanged();
+        await Task.Delay(2500);
+        accountSaved = false;
+    }
+
+    // ---- security ----
+    private bool twoStep;
+
+    // ---- account managers (a class so the role drop-down can change it) ----
+    private class Member
+    {
+        public string Name { get; init; } = "";
+        public string Email { get; init; } = "";
+        public string Role { get; set; } = "متابع";
+        public string Color { get; init; } = "blue";
+        public bool Owner { get; init; }
+        public bool Pending { get; init; }
+    }
+
+    private readonly string[] roles = { "منسق", "متابع" };
+
+    private readonly List<Member> members = new()
+    {
+        new() { Name = "د. نبيل الشرمان", Email = "n.sharman@yu.edu.jo", Color = "green", Owner = true },
+        new() { Name = "أسماء العمري", Email = "a.omari@yu.edu.jo", Role = "منسق", Color = "blue" },
+        new() { Name = "محمد بني عيسى", Email = "m.baniissa@yu.edu.jo", Role = "متابع", Color = "purple" },
+    };
+
+    private string inviteEmail = "";
+    private string inviteRole = "متابع";
+
+    private void Invite()
+    {
+        if (!inviteEmail.Contains('@') || members.Any(m => m.Email == inviteEmail)) return;
+        members.Add(new Member { Name = inviteEmail.Split('@')[0], Email = inviteEmail, Role = inviteRole, Color = "orange", Pending = true });
+        inviteEmail = "";
+    }
+
+    // ---- appearance: js/app.js puts data-theme="dark" on <html> and saves the choice ----
+    private string theme = "light";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            theme = await JS.InvokeAsync<string?>("tb.load", "tb-theme") ?? "light";
+            StateHasChanged();
+        }
+    }
+
+    private async Task SetTheme(string value)
+    {
+        theme = value;
+        await JS.InvokeVoidAsync("tb.setTheme", value);
+    }
+}

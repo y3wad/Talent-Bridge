@@ -1,0 +1,143 @@
+@page "/university/requests"
+@layout UniversityLayout
+@implements IDisposable
+@inject UniversityRequestsState Requests
+
+<PageTitle>طلبات التحديات | TalentBridge</PageTitle>
+
+<main class="page">
+
+  <!-- ================= Title ================= -->
+  <div class="rq-title">
+    <div>
+      <h1><Icon Name="inbox" />طلبات التحديات</h1>
+      <p>تحديات أرسلتها الشركات لطلاب جامعة اليرموك. وافق عليها لتظهر لطلابك.</p>
+    </div>
+  </div>
+
+  <!-- ================= Tabs ================= -->
+  <nav class="rq-tabs">
+    @foreach (var tab in tabs)
+    {
+      <button type="button" class="rq-tab @tab.Key @(filter == tab.Key ? "on" : "")" @onclick="() => filter = tab.Key">
+        <Icon Name="@tab.Icon" />@tab.Name <span>@Requests.All.Count(r => r.Status == tab.Key)</span>
+      </button>
+    }
+  </nav>
+
+  <!-- ================= Requests ================= -->
+  <div class="rq-list">
+    @foreach (var r in Requests.All.Where(r => r.Status == filter))
+    {
+      <article class="rq-card" @key="r.Id">
+        <div class="rq-cover"><img src="@r.Image" alt=""></div>
+
+        <div class="rq-body">
+          <div class="rq-head">
+            <span class="rq-logo" style="color:@r.LogoColor">@r.Logo</span>
+            <div>
+              <h2>@r.Title</h2>
+              <p class="rq-company"><Icon Name="building-2" />@r.Company <span class="dot-sep">·</span> <Icon Name="clock" />وصل @r.Received</p>
+            </div>
+            <span class="lvl @LevelCss(r.Level)">@r.Level</span>
+          </div>
+
+          <p class="rq-summary">@r.Summary</p>
+
+          <ul class="rq-facts">
+            <li><Icon Name="calendar" /><span>المدة</span><b>@r.Dates</b></li>
+            <li><Icon Name="trophy" /><span>الجائزة</span><b>@r.Prize</b></li>
+            <li><Icon Name="book-open" /><span>التخصصات</span>
+              <b class="majors">@foreach (var m in r.Majors) { <i>@m</i> }</b>
+            </li>
+          </ul>
+
+          @switch (r.Status)
+          {
+            case "pending":
+              if (decliningId == r.Id)
+              {
+                <!-- writing the reason before declining -->
+                <div class="decline-box">
+                  <label for="reason-@r.Id">سبب الرفض <span class="optional">(يصل للشركة)</span></label>
+                  <textarea id="reason-@r.Id" placeholder="مثال: موعد التحدي يتعارض مع الامتحانات النهائية" @bind="reason" @bind:event="oninput"></textarea>
+                  <div class="rq-actions">
+                    <button type="button" class="btn btn-outline" @onclick="() => decliningId = null">تراجع</button>
+                    <button type="button" class="btn decline-confirm" @onclick="() => Decline(r)"><Icon Name="x" />تأكيد الرفض</button>
+                  </div>
+                </div>
+              }
+              else
+              {
+                <div class="rq-actions">
+                  <button type="button" class="btn btn-outline" @onclick="() => StartDecline(r)"><Icon Name="x" />رفض</button>
+                  <button type="button" class="btn approve" @onclick="() => Requests.Approve(r)"><Icon Name="check" />موافقة ونشر للطلاب</button>
+                </div>
+              }
+              break;
+
+            case "approved":
+              <div class="rq-result ok">
+                <Icon Name="circle-check-big" />
+                <span>@(r.Participants > 0 ? $"منشور لطلاب الجامعة — {r.Participants} طالباً مشاركاً" : "تمت الموافقة — التحدي ظاهر الآن لطلاب الجامعة")</span>
+              </div>
+              break;
+
+            default:
+              <div class="rq-result no">
+                <Icon Name="circle-x" />
+                <span>مرفوض: @r.DeclineReason</span>
+              </div>
+              break;
+          }
+        </div>
+      </article>
+    }
+
+    @if (!Requests.All.Any(r => r.Status == filter))
+    {
+      <div class="empty">
+        <Icon Name="inbox" />
+        <strong>لا توجد طلبات هنا</strong>
+        <small>@(filter == "pending" ? "راجعت كل الطلبات، أحسنت!" : "ستظهر الطلبات هنا عند وجودها.")</small>
+      </div>
+    }
+  </div>
+</main>
+
+@code {
+    private readonly (string Key, string Name, string Icon)[] tabs =
+    {
+        ("pending", "بانتظار الموافقة", "hourglass"),
+        ("approved", "موافق عليها", "circle-check"),
+        ("declined", "مرفوضة", "circle-x"),
+    };
+
+    private string filter = "pending";
+    private int? decliningId;   // the request whose decline reason is being written
+    private string reason = "";
+
+    private void StartDecline(UniversityRequestsState.Request r)
+    {
+        decliningId = r.Id;
+        reason = "";
+    }
+
+    private void Decline(UniversityRequestsState.Request r)
+    {
+        Requests.Decline(r, reason);
+        decliningId = null;
+    }
+
+    private static string LevelCss(string level) => level switch
+    {
+        "سهل" => "green",
+        "صعب" => "red",
+        _ => "orange"
+    };
+
+    // redraw when a request changes (here or on the dashboard)
+    protected override void OnInitialized() => Requests.Changed += Redraw;
+    private void Redraw() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Requests.Changed -= Redraw;
+}

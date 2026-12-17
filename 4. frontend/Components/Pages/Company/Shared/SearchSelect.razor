@@ -1,0 +1,111 @@
+@*
+    Text field with a drop-down list that filters while you type (universities, majors).
+    Use:  <SearchSelect List="universities" Id="s-uni" Placeholder="ابحث عن جامعتك..." />
+          <SearchSelect List="majors" All="جميع التخصصات" />   (first item clears the field)
+*@
+<div class="search-select @(isOpen ? "open" : "")">
+    <div class="input-box">
+        <Icon Name="@FieldIcon" />
+        <input id="@Id" type="text" placeholder="@Placeholder" autocomplete="off"
+               value="@Value"
+               @oninput="OnTyping" @onfocus="Open" @onclick="Open" @onblur="Close" @onkeydown="OnKey" />
+    </div>
+
+    @if (isOpen)
+    {
+        var shown = Shown.ToList();
+        <ul class="search-list">
+            @if (HasAllItem)
+            {
+                <li class="search-all @(active == 0 ? "active" : "")"
+                    @onmousedown="() => Choose(string.Empty)" @onmousedown:preventDefault>
+                    <Icon Name="@ListIcon" /><span>@All</span>
+                </li>
+            }
+            @for (var i = 0; i < shown.Count; i++)
+            {
+                var name = shown[i];
+                var index = i + (HasAllItem ? 1 : 0);
+                <li class="@(name == Value ? "selected" : "") @(index == active ? "active" : "")"
+                    @onmousedown="() => Choose(name)" @onmousedown:preventDefault>
+                    <Icon Name="@ListIcon" /><span>@name</span>
+                </li>
+            }
+            @if (shown.Count == 0)
+            {
+                <li class="search-empty">لا توجد نتائج</li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    // "universities" or "majors" (the lists are in Data/Lists.cs)
+    [Parameter, EditorRequired] public string List { get; set; } = "universities";
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string? Value { get; set; }   // the chosen name
+    [Parameter] public string? All { get; set; }     // text of the "all" item (filters only)
+    [Parameter] public string? Icon { get; set; }    // icon inside the field
+
+    private bool isOpen;
+    private string filter = "";
+    private int active = -1; // item highlighted with the arrow keys
+
+    private string[] Names => List == "majors" ? Lists.Majors : Lists.Universities;
+    private string ListIcon => List == "majors" ? "book-open" : "landmark";
+    private string FieldIcon => Icon ?? ListIcon;
+    private bool HasAllItem => All is not null && string.IsNullOrWhiteSpace(filter);
+
+    // the names that match what was typed
+    private IEnumerable<string> Shown => Names.Where(n => Simplify(n).Contains(Simplify(filter)));
+
+    // Arabic letters are simplified before comparing (أ إ آ → ا, ة → ه, ى → ي),
+    // so "الاردنية" also finds "الأردنية"
+    private static string Simplify(string text) =>
+        text.Replace('أ', 'ا').Replace('إ', 'ا').Replace('آ', 'ا')
+            .Replace('ة', 'ه').Replace('ى', 'ي').Trim();
+
+    // clicking the field shows the whole list
+    private void Open()
+    {
+        if (isOpen) return;
+        filter = "";
+        active = -1;
+        isOpen = true;
+    }
+
+    private void Close() => isOpen = false;
+
+    // typing filters the list
+    private void OnTyping(ChangeEventArgs e)
+    {
+        Value = e.Value?.ToString();
+        filter = Value ?? "";
+        active = -1;
+        isOpen = true;
+    }
+
+    private void Choose(string name)
+    {
+        Value = name;
+        isOpen = false;
+    }
+
+    // arrow keys move, Enter chooses, Escape closes
+    private void OnKey(KeyboardEventArgs e)
+    {
+        var shown = Shown.ToList();
+        var offset = HasAllItem ? 1 : 0;
+        var count = shown.Count + offset;
+        if (!isOpen || count == 0) return;
+
+        if (e.Key == "ArrowDown") active = (active + 1) % count;
+        else if (e.Key == "ArrowUp") active = (active - 1 + count) % count;
+        else if (e.Key == "Escape") isOpen = false;
+        else if (e.Key == "Enter" && active >= 0)
+        {
+            Choose(active < offset ? string.Empty : shown[active - offset]);
+        }
+    }
+}
