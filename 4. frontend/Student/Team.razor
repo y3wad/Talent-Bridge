@@ -1,0 +1,251 @@
+@page "/team"
+@inject IJSRuntime JS
+
+<PageTitle>فريقي | TalentBridge</PageTitle>
+<main class="page">
+
+  <!-- ================= Title ================= -->
+  <div class="tm-title">
+    <div>
+      <h1><Icon Name="users" />فريقي</h1>
+      <p>اعمل مع زملائك على التحديات، ووزّع المهام، وتابع تقدّم الفريق.</p>
+    </div>
+    <div class="tm-actions">
+      <a href="#" @onclick:preventDefault class="btn btn-outline"><Icon Name="key-round" />الانضمام برمز</a>
+      <a href="#" @onclick:preventDefault class="btn btn-primary"><Icon Name="plus" />إنشاء فريق</a>
+    </div>
+  </div>
+
+  <!-- ================= Team header ================= -->
+  <section class="tm-head">
+    <span class="tm-logo">ن</span>
+    <div class="tm-info">
+      <h2>فريق نبض <span class="tm-badge"><Icon Name="crown" />أنت قائد الفريق</span></h2>
+      <p>فريق من 5 طلاب من جامعة اليرموك مهتم بحلول إنترنت الأشياء والذكاء الاصطناعي لخدمة المجتمع.</p>
+      <ul class="tm-meta">
+        <li><Icon Name="folder-kanban" />نظام ذكي لرصد تسربات المياه</li>
+        <li><Icon Name="users" />5 أعضاء</li>
+        <li><Icon Name="calendar" />تأسس في أكتوبر 2026</li>
+      </ul>
+    </div>
+    <!-- invite code: the button copies it (CopyCode below) -->
+    <div class="invite">
+      <small>رمز دعوة الفريق</small>
+      <div class="invite-code">
+        <code>NABD-4821</code>
+        <button type="button" class="copy-btn @(copied ? "copied" : "")" aria-label="نسخ الرمز" @onclick="CopyCode">
+          <Icon Name="@(copied ? "check" : "copy")" /><span>@(copied ? "تم النسخ" : "نسخ")</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <div class="tm-grid">
+
+    <!-- ================= Main column ================= -->
+    <div class="tm-main">
+
+      <!-- Members -->
+      <section class="tm-card">
+        <div class="tm-card-head">
+          <h3><Icon Name="users-round" />أعضاء الفريق <span class="count">5 / 5</span></h3>
+          <!-- a team has 2 to 5 members: this one is full -->
+          <span class="small-btn full" title="الحد الأقصى 5 أعضاء"><Icon Name="circle-check" />الفريق مكتمل</span>
+        </div>
+
+        <ul class="members">
+          <li>
+            <span class="m-avatar blue">ا<i class="online"></i></span>
+            <div class="m-info">
+              <strong>اسيد حويطات <span class="you">أنت</span></strong>
+              <small><Icon Name="crown" />قائد الفريق · مطوّر Backend</small>
+            </div>
+            <div class="m-skills"><span>Python</span><span>IoT</span></div>
+            <span class="m-tasks"><b>2</b> مهام</span>
+          </li>
+          <li>
+            <span class="m-avatar purple">م<i class="online"></i></span>
+            <div class="m-info">
+              <strong>مالك قشوع</strong>
+              <small>مطوّر Frontend</small>
+            </div>
+            <div class="m-skills"><span>JavaScript</span><span>React</span></div>
+            <span class="m-tasks"><b>2</b> مهام</span>
+            <a href="#" @onclick:preventDefault class="m-msg" aria-label="مراسلة"><Icon Name="message-circle" /></a>
+          </li>
+          <li>
+            <span class="m-avatar green">ي<i></i></span>
+            <div class="m-info">
+              <strong>يزن عوض</strong>
+              <small>مطوّر أنظمة مدمجة</small>
+            </div>
+            <div class="m-skills"><span>C++</span><span>Arduino</span></div>
+            <span class="m-tasks"><b>2</b> مهام</span>
+            <a href="#" @onclick:preventDefault class="m-msg" aria-label="مراسلة"><Icon Name="message-circle" /></a>
+          </li>
+          <li>
+            <span class="m-avatar pink">ر<i class="online"></i></span>
+            <div class="m-info">
+              <strong>رؤى العكايلة</strong>
+              <small>مصممة واجهات UI/UX</small>
+            </div>
+            <div class="m-skills"><span>Figma</span><span>UI/UX</span></div>
+            <span class="m-tasks"><b>2</b> مهام</span>
+            <a href="#" @onclick:preventDefault class="m-msg" aria-label="مراسلة"><Icon Name="message-circle" /></a>
+          </li>
+          <li>
+            <span class="m-avatar orange">ا<i></i></span>
+            <div class="m-info">
+              <strong>اية محمد</strong>
+              <small>محللة بيانات</small>
+            </div>
+            <div class="m-skills"><span>Data Analysis</span><span>SQL</span></div>
+            <span class="m-tasks"><b>2</b> مهام</span>
+            <a href="#" @onclick:preventDefault class="m-msg" aria-label="مراسلة"><Icon Name="message-circle" /></a>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Task board -->
+      <section class="tm-card">
+        <div class="tm-card-head">
+          <h3><Icon Name="square-kanban" />لوحة المهام</h3>
+          <a href="#" @onclick:preventDefault class="small-btn"><Icon Name="plus" />مهمة جديدة</a>
+        </div>
+
+        <div class="board">
+          <div class="col">
+            <h4><span class="dot gray"></span>للتنفيذ <b>3</b></h4>
+            <article class="task">
+              <span class="prio high">عالية</span>
+              <strong>كتابة توثيق الـ API</strong>
+              <div class="task-foot"><span class="t-avatar blue">ا</span><small><Icon Name="calendar" />14 نوفمبر</small></div>
+            </article>
+            <article class="task">
+              <span class="prio low">منخفضة</span>
+              <strong>تجهيز عرض تقديمي للحل</strong>
+              <div class="task-foot"><span class="t-avatar purple">م</span><small><Icon Name="calendar" />18 نوفمبر</small></div>
+            </article>
+            <article class="task">
+              <span class="prio medium">متوسطة</span>
+              <strong>اختبار الحساسات في موقع حقيقي</strong>
+              <div class="task-foot"><span class="t-avatar green">ي</span><small><Icon Name="calendar" />22 نوفمبر</small></div>
+            </article>
+          </div>
+
+          <div class="col">
+            <h4><span class="dot blue"></span>قيد العمل <b>3</b></h4>
+            <article class="task">
+              <span class="prio high">عالية</span>
+              <strong>ربط الحساسات مع لوحة التحكم</strong>
+              <div class="task-progress"><span style="width:60%"></span></div>
+              <div class="task-foot"><span class="t-avatar blue">ا</span><small class="late"><Icon Name="calendar" />غداً</small></div>
+            </article>
+            <article class="task">
+              <span class="prio medium">متوسطة</span>
+              <strong>تصميم شاشة التنبيهات</strong>
+              <div class="task-progress"><span style="width:40%"></span></div>
+              <div class="task-foot"><span class="t-avatar pink">ر</span><small><Icon Name="calendar" />16 نوفمبر</small></div>
+            </article>
+            <article class="task">
+              <span class="prio medium">متوسطة</span>
+              <strong>تنظيف بيانات الاستهلاك</strong>
+              <div class="task-progress"><span style="width:75%"></span></div>
+              <div class="task-foot"><span class="t-avatar orange">ا</span><small><Icon Name="calendar" />15 نوفمبر</small></div>
+            </article>
+          </div>
+
+          <div class="col">
+            <h4><span class="dot green"></span>مكتملة <b>4</b></h4>
+            <article class="task done">
+              <strong>مراجعة نموذج تحليل البيانات</strong>
+              <div class="task-foot"><span class="t-avatar orange">ا</span><small><Icon Name="circle-check" />تم</small></div>
+            </article>
+            <article class="task done">
+              <strong>تجميع دارة الحساس الأولى</strong>
+              <div class="task-foot"><span class="t-avatar green">ي</span><small><Icon Name="circle-check" />تم</small></div>
+            </article>
+            <article class="task done">
+              <strong>بناء واجهة لوحة التحكم الأولى</strong>
+              <div class="task-foot"><span class="t-avatar purple">م</span><small><Icon Name="circle-check" />تم</small></div>
+            </article>
+            <a href="#" @onclick:preventDefault class="more-tasks">+1 مهمة أخرى</a>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= Side column ================= -->
+    <aside class="tm-side">
+
+      <!-- Current project -->
+      <section class="tm-card">
+        <h3 class="side-h"><Icon Name="folder-kanban" />المشروع الحالي</h3>
+        <div class="cur-project">
+          <div class="cp-img"><img src="assets/challenge-3.jpg" alt=""></div>
+          <div><strong>نظام ذكي لرصد تسربات المياه</strong><small>سلطة المياه الوطنية</small></div>
+        </div>
+        <div class="cp-row"><span>التقدّم</span><b>36%</b></div>
+        <div class="cp-bar"><span style="width:36%"></span></div>
+        <div class="cp-row muted"><span><Icon Name="list-checks" />4 من 11 مهمة</span><span><Icon Name="clock" />متبقٍ 36 يوماً</span></div>
+        <a href="projects" class="btn btn-outline btn-block">فتح المشروع</a>
+      </section>
+
+      <!-- Team activity -->
+      <section class="tm-card">
+        <h3 class="side-h"><Icon Name="activity" />نشاط الفريق</h3>
+        <ul class="activity">
+          <li><span class="t-avatar pink">ر</span><p><b>رؤى العكايلة</b> بدأت العمل على "تصميم شاشة التنبيهات"<time>منذ 3 ساعات</time></p></li>
+          <li><span class="t-avatar orange">ا</span><p><b>اية محمد</b> أكملت "مراجعة نموذج تحليل البيانات"<time>أمس</time></p></li>
+          <li><span class="t-avatar green">ي</span><p><b>يزن عوض</b> رفع ملف "مخطط الدارة.pdf"<time>منذ يومين</time></p></li>
+          <li><span class="t-avatar purple">م</span><p><b>مالك قشوع</b> ربط واجهة لوحة التحكم مع الـ API<time>منذ يومين</time></p></li>
+          <li><span class="t-avatar blue">ا</span><p><b>أنت</b> أضفت مهمة "كتابة توثيق الـ API"<time>منذ 3 أيام</time></p></li>
+        </ul>
+      </section>
+
+      <!-- Invitation -->
+      <section class="tm-card invite-card">
+        <h3 class="side-h"><Icon Name="mail-plus" />دعوات الانضمام</h3>
+        <div class="inv">
+          <span class="tm-logo small purple">ر</span>
+          <div><strong>فريق رواد</strong><small>يدعوك للانضمام لتحدي "كفاءة الطاقة في المباني الذكية"</small></div>
+        </div>
+        <div class="inv-actions">
+          <a href="#" @onclick:preventDefault class="btn btn-primary"><Icon Name="check" />قبول</a>
+          <a href="#" @onclick:preventDefault class="btn btn-outline">رفض</a>
+        </div>
+      </section>
+
+      <!-- Other teams -->
+      <section class="tm-card">
+        <h3 class="side-h"><Icon Name="layers" />فرقي الأخرى</h3>
+        <ul class="other-teams">
+          <li>
+            <span class="tm-logo small purple">ش</span>
+            <div><strong>فريق شفاء</strong><small>منصة رعاية عن بعد · 3 أعضاء</small></div>
+            <span class="state purple">قيد التقييم</span>
+          </li>
+          <li>
+            <span class="tm-logo small green">ر</span>
+            <div><strong>فريق رؤية</strong><small>مساعد ذكي لخدمة الطلاب · عضوان</small></div>
+            <span class="state green">مكتمل</span>
+          </li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+</main>
+
+@code {
+    private const string InviteCode = "NABD-4821";
+    private bool copied; // true for 2 seconds after copying
+
+    private async Task CopyCode()
+    {
+        await JS.InvokeVoidAsync("tb.copy", InviteCode);  // the browser copies the text
+        copied = true;
+        StateHasChanged();
+        await Task.Delay(2000);
+        copied = false;
+    }
+}

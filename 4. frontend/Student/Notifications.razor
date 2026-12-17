@@ -1,0 +1,188 @@
+@page "/notifications"
+@implements IDisposable
+@inject NotificationState Notes
+
+<PageTitle>الإشعارات | TalentBridge</PageTitle>
+<main class="page n-layout">
+
+  <div class="n-main">
+    <!-- clicking a notification marks it as read (Services/NotificationState.cs keeps which are unread,
+         so the red dots in the sidebar and top bar agree with this page) -->
+
+    <!-- ================= Title ================= -->
+    <div class="n-title">
+      <div>
+        <h1><Icon Name="bell" />الإشعارات</h1>
+        <p>لديك <b>@Notes.UnreadCount</b> إشعارات غير مقروءة</p>
+      </div>
+      <button type="button" class="btn btn-outline" @onclick="Notes.MarkAllRead"><Icon Name="check-check" />تحديد الكل كمقروء</button>
+    </div>
+
+    <!-- ================= Filters (CSS only: each radio shows its type) ================= -->
+    <input type="radio" name="nf" id="nf-all" class="tab-radio" checked>
+    <input type="radio" name="nf" id="nf-unread" class="tab-radio">
+    <input type="radio" name="nf" id="nf-challenge" class="tab-radio">
+    <input type="radio" name="nf" id="nf-team" class="tab-radio">
+    <input type="radio" name="nf" id="nf-result" class="tab-radio">
+
+    <nav class="n-tabs">
+      <label for="nf-all" class="n-tab l-all">الكل</label>
+      <label for="nf-unread" class="n-tab l-unread">غير مقروءة
+        @if (Notes.UnreadCount > 0)
+        {
+          <span>@Notes.UnreadCount</span>
+        }
+      </label>
+      <label for="nf-challenge" class="n-tab l-challenge"><Icon Name="target" />التحديات</label>
+      <label for="nf-team" class="n-tab l-team"><Icon Name="users" />الفريق</label>
+      <label for="nf-result" class="n-tab l-result"><Icon Name="award" />التقييم والنتائج</label>
+    </nav>
+
+    <div class="n-groups">
+
+      <!-- ========== Today ========== -->
+      <section class="n-group">
+        <h2>اليوم</h2>
+
+        <article class="notif @(Notes.IsUnread(1) ? "unread" : "")" data-type="result" @onclick="() => Notes.MarkRead(1)">
+          <span class="n-icon purple"><Icon Name="clipboard-check" /></span>
+          <div class="n-body">
+            <p>بدأ تقييم مشروعك <b>"منصة رعاية عن بعد"</b> من قِبل لجنة مستشفى الرعاية التخصصي.</p>
+            <div class="n-foot"><time>منذ ساعة</time><span class="n-tag purple">التقييم</span></div>
+            <div class="n-actions"><a href="projects" class="n-btn">عرض المشروع</a></div>
+          </div>
+          <span class="n-dot"></span>
+        </article>
+
+        <article class="notif @(Notes.IsUnread(2) ? "unread" : "")" data-type="team" @onclick="() => Notes.MarkRead(2)">
+          <span class="n-avatar pink">ر</span>
+          <div class="n-body">
+            <p><b>رؤى العكايلة</b> بدأت العمل على مهمة <b>"تصميم شاشة التنبيهات"</b> في فريق نبض.</p>
+            <div class="n-foot"><time>منذ 3 ساعات</time><span class="n-tag blue">الفريق</span></div>
+          </div>
+          <span class="n-dot"></span>
+        </article>
+
+        <article class="notif @(Notes.IsUnread(3) ? "unread" : "")" data-type="team" @onclick="() => Notes.MarkRead(3)">
+          <span class="n-icon red"><Icon Name="alarm-clock" /></span>
+          <div class="n-body">
+            <p>تذكير: موعد مهمتك <b>"ربط الحساسات مع لوحة التحكم"</b> غداً.</p>
+            <div class="n-foot"><time>منذ 5 ساعات</time><span class="n-tag blue">الفريق</span></div>
+            <div class="n-actions"><a href="team" class="n-btn">فتح لوحة المهام</a></div>
+          </div>
+          <span class="n-dot"></span>
+        </article>
+
+        <article class="notif @(Notes.IsUnread(4) ? "unread" : "")" data-type="team" @onclick="() => Notes.MarkRead(4)">
+          <span class="n-icon orange"><Icon Name="mail-plus" /></span>
+          <div class="n-body">
+            <p><b>فريق رواد</b> يدعوك للانضمام إليه في تحدي <b>"كفاءة الطاقة في المباني الذكية"</b>.</p>
+            <div class="n-foot"><time>منذ 8 ساعات</time><span class="n-tag blue">الفريق</span></div>
+            <div class="n-actions">
+              <a href="team" class="n-btn primary"><Icon Name="check" />قبول</a>
+              <a href="#" @onclick:preventDefault class="n-btn">رفض</a>
+            </div>
+          </div>
+          <span class="n-dot"></span>
+        </article>
+      </section>
+
+      <!-- ========== Yesterday ========== -->
+      <section class="n-group">
+        <h2>أمس</h2>
+
+        <article class="notif @(Notes.IsUnread(5) ? "unread" : "")" data-type="challenge" @onclick="() => Notes.MarkRead(5)">
+          <span class="n-icon blue"><Icon Name="target" /></span>
+          <div class="n-body">
+            <p>تحدٍ جديد يطابق مهاراتك: <b>"كشف عمليات الاحتيال المالي"</b> من بنك المستقبل.</p>
+            <div class="n-foot"><time>أمس، 4:20 م</time><span class="n-tag green">التحديات</span></div>
+            <div class="n-actions"><a href="challenges" class="n-btn">عرض التحدي</a></div>
+          </div>
+          <span class="n-dot"></span>
+        </article>
+
+        <article class="notif @(Notes.IsUnread(6) ? "unread" : "")" data-type="team" @onclick="() => Notes.MarkRead(6)">
+          <span class="n-avatar purple">م</span>
+          <div class="n-body">
+            <p><b>مالك قشوع</b> علّق على مهمة <b>"كتابة توثيق الـ API"</b>: "جاهز أساعدك بالجزء الخاص بالواجهة."</p>
+            <div class="n-foot"><time>أمس، 11:05 ص</time><span class="n-tag blue">الفريق</span></div>
+          </div>
+          <span class="n-dot"></span>
+        </article>
+      </section>
+
+      <!-- ========== This week ========== -->
+      <section class="n-group">
+        <h2>هذا الأسبوع</h2>
+
+        <article class="notif @(Notes.IsUnread(7) ? "unread" : "")" data-type="challenge" @onclick="() => Notes.MarkRead(7)">
+          <span class="n-icon orange"><Icon Name="hourglass" /></span>
+          <div class="n-body">
+            <p>متبقٍ 9 أيام على آخر موعد لتسليم <b>تطبيق "ذاكر"</b> في تحدي شركة تعلّم الرقمية.</p>
+            <div class="n-foot"><time>الثلاثاء</time><span class="n-tag green">التحديات</span></div>
+          </div>
+          <span class="n-dot"></span>
+        </article>
+
+        <article class="notif @(Notes.IsUnread(8) ? "unread" : "")" data-type="result" @onclick="() => Notes.MarkRead(8)">
+          <span class="n-icon green"><Icon Name="award" /></span>
+          <div class="n-body">
+            <p>حصلت على <b>شهادة مشاركة</b> في تحدي كفاءة الطاقة في المباني من مجموعة طاقة المستقبل.</p>
+            <div class="n-foot"><time>الإثنين</time><span class="n-tag purple">النتائج</span></div>
+            <div class="n-actions"><a href="profile" class="n-btn"><Icon Name="download" />تحميل الشهادة</a></div>
+          </div>
+          <span class="n-dot"></span>
+        </article>
+
+        <article class="notif @(Notes.IsUnread(9) ? "unread" : "")" data-type="challenge" @onclick="() => Notes.MarkRead(9)">
+          <span class="n-icon blue"><Icon Name="megaphone" /></span>
+          <div class="n-body">
+            <p>نشرت <b>شركة أفق للاتصالات</b> ملف أسئلة وأجوبة جديد لتحدي تجربة العملاء.</p>
+            <div class="n-foot"><time>الأحد</time><span class="n-tag green">التحديات</span></div>
+            <div class="n-actions"><a href="challenge-details" class="n-btn">عرض التحدي</a></div>
+          </div>
+          <span class="n-dot"></span>
+        </article>
+      </section>
+
+      <!-- shown when the chosen filter has nothing (CSS) -->
+      <div class="n-empty">
+        <span><Icon Name="bell-off" /></span>
+        <strong>لا توجد إشعارات هنا</strong>
+        <small>ستظهر إشعاراتك الجديدة في هذا المكان.</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= Side column ================= -->
+  <aside class="n-side">
+    <section class="n-card">
+      <h3><Icon Name="chart-pie" />ملخص هذا الأسبوع</h3>
+      <ul class="summary">
+        <li><span class="n-icon small green"><Icon Name="target" /></span>التحديات<b>3</b></li>
+        <li><span class="n-icon small blue"><Icon Name="users" /></span>الفريق<b>4</b></li>
+        <li><span class="n-icon small purple"><Icon Name="award" /></span>التقييم والنتائج<b>2</b></li>
+      </ul>
+    </section>
+
+    <section class="n-card">
+      <h3><Icon Name="sliders-horizontal" />تفضيلات الإشعارات</h3>
+      <ul class="prefs">
+        <li><span>إشعارات البريد الإلكتروني</span><label class="switch"><input type="checkbox" checked><span></span></label></li>
+        <li><span>تحديات تطابق مهاراتي</span><label class="switch"><input type="checkbox" checked><span></span></label></li>
+        <li><span>تحديثات الفريق</span><label class="switch"><input type="checkbox" checked><span></span></label></li>
+        <li><span>تذكير بالمواعيد</span><label class="switch"><input type="checkbox" checked><span></span></label></li>
+      </ul>
+      <a href="settings#notifications" class="side-link">كل إعدادات الإشعارات <Icon Name="arrow-left" /></a>
+    </section>
+  </aside>
+</main>
+
+@code {
+    // redraw when notifications are marked as read
+    protected override void OnInitialized() => Notes.Changed += Redraw;
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Notes.Changed -= Redraw;
+}

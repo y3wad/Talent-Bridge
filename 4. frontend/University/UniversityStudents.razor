@@ -1,0 +1,198 @@
+@page "/university/students"
+@layout UniversityLayout
+
+<PageTitle>طلاب الجامعة | TalentBridge</PageTitle>
+
+<main class="page">
+
+  <!-- ================= Title ================= -->
+  <div class="st-title">
+    <div>
+      <h1><Icon Name="graduation-cap" />طلاب الجامعة</h1>
+      <p>طلاب جامعة اليرموك المسجلون على المنصة، ومشاركاتهم في التحديات.</p>
+    </div>
+    <a href="#" @onclick:preventDefault class="btn btn-outline"><Icon Name="download" />تصدير القائمة</a>
+  </div>
+
+  <!-- ================= Summary ================= -->
+  <section class="st-stats">
+    <div><span class="si blue"><Icon Name="users" /></span><strong>412</strong><small>طالب مسجل</small></div>
+    <div><span class="si green"><Icon Name="activity" /></span><strong>167</strong><small>مشارك حالياً</small></div>
+    <div><span class="si purple"><Icon Name="award" /></span><strong>57</strong><small>شهادة مشاركة</small></div>
+    <div><span class="si orange"><Icon Name="trophy" /></span><strong>9</strong><small>مراكز فائزة</small></div>
+  </section>
+
+  <!-- ================= Tools: search + filters ================= -->
+  <div class="st-tools">
+    <div class="input-box search">
+      <Icon Name="search" />
+      <input type="search" placeholder="ابحث بالاسم أو الرقم الجامعي..." @bind="search" @bind:event="oninput">
+    </div>
+    <div class="input-box">
+      <Icon Name="book-open" />
+      <select @bind="major" aria-label="التخصص">
+        <option value="">كل التخصصات</option>
+        @foreach (var m in students.Select(s => s.Major).Distinct().OrderBy(m => m))
+        {
+          <option>@m</option>
+        }
+      </select>
+    </div>
+    <div class="input-box">
+      <Icon Name="arrow-up-down" />
+      <select @bind="sort" aria-label="الترتيب">
+        <option value="points">الأعلى نقاطاً</option>
+        <option value="challenges">الأكثر مشاركة</option>
+        <option value="name">الاسم</option>
+      </select>
+    </div>
+    <div class="chips">
+      @foreach (var s in statuses)
+      {
+        <button type="button" class="chip @(status == s.Key ? "on" : "")" @onclick="() => status = s.Key">@s.Name</button>
+      }
+    </div>
+  </div>
+
+  <div class="st-layout">
+
+    <!-- ================= Table ================= -->
+    <section class="st-table-card">
+      <div class="table-wrap">
+        <table class="st-table">
+          <thead>
+            <tr><th>الطالب</th><th>التخصص</th><th>الفريق الحالي</th><th>تحديات</th><th>شهادات</th><th>النقاط</th></tr>
+          </thead>
+          <tbody>
+            @foreach (var s in Shown)
+            {
+              <tr class="@(s == selected ? "selected" : "")" @onclick="() => selected = s" @key="s.Id">
+                <td>
+                  <div class="who">
+                    <span class="av @s.Color">@s.Name[0]<i class="@(s.Active ? "on" : "")"></i></span>
+                    <div><strong>@s.Name</strong><small dir="ltr">@s.Id</small></div>
+                  </div>
+                </td>
+                <td>@s.Major<small class="year">@s.Year</small></td>
+                <td>
+                  @if (s.Team is not null)
+                  {
+                    <span class="team">@s.Team</span>
+                  }
+                  else
+                  {
+                    <span class="no-team">بلا مشاركة حالياً</span>
+                  }
+                </td>
+                <td class="num">@s.Challenges</td>
+                <td class="num">@s.Certificates</td>
+                <td><span class="points">@s.Points</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (!Shown.Any())
+        {
+          <p class="none"><Icon Name="search-x" />لا يوجد طلاب مطابقون للبحث</p>
+        }
+      </div>
+      <p class="table-foot">عرض @Shown.Count() من 412 طالباً</p>
+    </section>
+
+    <!-- ================= Chosen student ================= -->
+    @if (selected is not null)
+    {
+      <aside class="st-card" @key="selected.Id">
+        <span class="av big @selected.Color">@selected.Name[0]</span>
+        <h2>@selected.Name</h2>
+        <p class="st-sub">@selected.Major · @selected.Year</p>
+        <span class="st-state @(selected.Active ? "on" : "")">@(selected.Active ? "مشارك في تحدٍ حالياً" : "بلا مشاركة حالياً")</span>
+
+        <div class="st-numbers">
+          <div><b>@selected.Challenges</b><small>تحديات</small></div>
+          <div><b>@selected.Certificates</b><small>شهادات</small></div>
+          <div><b>@selected.Points</b><small>نقطة</small></div>
+        </div>
+
+        <ul class="st-info">
+          <li><span><Icon Name="id-card" />الرقم الجامعي</span><b dir="ltr">@selected.Id</b></li>
+          <li><span><Icon Name="users" />الفريق</span><b>@(selected.Team ?? "—")</b></li>
+          <li><span><Icon Name="target" />التحدي الحالي</span><b>@(selected.Challenge ?? "—")</b></li>
+        </ul>
+
+        <div class="st-skills">
+          @foreach (var sk in selected.Skills)
+          {
+            <span>@sk</span>
+          }
+        </div>
+
+        <div class="st-buttons">
+          @if (selected.Name == "اسيد حويطات")
+          {
+            <a href="profile" class="btn btn-outline">الملف الشخصي</a>
+          }
+          else
+          {
+            <a href="#" @onclick:preventDefault class="btn btn-outline">الملف الشخصي</a>
+          }
+          <a href="#" @onclick:preventDefault class="btn btn-primary"><Icon Name="message-circle" />مراسلة</a>
+        </div>
+      </aside>
+    }
+  </div>
+</main>
+
+@code {
+    // One student of the university (design data: the real list will come from the backend)
+    private record Student(string Id, string Name, string Major, string Year, string Color,
+                           string? Team, string? Challenge, int Challenges, int Certificates, int Points, string[] Skills)
+    {
+        public bool Active => Team is not null;
+    }
+
+    private readonly List<Student> students = new()
+    {
+        new("2021901234", "اسيد حويطات", "علم الحاسوب", "السنة الرابعة", "blue", "فريق نبض", "إدارة استهلاك المياه", 8, 2, 320, new[] { "Python", "Java", "Web Development", "AI" }),
+        new("2021902117", "مالك قشوع", "هندسة البرمجيات", "السنة الرابعة", "purple", "فريق نبض", "إدارة استهلاك المياه", 6, 2, 290, new[] { "JavaScript", "React", "UI" }),
+        new("2022904410", "يزن عوض", "هندسة الحاسوب", "السنة الثالثة", "green", "فريق نبض", "إدارة استهلاك المياه", 4, 1, 210, new[] { "C++", "Arduino", "IoT" }),
+        new("2022903058", "رؤى العكايلة", "نظم المعلومات الحاسوبية", "السنة الثالثة", "pink", "فريق نبض", "إدارة استهلاك المياه", 5, 2, 250, new[] { "Figma", "UI/UX" }),
+        new("2021905521", "اية محمد", "علم البيانات", "السنة الرابعة", "orange", "فريق نبض", "إدارة استهلاك المياه", 5, 1, 240, new[] { "Data Analysis", "SQL", "Python" }),
+        new("2021901876", "عمر الخوالدة", "علم الحاسوب", "السنة الرابعة", "blue", "فريق سند", "تجربة العملاء بالذكاء الاصطناعي", 7, 3, 360, new[] { "Machine Learning", "Python" }),
+        new("2022901233", "شهد الرواشدة", "الذكاء الاصطناعي", "السنة الثالثة", "pink", "فريق سند", "تجربة العملاء بالذكاء الاصطناعي", 4, 1, 230, new[] { "NLP", "Python" }),
+        new("2023906612", "أنس طه", "تكنولوجيا المعلومات", "السنة الثانية", "green", "فريق سند", "تجربة العملاء بالذكاء الاصطناعي", 2, 0, 120, new[] { "Backend", "Node.js" }),
+        new("2021907781", "حلا مصطفى", "علم البيانات", "السنة الرابعة", "purple", "فريق نَبرة", "تحليل آراء العملاء", 6, 3, 340, new[] { "NLP", "Data Analysis" }),
+        new("2022902290", "باسل خليل", "علم الحاسوب", "السنة الثالثة", "orange", "فريق نَبرة", "تحليل آراء العملاء", 3, 1, 180, new[] { "Python", "Machine Learning" }),
+        new("2023904405", "ليث بني ياسين", "الأمن السيبراني", "السنة الثانية", "blue", null, null, 1, 0, 40, new[] { "Networks", "Linux" }),
+        new("2024901119", "دانا الشرع", "هندسة البرمجيات", "السنة الأولى", "green", null, null, 0, 0, 10, new[] { "HTML", "CSS" }),
+    };
+
+    private readonly (string Key, string Name)[] statuses = { ("all", "الكل"), ("active", "مشارك حالياً"), ("idle", "بلا مشاركة") };
+
+    private string search = "";
+    private string major = "";
+    private string sort = "points";
+    private string status = "all";
+    private Student? selected;
+
+    protected override void OnInitialized() => selected = students[0];
+
+    // the students that match the search and filters, in the chosen order
+    private IEnumerable<Student> Shown
+    {
+        get
+        {
+            var list = students
+                .Where(s => string.IsNullOrWhiteSpace(search) || s.Name.Contains(search.Trim()) || s.Id.Contains(search.Trim()))
+                .Where(s => major == "" || s.Major == major)
+                .Where(s => status == "all" || (status == "active" ? s.Active : !s.Active));
+
+            return sort switch
+            {
+                "name" => list.OrderBy(s => s.Name),
+                "challenges" => list.OrderByDescending(s => s.Challenges),
+                _ => list.OrderByDescending(s => s.Points)
+            };
+        }
+    }
+}

@@ -1,0 +1,184 @@
+@page "/dashboard"
+
+<PageTitle>الرئيسية | TalentBridge</PageTitle>
+<main class="page">
+
+  <!-- ================= Welcome ================= -->
+  <section class="welcome">
+    <div>
+      <p class="welcome-date">الإثنين، 9 نوفمبر 2026</p>
+      <h1>مرحباً، اسيد 👋</h1>
+      <p>لديك 4 مهام قادمة ومشروعان قيد التطوير.</p>
+    </div>
+    <a href="challenges" class="btn btn-primary"><Icon Name="compass" />استكشف التحديات</a>
+  </section>
+
+  <!-- ================= Stats ================= -->
+  <section class="dash-stats">
+    <div class="dash-stat">
+      <span class="ds-icon blue"><Icon Name="target" /></span>
+      <div><strong>2</strong><span>تحديات نشطة</span></div>
+    </div>
+    <div class="dash-stat">
+      <span class="ds-icon green"><Icon Name="folder-check" /></span>
+      <div><strong>3</strong><span>مشاريع مكتملة</span></div>
+    </div>
+    <div class="dash-stat">
+      <span class="ds-icon purple"><Icon Name="award" /></span>
+      <div><strong>2</strong><span>شهادات</span></div>
+    </div>
+    <div class="dash-stat">
+      <span class="ds-icon orange"><Icon Name="list-todo" /></span>
+      <div><strong>4</strong><span>مهام مفتوحة</span></div>
+    </div>
+  </section>
+
+  <div class="dash-grid">
+
+    <!-- ================= Main column ================= -->
+    <div class="dash-col">
+
+      <!-- Active projects -->
+      <section class="box">
+        <div class="box-head">
+          <h2><Icon Name="folder-kanban" />مشاريعي النشطة</h2>
+          <a href="projects" class="box-link">عرض الكل <Icon Name="arrow-left" /></a>
+        </div>
+
+        <article class="project">
+          <div class="project-img"><img src="assets/challenge-3.jpg" alt=""></div>
+          <div class="project-info">
+            <h3>نظام ذكي لرصد تسربات المياه</h3>
+            <p class="project-sub">
+              <span><Icon Name="building-2" />سلطة المياه الوطنية</span>
+              <span><Icon Name="users" />فريق نبض</span>
+              <span><Icon Name="list-checks" />4/11 مهمة</span>
+            </p>
+            <div class="progress-row"><div class="progress"><span style="width:36%"></span></div><b>36%</b></div>
+          </div>
+          <div class="project-side">
+            <span class="badge blue">قيد التطوير</span>
+            <div class="avatars"><span>ا</span><span>م</span><span>ي</span><span class="more">+2</span></div>
+            <span class="due"><Icon Name="clock" />متبقٍ 36 يوماً</span>
+          </div>
+        </article>
+
+        <article class="project">
+          <div class="project-img"><img src="assets/challenge-4.jpg" alt=""></div>
+          <div class="project-info">
+            <h3>تطبيق "ذاكر" للمراجعة التفاعلية</h3>
+            <p class="project-sub">
+              <span><Icon Name="building-2" />شركة تعلّم الرقمية</span>
+              <span><Icon Name="user" />مشاركة فردية</span>
+              <span><Icon Name="list-checks" />3/10 مهام</span>
+            </p>
+            <div class="progress-row"><div class="progress"><span style="width:30%"></span></div><b>30%</b></div>
+          </div>
+          <div class="project-side">
+            <span class="badge blue">قيد التطوير</span>
+            <div class="avatars"><span>ا</span></div>
+            <span class="due urgent"><Icon Name="clock" />متبقٍ 9 أيام</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Recommended challenges -->
+      <section class="box">
+        <div class="box-head">
+          <h2><Icon Name="sparkles" />تحديات مقترحة لك</h2>
+          <a href="challenges" class="box-link">تصفح الكل <Icon Name="arrow-left" /></a>
+        </div>
+        <p class="box-sub">بناءً على مهاراتك: <span class="mini-chip">Python</span><span class="mini-chip">JavaScript</span><span class="mini-chip">UI/UX</span></p>
+
+        <a href="challenge-details" class="reco">
+          <span class="reco-logo" style="color:#6d28d9">أفق</span>
+          <div class="reco-info">
+            <strong>حلول مبتكرة لتحسين تجربة العملاء باستخدام الذكاء الاصطناعي</strong>
+            <span>شركة أفق للاتصالات · صعب · متبقٍ 51 يوماً</span>
+          </div>
+          <span class="match" style="--p:85"><b>85%</b></span>
+        </a>
+        <a href="challenge-details" class="reco">
+          <span class="reco-logo" style="color:#0369a1">طاقة</span>
+          <div class="reco-info">
+            <strong>تحسين كفاءة الطاقة في المباني الذكية</strong>
+            <span>مجموعة طاقة المستقبل · متوسط · متبقٍ 16 يوماً</span>
+          </div>
+          <span class="match" style="--p:70"><b>70%</b></span>
+        </a>
+        <a href="challenge-details" class="reco">
+          <span class="reco-logo" style="color:#166534">UJ</span>
+          <div class="reco-info">
+            <strong>تصميم نظام ذكي لإدارة الطاقة الشمسية</strong>
+            <span>الجامعة الأردنية · متوسط · متبقٍ 41 يوماً</span>
+          </div>
+          <span class="match" style="--p:55"><b>55%</b></span>
+        </a>
+      </section>
+    </div>
+
+    <!-- ================= Side column ================= -->
+    <div class="dash-col">
+
+      <!-- Upcoming tasks (ticking a box crosses the task out — CSS only) -->
+      <section class="box">
+        <div class="box-head">
+          <h2><Icon Name="list-todo" />المهام القادمة</h2>
+          <span class="badge blue">4 متبقية</span>
+        </div>
+        <ul class="tasks">
+          <li><label><input type="checkbox"><span class="task-text"><strong>ربط الحساسات مع لوحة التحكم</strong><small>نظام رصد تسربات المياه · غداً</small></span><span class="prio high" title="أولوية عالية"></span></label></li>
+          <li><label><input type="checkbox"><span class="task-text"><strong>تصميم شاشة الاختبارات القصيرة</strong><small>تطبيق ذاكر · 12 نوفمبر</small></span><span class="prio high" title="أولوية عالية"></span></label></li>
+          <li><label><input type="checkbox"><span class="task-text"><strong>كتابة توثيق الـ API</strong><small>نظام رصد تسربات المياه · 14 نوفمبر</small></span><span class="prio medium" title="أولوية متوسطة"></span></label></li>
+          <li><label><input type="checkbox"><span class="task-text"><strong>تجهيز عرض تقديمي للحل</strong><small>نظام رصد تسربات المياه · 18 نوفمبر</small></span><span class="prio low" title="أولوية منخفضة"></span></label></li>
+          <li><label><input type="checkbox" checked><span class="task-text"><strong>مراجعة نموذج تحليل البيانات</strong><small>نظام رصد تسربات المياه · تم</small></span><span class="prio medium" title="أولوية متوسطة"></span></label></li>
+        </ul>
+      </section>
+
+      <!-- Notifications -->
+      <section class="box">
+        <div class="box-head">
+          <h2><Icon Name="bell" />آخر الإشعارات</h2>
+          <a href="notifications" class="box-link">الكل</a>
+        </div>
+        <ul class="notifs">
+          <li class="unread">
+            <span class="n-icon orange"><Icon Name="clipboard-check" /></span>
+            <div><p>بدأ تقييم مشروعك "منصة رعاية عن بعد"</p><time>منذ ساعة</time></div>
+          </li>
+          <li class="unread">
+            <span class="n-icon blue"><Icon Name="users" /></span>
+            <div><p>رؤى العكايلة بدأت العمل على مهمة جديدة في فريق نبض</p><time>منذ 3 ساعات</time></div>
+          </li>
+          <li>
+            <span class="n-icon purple"><Icon Name="target" /></span>
+            <div><p>تحدٍ جديد يطابق مهاراتك: كشف عمليات الاحتيال</p><time>أمس</time></div>
+          </li>
+          <li>
+            <span class="n-icon green"><Icon Name="award" /></span>
+            <div><p>حصلت على شهادة مشاركة في تحدي كفاءة الطاقة</p><time>منذ 4 أيام</time></div>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Profile completion -->
+      <section class="box">
+        <div class="completion">
+          <span class="ring" style="--p:60"><b>60%</b></span>
+          <div>
+            <h3>أكمل ملفك الشخصي</h3>
+            <p>الملف المكتمل يزيد فرص ظهورك للشركات.</p>
+          </div>
+        </div>
+        <ul class="todo">
+          <li class="done"><Icon Name="circle-check" />الاسم والبيانات الأساسية</li>
+          <li class="done"><Icon Name="circle-check" />3 مهارات على الأقل</li>
+          <li class="done"><Icon Name="circle-check" />رقم الهاتف</li>
+          <li><Icon Name="circle" />صورة شخصية</li>
+          <li><Icon Name="circle" />رابط GitHub أو ملف الأعمال</li>
+        </ul>
+        <a href="profile" class="btn btn-outline btn-block">إكمال الملف</a>
+      </section>
+    </div>
+  </div>
+</main>
