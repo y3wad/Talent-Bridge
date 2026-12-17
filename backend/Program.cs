@@ -161,8 +161,8 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(TooLargeRequests.Configure)
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+// OpenAPI document with the JWT bearer scheme; served with Swagger UI in development only (D61).
+builder.Services.AddTalentBridgeOpenApi();
 
 var app = builder.Build();
 
@@ -173,6 +173,13 @@ await CategorySeeder.SeedAsync(app.Services, app.Logger);
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "TalentBridge API v1");
+        options.DocumentTitle = "TalentBridge API";
+        options.EnablePersistAuthorization();
+        options.DisplayRequestDuration();
+    });
 }
 
 app.UseHttpsRedirection();

@@ -670,6 +670,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **CI:** none for now. Tests run locally with `dotnet test` and `pytest`.
 - **Why:** the smoke scripts lived outside the repository and were lost when the scratch folder was cleared. Tests in the repository can be re-run after every change. A real PostgreSQL keeps the constraints, row locks and cascading updates under test, which an in-memory provider would skip. Keeping the API description out of production does not reveal its full surface.
 - **Source:** Step 5, before writing the tests. The user chose: "Separate local test DB", "Port all smoke suites", "Swagger UI, dev only", "Local only for now".
+- **Done:** 17 Dec 2026. 89 tests pass: eight suites and a check that the API documents stay out of production. The live hub is tested over WebSockets with the token in the query string, as browsers use it. Swagger UI uses `Swashbuckle.AspNetCore.SwaggerUI` over the built-in document; Swagger UI and the OpenAPI document are only mapped in Development.
 - **Affects:** CHANGE_PLAN, PROJECT_PLAN. No database change.
 
 ### D62. Admins edit, close and re-categorize any challenge without the checks, but do not post
