@@ -71,7 +71,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D58 | The text AI service: multilingual-e5-base behind FastAPI, vectors kept by the service and re-synced | 16 Dec 2026 | Accepted |
 | D59 | The ID verification AI service: Community Forensics multi-crop ensemble with deterministic checks | 16 Dec 2026 | Accepted |
 | D60 | Copy check: only the same organization's open challenges block; matches across organizations are an Admin note | 17 Dec 2026 | Accepted |
-| D61 | API tests in the repository against a separate local test database; Swagger UI in development only | 17 Dec 2026 | Accepted |
+| D61 | API tests in the repository against a separate local test database; Swagger UI in development only | 17 Dec 2026 | Changed by D80 |
 | D62 | Admins edit, close and re-categorize any challenge without the checks, but do not post | 17 Dec 2026 | Accepted |
 | D63 | Evaluator accounts: Admins, a company's representatives and a university's lead add, disable and enable them | 17 Dec 2026 | Changed by D64 |
 | D64 | A university's challenges and evaluators belong to its colleges; college representatives manage their evaluators, who can be renamed | 17 Dec 2026 | Accepted |
@@ -79,6 +79,19 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D66 | Representation requests are decided by the lead or the college of the team leader's major | 17 Dec 2026 | Accepted |
 | D67 | On approval, a major of another university is matched by name at the linked university | 17 Dec 2026 | Accepted |
 | D68 | Student and applicant names collapse repeated spaces | 17 Dec 2026 | Accepted |
+| D69 | CORS from configuration, explicit origins only | 17 Dec 2026 | Accepted |
+| D70 | Rate limits on login, refresh and registration | 17 Dec 2026 | Accepted |
+| D71 | Forwarded headers from known proxies only | 17 Dec 2026 | Accepted |
+| D72 | Unexpected errors answer ProblemDetails with a trace id | 17 Dec 2026 | Accepted |
+| D73 | Tokens, ID data and file paths are kept out of the logs | 17 Dec 2026 | Accepted |
+| D74 | HSTS outside Development; AllowedHosts set in production | 17 Dec 2026 | Accepted |
+| D75 | Production configuration through environment variables | 17 Dec 2026 | Accepted |
+| D76 | Migrations run as a deploy step from a migrations bundle | 17 Dec 2026 | Accepted |
+| D77 | Health endpoint | 17 Dec 2026 | Accepted |
+| D78 | Docker images and a Compose file | 17 Dec 2026 | Accepted |
+| D79 | Backups of the database and the ID files | 17 Dec 2026 | Accepted |
+| D80 | Continuous integration on GitHub Actions | 17 Dec 2026 | Accepted |
+| D81 | Build output out of git | 17 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -670,6 +683,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **CI:** none for now. Tests run locally with `dotnet test` and `pytest`.
 - **Why:** the smoke scripts lived outside the repository and were lost when the scratch folder was cleared. Tests in the repository can be re-run after every change. A real PostgreSQL keeps the constraints, row locks and cascading updates under test, which an in-memory provider would skip. Keeping the API description out of production does not reveal its full surface.
 - **Source:** Step 5, before writing the tests. The user chose: "Separate local test DB", "Port all smoke suites", "Swagger UI, dev only", "Local only for now".
+- **Changed by:** D80 (the tests also run on GitHub Actions on every push).
 - **Done:** 17 Dec 2026. 89 tests pass: eight suites and a check that the API documents stay out of production. The live hub is tested over WebSockets with the token in the query string, as browsers use it. Swagger UI uses `Swashbuckle.AspNetCore.SwaggerUI` over the built-in document; Swagger UI and the OpenAPI document are only mapped in Development.
 - **Affects:** CHANGE_PLAN, PROJECT_PLAN. No database change.
 
@@ -750,3 +764,96 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** consistent names, and the AI's name check compares words, so stray spaces should not matter.
 - **Source:** Step 5, verification suite review. Asked whether student and applicant names should collapse repeated spaces like the others, the user said: "the answer is yes".
 - **Affects:** CHANGE_PLAN. No database change; existing names are unchanged.
+
+### D69. CORS from configuration, explicit origins only
+- **Decision:** the backend allows cross-origin calls only from the origins listed in `Cors:AllowedOrigins` (full origins such as `https://app.talentbridge.example`; no wildcard, no pattern). The policy allows any method and header and `AllowCredentials`, which the SignalR client needs for `/hubs/support`, and it applies to the REST API and the hub alike. With no origin configured, no cross-origin call is allowed. Development settings list the frontend's local addresses (`https://localhost:7197`, `http://localhost:5049`). A wildcard or an entry that is not an absolute `http`/`https` origin stops the startup with a clear message.
+- **Why:** the Blazor client is served from its own origin. Credentials with a wildcard origin are refused by browsers and would open the API to any site, so the list is explicit and comes from configuration per environment.
+- **Source:** Step 6, backend completion pass (item 1).
+- **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+
+### D70. Rate limits on login, refresh and registration
+- **Decision:** fixed-window limits, each answering 429 with a ProblemDetails title in plain language, like the ID application limit (D53):
+  - **Login:** per IP 60 per minute, and per email 10 per 15 minutes (counted for every attempt on that email, so guessing one account's password is slow even from many addresses).
+  - **Registration:** per IP 30 per 15 minutes, and per email 5 per 15 minutes.
+  - **Refresh:** per IP 120 per minute. The request carries no email, so there is no per-email limit; a stolen or reused refresh token is already handled by rotation and reuse detection (D29).
+  All numbers are configuration (`RateLimits:*`). The per-IP limits are wide because a campus network shares one address. The tests run with high limits and lower them only in the tests of the limits.
+- **Why:** login and registration are anonymous and are the first targets of password guessing and account flooding; the limits slow them down without blocking a classroom signing in at once.
+- **Trade-off:** someone who knows a user's email can make their logins wait up to 15 minutes. That is accepted, and the message says when to try again.
+- **Source:** Step 6, backend completion pass (item 2).
+- **Affects:** CHANGE_PLAN, sequence 1 and 2 notes. No database change.
+
+### D71. Forwarded headers from known proxies only
+- **Decision:** `UseForwardedHeaders` (X-Forwarded-For and X-Forwarded-Proto) runs first in the pipeline, before HTTPS redirection, HSTS and the rate limiter, so the limits see the client's address and the app sees the original scheme. Only proxies listed in `ForwardedHeaders:KnownProxies` (addresses) and `ForwardedHeaders:KnownNetworks` (CIDR ranges) are trusted; with none configured the headers are ignored.
+- **Why:** behind a reverse proxy every request would otherwise come from the proxy's address, so the per-IP limits would treat all users as one. Trusting the headers from anyone would let a client pick its own address and escape the limits.
+- **Source:** Step 6, backend completion pass (item 3).
+- **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+
+### D72. Unexpected errors answer ProblemDetails with a trace id
+- **Decision:** `AddProblemDetails` and `UseExceptionHandler` in every environment except Development, which keeps the developer exception page. An unhandled exception answers 500 with a ProblemDetails body (`title` "Something went wrong on our side. Try again later.", `traceId`), never a stack trace or exception message; the exception is logged with the same trace id. Error status codes without a body (for example 401 and 403 from authorization) also get a ProblemDetails body with the trace id. Business errors keep their ServiceResult answers (Section 4.3 of the chapter).
+- **Why:** clients get one error format, users and support can quote the trace id, and internal details stay in the logs.
+- **Source:** Step 6, backend completion pass (item 4).
+- **Affects:** CHANGE_PLAN. No database change.
+
+### D73. Tokens, ID data and file paths are kept out of the logs
+- **Decision:**
+  - The query string's `access_token` (sent by SignalR clients, D54) is replaced with `***` wherever ASP.NET Core logs a request URL. The hosting request logs stay at Warning in every environment as a second guard.
+  - The backend's own log messages never contain an access or refresh token, a password, an applicant's or student's name, an ID image key or file path. The storage startup message no longer prints the storage folder. A test scans the logs of a full ID application, review and support hub session for these values.
+  - The AI services do not log request bodies, names or image data (D59); this is re-checked.
+- **Why:** logs are copied, shared and kept longer than the data itself; tokens in logs can be replayed, and ID data must leave the system after 30 days (D53).
+- **Source:** Step 6, backend completion pass (item 5).
+- **Affects:** CHANGE_PLAN. No database change.
+
+### D74. HSTS outside Development; AllowedHosts set in production
+- **Decision:** `UseHsts` outside Development (default one-year max-age, only sent over HTTPS), after the exception handler and before HTTPS redirection. `AllowedHosts` stays `*` in `appsettings.json` for development; production must set it to the public host names (for example `AllowedHosts=api.talentbridge.example`), as documented in `backend/Readme.md`.
+- **Why:** HSTS keeps browsers on HTTPS after their first visit; a host list stops requests that name other hosts (host header attacks). Development uses plain localhost, where HSTS would get in the way.
+- **Source:** Step 6, backend completion pass (item 6).
+- **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+
+### D75. Production configuration through environment variables
+- **Decision:** outside development every secret and every machine-specific setting comes from environment variables (ASP.NET Core's `Section__Key` names): `ConnectionStrings__Default`, `Jwt__SigningKey`, `Seed__AdminEmail`, `Seed__AdminName`, `Seed__AdminPassword`, `Ai__BaseUrl`, `IdVerificationAi__BaseUrl`, `FileStorage__RootPath` (a private folder outside the web root and the app folder, on its own volume), `Cors__AllowedOrigins__0…`, `ForwardedHeaders__…`, `AllowedHosts`. `backend/Readme.md` lists them with what each is for. Nothing secret is added to `appsettings*.json`; user secrets stay the development source.
+- **Why:** environment variables are how hosts and containers pass secrets, and they keep secrets out of git and images.
+- **Source:** Step 6, backend completion pass (item 7).
+- **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+
+### D76. Migrations run as a deploy step from a migrations bundle
+- **Decision:** the database schema is changed by a separate deploy step, not by the app at startup. `dotnet ef migrations bundle` builds a self-contained `efbundle` executable from the migrations; the deploy runs it with the connection string before starting the new version. `backend/Readme.md` documents building and running it, and Docker Compose runs it as a one-off `migrate` service before the backend (D78).
+- **Why:** a failed migration stops the deploy instead of a half-started app; several app instances never race to migrate; the production database user of the running app need not own the schema.
+- **Source:** Step 6, backend completion pass (item 8).
+- **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+
+### D77. Health endpoint
+- **Decision:** `GET /health`, anonymous, answers JSON with an overall status and one entry per check:
+  - **database:** PostgreSQL reachable through the app's DbContext. If it fails, the status is Unhealthy and the answer is 503.
+  - **text AI** and **ID AI:** each service's own `GET /health`, with a short timeout. A service that is down or not configured reports Degraded and never makes the check fail (answer 200), because the platform works without them (D38, D53).
+  The answer holds only names and statuses, no exception messages, addresses or timings.
+- **Why:** hosts, Docker and monitoring need one URL that says whether to route traffic to the app; the AI services are optional by design.
+- **Source:** Step 6, backend completion pass (item 9).
+- **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+
+### D78. Docker images and a Compose file
+- **Decision:**
+  - A Dockerfile for the backend (multi-stage .NET 10 SDK build, ASP.NET runtime image, non-root user, the migrations bundle in a `migrate` target) and one for each AI service (Python 3.12 slim, CPU-only PyTorch, non-root user, model cache on a volume).
+  - `docker-compose.yml` at the repository root: PostgreSQL 18 with a volume for its data; the `migrate` step; the backend with a volume for the ID files (`FileStorage__RootPath`) and a health check on `/health`; the two AI services in a Compose profile `ai`, so they start only when asked.
+  - Secrets come from an untracked `.env` file; a committed `.env.example` names every variable with placeholders.
+- **Why:** one command brings up the whole platform the same way on any machine and on the host. The AI services need about 2 GB of memory each, so they are optional (D58, D59).
+- **Source:** Step 6, backend completion pass (item 10).
+- **Affects:** CHANGE_PLAN, `backend/Readme.md`, the AI services' READMEs. No database change.
+
+### D79. Backups of the database and the ID files
+- **Decision:** documented, not automated in code: a nightly `pg_dump` in custom format of the database, kept for 14 days and stored away from the database server, with a restore procedure (`pg_restore` into an empty database) to be tried at least once before release; the ID file volume is backed up on the same schedule. Backups are encrypted, and no backup is kept longer than the 30-day ID retention (D53), so deleted ID images and password hashes do not live on in old backups.
+- **Why:** the database and the ID files are the only state the platform keeps; a backup only counts once a restore has worked; the retention promise must hold in backups too.
+- **Source:** Step 6, backend completion pass (item 11).
+- **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+
+### D80. Continuous integration on GitHub Actions
+- **Decision:** a workflow in `.github/workflows/` runs on every push and pull request: it builds the backend and runs `backend.Tests` against a PostgreSQL 18 service container (`TALENTBRIDGE_TEST_CONNECTION`), and builds the three Docker images (the AI images only when `ai/` or the Dockerfiles change, because they are large). Secrets are not needed: the tests use their own dummy keys.
+- **Why:** the tests then run on every change by anyone, including the frontend's pushes, not only on this machine.
+- **Source:** Step 6, backend completion pass (item 12).
+- **Changes:** D61 ("no CI for now").
+- **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+
+### D81. Build output out of git
+- **Decision:** `bin/` and `obj/` folders are never committed; `.gitignore` already ignores them (`[Bb]in/`, `[Oo]bj/`). The 62 build files committed under `4. frontend/bin` and `4. frontend/obj` are removed from git with `git rm --cached` (they stay on disk); nothing else in the frontend changes, and the frontend's author is told so that their next pull is clean.
+- **Why:** build output differs per machine, bloats the repository and causes merge conflicts.
+- **Source:** Step 6, backend completion pass (item 13). The user chose "Untrack them".
+- **Affects:** CHANGE_PLAN. No database change.

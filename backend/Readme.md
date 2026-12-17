@@ -21,6 +21,8 @@ dotnet user-secrets set "Seed:AdminName" "<the first Admin's name>"
 dotnet user-secrets set "Seed:AdminPassword" "<the first Admin's password>"
 ```
 
+Browsers may call the API and the support hub only from the origins in `Cors:AllowedOrigins` (D69): exact origins such as `https://app.talentbridge.example`, no wildcard. Development allows the frontend's local addresses (`appsettings.Development.json`); with no origin listed, no cross-origin call is allowed. A wildcard or a value that is not an origin stops the startup.
+
 The first Admin is created on startup when no Admin exists. To use the AI services, set `Ai:BaseUrl` (text service, for example `http://localhost:8765`) and `IdVerificationAi:BaseUrl` (ID service, for example `http://localhost:8766`).
 
 ## Run

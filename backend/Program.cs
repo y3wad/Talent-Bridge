@@ -157,6 +157,9 @@ builder.Services.AddRateLimiter(options =>
     };
 });
 
+// Browsers may call the API and the hub only from the configured client origins (D69).
+builder.Services.AddTalentBridgeCors(builder.Configuration);
+
 // Enums are read and written as their names ("Public", "Open"), as stored in the database.
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(TooLargeRequests.Configure)
@@ -184,6 +187,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+// Before authentication, so preflight requests are answered without a token; covers the REST API and the hub.
+app.UseCors(CorsSetup.PolicyName);
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

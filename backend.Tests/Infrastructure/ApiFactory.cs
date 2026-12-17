@@ -23,6 +23,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string AdminEmail = "admin@talentbridge.test";
     public const string AdminPassword = "Admin-Test-Passw0rd!";
+    /// <summary>The one browser origin the test API allows (D69).</summary>
+    public const string ClientOrigin = "https://app.talentbridge.test";
 
     public FakeTextAi TextAi { get; } = new();
     public FakeIdAi IdAi { get; } = new();
@@ -54,6 +56,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Seed:AdminName", "Test Admin");
         builder.UseSetting("FileStorage:RootPath", FilesRoot);
         builder.UseSetting("Verification:ApplyPerIpLimit", ApplyPerIpLimit.ToString());
+        builder.UseSetting("Cors:AllowedOrigins:0", ClientOrigin);
         builder.UseSetting("Ai:BaseUrl", "");
         builder.UseSetting("Ai:IndexSyncStartupDelay", "1.00:00:00");
         builder.UseSetting("IdVerificationAi:BaseUrl", "");

@@ -34,6 +34,20 @@ This file hands off the decisions made in a planning chat on 15 Dec 2026, update
 
   - **API tests (D61, 17 Dec 2026):** `backend.Tests`, an xUnit project over the real HTTP pipeline against a separate local `talentbridge_test` database (rebuilt each run, emptied before each test), with fake AI services. Every lost smoke suite is rebuilt: authentication, challenges, evaluations, college scope, teams, verification, support (REST and the live hub over WebSockets with the token in the query string) and organizations (representatives, the lead, colleges, majors, student list, major changes and transfers); 89 tests pass with `dotnet test backend.Tests`.
   - **Swagger (D61, 17 Dec 2026):** Swagger UI at `/swagger` over the built-in OpenAPI document `/openapi/v1.json`, in Development only (a test checks neither is served elsewhere). XML comments give the descriptions, locked endpoints carry the JWT bearer scheme for the Authorize button, and the main requests have example bodies. Run and test instructions are in `backend/Readme.md`. No CI for now. |
+| 6. Backend completion pass (production readiness) | Planned 17 Dec 2026 (D69–D81). Done one item at a time, each shown before the next, with tests where it makes sense:
+  1. **CORS (D69):** origins from `Cors:AllowedOrigins`, explicit only, with credentials for the hub; no wildcard.
+  2. **Auth rate limits (D70):** login, refresh and registration, per IP and (login, registration) per email; 429 ProblemDetails.
+  3. **Forwarded headers (D71):** `UseForwardedHeaders` first, trusting only `ForwardedHeaders:KnownProxies`/`KnownNetworks`.
+  4. **Errors (D72):** `AddProblemDetails` + `UseExceptionHandler` outside Development: ProblemDetails with a trace id, no stack trace; details only in the logs.
+  5. **Logs (D73):** `access_token` redacted from logged URLs; no tokens, passwords, ID names, image keys or file paths in logs; checked by a test.
+  6. **HSTS (D74):** `UseHsts` outside Development; production `AllowedHosts` documented.
+  7. **Production configuration (D75):** environment variables, documented in `backend/Readme.md`.
+  8. **Migrations (D76):** `dotnet ef migrations bundle` as a deploy step, documented.
+  9. **Health (D77):** `GET /health` with a database check; the AI services reported as Degraded when down, never failing the check.
+  10. **Docker (D78):** Dockerfiles for the backend and both AI services; `docker-compose.yml` with PostgreSQL 18, volumes for the database and the ID files, the AI services in an optional profile.
+  11. **Backups (D79):** PostgreSQL and ID file backups documented, within the 30-day ID retention.
+  12. **CI (D80):** GitHub Actions runs `backend.Tests` against a PostgreSQL service on every push and builds the images (changes D61).
+  13. **Build output (D81):** the committed `4. frontend/bin` and `obj` files untracked; `.gitignore` already covers `bin/` and `obj/`. |
 
 ## Step 0: apply the Step 1 patch (already written)
 
