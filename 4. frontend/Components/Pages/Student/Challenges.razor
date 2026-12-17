@@ -1,0 +1,221 @@
+@page "/challenges"
+
+<PageTitle>التحديات | TalentBridge</PageTitle>
+<main class="page">
+  <!-- Tabs are radio buttons: CSS shows only the matching cards (see challenges.css) -->
+  <input type="radio" name="owner" id="tab-all" class="tab-radio" checked>
+  <input type="radio" name="owner" id="tab-company" class="tab-radio">
+  <input type="radio" name="owner" id="tab-university" class="tab-radio">
+
+  <!-- ================= Banner ================= -->
+  <section class="banner">
+    <div class="banner-text">
+      <h1>اكتشف <span>التحديات</span> المناسبة لك</h1>
+      <p>فرص حقيقية لتطبيق مهاراتك، حل مشكلات واقعية، وبناء مستقبلك المهني.</p>
+    </div>
+    <div class="banner-icon"><Icon Name="target" /></div>
+  </section>
+
+  <!-- ================= Tabs ================= -->
+  <div class="tabs">
+    <label for="tab-all" class="tab tab-all-label"><Icon Name="layout-grid" />جميع التحديات</label>
+    <label for="tab-company" class="tab tab-company-label"><Icon Name="building-2" />الشركات</label>
+    <label for="tab-university" class="tab tab-university-label"><Icon Name="graduation-cap" />الجامعات</label>
+  </div>
+
+  <!-- ================= Filters ================= -->
+  <form class="filters" @onsubmit:preventDefault>
+    <div class="filter search-filter">
+      <label for="f-search">بحث</label>
+      <div class="input-box"><Icon Name="search" /><input id="f-search" type="search" placeholder="ابحث عن تحدي..."></div>
+    </div>
+    <div class="filter">
+      <label for="f-major">التخصص</label>
+      <!-- search field with a drop-down list (js/lists.js + js/main.js) -->
+      <SearchSelect List="majors" Id="f-major" Icon="book-open" Placeholder="جميع التخصصات" All="جميع التخصصات" />
+    </div>
+    <div class="filter">
+      <label for="f-skill">المهارات المطلوبة</label>
+      <div class="input-box"><Icon Name="wrench" />
+        <select id="f-skill">
+          <option>جميع المهارات</option>
+          <option>Python</option>
+          <option>JavaScript</option>
+          <option>Flutter</option>
+          <option>AI</option>
+          <option>IoT</option>
+          <option>UI/UX</option>
+        </select>
+      </div>
+    </div>
+    <div class="filter">
+      <label for="f-level">مستوى الصعوبة</label>
+      <div class="input-box"><Icon Name="gauge" />
+        <select id="f-level">
+          <option>جميع المستويات</option>
+          <option>سهل</option>
+          <option>متوسط</option>
+          <option>صعب</option>
+        </select>
+      </div>
+    </div>
+    <div class="filter">
+      <label for="f-sort">الترتيب حسب</label>
+      <div class="input-box"><Icon Name="arrow-up-down" />
+        <select id="f-sort">
+          <option>الأحدث</option>
+          <option>الأقرب انتهاءً</option>
+          <option>الأكثر مشاركة</option>
+        </select>
+      </div>
+    </div>
+  </form>
+
+  <!-- ================= Challenge cards ================= -->
+  <section class="challenges">
+
+    <!-- 1 -->
+    <article class="ch-card" data-owner="university">
+      <div class="ch-cover">
+        <img src="assets/challenge-1.jpg" alt="">
+        <span class="ch-logo" style="color:#166534">UJ</span>
+        <span class="ch-status purple"><Icon Name="graduation-cap" />موجه للجامعة</span>
+      </div>
+      <div class="ch-body">
+        <h3>تصميم نظام ذكي لإدارة الطاقة الشمسية</h3>
+        <p class="ch-org"><Icon Name="landmark" />الجامعة الأردنية</p>
+        <div class="ch-meta">
+          <span><Icon Name="graduation-cap" />جامعي</span>
+          <span class="level orange"><Icon Name="gauge" />متوسط</span>
+          <span><Icon Name="calendar" />ينتهي في 20 ديسمبر 2026</span>
+        </div>
+        <div class="ch-skills"><span>IoT</span><span>Embedded Systems</span><span>Python</span><span>C++</span></div>
+        <div class="ch-foot">
+          <span><Icon Name="users" />36 مشارك</span>
+          <span><Icon Name="clock" />41 يوم متبقي</span>
+          <a href="challenge-details" class="details-btn">عرض التفاصيل <Icon Name="arrow-left" /></a>
+        </div>
+      </div>
+    </article>
+
+    <!-- 2 -->
+    <article class="ch-card" data-owner="company">
+      <div class="ch-cover">
+        <img src="assets/challenge-2.jpg" alt="">
+        <span class="ch-logo" style="color:#6d28d9">أفق</span>
+        <span class="ch-status green">مفتوح للتسجيل</span>
+      </div>
+      <div class="ch-body">
+        <h3>حلول مبتكرة لتحسين تجربة العملاء باستخدام الذكاء الاصطناعي</h3>
+        <p class="ch-org"><Icon Name="building-2" />شركة أفق للاتصالات</p>
+        <div class="ch-meta">
+          <span><Icon Name="globe" />عام</span>
+          <span class="level red"><Icon Name="flame" />صعب</span>
+          <span><Icon Name="calendar" />ينتهي في 30 ديسمبر 2026</span>
+        </div>
+        <div class="ch-skills"><span>AI</span><span>Machine Learning</span><span>Python</span><span>NLP</span></div>
+        <div class="ch-foot">
+          <span><Icon Name="users" />72 مشارك</span>
+          <span><Icon Name="clock" />51 يوم متبقي</span>
+          <a href="challenge-details" class="details-btn">عرض التفاصيل <Icon Name="arrow-left" /></a>
+        </div>
+      </div>
+    </article>
+
+    <!-- 3 -->
+    <article class="ch-card" data-owner="company">
+      <div class="ch-cover">
+        <img src="assets/challenge-3.jpg" alt="">
+        <span class="ch-logo" style="color:#0e7490">مياه</span>
+        <span class="ch-status green">مفتوح للتسجيل</span>
+      </div>
+      <div class="ch-body">
+        <h3>تطوير نظام ذكي لإدارة استهلاك المياه</h3>
+        <p class="ch-org"><Icon Name="building-2" />سلطة المياه الوطنية</p>
+        <div class="ch-meta">
+          <span><Icon Name="globe" />عام</span>
+          <span class="level orange"><Icon Name="gauge" />متوسط</span>
+          <span><Icon Name="calendar" />ينتهي في 15 ديسمبر 2026</span>
+        </div>
+        <div class="ch-skills"><span>Python</span><span>AI</span><span>Backend</span><span>Data Analysis</span></div>
+        <div class="ch-foot">
+          <span><Icon Name="users" />48 مشارك</span>
+          <span><Icon Name="clock" />36 يوم متبقي</span>
+          <a href="challenge-details" class="details-btn">عرض التفاصيل <Icon Name="arrow-left" /></a>
+        </div>
+      </div>
+    </article>
+
+    <!-- 4 (deadline passed) -->
+    <article class="ch-card ended" data-owner="company">
+      <div class="ch-cover">
+        <img src="assets/challenge-2.jpg" alt="">
+        <span class="ch-logo" style="color:#be123c">رعاية</span>
+        <span class="ch-status dark">انتهت المهلة</span>
+      </div>
+      <div class="ch-body">
+        <h3>تطوير تطبيق لمتابعة الحالات الصحية عن بعد</h3>
+        <p class="ch-org"><Icon Name="building-2" />مستشفى الرعاية التخصصي</p>
+        <div class="ch-meta">
+          <span><Icon Name="globe" />عام</span>
+          <span class="level red"><Icon Name="flame" />صعب</span>
+          <span><Icon Name="calendar" />انتهت في 15 أكتوبر 2026</span>
+        </div>
+        <div class="ch-skills"><span>Flutter</span><span>Firebase</span><span>HealthTech</span><span>UI/UX</span></div>
+        <div class="ch-foot">
+          <span><Icon Name="users" />76 مشارك</span>
+          <span><Icon Name="clock" />انتهت</span>
+          <span class="details-btn disabled">عرض التفاصيل <Icon Name="arrow-left" /></span>
+        </div>
+      </div>
+    </article>
+
+    <!-- 5 -->
+    <article class="ch-card" data-owner="company">
+      <div class="ch-cover">
+        <img src="assets/challenge-4.jpg" alt="">
+        <span class="ch-logo" style="color:#c2410c">تعلّم</span>
+        <span class="ch-status green">مفتوح للتسجيل</span>
+      </div>
+      <div class="ch-body">
+        <h3>تطوير تطبيق يساهم في تحسين التعليم الرقمي</h3>
+        <p class="ch-org"><Icon Name="building-2" />شركة تعلّم الرقمية</p>
+        <div class="ch-meta">
+          <span><Icon Name="globe" />عام</span>
+          <span class="level green"><Icon Name="gauge" />سهل</span>
+          <span><Icon Name="calendar" />ينتهي في 18 نوفمبر 2026</span>
+        </div>
+        <div class="ch-skills"><span>Flutter</span><span>Firebase</span><span>UI/UX</span><span>JavaScript</span></div>
+        <div class="ch-foot">
+          <span><Icon Name="users" />28 مشارك</span>
+          <span><Icon Name="clock" />9 أيام متبقية</span>
+          <a href="challenge-details" class="details-btn">عرض التفاصيل <Icon Name="arrow-left" /></a>
+        </div>
+      </div>
+    </article>
+
+    <!-- 6 -->
+    <article class="ch-card" data-owner="company">
+      <div class="ch-cover">
+        <img src="assets/challenge-1.jpg" alt="">
+        <span class="ch-logo" style="color:#0369a1">طاقة</span>
+        <span class="ch-status green">مفتوح للتسجيل</span>
+      </div>
+      <div class="ch-body">
+        <h3>تحسين كفاءة الطاقة في المباني الذكية</h3>
+        <p class="ch-org"><Icon Name="building-2" />مجموعة طاقة المستقبل</p>
+        <div class="ch-meta">
+          <span><Icon Name="globe" />عام</span>
+          <span class="level orange"><Icon Name="gauge" />متوسط</span>
+          <span><Icon Name="calendar" />ينتهي في 25 نوفمبر 2026</span>
+        </div>
+        <div class="ch-skills"><span>IoT</span><span>Flutter</span><span>Data Science</span><span>Energy Systems</span></div>
+        <div class="ch-foot">
+          <span><Icon Name="users" />52 مشارك</span>
+          <span><Icon Name="clock" />16 يوم متبقي</span>
+          <a href="challenge-details" class="details-btn">عرض التفاصيل <Icon Name="arrow-left" /></a>
+        </div>
+      </div>
+    </article>
+  </section>
+</main>
