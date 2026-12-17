@@ -114,4 +114,5 @@ Out of budget for the first release (see D27 in [DECISIONS.md](DECISIONS.md)):
 
 - **Email notifications**, starting with application results for students of non-partner universities (shown at login until then).
 - **Cloud object storage** for uploaded files, replacing the private server file storage behind `IFileStorage`.
+- **Email self-reset of two-factor authentication** for Students and Evaluators only: password plus an emailed link, taking effect after 48 to 72 hours, with a "cancel if this wasn't you" email. Never for Admins or Representatives, who are reset by an Admin (D86).
 - **AI calibration with real data:** the trained challenge classifier from the AI model design once labelled challenges exist, and the ID AI thresholds checked against real, consented student ID images and known AI-made or edited ones (D58, D59).

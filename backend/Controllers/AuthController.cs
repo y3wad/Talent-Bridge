@@ -35,7 +35,8 @@ public class AuthController(AuthService auth, AuthAttemptLimiter limits) : Contr
     }
 
     /// <summary>
-    /// Logs in any role (flow 2). Returns an access token and a refresh token. Limited per address; failed attempts
+    /// Logs in any role (flow 2). Returns an access token and a refresh token, or, with two-factor authentication on or
+    /// required (D86), only a short-lived 2FA token for <c>/api/auth/2fa/verify</c> or the setup endpoints. Limited per address; failed attempts
     /// are limited per email and address, and slowed down per email across addresses (D82).
     /// </summary>
     [HttpPost("login")]
@@ -53,8 +54,8 @@ public class AuthController(AuthService auth, AuthAttemptLimiter limits) : Contr
         var result = await auth.LoginAsync(request, ct);
         if (result.Outcome == AuthOutcome.InvalidCredentials)
             limits.LoginFailed(request.Email, address);
-        else if (result.Outcome == AuthOutcome.Success)
-            limits.LoginSucceeded(request.Email, address);
+        else if (result.Outcome is AuthOutcome.Success or AuthOutcome.TwoFactorRequired or AuthOutcome.TwoFactorSetupRequired)
+            limits.LoginSucceeded(request.Email, address); // the password was right
         return ToResponse(result);
     }
 
@@ -93,8 +94,10 @@ public class AuthController(AuthService auth, AuthAttemptLimiter limits) : Contr
     private IActionResult ToResponse(AuthResult result) => result.Outcome switch
     {
         AuthOutcome.Success => Ok(result.Tokens),
+        AuthOutcome.TwoFactorRequired or AuthOutcome.TwoFactorSetupRequired when result.TwoFactor is not null => Ok(result.TwoFactor),
         AuthOutcome.ApplicationNotApproved => StatusCode(StatusCodes.Status403Forbidden, result.Application),
         AuthOutcome.AccountDisabled => Problem(statusCode: 403, title: "This account is disabled."),
+        AuthOutcome.TwoFactorSetupRequired => Problem(statusCode: 401, title: "Two-factor authentication must be set up. Sign in again."),
         _ => Problem(statusCode: 401, title: "Invalid email or password.")
     };
 }

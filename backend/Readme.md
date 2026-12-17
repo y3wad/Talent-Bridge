@@ -54,6 +54,7 @@ Required:
 | `AllowedHosts` | The API's public host names, separated by semicolons (D74). |
 | `Cors__AllowedOrigins__0` | The frontend's origin, for example `https://app.talentbridge.example`; `__1` and on for more (D69). |
 | `FileStorage__RootPath` | The private folder for student ID images (D11): outside the web root and the app folder, on its own persistent volume, included in backups (D79). Outside Development, an empty value or a folder the app cannot write to stops the startup (D85). |
+| `DataProtection__KeysPath` | The folder for the Data Protection keys that encrypt the two-factor secrets (D86): private, persistent, and in the backups. Losing it locks every user out of two-factor authentication (see Backups). An empty value or a folder the app cannot write to stops the startup outside Development. |
 
 For the first start only (used only while no Admin exists; remove them from the environment afterwards):
 
@@ -69,6 +70,7 @@ Depending on the setup:
 | `ASPNETCORE_HTTP_PORTS` | The port the API listens on behind a proxy, for example `8080`. |
 | `ForwardedHeaders__KnownProxies__0`, `ForwardedHeaders__KnownNetworks__0`, `ForwardedHeaders__ForwardLimit` | The reverse proxy or proxies (D71). |
 | `Hsts__MaxAgeDays` | `7` for the first deployment, then `365` (D74). |
+| `TwoFactor__RequiredRoles` | The roles that must use two-factor authentication, separated by commas (default `Admin,Representative`, D86). An unknown role stops the startup; leaving `Admin` out logs a warning. |
 | `Ai__BaseUrl`, `IdVerificationAi__BaseUrl` | The two AI services, for example `http://text-ai:8765`; empty means the backend works without them. |
 | `Logging__LogLevel__Default` | `Information` by default; logs are redacted at every level (D73). |
 
@@ -84,6 +86,7 @@ Jwt__SigningKey=<at least 32 random bytes>
 AllowedHosts=api.talentbridge.example
 Cors__AllowedOrigins__0=https://app.talentbridge.example
 FileStorage__RootPath=/data/private
+DataProtection__KeysPath=/data/keys
 ForwardedHeaders__KnownProxies__0=127.0.0.1
 Hsts__MaxAgeDays=7
 ASPNETCORE_HTTP_PORTS=8080
@@ -98,6 +101,41 @@ dotnet run --launch-profile http
 ```
 
 The API listens on `http://localhost:5076`.
+
+## Two-factor authentication
+
+Admins and Representatives must use two-factor authentication with an authenticator app (TOTP, as in Google Authenticator); Evaluators and Students may turn it on (D86). The roles come from `TwoFactor:RequiredRoles`.
+
+- **Sign-in:** with 2FA on, `POST /api/auth/login` answers `{ "twoFactor": "Required", "twoFactorToken": … }` instead of the tokens. Send the code to `POST /api/auth/2fa/verify` with that token as the bearer token, as `{ "code": "123456" }` or `{ "recoveryCode": "XXXX-XXXX-XXXX-XXXX" }`, within 5 minutes.
+- **Setup:** a role that must use 2FA and has not set it up gets `"twoFactor": "SetupRequired"` and a setup token (15 minutes) that works only for `POST /api/auth/2fa/setup` (the QR code, the `otpauth://` URI and the key to type in) and `POST /api/auth/2fa/confirm` (the first code; answers with the 10 recovery codes, shown once, and the tokens). Its old sessions stop working until setup is done. The first Admin, seeded from configuration, sets it up at the first sign-in. Other roles start setup with their normal access token.
+- **Recovery codes:** each works once. `POST /api/auth/2fa/recovery-codes` with a current code makes a new set and cancels the old one. `GET /api/auth/2fa` shows how many are left.
+- **Turning it off:** `POST /api/auth/2fa/disable` with the password and a current code; not allowed for a role that requires it.
+- **Limits:** 5 wrong codes per account and 30 code attempts per IP address in 15 minutes (`RateLimits:TwoFactor…`), then 429 with `Retry-After`.
+
+### Lost authenticator and recovery codes
+
+There is no self-service reset in this release, because no email is sent yet (D27). An Admin resets the account with `POST /api/admin/accounts/{email}/2fa/reset`, which clears the secret and the recovery codes, ends the account's sessions and records the reset (`TwoFactorEvents`, with the Admin and the time). The user sets 2FA up again at the next sign-in.
+
+- **A Representative:** before resetting, confirm the request with the organization's lead representative (for the lead, with another representative of the organization or a known contact at the organization), by a channel other than the request itself, for example a phone call to a number on record. Do not reset on the strength of an email or a support message alone.
+- **An Evaluator or a Student:** confirm the person through their organization or university the same way when in doubt.
+- An Admin cannot reset their own 2FA; another Admin does it.
+
+### Break-glass: the last Admin is locked out
+
+When no Admin can sign in, reset an Admin from a shell on the server, with the server's own environment (the same variables as the running API):
+
+```bash
+dotnet backend.dll reset-2fa admin@talentbridge.example
+```
+
+It resets that account's 2FA, revokes its refresh tokens, writes a `ResetByServerCommand` row to `TwoFactorEvents`, prints the result and exits (0 done, 1 no such account, 2 wrong usage) without starting the web server. It is not reachable over HTTP: only someone with a shell on the server can run it. In a container, run it inside the API's container, for example `docker compose exec <api service> dotnet backend.dll reset-2fa <email>`.
+
+## Backups
+
+Back up the PostgreSQL database and the two private folders together:
+
+- `FileStorage:RootPath`: the student ID images (kept at most 30 days, D53).
+- `DataProtection:KeysPath`: the keys that encrypt the two-factor secrets (D86). **Losing this folder locks every user out of two-factor authentication**: the secrets in the database can no longer be read, every code is refused, and every account needs an Admin reset (and the last Admin the break-glass command). A database restored without the matching keys has the same effect. Keep the keys as private as the database backup: with both, the secrets can be read.
 
 ## Logs
 

@@ -41,6 +41,8 @@ public class AppDbContext : DbContext
     public DbSet<SupportThread> SupportThreads => Set<SupportThread>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<TwoFactorRecoveryCode> TwoFactorRecoveryCodes => Set<TwoFactorRecoveryCode>();
+    public DbSet<TwoFactorEvent> TwoFactorEvents => Set<TwoFactorEvent>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -60,6 +62,7 @@ public class AppDbContext : DbContext
         configurationBuilder.Properties<JobOfferStatus>().HaveConversion<string>();
         configurationBuilder.Properties<SupportThreadStatus>().HaveConversion<string>();
         configurationBuilder.Properties<MajorTransferStatus>().HaveConversion<string>();
+        configurationBuilder.Properties<TwoFactorEventKind>().HaveConversion<string>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -70,6 +73,23 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Account>(e =>
         {
             e.HasKey(a => a.Email);
+            e.Ignore(a => a.TwoFactorEnabled);
+        });
+
+        // ---------- Two-factor authentication (D86): hashed recovery codes and the event record ----------
+        modelBuilder.Entity<TwoFactorRecoveryCode>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.HasIndex(c => c.AccountEmail);
+            e.Property(c => c.CodeHash).HasMaxLength(64);
+            e.HasOne(c => c.Account).WithMany().HasForeignKey(c => c.AccountEmail).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<TwoFactorEvent>(e =>
+        {
+            e.HasKey(v => v.Id);
+            e.HasIndex(v => new { v.AccountEmail, v.At });
+            e.Property(v => v.ByAdminEmail).HasMaxLength(256);
+            e.HasOne(v => v.Account).WithMany().HasForeignKey(v => v.AccountEmail).OnDelete(DeleteBehavior.Restrict);
         });
 
         // ---------- RefreshTokens (hashed, rotated; deleted with their account) ----------

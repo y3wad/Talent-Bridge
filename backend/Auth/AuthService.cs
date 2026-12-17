@@ -15,16 +15,21 @@ public enum AuthOutcome
     EmailDomainMismatch,
     UniversityNotFound,
     MajorNotFound,
-    EmailTaken
+    EmailTaken,
+    /// <summary>Correct password; a code is needed next (D86).</summary>
+    TwoFactorRequired,
+    /// <summary>Correct password for a role that must use 2FA but has not set it up (D86).</summary>
+    TwoFactorSetupRequired
 }
 
-public record AuthResult(AuthOutcome Outcome, TokenResponse? Tokens = null, ApplicationStatusResponse? Application = null)
+public record AuthResult(AuthOutcome Outcome, TokenResponse? Tokens = null, ApplicationStatusResponse? Application = null,
+    TwoFactorChallengeResponse? TwoFactor = null)
 {
     public static AuthResult Fail(AuthOutcome outcome) => new(outcome);
 }
 
 /// <summary>Registration, login, token refresh and logout (sequence flows 1, 2 and 12).</summary>
-public class AuthService(AppDbContext db, PasswordService passwords, TokenService tokens)
+public class AuthService(AppDbContext db, PasswordService passwords, TokenService tokens, TwoFactorTokens twoFactorTokens, TwoFactorPolicy twoFactor)
 {
     // Checked when no account or application matches, so a wrong email takes about as long as a wrong password.
     private static readonly Lazy<string> DummyHash = new(() => new PasswordService().Hash(Guid.NewGuid().ToString()));
@@ -111,9 +116,26 @@ public class AuthService(AppDbContext db, PasswordService passwords, TokenServic
         if (rehashNeeded)
             account.PasswordHash = passwords.Hash(request.Password);
 
+        // D86: with 2FA on, or required but not set up, the password alone gives only a short-lived 2FA token.
+        if (account.TwoFactorEnabled || twoFactor.IsRequired(account.Role))
+        {
+            await db.SaveChangesAsync(ct);
+            var (outcome, purpose, step) = account.TwoFactorEnabled
+                ? (AuthOutcome.TwoFactorRequired, TwoFactorTokens.Verify, "Required")
+                : (AuthOutcome.TwoFactorSetupRequired, TwoFactorTokens.Setup, "SetupRequired");
+            var (token, expiresAt) = twoFactorTokens.Create(account, purpose);
+            return new AuthResult(outcome, TwoFactor: new TwoFactorChallengeResponse(step, token, expiresAt, account.Email, account.Role.ToString()));
+        }
+
+        return new AuthResult(AuthOutcome.Success, await SignInAsync(account, ct));
+    }
+
+    /// <summary>Issues and saves a new token pair for an account that has passed every check.</summary>
+    public async Task<TokenResponse> SignInAsync(Account account, CancellationToken ct)
+    {
         var response = IssueTokens(account);
         await db.SaveChangesAsync(ct);
-        return new AuthResult(AuthOutcome.Success, response);
+        return response;
     }
 
     /// <summary>
@@ -143,6 +165,14 @@ public class AuthService(AppDbContext db, PasswordService passwords, TokenServic
             await RevokeAllAsync(stored.AccountEmail, ct);
             await db.SaveChangesAsync(ct);
             return AuthResult.Fail(AuthOutcome.AccountDisabled);
+        }
+
+        // D86: sessions of a role that must use 2FA end until it is set up (for example right after the requirement).
+        if (!stored.Account.TwoFactorEnabled && twoFactor.IsRequired(stored.Account.Role))
+        {
+            await RevokeAllAsync(stored.AccountEmail, ct);
+            await db.SaveChangesAsync(ct);
+            return AuthResult.Fail(AuthOutcome.TwoFactorSetupRequired);
         }
 
         var response = IssueTokens(stored.Account, out var replacement);

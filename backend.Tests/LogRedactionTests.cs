@@ -28,6 +28,12 @@ public class LogRedactionTests(ApiFactory api) : ApiTest(api)
     [InlineData("Could not find file '/app/data/private/a.jpg'.", "Could not find file '[redacted]'.")]
     [InlineData("image 0f3c9a7e5b1d4c2a8e6f9b0d1c2e3f4a.webp is missing", "image [redacted] is missing")]
     [InlineData("value q8Zr3Kd7WmP2xY9tLb4Nc6Vh1Fg5Js0Ae7Ru3Io8Tp2Yw6Xz/+== here", "value [redacted] here")]
+    [InlineData("uri otpauth://totp/TalentBridge:hala%40uni.test?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=TalentBridge end", "uri [redacted] end")]
+    [InlineData("key JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP set", "key [redacted] set")]
+    [InlineData("key JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP set", "key [redacted] set")]
+    [InlineData("used K7MD-Q2XW-9PZA-H4TN today", "used [redacted] today")]
+    [InlineData("used K7MDQ2XW9PZAH4TN today", "used [redacted] today")]
+    [InlineData("""{"code":"492039","recoveryCode":"K7MD","twoFactorToken":"abc"}""", """{"code":"[redacted]","recoveryCode":"[redacted]","twoFactorToken":"[redacted]"}""")]
     public void Secrets_emails_and_paths_are_redacted(string text, string expected) =>
         Assert.Equal(expected, LogRedaction.Redact(text));
 

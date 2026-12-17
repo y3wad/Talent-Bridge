@@ -50,6 +50,7 @@ public static partial class LogRedaction
 
     private static string RedactAll(string text)
     {
+        text = OtpAuthUri().Replace(text, Marker);
         text = SecretValue().Replace(text, m => m.Groups["name"].Value + m.Groups["sep"].Value + Marker);
         text = Bearer().Replace(text, "Bearer " + Marker);
         text = Jwt().Replace(text, Marker);
@@ -57,6 +58,9 @@ public static partial class LogRedaction
         text = WindowsPath().Replace(text, Marker);
         text = UnixPath().Replace(text, Marker);
         text = ImageKey().Replace(text, Marker);
+        text = Base32Secret().Replace(text, Marker);
+        text = GroupedKey().Replace(text, Marker);
+        text = RecoveryCode().Replace(text, Marker);
         text = LongRandom().Replace(text, Marker);
         return text;
     }
@@ -88,7 +92,7 @@ public static partial class LogRedaction
     }
 
     // access_token=..., "refreshToken": "...", password=... (query strings, JSON, form bodies, messages).
-    [GeneratedRegex("""(?<name>\b(?:access_?token|refresh_?token|id_?token|token|password|new_?password|current_?password|secret|api_?key)\b"?)(?<sep>\s*[=:]\s*"?)[^\s"&,;}]+""", RegexOptions.IgnoreCase, TimeoutMs)]
+    [GeneratedRegex("""(?<name>\b(?:access_?token|refresh_?token|id_?token|token|password|new_?password|current_?password|secret|api_?key|code|recovery_?code|two_?factor_?token|otp)\b"?)(?<sep>\s*[=:]\s*"?)[^\s"&,;}]+""", RegexOptions.IgnoreCase, TimeoutMs)]
     private static partial Regex SecretValue();
 
     [GeneratedRegex(@"\bBearer\s+[A-Za-z0-9\-._~+/]*[A-Za-z0-9\-_~+/]=*", RegexOptions.IgnoreCase, TimeoutMs)] // a full stop after the token stays
@@ -108,6 +112,22 @@ public static partial class LogRedaction
     // Request paths such as /api/challenges are left alone: they say which endpoint failed.
     [GeneratedRegex(@"(?<![\w.:/])/(?:app|data|home|root|srv|opt|mnt|tmp|var|usr|etc|Users|private)(?:/[^\s""'<>|]*)?", RegexOptions.None, TimeoutMs)]
     private static partial Regex UnixPath();
+
+    // A whole otpauth:// URI (D86): it holds the 2FA secret and the account, URL-encoded.
+    [GeneratedRegex(@"otpauth://[^\s""'<>]*", RegexOptions.IgnoreCase, TimeoutMs)]
+    private static partial Regex OtpAuthUri();
+
+    // A Base32 2FA secret (D86; 32 characters for 20 bytes): 26 or more of A-Z and 2-7 in a row.
+    [GeneratedRegex(@"\b[A-Z2-7]{26,}=*\b", RegexOptions.None, TimeoutMs)]
+    private static partial Regex Base32Secret();
+
+    // The same secret as shown for typing in by hand: eight groups of four.
+    [GeneratedRegex(@"\b(?:[A-Z2-7]{4} ){7}[A-Z2-7]{4}\b", RegexOptions.None, TimeoutMs)]
+    private static partial Regex GroupedKey();
+
+    // Recovery codes (D86): XXXX-XXXX-XXXX-XXXX, or the 16 characters without dashes.
+    [GeneratedRegex(@"\b(?:[A-HJ-NP-Z2-9]{4}-){3}[A-HJ-NP-Z2-9]{4}\b|\b[A-HJ-NP-Z2-9]{16}\b", RegexOptions.None, TimeoutMs)]
+    private static partial Regex RecoveryCode();
 
     // Stored ID image keys: 32 hex characters and the image extension (D11).
     [GeneratedRegex(@"\b[0-9a-fA-F]{32}\.(?:jpg|png|webp)\b", RegexOptions.IgnoreCase, TimeoutMs)]

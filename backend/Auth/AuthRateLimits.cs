@@ -42,6 +42,14 @@ public class AuthRateLimitOptions
     public int RefreshPerIp { get; set; } = 120;
     public int RefreshWindowMinutes { get; set; } = 1;
 
+    /// <summary>Wrong two-factor codes per account (D86); a success resets them.</summary>
+    public int TwoFactorFailuresPerAccount { get; set; } = 5;
+    public int TwoFactorFailureWindowMinutes { get; set; } = 15;
+
+    /// <summary>Two-factor code attempts per IP address (any outcome, D86).</summary>
+    public int TwoFactorAttemptsPerIp { get; set; } = 30;
+    public int TwoFactorAddressWindowMinutes { get; set; } = 15;
+
     /// <summary>The most keys each in-memory counter store holds; when full, the oldest go first.</summary>
     public int MaxTrackedKeys { get; set; } = 100_000;
 
@@ -133,7 +141,7 @@ public sealed class AuthAttemptLimiter(IOptions<AuthRateLimitOptions> options, I
     private static string PairKey(string email, string address) => Key(email) + "|" + address;
 
     /// <summary>A short, stable reference to an account for logs, without the email itself (D73).</summary>
-    private static string AccountRef(string email) =>
+    public static string AccountRef(string email) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Key(email))))[..12];
 }
 

@@ -23,6 +23,17 @@ public class Account
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>The TOTP secret, encrypted with Data Protection (D86). Set when setup starts; null when 2FA is off.</summary>
+    public string? TwoFactorSecret { get; set; }
+
+    /// <summary>When 2FA was turned on by the first valid code; null while off or during setup.</summary>
+    public DateTime? TwoFactorEnabledAt { get; set; }
+
+    /// <summary>The last accepted TOTP time step; a code of this step or an earlier one is refused (replay, D86).</summary>
+    public long? TwoFactorLastTimeStep { get; set; }
+
+    public bool TwoFactorEnabled => TwoFactorEnabledAt is not null;
+
     public Admin? Admin { get; set; }
     public Student? Student { get; set; }
     public Representative? Representative { get; set; }

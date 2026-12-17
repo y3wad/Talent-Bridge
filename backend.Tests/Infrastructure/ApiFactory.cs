@@ -29,6 +29,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public FakeTextAi TextAi { get; } = new();
     public FakeIdAi IdAi { get; } = new();
     public string FilesRoot { get; } = Path.Combine(Path.GetTempPath(), "talentbridge-tests", Guid.NewGuid().ToString("N"));
+    /// <summary>The Data Protection keys of this test API (D86), next to its files and deleted with them.</summary>
+    public string KeysRoot => FilesRoot + "-keys";
 
     /// <summary>Per-IP application limit; a separate factory lowers it to test the guard.</summary>
     protected virtual int ApplyPerIpLimit => 100_000;
@@ -43,7 +45,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public new async Task DisposeAsync()
     {
         await base.DisposeAsync();
-        try { Directory.Delete(FilesRoot, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        foreach (var folder in new[] { FilesRoot, KeysRoot })
+            try { Directory.Delete(folder, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -55,10 +58,15 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("Seed:AdminName", "Test Admin");
         builder.UseSetting("FileStorage:RootPath", FilesRoot);
+        builder.UseSetting("DataProtection:KeysPath", KeysRoot);
+        // The helpers sign Admins and Representatives in many times a second, which replay protection would refuse;
+        // the two-factor tests turn the requirement back on in their own API (D86).
+        builder.UseSetting("TwoFactor:RequiredRoles", "");
         builder.UseSetting("Verification:ApplyPerIpLimit", ApplyPerIpLimit.ToString());
         builder.UseSetting("Cors:AllowedOrigins:0", ClientOrigin);
         // The helpers sign in many times per test; the limit tests lower these (D70).
-        foreach (var limit in new[] { "LoginPerIp", "LoginFailuresPerEmailAndIp", "LoginFailuresPerEmail", "RegisterPerIp", "RegisterPerEmail", "RefreshPerIp" })
+        foreach (var limit in new[] { "LoginPerIp", "LoginFailuresPerEmailAndIp", "LoginFailuresPerEmail", "RegisterPerIp", "RegisterPerEmail", "RefreshPerIp",
+                     "TwoFactorFailuresPerAccount", "TwoFactorAttemptsPerIp" })
             builder.UseSetting($"RateLimits:{limit}", "100000");
         builder.UseSetting("Ai:BaseUrl", "");
         builder.UseSetting("Ai:IndexSyncStartupDelay", "1.00:00:00");

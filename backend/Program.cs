@@ -17,10 +17,14 @@ using Microsoft.AspNetCore.Mvc;
 using backend.Common;
 using backend.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
-var builder = WebApplication.CreateBuilder(args);
+// The break-glass command (D86) takes its own arguments; the web host gets none of them.
+var command = args.Length > 0 && args[0] == TwoFactorCommand.Name ? args : null;
+var builder = WebApplication.CreateBuilder(command is null ? args : []);
 
 // Secrets come from user secrets in development and from environment variables in production (D75); never commit them.
 var connectionString = builder.Configuration.GetConnectionString("Default");
@@ -49,6 +53,27 @@ builder.Services.AddSingleton<TokenService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<StaffService>();
 
+// ---------- Two-factor authentication (D86) ----------
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.Configure<TwoFactorOptions>(builder.Configuration.GetSection(TwoFactorOptions.SectionName));
+var twoFactorPolicy = new TwoFactorPolicy(Microsoft.Extensions.Options.Options.Create(
+    builder.Configuration.GetSection(TwoFactorOptions.SectionName).Get<TwoFactorOptions>() ?? new TwoFactorOptions())); // a wrong role stops the startup
+builder.Services.AddSingleton(twoFactorPolicy);
+builder.Services.AddSingleton<TwoFactorTokens>();
+builder.Services.AddSingleton<TotpService>();
+builder.Services.AddSingleton<TwoFactorAttemptLimiter>();
+builder.Services.AddScoped<TwoFactorService>();
+
+// The keys that encrypt the 2FA secrets. Outside Development they must be in a writable, persistent folder that is
+// backed up: losing it makes every stored secret unreadable and locks every user out of 2FA.
+var keysPath = builder.Configuration["DataProtection:KeysPath"];
+if (!builder.Environment.IsDevelopment())
+    StartupChecks.RequireWritableFolder(keysPath, "DataProtection:KeysPath",
+        "for the Data Protection keys that encrypt the two-factor secrets, on a persistent volume and in the backups");
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("TalentBridge");
+if (!string.IsNullOrWhiteSpace(keysPath))
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(Path.GetFullPath(keysPath)));
+
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -74,14 +99,43 @@ builder.Services
                     context.Token = token;
                 return Task.CompletedTask;
             },
-            // A disabled account is blocked at once: every authenticated request checks Accounts.IsActive.
+            // A disabled account is blocked at once: every authenticated request checks Accounts.IsActive. A role that
+            // must use 2FA is blocked the same way until it is set up (D86).
             OnTokenValidated = async context =>
             {
                 var email = context.Principal?.FindFirst(AuthClaims.Email)?.Value;
                 var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-                var isActive = email is not null && await db.Accounts.AsNoTracking()
-                    .AnyAsync(a => a.Email == email && a.IsActive, context.HttpContext.RequestAborted);
-                if (!isActive)
+                var account = email is null ? null : await db.Accounts.AsNoTracking()
+                    .Where(a => a.Email == email)
+                    .Select(a => new { a.IsActive, a.Role, TwoFactorOn = a.TwoFactorEnabledAt != null })
+                    .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
+                if (account is null || !account.IsActive)
+                    context.Fail("Account is disabled or no longer exists.");
+                else if (!account.TwoFactorOn && twoFactorPolicy.IsRequired(account.Role))
+                    context.Fail("Two-factor authentication must be set up first.");
+            }
+        };
+    })
+    // The 2FA step tokens (D86): their own audience, accepted only where an endpoint names this scheme.
+    .AddJwtBearer(TwoFactorTokens.Scheme, options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = jwt.Issuer,
+            ValidAudience = TwoFactorTokens.Audience(jwt.Audience),
+            IssuerSigningKey = TokenService.CreateSigningKey(jwt.SigningKey),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            NameClaimType = AuthClaims.Email,
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var email = context.Principal?.FindFirst(AuthClaims.Email)?.Value;
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                if (email is null || !await db.Accounts.AsNoTracking().AnyAsync(a => a.Email == email && a.IsActive, context.HttpContext.RequestAborted))
                     context.Fail("Account is disabled or no longer exists.");
             }
         };
@@ -223,9 +277,18 @@ if (!builder.Environment.IsDevelopment())
 
 var app = builder.Build();
 
+// Break-glass (D86): `dotnet backend.dll reset-2fa <email>` in a shell on the server resets that account's 2FA and
+// exits without starting the web server. No HTTP request can reach this path.
+if (command is not null)
+    return await TwoFactorCommand.RunAsync(app.Services, command, Console.Out);
+
 // Outside Development: settings still open as for development are warned about, not refused (D85).
 if (!app.Environment.IsDevelopment())
+{
     StartupChecks.WarnAboutOpenSettings(app.Configuration, app.Logger);
+    if (!twoFactorPolicy.IsRequired(backend.Models.AccountRole.Admin))
+        app.Logger.LogWarning("TwoFactor:RequiredRoles does not include Admin: Admins can sign in with a password alone (D86).");
+}
 
 await AdminSeeder.SeedAsync(app.Services, app.Configuration, app.Logger);
 await CategorySeeder.SeedAsync(app.Services, app.Logger);
@@ -264,3 +327,4 @@ app.MapControllers();
 app.MapHub<SupportHub>(SupportHub.Path);
 
 app.Run();
+return 0;

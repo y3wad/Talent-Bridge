@@ -1,0 +1,161 @@
+using System.Security.Claims;
+using backend.Auth;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace backend.Controllers;
+
+/// <summary>
+/// Two-factor authentication (D86): setting it up, signing in with a code or a recovery code, new recovery codes,
+/// and turning it off. Every code attempt is limited per account and per IP address.
+/// </summary>
+[ApiController]
+[Route("api/auth/2fa")]
+public class TwoFactorController(TwoFactorService twoFactor, TwoFactorAttemptLimiter limits) : ControllerBase
+{
+    private const string NormalOrTwoFactor = JwtBearerDefaults.AuthenticationScheme + "," + TwoFactorTokens.Scheme;
+
+    private string Email => User.FindFirstValue(AuthClaims.Email)!;
+    private string? Purpose => User.FindFirstValue(TwoFactorTokens.PurposeClaim);
+    private string Address => AuthRateLimitPolicies.ClientAddress(HttpContext)?.ToString() ?? "unknown";
+
+    /// <summary>Whether 2FA is on, whether the role requires it, and how many recovery codes are left.</summary>
+    [HttpGet]
+    [Authorize]
+    public async Task<IActionResult> Status(CancellationToken ct) =>
+        await twoFactor.StatusAsync(Email, ct) is { } status ? Ok(status) : Unauthorized();
+
+    /// <summary>
+    /// Starts setup: a new secret as an otpauth:// URI, a key to type in, and a QR code (PNG, Base64 in JSON).
+    /// Takes the setup token from login (a role that requires 2FA) or a normal access token (any other role).
+    /// </summary>
+    [HttpPost("setup")]
+    [Authorize(AuthenticationSchemes = NormalOrTwoFactor)]
+    public async Task<IActionResult> Setup(CancellationToken ct)
+    {
+        if (Purpose is not (null or TwoFactorTokens.Setup))
+            return Forbid();
+        var result = await twoFactor.BeginSetupAsync(Email, ct);
+        return result.Outcome switch
+        {
+            TwoFactorOutcome.Success => Ok(result.Value),
+            TwoFactorOutcome.AlreadyEnabled => Problem(statusCode: 409, title: "Two-factor authentication is already on."),
+            _ => Problem(statusCode: 403, title: "This account is disabled.")
+        };
+    }
+
+    /// <summary>
+    /// The first valid code turns 2FA on. Returns the 10 recovery codes, shown only this once, and, after a setup
+    /// token from login, the normal tokens.
+    /// </summary>
+    [HttpPost("confirm")]
+    [Authorize(AuthenticationSchemes = NormalOrTwoFactor)]
+    public async Task<IActionResult> Confirm(TwoFactorCodeRequest request, CancellationToken ct)
+    {
+        if (Purpose is not (null or TwoFactorTokens.Setup))
+            return Forbid();
+        if (limits.Blocked(Email, Address) is { } blocked)
+            return TooMany(blocked);
+        limits.Attempt(Address);
+        var result = await twoFactor.ConfirmAsync(Email, request.Code, ct);
+        switch (result.Outcome)
+        {
+            case TwoFactorOutcome.Success:
+                limits.Succeeded(Email);
+                var tokens = Purpose == TwoFactorTokens.Setup
+                    ? (await twoFactor.VerifiedSignInAsync(Email, ct))
+                    : null;
+                return Ok(new TwoFactorEnabledResponse(result.Value!, tokens));
+            case TwoFactorOutcome.InvalidCode:
+                limits.Failed(Email);
+                return Problem(statusCode: 400, title: "The code is not valid or was already used.");
+            case TwoFactorOutcome.AlreadyEnabled:
+                return Problem(statusCode: 409, title: "Two-factor authentication is already on.");
+            case TwoFactorOutcome.NotStarted:
+                return Problem(statusCode: 409, title: "Start the setup first.");
+            default:
+                return Problem(statusCode: 403, title: "This account is disabled.");
+        }
+    }
+
+    /// <summary>After a correct password: a code from the app, or one recovery code, for the normal tokens.</summary>
+    [HttpPost("verify")]
+    [Authorize(AuthenticationSchemes = TwoFactorTokens.Scheme)]
+    public async Task<IActionResult> Verify(TwoFactorVerifyRequest request, CancellationToken ct)
+    {
+        if (Purpose != TwoFactorTokens.Verify)
+            return Forbid();
+        if (string.IsNullOrWhiteSpace(request.Code) == string.IsNullOrWhiteSpace(request.RecoveryCode))
+            return Problem(statusCode: 400, title: "Send either a code or a recovery code.");
+        if (limits.Blocked(Email, Address) is { } blocked)
+            return TooMany(blocked);
+        limits.Attempt(Address);
+        var result = await twoFactor.VerifyAsync(Email, request.Code, string.IsNullOrWhiteSpace(request.RecoveryCode) ? null : request.RecoveryCode, ct);
+        switch (result.Outcome)
+        {
+            case TwoFactorOutcome.Success:
+                limits.Succeeded(Email);
+                return Ok(result.Value);
+            case TwoFactorOutcome.InvalidCode:
+                limits.Failed(Email);
+                return Problem(statusCode: 401, title: "The code is not valid or was already used.");
+            case TwoFactorOutcome.NotEnabled:
+                return Problem(statusCode: 409, title: "Two-factor authentication is not on for this account. Sign in again.");
+            default:
+                return Problem(statusCode: 403, title: "This account is disabled.");
+        }
+    }
+
+    /// <summary>A new set of 10 recovery codes for a current code; the old set stops working.</summary>
+    [HttpPost("recovery-codes")]
+    [Authorize]
+    public async Task<IActionResult> RecoveryCodes(TwoFactorCodeRequest request, CancellationToken ct)
+    {
+        if (limits.Blocked(Email, Address) is { } blocked)
+            return TooMany(blocked);
+        limits.Attempt(Address);
+        var result = await twoFactor.RegenerateRecoveryCodesAsync(Email, request.Code, ct);
+        switch (result.Outcome)
+        {
+            case TwoFactorOutcome.Success:
+                limits.Succeeded(Email);
+                return Ok(new RecoveryCodesResponse(result.Value!));
+            case TwoFactorOutcome.InvalidCode:
+                limits.Failed(Email);
+                return Problem(statusCode: 400, title: "The code is not valid or was already used.");
+            default:
+                return Problem(statusCode: 409, title: "Two-factor authentication is not on.");
+        }
+    }
+
+    /// <summary>Turns 2FA off with the password and a current code. Not allowed for a role that requires it.</summary>
+    [HttpPost("disable")]
+    [Authorize]
+    public async Task<IActionResult> Disable(TwoFactorDisableRequest request, CancellationToken ct)
+    {
+        if (limits.Blocked(Email, Address) is { } blocked)
+            return TooMany(blocked);
+        limits.Attempt(Address);
+        var outcome = await twoFactor.DisableAsync(Email, request.Password, request.Code, ct);
+        switch (outcome)
+        {
+            case TwoFactorOutcome.Success:
+                limits.Succeeded(Email);
+                return NoContent();
+            case TwoFactorOutcome.InvalidPasswordOrCode:
+                limits.Failed(Email);
+                return Problem(statusCode: 400, title: "The password or the code is not valid.");
+            case TwoFactorOutcome.RequiredForRole:
+                return Problem(statusCode: 409, title: "Two-factor authentication is required for your role and cannot be turned off.");
+            default:
+                return Problem(statusCode: 409, title: "Two-factor authentication is not on.");
+        }
+    }
+
+    private ObjectResult TooMany((string Title, TimeSpan Wait) blocked)
+    {
+        RateLimitAnswers.SetRetryAfter(Response, blocked.Wait);
+        return Problem(statusCode: StatusCodes.Status429TooManyRequests, title: blocked.Title + RateLimitAnswers.TryAgainIn(blocked.Wait));
+    }
+}

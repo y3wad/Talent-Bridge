@@ -43,6 +43,7 @@ This file hands off the decisions made in a planning chat on 15 Dec 2026, update
   5. **Logs (D73):** `access_token` redacted from logged URLs; no tokens, passwords, ID names, image keys or file paths in logs; exception messages in the D72 error log redacted (emails, names, file paths, tokens); checked by a test.
   6. **HSTS (D74):** `UseHsts` outside Development, max-age from `Hsts:MaxAgeDays` (default 365; 7 for the first deployment, raised after a few stable weeks; the frontend's domain gets its own header from its proxy); production `AllowedHosts` documented; tested through a known proxy and with a host list.
   7. **Production configuration (D75):** environment variables, documented in `backend/Readme.md` (required, first start only, depending on the setup, an example file); startup errors for missing secrets name the environment variable.
+  7a. **Two-factor authentication (D86):** TOTP with Otp.NET and QR codes with QRCoder; required for the roles in `TwoFactor:RequiredRoles` (Admin, Representative), optional for the others; secret encrypted with Data Protection, keys in `DataProtection:KeysPath` (checked at startup like D85, documented for backups); 2FA and setup tokens instead of normal tokens until a code is given; replay protection per time step; 10 hashed recovery codes; per-account and per-IP code limits; turning off with password and code; Admin reset recorded and revoking sessions (a Representative's reset confirmed with the organization's lead first); a break-glass `reset-2fa` server command for a locked-out last Admin; redaction and log tests extended. One migration. Order: packages and settings; migration; TOTP and token services; endpoints; enforcement for required roles; limits; Admin reset; redaction; tests; docs and sequence diagrams.
   7b. **Startup checks (D85):** outside Development, an empty or unwritable `FileStorage:RootPath` stops the startup; `AllowedHosts` `*` and an empty CORS list log a warning.
   8. **Migrations (D76):** `dotnet ef migrations bundle` as a deploy step, documented.
   9. **Health (D77):** `GET /health` with a database check; the AI services reported as Degraded when down, never failing the check.
@@ -137,6 +138,7 @@ Apply with `git apply step1-entities.patch` from the repo root, then build. The 
 ### Future work (out of budget for this release, D27)
 - Email notifications (application results first).
 - Cloud object storage for uploaded files, replacing the server file storage behind `IFileStorage`.
+- Email self-reset of two-factor authentication, for Students and Evaluators only: password plus an emailed link, taking effect after 48 to 72 hours, with a "cancel if this wasn't you" email; never for Admins or Representatives (D86).
 - Running more than one API server: live support connections (`SupportConnections`) and the application rate limits are kept in memory per server, so they need a shared store (for example Redis) and a SignalR backplane (D56).
 
 ## Migration notes
