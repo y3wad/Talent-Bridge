@@ -1,0 +1,157 @@
+/* =========================================================
+   TalentBridge — Challenges.razor.css (isolated: only for this page)
+   Challenges page only (Challenges.razor). Uses common.css for the shared parts
+   (colors, buttons, form fields, sidebar, top bar).
+   ========================================================= */
+
+/* =================== Banner =================== */
+.banner[b-waslva73hy] {
+  position: relative; overflow: hidden;
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  padding: 34px 40px; border-radius: 20px;
+  background: linear-gradient(110deg, var(--tint-a) 0%, var(--tint-b) 55%, var(--tint-c) 100%);
+  border: 1px solid var(--border-strong);
+}
+.banner[b-waslva73hy]::after { /* soft circles for decoration */
+  content: ""; position: absolute; width: 260px; height: 260px; border-radius: 50%;
+  inset-inline-end: -60px; top: -120px; border: 40px solid rgba(47, 107, 255, .06);
+}
+.banner[b-waslva73hy]  h1 { font-size: clamp(22px, 2.6vw, 32px); color: var(--navy); }
+.banner[b-waslva73hy]  h1 span { color: var(--primary); }
+.banner[b-waslva73hy]  p { color: var(--text-light); margin-top: 6px; }
+.banner-icon[b-waslva73hy] {
+  position: relative; z-index: 1;
+  width: 96px; height: 96px; border-radius: 50%; flex-shrink: 0;
+  display: grid; place-items: center; background: var(--surface); color: var(--primary);
+  box-shadow: var(--shadow);
+}
+.banner-icon[b-waslva73hy]  svg { width: 50px; height: 50px; }
+
+/* =================== Tabs (CSS-only filter) =================== */
+.tab-radio[b-waslva73hy] { position: absolute; opacity: 0; pointer-events: none; }
+.tabs[b-waslva73hy] {
+  display: inline-flex; gap: 6px; margin: 22px 0 16px; padding: 5px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+}
+.tab[b-waslva73hy] {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 42px; padding: 0 20px; border-radius: 10px; cursor: pointer;
+  font-weight: 600; font-size: 14px; color: var(--text-light);
+  transition: background .2s, color .2s;
+}
+.tab:hover[b-waslva73hy] { color: var(--primary); }
+/* the chosen tab turns blue */
+#tab-all:checked~.tabs[b-waslva73hy]  .tab-all-label,
+#tab-company:checked~.tabs[b-waslva73hy]  .tab-company-label,
+#tab-university:checked~.tabs[b-waslva73hy]  .tab-university-label {
+  background: var(--primary); color: #fff; box-shadow: 0 6px 14px rgba(47, 107, 255, .25);
+}
+/* show only the matching cards */
+#tab-company:checked~.challenges[b-waslva73hy]  .ch-card:not([data-owner="company"]),
+#tab-university:checked~.challenges[b-waslva73hy]  .ch-card:not([data-owner="university"]) { display: none; }
+
+/* =================== Filters =================== */
+.filters[b-waslva73hy] {
+  /* as many filters per row as fit (each at least 185px wide) */
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px;
+  padding: 16px; margin-bottom: 22px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+}
+.filter[b-waslva73hy] { display: flex; flex-direction: column; gap: 5px; }
+.filter[b-waslva73hy]  > label { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.filter[b-waslva73hy]  .input-box input, .filter[b-waslva73hy]  .input-box select { height: 42px; font-size: 13.5px; }
+/* the major filter shows "all majors" like a chosen value until something is picked */
+.filter[b-waslva73hy]  .search-select input::placeholder { color: var(--text); }
+
+/* =================== Challenge cards =================== */
+.challenges[b-waslva73hy] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.ch-card[b-waslva73hy] {
+  display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden;
+  transition: transform .25s, box-shadow .25s, border-color .25s;
+}
+.ch-card:hover[b-waslva73hy] { transform: translateY(-5px); box-shadow: var(--shadow); border-color: var(--border-strong); }
+
+.ch-cover[b-waslva73hy] { position: relative; height: 90px; overflow: hidden; }
+/* the images have a label printed at their left edge: make them wider and pin them right */
+.ch-cover[b-waslva73hy]  img {
+  position: absolute; top: 0; right: 0;
+  width: 135%; max-width: none; height: 100%; object-fit: cover; transition: transform .4s;
+}
+.ch-card:hover[b-waslva73hy]  .ch-cover img { transform: scale(1.05); }
+.ch-logo[b-waslva73hy] { /* white box with the organization name (top right) */
+  position: absolute; top: 10px; inset-inline-start: 12px;
+  min-width: 58px; height: 40px; padding: 0 10px;
+  display: grid; place-items: center; background: #fff; border-radius: 10px;
+  font-weight: 800; font-size: 14px; box-shadow: 0 4px 12px rgba(0, 0, 0, .1);
+}
+.ch-status[b-waslva73hy] { /* badge on the top left */
+  position: absolute; top: 12px; inset-inline-end: 12px;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 12px; border-radius: 99px; font-size: 12px; font-weight: 700; color: #fff;
+}
+.ch-status[b-waslva73hy]  svg { width: 13px; height: 13px; }
+.ch-status.green[b-waslva73hy] { background: #16a34a; }
+.ch-status.purple[b-waslva73hy] { background: #6d4fe0; }
+.ch-status.dark[b-waslva73hy] { background: rgba(15, 31, 75, .8); }
+
+.ch-body[b-waslva73hy] { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.ch-body[b-waslva73hy]  h3 { font-size: 15.5px; color: var(--navy); line-height: 1.5; }
+.ch-org[b-waslva73hy] { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-light); }
+.ch-org[b-waslva73hy]  svg { width: 15px; height: 15px; color: var(--muted); }
+.ch-meta[b-waslva73hy] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12.5px; color: var(--text-light); }
+.ch-meta[b-waslva73hy]  > span { display: inline-flex; align-items: center; gap: 5px; }
+.ch-meta[b-waslva73hy]  svg { width: 14px; height: 14px; color: var(--muted); }
+
+.level[b-waslva73hy] { padding: 2px 10px; border-radius: 99px; font-weight: 600; }
+.level[b-waslva73hy]  svg { color: inherit !important; width: 13px !important; height: 13px !important; }
+.level.green[b-waslva73hy] { background: var(--success-soft); color: #16a34a; }
+.level.orange[b-waslva73hy] { background: var(--orange-soft); color: var(--orange); }
+.level.red[b-waslva73hy] { background: var(--danger-soft); color: #e5484d; }
+
+.ch-skills[b-waslva73hy] { display: flex; flex-wrap: wrap; gap: 6px; }
+.ch-skills[b-waslva73hy]  span {
+  direction: ltr; height: 26px; padding: 0 11px; border-radius: 99px;
+  display: inline-flex; align-items: center;
+  background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; color: var(--text-light);
+}
+
+.ch-foot[b-waslva73hy] {
+  margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border);
+  display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--text-light);
+}
+.ch-foot[b-waslva73hy]  > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ch-foot[b-waslva73hy]  svg { width: 15px; height: 15px; }
+.details-btn[b-waslva73hy] {
+  margin-inline-start: auto; display: inline-flex; align-items: center; gap: 5px;
+  height: 34px; padding: 0 12px; border-radius: 10px;
+  background: var(--primary-soft); color: var(--primary); font-size: 12.5px; font-weight: 600;
+  white-space: nowrap; transition: background .2s, color .2s;
+}
+.details-btn:hover[b-waslva73hy] { background: var(--primary); color: #fff; }
+.details-btn.disabled[b-waslva73hy] { background: var(--surface-2); color: var(--muted); pointer-events: none; }
+
+/* challenge whose deadline has passed */
+.ch-card.ended[b-waslva73hy] { opacity: .8; }
+.ch-card.ended[b-waslva73hy]  .ch-cover img { filter: grayscale(.7); }
+
+/* =================== Responsive =================== */
+@media (max-width: 1150px) {
+  .challenges[b-waslva73hy] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .banner[b-waslva73hy] { padding: 24px 20px; }
+  .banner-icon[b-waslva73hy] { display: none; }
+  .tabs[b-waslva73hy] { display: flex; width: 100%; }
+  .tab[b-waslva73hy] { flex: 1; justify-content: center; padding: 0 6px; font-size: 13px; gap: 5px; }
+  .tab[b-waslva73hy]  svg { width: 15px; height: 15px; }
+  .filters[b-waslva73hy] { grid-template-columns: 1fr 1fr; }
+  .search-filter[b-waslva73hy] { grid-column: 1 / -1; }
+  .challenges[b-waslva73hy] { grid-template-columns: 1fr; }
+}
+@media (max-width: 380px) {
+  .tab[b-waslva73hy]  svg { display: none; }
+  .filters[b-waslva73hy] { grid-template-columns: 1fr; }
+  .ch-foot[b-waslva73hy] { flex-wrap: wrap; }
+  .details-btn[b-waslva73hy] { width: 100%; justify-content: center; }
+}

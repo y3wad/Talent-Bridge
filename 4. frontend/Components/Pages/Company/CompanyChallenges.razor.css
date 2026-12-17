@@ -1,0 +1,144 @@
+/* =========================================================
+   TalentBridge — CompanyChallenges.razor.css (isolated: only for this page)
+   The company's challenges. Uses wwwroot/css/common.css for the shared parts.
+   Icons come from the <Icon> component, so their rules need ::deep.
+   ========================================================= */
+
+/* =================== Title =================== */
+.cc-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.cc-title h1 { display: flex; align-items: center; gap: 10px; font-size: clamp(22px, 2.4vw, 28px); color: var(--navy); }
+.cc-title h1 ::deep svg { width: 28px; height: 28px; color: var(--primary); }
+.cc-title p { color: var(--text-light); }
+
+/* =================== Summary =================== */
+.cc-stats {
+  display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 20px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+}
+.cc-stats > div { display: flex; align-items: center; gap: 10px; padding: 16px 18px; }
+.cc-stats > div + div { border-inline-start: 1px solid var(--border); }
+.cc-stats ::deep svg { width: 22px; height: 22px; color: var(--primary); }
+.cc-stats strong { font-size: 22px; color: var(--navy); }
+.cc-stats span { font-size: 13px; color: var(--muted); }
+
+/* =================== Tabs + search =================== */
+.cc-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.cc-tabs {
+  display: flex; gap: 4px; padding: 5px; overflow-x: auto; scrollbar-width: none; min-width: 0; max-width: 100%;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+}
+.cc-tab {
+  display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px; border: 0; border-radius: 10px;
+  background: none; font-family: inherit; font-size: 14px; font-weight: 600; color: var(--text-light);
+  white-space: nowrap; cursor: pointer; transition: background .2s, color .2s;
+}
+.cc-tab span { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center; background: var(--surface-2); font-size: 12px; }
+.cc-tab:hover { color: var(--primary); }
+.cc-tab.on { background: var(--primary); color: #fff; box-shadow: 0 6px 14px rgba(47, 107, 255, .25); }
+.cc-tab.on span { background: rgba(255, 255, 255, .25); }
+.cc-search { width: 280px; }
+.cc-search input { height: 44px; }
+
+.empty {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 50px 20px; margin-bottom: 20px;
+  background: var(--surface); border: 1px dashed var(--border-strong); border-radius: 18px; text-align: center;
+}
+.empty ::deep svg { width: 34px; height: 34px; color: var(--muted); margin-bottom: 6px; }
+.empty strong { color: var(--navy); }
+.empty small { color: var(--muted); }
+
+/* =================== Cards =================== */
+.cc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.cc-card {
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+  transition: transform .25s, box-shadow .25s; animation: fade-in .3s;
+}
+@keyframes fade-in { from { opacity: 0; transform: translateY(6px); } }
+.cc-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
+.cc-card.draft { border-style: dashed; border-color: var(--border-strong); }
+
+.cc-cover { position: relative; height: 84px; overflow: hidden; }
+/* the images have a label printed at their left edge: make them wider and pin them right */
+.cc-cover img { position: absolute; top: 0; right: 0; width: 135%; max-width: none; height: 100%; object-fit: cover; }
+.cc-card.ended .cc-cover img { filter: saturate(.6); }
+.cc-card.draft .cc-cover img { filter: grayscale(1); opacity: .6; }
+.cc-status {
+  position: absolute; top: 12px; inset-inline-start: 12px;
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 99px;
+  font-size: 12px; font-weight: 700; color: #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, .12);
+}
+.cc-status.open { background: #16a34a; }
+.cc-status.review { background: #6d4fe0; }
+.cc-status.ended { background: rgba(15, 31, 75, .8); }
+.cc-status.draft { background: #8b96ad; }
+.cc-status .dot { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: pulse 1.6s infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.cc-audience {
+  position: absolute; bottom: 10px; inset-inline-end: 10px;
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px;
+  background: rgba(255, 255, 255, .9); color: #13254f; font-size: 11.5px; font-weight: 600;
+}
+.cc-audience ::deep svg { width: 13px; height: 13px; }
+
+.cc-body { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; }
+.cc-body h3 { font-size: 15.5px; color: var(--navy); line-height: 1.5; }
+.cc-date { display: flex; align-items: center; gap: 6px; margin-top: -6px; font-size: 12.5px; color: var(--muted); }
+.cc-date ::deep svg { width: 14px; height: 14px; }
+.cc-numbers { display: grid; grid-template-columns: repeat(3, 1fr); padding: 10px 0; border-radius: 12px; background: var(--surface-2); text-align: center; }
+.cc-numbers li + li { border-inline-start: 1px solid var(--border); }
+.cc-numbers b { display: block; font-size: 18px; color: var(--navy); line-height: 1.3; }
+.cc-numbers small { font-size: 12px; color: var(--muted); }
+
+.bar { height: 6px; border-radius: 99px; background: var(--primary-soft); overflow: hidden; }
+.bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--primary), #6d95ff); }
+.bar.purple { background: var(--purple-soft); }
+.bar.purple span { background: #6d4fe0; }
+.bar.gray { background: var(--surface-2); }
+.bar.gray span { background: var(--muted); }
+.bar-text { font-size: 12px; color: var(--muted); margin-top: -4px; }
+
+.winner, .cc-note { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; }
+.winner { background: var(--orange-soft); color: var(--text); }
+.winner b { color: var(--orange); }
+.winner ::deep svg { width: 15px; height: 15px; color: var(--orange); flex-shrink: 0; }
+.cc-note { background: var(--surface-2); color: var(--text-light); }
+.cc-note ::deep svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+.cc-foot { display: flex; align-items: center; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid var(--border); }
+.cc-btn {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 36px; padding: 0 10px;
+  border-radius: 10px; border: 1px solid var(--border-strong); font-size: 12.5px; font-weight: 600; color: var(--text);
+  white-space: nowrap; transition: background .2s, color .2s, border-color .2s;
+}
+.cc-btn:hover { border-color: var(--primary); color: var(--primary); }
+.cc-btn.main { background: var(--primary-soft); border-color: transparent; color: var(--primary); }
+.cc-btn.main:hover { background: var(--primary); color: #fff; }
+.cc-btn.danger:hover { border-color: #e5484d; color: #e5484d; }
+.cc-btn ::deep svg { width: 15px; height: 15px; }
+.more {
+  width: 36px; height: 36px; flex-shrink: 0; border: 0; border-radius: 10px; background: none;
+  display: grid; place-items: center; color: var(--muted); cursor: pointer;
+}
+.more:hover { background: var(--surface-2); color: var(--navy); }
+.more ::deep svg { width: 18px; height: 18px; }
+
+/* =================== Responsive =================== */
+@media (max-width: 1250px) {
+  .cc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .cc-stats { grid-template-columns: 1fr 1fr; }
+  .cc-stats > div:nth-child(3) { border-inline-start: 0; }
+  .cc-stats > div:nth-child(n+3) { border-top: 1px solid var(--border); }
+  .cc-search { width: 100%; }
+  .cc-tools { flex-direction: column; align-items: stretch; }
+}
+@media (max-width: 700px) {
+  .cc-grid { grid-template-columns: 1fr; }
+  .cc-title .btn { width: 100%; }
+}
+@media (max-width: 420px) {
+  .cc-stats > div { flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; }
+  .cc-tab { padding: 0 10px; font-size: 13px; }
+}

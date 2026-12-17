@@ -1,0 +1,102 @@
+@*
+    Layout of the ADMIN pages (the platform team): admin sidebar + top bar + the page.
+    Same look as the other layouts, with the admin's own links.
+    An admin page uses it with:  @layout AdminLayout
+*@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject AdminState Admin
+
+<div class="app">
+
+    <!-- ================= Sidebar ================= -->
+    <aside class="sidebar @(sidebarOpen ? "open" : "")">
+        <a href="" class="logo sidebar-logo">
+            <img src="assets/logo.svg" alt="" class="logo-mark">
+            <span>TalentBridge</span>
+        </a>
+
+        <span class="account-type admin"><Icon Name="shield-check" />لوحة الإدارة</span>
+
+        @* NavLink adds class="active" by itself when its page is open.
+           Match="NavLinkMatch.All": "admin" is active only on /admin itself, not on /admin/... *@
+        <nav class="side-nav">
+            <NavLink href="admin" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>لوحة التحكم</span></NavLink>
+            <NavLink href="admin/accounts"><Icon Name="badge-check" /><span>طلبات الحسابات</span> @if (Admin.PendingAccounts > 0) { <span class="nav-count">@Admin.PendingAccounts</span> }</NavLink>
+            <NavLink href="admin/challenges"><Icon Name="clipboard-check" /><span>مراجعة التحديات</span> @if (Admin.PendingChallenges > 0) { <span class="nav-count">@Admin.PendingChallenges</span> }</NavLink>
+            <NavLink href="admin/users"><Icon Name="users" /><span>المستخدمون</span></NavLink>
+            <a href=""><Icon Name="globe" /><span>عرض الموقع</span></a>
+        </nav>
+
+        <div class="help-card">
+            <span class="help-icon"><Icon Name="lightbulb" /></span>
+            <h4>راجع قبل النشر</h4>
+            <p>تحقق من هوية كل جهة، وتأكد أن التحديات لا تطلب بيانات شخصية من الطلاب قبل نشرها.</p>
+            <a href="admin/accounts" class="btn btn-primary btn-block"><Icon Name="badge-check" /><span>طلبات الحسابات</span></a>
+        </div>
+    </aside>
+
+    <!-- dark layer behind the open sidebar on small screens: clicking it closes the sidebar -->
+    <div class="sidebar-shade @(sidebarOpen ? "open" : "")" @onclick="() => sidebarOpen = false"></div>
+
+    <div class="app-main">
+        <!-- ================= Top bar ================= -->
+        <header class="topbar">
+            <button class="icon-btn menu-toggle" aria-label="القائمة" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
+
+            <form class="topbar-search" @onsubmit:preventDefault>
+                <Icon Name="search" />
+                <input type="search" placeholder="ابحث عن مستخدم، شركة، جامعة، تحدٍ...">
+            </form>
+
+            <div class="topbar-actions">
+                <a href="admin" class="icon-btn" aria-label="ما ينتظر المراجعة">
+                    <Icon Name="bell" />
+                    @if (Admin.PendingAccounts + Admin.PendingChallenges > 0)
+                    {
+                        <span class="bell-dot"></span>
+                    }
+                </a>
+                <a href="admin" class="user-chip">
+                    <span class="user-avatar admin-avatar"><Icon Name="shield-check" /></span>
+                    <span class="user-name"><strong>فريق TalentBridge</strong><small>مدير المنصة</small></span>
+                    <Icon Name="chevron-down" />
+                </a>
+            </div>
+        </header>
+
+        @Body
+    </div>
+</div>
+
+@code {
+    private bool sidebarOpen; // the sidebar on small screens
+
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += OnPageChanged;   // close the sidebar after moving to another page
+        Admin.Changed += Redraw;                // the counts follow the reviews
+    }
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
+
+    private void OnPageChanged(object? sender, LocationChangedEventArgs e)
+    {
+        sidebarOpen = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    // admin pages are Arabic only: make sure the page is right-to-left
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await JS.InvokeVoidAsync("tb.setLanguage", "ar");
+    }
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnPageChanged;
+        Admin.Changed -= Redraw;
+    }
+}

@@ -1,0 +1,130 @@
+@*
+    Layout of every page inside the student account: sidebar + top bar + the page.
+    Written once here (in the HTML version it was copied into every page).
+    Pages use it automatically (it is the default layout in Routes.razor).
+*@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Nav
+@inject LanguageState L
+@inject NotificationState Notes
+@inject IJSRuntime JS
+
+<div class="app">
+
+    <!-- ================= Sidebar ================= -->
+    <aside class="sidebar @(sidebarOpen ? "open" : "")">
+        <a href="" class="logo sidebar-logo">
+            <img src="assets/logo.svg" alt="" class="logo-mark">
+            <span>TalentBridge</span>
+        </a>
+
+        @* NavLink adds class="active" by itself when its page is open *@
+        <nav class="side-nav">
+            <NavLink href="dashboard"><Icon Name="house" /><span>@L.T("الرئيسية", "Home")</span></NavLink>
+            <NavLink href="challenges" class="@ActiveFor("challenge-details")"><Icon Name="target" /><span>@L.T("التحديات", "Challenges")</span></NavLink>
+            <NavLink href="projects" class="@ActiveFor("submit-solution")"><Icon Name="folder" /><span>@L.T("مشاريعي", "My projects")</span></NavLink>
+            <NavLink href="team"><Icon Name="users" /><span>@L.T("فريقي", "My team")</span></NavLink>
+            <NavLink href="profile"><Icon Name="circle-user" /><span>@L.T("الملف الشخصي", "Profile")</span></NavLink>
+            <NavLink href="notifications">
+                <Icon Name="bell" /><span>@L.T("الإشعارات", "Notifications")</span>
+                @if (Notes.UnreadCount > 0)
+                {
+                    <span class="nav-dot"></span>
+                }
+            </NavLink>
+            <NavLink href="settings"><Icon Name="settings" /><span>@L.T("الإعدادات", "Settings")</span></NavLink>
+        </nav>
+
+        <div class="help-card">
+            <span class="help-icon"><Icon Name="lightbulb" /></span>
+            <h4>@L.T("هل تحتاج إلى مساعدة؟", "Need help?")</h4>
+            <p>@L.T("استخدم مساعد الذكاء الاصطناعي للعثور على التحديات المناسبة لك أو لتحسين مهاراتك.",
+                    "Use the AI assistant to find challenges that suit you or to improve your skills.")</p>
+            <a href="#" @onclick:preventDefault class="btn btn-primary btn-block"><Icon Name="message-square" /><span>@L.T("تحدث مع AI", "Chat with AI")</span></a>
+        </div>
+    </aside>
+
+    <!-- dark layer behind the open sidebar on small screens: clicking it closes the sidebar -->
+    <div class="sidebar-shade @(sidebarOpen ? "open" : "")" @onclick="() => sidebarOpen = false"></div>
+
+    <div class="app-main">
+        <!-- ================= Top bar ================= -->
+        <header class="topbar">
+            <button class="icon-btn menu-toggle" aria-label="القائمة" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
+
+            <form class="topbar-search" @onsubmit:preventDefault>
+                <Icon Name="search" />
+                <input type="search" placeholder="@L.T("ابحث عن تحديات، شركات، جامعات...", "Search challenges, companies, universities...")">
+            </form>
+
+            <div class="topbar-actions">
+                <a href="notifications" class="icon-btn" aria-label="الإشعارات">
+                    <Icon Name="bell" />
+                    @if (Notes.UnreadCount > 0)
+                    {
+                        <span class="bell-dot"></span>
+                    }
+                </a>
+                <a href="profile" class="user-chip">
+                    <span class="user-avatar"><Icon Name="user" /></span>
+                    <span class="user-name"><strong>@L.T("اسيد حويطات", "Osaid Hwaitat")</strong><small>@L.T("طالب", "Student")</small></span>
+                    <Icon Name="chevron-down" />
+                </a>
+            </div>
+        </header>
+
+        @Body
+    </div>
+</div>
+
+@code {
+    private bool sidebarOpen;      // the sidebar on small screens
+    private string? appliedLanguage;
+
+    protected override void OnInitialized()
+    {
+        // redraw when the language or the unread notifications change
+        L.Changed += Redraw;
+        Notes.Changed += Redraw;
+        // close the sidebar after moving to another page
+        Nav.LocationChanged += OnPageChanged;
+    }
+
+    // "active" for pages that belong to a sidebar link (challenge details → التحديات)
+    private string ActiveFor(string page) =>
+        Nav.ToBaseRelativePath(Nav.Uri).StartsWith(page) ? "active" : "";
+
+    private void OnPageChanged(object? sender, LocationChangedEventArgs e)
+    {
+        sidebarOpen = false;
+        Redraw();
+    }
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // read the language saved in the browser (only possible after the first render)
+        if (firstRender)
+        {
+            var saved = await JS.InvokeAsync<string?>("tb.load", "tb-lang");
+            if (saved is not null) L.SetLanguage(saved);
+        }
+
+        // English pages are left-to-right, Arabic pages right-to-left
+        var language = L.IsEnglish ? "en" : "ar";
+        if (language != appliedLanguage)
+        {
+            appliedLanguage = language;
+            await JS.InvokeVoidAsync("tb.setLanguage", language);
+        }
+    }
+
+    public void Dispose()
+    {
+        L.Changed -= Redraw;
+        Notes.Changed -= Redraw;
+        Nav.LocationChanged -= OnPageChanged;
+    }
+}

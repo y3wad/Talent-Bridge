@@ -1,0 +1,148 @@
+@page "/admin/users"
+@layout AdminLayout
+
+<PageTitle>المستخدمون | TalentBridge</PageTitle>
+
+<main class="page">
+
+  <!-- ================= Title ================= -->
+  <div class="us-title">
+    <div>
+      <h1><Icon Name="users" />المستخدمون</h1>
+      <p>كل الحسابات على المنصة: طلاب، شركات، وجامعات.</p>
+    </div>
+    <a href="#" @onclick:preventDefault class="btn btn-outline"><Icon Name="download" />تصدير</a>
+  </div>
+
+  <!-- ================= Type cards (they also filter the table) ================= -->
+  <section class="us-types">
+    @foreach (var t in types)
+    {
+      <button type="button" class="ut @t.Key @(type == t.Key ? "on" : "")" @onclick="() => type = t.Key">
+        <span class="ut-icon"><Icon Name="@t.Icon" /></span>
+        <span><strong>@t.Total</strong><small>@t.Name</small></span>
+      </button>
+    }
+  </section>
+
+  <!-- ================= Search + status ================= -->
+  <div class="us-tools">
+    <div class="input-box search">
+      <Icon Name="search" />
+      <input type="search" placeholder="ابحث بالاسم أو البريد..." @bind="search" @bind:event="oninput">
+    </div>
+    <div class="input-box">
+      <Icon Name="filter" />
+      <select @bind="status" aria-label="الحالة">
+        <option value="all">كل الحالات</option>
+        <option value="active">نشط</option>
+        <option value="suspended">موقوف</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- ================= Table ================= -->
+  <section class="us-card">
+    <div class="table-wrap">
+      <table class="us-table">
+        <thead>
+          <tr><th>المستخدم</th><th>النوع</th><th>تاريخ الانضمام</th><th>آخر نشاط</th><th>الحالة</th><th></th></tr>
+        </thead>
+        <tbody>
+          @foreach (var u in Shown)
+          {
+            <tr class="@(u.Suspended ? "off" : "")" @key="u.Email">
+              <td>
+                <div class="who">
+                  <span class="av @u.Type">@u.Initial</span>
+                  <div><strong>@u.Name</strong><small dir="ltr">@u.Email</small></div>
+                </div>
+              </td>
+              <td><span class="type @u.Type">@TypeName(u.Type)</span></td>
+              <td>@u.Joined</td>
+              <td>@u.LastSeen</td>
+              <td><span class="state @(u.Suspended ? "off" : "on")">@(u.Suspended ? "موقوف" : "نشط")</span></td>
+              <td class="actions">
+                @if (confirmEmail == u.Email)
+                {
+                  <!-- asking before suspending -->
+                  <span class="confirm">
+                    إيقاف الحساب؟
+                    <button type="button" class="yes" @onclick="() => { u.Suspended = true; confirmEmail = null; }">نعم</button>
+                    <button type="button" class="no" @onclick="() => confirmEmail = null">لا</button>
+                  </span>
+                }
+                else if (u.Suspended)
+                {
+                  <button type="button" class="act on" @onclick="() => u.Suspended = false"><Icon Name="rotate-ccw" />إعادة تفعيل</button>
+                }
+                else
+                {
+                  <button type="button" class="act off" @onclick="() => confirmEmail = u.Email"><Icon Name="ban" />إيقاف</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (!Shown.Any())
+      {
+        <p class="none"><Icon Name="search-x" />لا يوجد مستخدمون مطابقون</p>
+      }
+    </div>
+    <p class="table-foot">عرض @Shown.Count() من @users.Count مستخدماً في هذه القائمة</p>
+  </section>
+</main>
+
+@code {
+    // One account on the platform (a class so "suspend" can change it). Design data.
+    private class User
+    {
+        public string Name { get; init; } = "";
+        public string Email { get; init; } = "";
+        public string Type { get; init; } = "student";  // "student", "company", "university"
+        public string Joined { get; init; } = "";
+        public string LastSeen { get; init; } = "";
+        public bool Suspended { get; set; }
+        public string Initial => Name.Replace("د.", "").Replace("شركة", "").Replace("جامعة", "").Trim()[..1];
+    }
+
+    private readonly List<User> users = new()
+    {
+        new() { Name = "اسيد حويطات", Email = "osaid@example.com", Type = "student", Joined = "مارس 2025", LastSeen = "منذ ساعة" },
+        new() { Name = "مالك قشوع", Email = "malek.q@example.com", Type = "student", Joined = "مارس 2025", LastSeen = "منذ 3 ساعات" },
+        new() { Name = "عمر الخوالدة", Email = "omar.k@example.com", Type = "student", Joined = "أبريل 2025", LastSeen = "أمس" },
+        new() { Name = "لينا يوسف", Email = "lina.y@example.com", Type = "student", Joined = "فبراير 2026", LastSeen = "منذ يومين" },
+        new() { Name = "سما الخطيب", Email = "sama.k@example.com", Type = "student", Joined = "يونيو 2026", LastSeen = "اليوم" },
+        new() { Name = "حساب مكرر 2041", Email = "spam2041@example.com", Type = "student", Joined = "نوفمبر 2026", LastSeen = "منذ أسبوع", Suspended = true },
+        new() { Name = "شركة أفق للاتصالات", Email = "innovation@ofuq-telecom.jo", Type = "company", Joined = "يناير 2026", LastSeen = "منذ ساعتين" },
+        new() { Name = "مستشفى الرعاية التخصصي", Email = "it@care-hospital.jo", Type = "company", Joined = "فبراير 2026", LastSeen = "أمس" },
+        new() { Name = "سلطة المياه الوطنية", Email = "innovation@water-authority.jo", Type = "company", Joined = "ديسمبر 2025", LastSeen = "منذ 3 أيام" },
+        new() { Name = "مجموعة طاقة المستقبل", Email = "labs@future-energy.jo", Type = "company", Joined = "مارس 2026", LastSeen = "منذ 4 أيام" },
+        new() { Name = "شركة تعلّم الرقمية", Email = "team@taallam.jo", Type = "company", Joined = "مايو 2026", LastSeen = "منذ أسبوع" },
+        new() { Name = "جامعة اليرموك", Email = "innovation@yu.edu.jo", Type = "university", Joined = "سبتمبر 2025", LastSeen = "منذ 5 ساعات" },
+        new() { Name = "الجامعة الأردنية", Email = "innovation@ju.edu.jo", Type = "university", Joined = "سبتمبر 2025", LastSeen = "أمس" },
+        new() { Name = "جامعة العلوم والتكنولوجيا الأردنية", Email = "innovation@just.edu.jo", Type = "university", Joined = "أكتوبر 2025", LastSeen = "منذ يومين" },
+    };
+
+    // the type cards on top: key, name, icon, total on the whole platform
+    private readonly (string Key, string Name, string Icon, string Total)[] types =
+    {
+        ("all", "كل المستخدمين", "users", "3,304"),
+        ("student", "طلاب", "graduation-cap", "3,240"),
+        ("company", "شركات", "building-2", "46"),
+        ("university", "جامعات وكليات", "landmark", "18"),
+    };
+
+    private string type = "all";
+    private string status = "all";
+    private string search = "";
+    private string? confirmEmail;   // the user we ask "إيقاف الحساب؟" about
+
+    private IEnumerable<User> Shown => users
+        .Where(u => type == "all" || u.Type == type)
+        .Where(u => status == "all" || (status == "suspended") == u.Suspended)
+        .Where(u => string.IsNullOrWhiteSpace(search) || u.Name.Contains(search.Trim()) || u.Email.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private static string TypeName(string t) => t switch { "company" => "شركة", "university" => "جامعة", _ => "طالب" };
+}

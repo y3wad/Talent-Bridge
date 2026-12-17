@@ -1,0 +1,157 @@
+@page "/admin/challenges"
+@layout AdminLayout
+@implements IDisposable
+@inject AdminState Admin
+
+<PageTitle>مراجعة التحديات | TalentBridge</PageTitle>
+
+<main class="page">
+
+  <!-- ================= Title ================= -->
+  <div class="rv-title">
+    <h1><Icon Name="clipboard-check" />مراجعة التحديات</h1>
+    <p>تحديات أرسلتها الشركات للنشر. راجع نقاط المراجعة قبل أن تظهر للطلاب.</p>
+  </div>
+
+  <!-- ================= Tabs ================= -->
+  <nav class="rv-tabs">
+    @foreach (var tab in tabs)
+    {
+      <button type="button" class="rv-tab @tab.Key @(status == tab.Key ? "on" : "")" @onclick="() => status = tab.Key">
+        <Icon Name="@tab.Icon" />@tab.Name <span>@Admin.Challenges.Count(c => c.Status == tab.Key)</span>
+      </button>
+    }
+  </nav>
+
+  <!-- ================= Challenges ================= -->
+  <div class="rv-list">
+    @foreach (var c in Admin.Challenges.Where(c => c.Status == status))
+    {
+      var allChecked = c.Checks.All(x => x);
+      <article class="rv-card" @key="c.Id">
+        <div class="rv-cover">
+          <img src="@c.Image" alt="">
+          <span class="rv-logo" style="color:@c.Color">@c.Logo</span>
+        </div>
+
+        <div class="rv-body">
+          <div class="rv-head">
+            <div>
+              <h2>@c.Title</h2>
+              <p class="rv-company"><Icon Name="building-2" />@c.Company · <Icon Name="clock" />أُرسل @c.Sent</p>
+            </div>
+            <span class="lvl @LevelCss(c.Level)">@c.Level</span>
+          </div>
+
+          <p class="rv-summary">@c.Summary</p>
+
+          <ul class="rv-facts">
+            <li><Icon Name="globe" />@c.Audience</li>
+            <li><Icon Name="calendar" />@c.Dates</li>
+            <li><Icon Name="trophy" />@c.Prize</li>
+          </ul>
+
+          <!-- review checklist: ticking all of them allows publishing -->
+          <div class="checklist">
+            <strong>نقاط المراجعة <small>@c.Checks.Count(x => x) / @c.Checks.Length</small></strong>
+            @for (var i = 0; i < AdminState.CheckNames.Length; i++)
+            {
+              var index = i;
+              <label class="check @(c.Checks[index] ? "on" : "")">
+                <input type="checkbox" checked="@c.Checks[index]" disabled="@(c.Status != "pending")"
+                       @onchange="e => c.Checks[index] = (bool)(e.Value ?? false)">
+                <span class="box"><Icon Name="check" /></span>@AdminState.CheckNames[index]
+              </label>
+            }
+          </div>
+
+          @if (c.Status == "pending")
+          {
+            if (noteFor == c.Id)
+            {
+              <!-- a note for "طلب تعديلات" or a reason for "رفض" -->
+              <div class="note-box @noteKind">
+                <label for="note-@c.Id">@(noteKind == "changes" ? "ما التعديلات المطلوبة؟" : "سبب الرفض") <span class="optional">(يصل للشركة)</span></label>
+                <textarea id="note-@c.Id" @bind="note" @bind:event="oninput"
+                          placeholder="@(noteKind == "changes" ? "مثال: يرجى توضيح البيانات التي سيحصل عليها الطلاب" : "مثال: التحدي يطلب بيانات شخصية من الطلاب")"></textarea>
+                <div class="rv-actions">
+                  <button type="button" class="btn btn-outline" @onclick="() => noteFor = null">تراجع</button>
+                  <button type="button" class="btn @(noteKind == "changes" ? "changes-confirm" : "decline-confirm")" @onclick="() => SendNote(c)">إرسال</button>
+                </div>
+              </div>
+            }
+            else
+            {
+              <div class="rv-actions">
+                <button type="button" class="btn btn-outline danger" @onclick='() => OpenNote(c, "declined")'><Icon Name="x" />رفض</button>
+                <button type="button" class="btn btn-outline" @onclick='() => OpenNote(c, "changes")'><Icon Name="file-pen" />طلب تعديلات</button>
+                <button type="button" class="btn publish" disabled="@(!allChecked)" title="@(allChecked ? "" : "أكمل نقاط المراجعة أولاً")"
+                        @onclick='() => Admin.SetChallenge(c, "published")'><Icon Name="send" />نشر التحدي</button>
+              </div>
+            }
+          }
+          else
+          {
+            <p class="result @c.Status">
+              <Icon Name="@StatusIcon(c.Status)" />
+              @StatusText(c)
+            </p>
+          }
+        </div>
+      </article>
+    }
+
+    @if (!Admin.Challenges.Any(c => c.Status == status))
+    {
+      <div class="empty">
+        <Icon Name="clipboard-check" />
+        <strong>لا توجد تحديات هنا</strong>
+        <small>@(status == "pending" ? "راجعت كل التحديات، أحسنت!" : "ستظهر التحديات هنا عند وجودها.")</small>
+      </div>
+    }
+  </div>
+</main>
+
+@code {
+    private readonly (string Key, string Name, string Icon)[] tabs =
+    {
+        ("pending", "بانتظار المراجعة", "hourglass"),
+        ("changes", "بانتظار تعديلات", "file-pen"),
+        ("published", "منشورة", "circle-check"),
+        ("declined", "مرفوضة", "circle-x"),
+    };
+
+    private string status = "pending";
+    private int? noteFor;            // the challenge whose note is being written
+    private string noteKind = "";    // "changes" or "declined"
+    private string note = "";
+
+    private void OpenNote(AdminState.ChallengeReview c, string kind)
+    {
+        noteFor = c.Id;
+        noteKind = kind;
+        note = "";
+    }
+
+    private void SendNote(AdminState.ChallengeReview c)
+    {
+        Admin.SetChallenge(c, noteKind, note == "" ? "لم تُكتب ملاحظات." : note);
+        noteFor = null;
+    }
+
+    private static string LevelCss(string level) => level switch { "سهل" => "green", "صعب" => "red", _ => "orange" };
+
+    private static string StatusIcon(string s) => s switch { "published" => "circle-check-big", "changes" => "file-pen", _ => "circle-x" };
+
+    private static string StatusText(AdminState.ChallengeReview c) => c.Status switch
+    {
+        "published" => "منشور — ظاهر الآن للطلاب",
+        "changes" => $"أُعيد للشركة لإجراء تعديلات: {c.Note}",
+        _ => $"مرفوض: {c.Note}"
+    };
+
+    // redraw when a challenge changes (here or on the dashboard)
+    protected override void OnInitialized() => Admin.Changed += Redraw;
+    private void Redraw() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Admin.Changed -= Redraw;
+}

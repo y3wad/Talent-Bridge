@@ -1,0 +1,207 @@
+/* =========================================================
+   TalentBridge — AdminDashboard.razor.css (isolated: only for this page)
+   Admin home page. Same look as the university dashboard (University/UniversityDashboard.razor.css)
+   plus the charts. Uses wwwroot/css/common.css for the shared parts.
+   Icons are drawn by the <Icon> component, so their rules need ::deep.
+   ========================================================= */
+
+/* colour helpers */
+.blue { background: var(--primary-soft); color: var(--primary); }
+.green { background: var(--green-soft); color: #13a07f; }
+.purple { background: var(--purple-soft); color: #6d4fe0; }
+.orange { background: var(--orange-soft); color: var(--orange); }
+
+/* =================== Welcome =================== */
+.welcome { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+.welcome-text { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.co-logo {
+  width: 64px; height: 64px; border-radius: 16px; flex-shrink: 0;
+  display: grid; place-items: center; background: #fff; border: 1px solid var(--border);
+  color: #0f766e; font-family: "Poppins", var(--font); font-weight: 700; font-size: 20px; box-shadow: var(--shadow);
+}
+.welcome-date { font-size: 13px; color: var(--muted); }
+.welcome h1 { font-size: clamp(21px, 2.4vw, 28px); color: var(--navy); line-height: 1.4; }
+.welcome p b { color: var(--orange); }
+.welcome-text p:last-child { color: var(--text-light); }
+.welcome-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* =================== Stats =================== */
+.co-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 22px; }
+.co-stat {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 14px; padding: 18px 20px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  transition: transform .25s, box-shadow .25s;
+}
+.co-stat:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+.cs-icon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; }
+.cs-icon ::deep svg { width: 23px; height: 23px; }
+.co-stat strong { display: block; font-size: 24px; color: var(--navy); line-height: 1.2; }
+.co-stat div span { font-size: 13px; color: var(--text-light); }
+.trend {
+  grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 4px;
+  padding-top: 8px; border-top: 1px dashed var(--border); font-size: 12px; color: var(--muted);
+}
+.trend ::deep svg { width: 14px; height: 14px; }
+.trend.up { color: #16a34a; font-weight: 600; }
+.trend.warn { color: var(--orange); font-weight: 600; }
+
+/* =================== Layout =================== */
+.co-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.co-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+.box { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 22px; }
+.box-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+.box-head h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; color: var(--navy); }
+.box-head h2 ::deep svg { color: var(--primary); }
+.box-link { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; font-weight: 600; color: var(--primary); }
+.box-link ::deep svg { width: 15px; height: 15px; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; border-radius: 99px;
+  font-size: 12px; font-weight: 700; white-space: nowrap; flex-shrink: 0;
+}
+.badge .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1.6s infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+
+/* =================== Side column =================== */
+.dates { display: flex; flex-direction: column; gap: 14px; }
+.dates li { display: flex; align-items: center; gap: 12px; }
+.date-box {
+  width: 52px; height: 56px; border-radius: 12px; flex-shrink: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2;
+}
+.date-box b { font-size: 19px; }
+.date-box small { font-size: 11px; }
+.dates strong { display: block; font-size: 13.5px; color: var(--navy); line-height: 1.5; }
+.dates div small { font-size: 12px; color: var(--muted); }
+
+.unis li { display: grid; grid-template-columns: minmax(0, 1fr) 90px 38px; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; color: var(--text); }
+.unis span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.u-bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.u-bar i { display: block; height: 100%; border-radius: inherit; background: var(--primary); }
+.unis li:nth-child(2) .u-bar i { background: var(--green); }
+.unis li:nth-child(3) .u-bar i { background: #6d4fe0; }
+.unis li:nth-child(4) .u-bar i { background: var(--orange); }
+.unis li:nth-child(5) .u-bar i { background: var(--muted); }
+.unis b { text-align: end; color: var(--navy); font-size: 12.5px; }
+
+.completion { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.ring {
+  width: 74px; height: 74px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center;
+  background: conic-gradient(var(--green) calc(var(--p) * 1%), var(--green-soft) 0);
+}
+.ring b { width: 60px; height: 60px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font-size: 16px; color: var(--navy); }
+.completion h3 { font-size: 15.5px; color: var(--navy); }
+.completion p { font-size: 13px; color: var(--muted); }
+.todo { margin-bottom: 14px; }
+.todo li { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13.5px; color: var(--text-light); }
+.todo ::deep svg { width: 16px; height: 16px; color: var(--border-strong); }
+.todo li.done { color: var(--muted); text-decoration: line-through; }
+.todo li.done ::deep svg { color: #16a34a; }
+
+/* =================== Pending requests =================== */
+.req {
+  display: flex; align-items: center; gap: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 14px;
+  transition: border-color .2s, box-shadow .2s; animation: fade-in .3s;
+}
+@keyframes fade-in { from { opacity: 0; transform: translateY(6px); } }
+.req + .req { margin-top: 12px; }
+.req:hover { border-color: var(--border-strong); box-shadow: var(--shadow); }
+.req-logo {
+  width: 54px; height: 54px; border-radius: 14px; flex-shrink: 0; display: grid; place-items: center;
+  background: #fff; border: 1px solid var(--border); font-weight: 800; font-size: 13px;
+}
+.req-info { flex: 1; min-width: 0; }
+.req-info h3 { font-size: 15px; color: var(--navy); line-height: 1.5; }
+.req-info p { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.req-info p ::deep svg { width: 13px; height: 13px; }
+.req-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.req-tags span { padding: 1px 9px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); font-size: 11.5px; color: var(--text-light); }
+.req-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+.ok-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 34px; padding: 0 14px;
+  border: 0; border-radius: 10px; background: #16a34a; color: #fff;
+  font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .2s;
+}
+.ok-btn:hover { background: #15803d; }
+.ok-btn ::deep svg { width: 15px; height: 15px; }
+.more-btn {
+  display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 14px; border-radius: 10px;
+  border: 1px solid var(--border-strong); font-size: 13px; font-weight: 600; color: var(--text);
+}
+.more-btn:hover { border-color: var(--primary); color: var(--primary); }
+.all-done { display: flex; align-items: center; gap: 8px; padding: 14px; border-radius: 12px; background: var(--success-soft); color: #16a34a; font-weight: 600; }
+.all-done ::deep svg { width: 18px; height: 18px; }
+
+.co-logo.admin { background: var(--navy); border-color: transparent; color: var(--bg); }
+.co-logo.admin ::deep svg { width: 30px; height: 30px; }
+
+.type { margin-inline-start: 6px; padding: 1px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 700; vertical-align: middle; }
+.type.company { background: var(--purple-soft); color: #6d4fe0; }
+.type.university { background: var(--green-soft); color: #13a07f; }
+.checks-mini span { display: inline-block; margin-top: 6px; padding: 1px 10px; border-radius: 99px; background: var(--orange-soft); color: var(--orange); font-size: 11.5px; font-weight: 700; }
+.checks-mini span.ok { background: var(--success-soft); color: #16a34a; }
+
+/* =================== Sign-ups chart =================== */
+.bars {
+  height: 170px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; align-items: end;
+  margin: 20px 0 26px; border-bottom: 1px solid var(--border);
+  background: repeating-linear-gradient(to top, transparent 0 41px, var(--border) 41px 42px);
+}
+.bar { position: relative; height: var(--h); border-radius: 8px 8px 0 0; background: var(--primary-soft); transition: background .2s; }
+.bar:hover, .bar.now { background: linear-gradient(to top, var(--primary), #6d95ff); }
+.bar span { position: absolute; top: -20px; inset-inline: 0; text-align: center; font-size: 11px; font-weight: 700; color: var(--navy); }
+.bar small { position: absolute; bottom: -22px; inset-inline: 0; text-align: center; font-size: 11px; color: var(--muted); }
+
+/* =================== Users donut =================== */
+.donut-row { display: flex; align-items: center; gap: 18px; }
+.donut {
+  width: 120px; height: 120px; border-radius: 50%; flex-shrink: 0; position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2;
+  background: conic-gradient(var(--primary) 0 98%, #6d4fe0 98% 99.4%, var(--green) 99.4% 100%);
+}
+.donut::before { content: ""; position: absolute; inset: 16px; border-radius: 50%; background: var(--surface); }
+.donut b, .donut small { position: relative; }
+.donut b { font-size: 18px; color: var(--navy); }
+.donut small { font-size: 11.5px; color: var(--muted); }
+.legend { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.legend li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text); }
+.legend i { width: 12px; height: 12px; border-radius: 4px; }
+.legend .c1 { background: var(--primary); }
+.legend .c2 { background: #6d4fe0; }
+.legend .c3 { background: var(--green); }
+.legend b { margin-inline-start: auto; color: var(--navy); font-size: 13px; }
+
+/* =================== Activity log =================== */
+.log { display: flex; flex-direction: column; gap: 12px; }
+.log li { display: grid; grid-template-columns: 10px 1fr; column-gap: 10px; }
+.l-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 7px; grid-row: 1 / 3; }
+.l-dot.green { background: #16a34a; }
+.l-dot.blue { background: var(--primary); }
+.l-dot.purple { background: #6d4fe0; }
+.l-dot.orange { background: var(--orange); }
+.log p { font-size: 13.5px; color: var(--text-light); line-height: 1.6; }
+.log b { color: var(--navy); font-weight: 600; }
+.log time { font-size: 12px; color: var(--muted); }
+
+/* =================== Responsive =================== */
+@media (max-width: 1250px) {
+  .co-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .co-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .welcome-actions { width: 100%; }
+  .welcome-actions .btn { flex: 1; padding: 0 12px; }
+  .co-logo { width: 52px; height: 52px; font-size: 15px; }
+  .co-stats { gap: 10px; }
+  .co-stat { grid-template-columns: 1fr; padding: 14px; }
+  .box { padding: 18px 14px; }
+  .req { flex-wrap: wrap; }
+  .req-info { flex-basis: calc(100% - 70px); }
+  .req-actions { width: 100%; flex-direction: row; }
+  .req-actions > * { flex: 1; }
+}
+@media (max-width: 400px) {
+  .welcome-actions { flex-direction: column; }
+  .welcome-actions .btn { flex: none; width: 100%; }
+}

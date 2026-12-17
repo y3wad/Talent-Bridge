@@ -1,0 +1,92 @@
+/* =========================================================
+   TalentBridge — AdminUsers.razor.css (isolated: only for this page)
+   All the accounts on the platform. Uses wwwroot/css/common.css for the shared parts.
+   Icons come from the <Icon> component, so their rules need ::deep.
+   ========================================================= */
+
+/* =================== Title =================== */
+.us-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.us-title h1 { display: flex; align-items: center; gap: 10px; font-size: clamp(22px, 2.4vw, 28px); color: var(--navy); }
+.us-title h1 ::deep svg { width: 28px; height: 28px; color: var(--primary); }
+.us-title p { color: var(--text-light); }
+
+/* =================== Type cards =================== */
+.us-types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+.ut {
+  display: flex; align-items: center; gap: 12px; padding: 14px 16px; text-align: start;
+  background: var(--surface); border: 1.5px solid var(--border); border-radius: 16px;
+  font-family: inherit; cursor: pointer; transition: border-color .2s, box-shadow .2s, transform .2s;
+}
+.ut:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.ut.on { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(47, 107, 255, .12); }
+.ut-icon { width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0; display: grid; place-items: center; }
+.ut-icon ::deep svg { width: 21px; height: 21px; }
+.ut.all .ut-icon { background: var(--surface-2); color: var(--navy); }
+.ut.student .ut-icon { background: var(--primary-soft); color: var(--primary); }
+.ut.company .ut-icon { background: var(--purple-soft); color: #6d4fe0; }
+.ut.university .ut-icon { background: var(--green-soft); color: #13a07f; }
+.ut strong { display: block; font-size: 20px; color: var(--navy); line-height: 1.2; }
+.ut small { font-size: 12.5px; color: var(--muted); }
+
+/* =================== Tools =================== */
+.us-tools { display: flex; gap: 10px; margin-bottom: 16px; }
+.us-tools .search { flex: 1; }
+.us-tools .input-box:not(.search) { width: 190px; }
+.us-tools input, .us-tools select { height: 44px; }
+
+/* =================== Table =================== */
+.us-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 8px; }
+.table-wrap { overflow-x: auto; }
+.us-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13.5px; }
+.us-table th { padding: 12px 10px; text-align: start; font-size: 12.5px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.us-table td { padding: 11px 10px; border-bottom: 1px solid var(--border); color: var(--text-light); white-space: nowrap; }
+.us-table tr:last-child td { border-bottom: 0; }
+.us-table tbody tr { transition: background .2s, opacity .2s; }
+.us-table tbody tr:hover { background: var(--surface-2); }
+.us-table tbody tr.off { opacity: .6; }
+.who { display: flex; align-items: center; gap: 10px; }
+.who strong { display: block; font-size: 14px; color: var(--navy); }
+.who small { display: block; font-size: 12px; color: var(--muted); text-align: start; }
+.av { width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; font-weight: 700; }
+.av.student { background: var(--primary-soft); color: var(--primary); }
+.av.company { background: var(--purple-soft); color: #6d4fe0; border-radius: 11px; }
+.av.university { background: var(--green-soft); color: #13a07f; border-radius: 11px; }
+.type { padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; }
+.type.student { background: var(--primary-soft); color: var(--primary); }
+.type.company { background: var(--purple-soft); color: #6d4fe0; }
+.type.university { background: var(--green-soft); color: #13a07f; }
+.state { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; }
+.state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.state.on { background: var(--success-soft); color: #16a34a; }
+.state.off { background: var(--danger-soft); color: #e5484d; }
+
+.actions { text-align: end; }
+.act {
+  display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: 9px;
+  border: 1px solid var(--border-strong); background: var(--surface); font-family: inherit; font-size: 12.5px; font-weight: 600;
+  color: var(--text); cursor: pointer; transition: border-color .2s, color .2s, background .2s;
+}
+.act ::deep svg { width: 14px; height: 14px; }
+.act.off:hover { border-color: #e5484d; color: #e5484d; }
+.act.on { border-color: #16a34a; color: #16a34a; }
+.act.on:hover { background: var(--success-soft); }
+.confirm { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #e5484d; animation: fade-in .2s; }
+@keyframes fade-in { from { opacity: 0; } }
+.confirm button { height: 28px; padding: 0 10px; border-radius: 8px; border: 0; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.confirm .yes { background: #e5484d; color: #fff; }
+.confirm .no { background: var(--surface-2); color: var(--text); }
+.none { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 30px; color: var(--muted); }
+.none ::deep svg { width: 18px; height: 18px; }
+.table-foot { padding: 10px; font-size: 12.5px; color: var(--muted); }
+
+/* =================== Responsive =================== */
+@media (max-width: 1000px) {
+  .us-types { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+  .us-title .btn { width: 100%; }
+  .us-tools { flex-direction: column; }
+  .us-tools .input-box:not(.search) { width: 100%; }
+  .ut { padding: 12px; gap: 8px; }
+  .ut-icon { width: 38px; height: 38px; }
+}

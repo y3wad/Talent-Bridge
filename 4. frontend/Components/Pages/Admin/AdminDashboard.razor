@@ -1,0 +1,175 @@
+@page "/admin"
+@layout AdminLayout
+@implements IDisposable
+@inject AdminState Admin
+
+<PageTitle>لوحة الإدارة | TalentBridge</PageTitle>
+
+<main class="page">
+
+  <!-- ================= Welcome ================= -->
+  <section class="welcome">
+    <div class="welcome-text">
+      <span class="co-logo admin"><Icon Name="shield-check" /></span>
+      <div>
+        <p class="welcome-date">الأربعاء، 2 ديسمبر 2026</p>
+        <h1>لوحة إدارة المنصة</h1>
+        <p>
+          @if (Admin.PendingAccounts + Admin.PendingChallenges > 0)
+          {
+            <text>بانتظار مراجعتك: <b>@Admin.PendingAccounts طلبات حسابات</b> و<b>@Admin.PendingChallenges تحديات</b>.</text>
+          }
+          else
+          {
+            <text>لا شيء بانتظار المراجعة. كل شيء محدّث!</text>
+          }
+        </p>
+      </div>
+    </div>
+    <div class="welcome-actions">
+      <a href="admin/challenges" class="btn btn-outline"><Icon Name="clipboard-check" />مراجعة التحديات</a>
+      <a href="admin/accounts" class="btn btn-primary"><Icon Name="badge-check" />طلبات الحسابات</a>
+    </div>
+  </section>
+
+  <!-- ================= Stats ================= -->
+  <section class="co-stats">
+    <div class="co-stat">
+      <span class="cs-icon blue"><Icon Name="graduation-cap" /></span>
+      <div><strong>3,240</strong><span>طالب</span></div>
+      <small class="trend up"><Icon Name="trending-up" />+410 هذا الشهر</small>
+    </div>
+    <div class="co-stat">
+      <span class="cs-icon purple"><Icon Name="building-2" /></span>
+      <div><strong>@(44 + Admin.Accounts.Count(a => a.Type == "company" && a.Status == "approved"))</strong><span>شركة موثّقة</span></div>
+      <small class="trend">@Admin.Accounts.Count(a => a.Type == "company" && a.Status == "pending") بانتظار التحقق</small>
+    </div>
+    <div class="co-stat">
+      <span class="cs-icon green"><Icon Name="landmark" /></span>
+      <div><strong>@(17 + Admin.Accounts.Count(a => a.Type == "university" && a.Status == "approved"))</strong><span>جامعة وكلية</span></div>
+      <small class="trend">@Admin.Accounts.Count(a => a.Type == "university" && a.Status == "pending") بانتظار التحقق</small>
+    </div>
+    <div class="co-stat">
+      <span class="cs-icon orange"><Icon Name="target" /></span>
+      <div><strong>@(123 + Admin.Challenges.Count(c => c.Status == "published"))</strong><span>تحدياً منشوراً</span></div>
+      <small class="trend">@Admin.PendingChallenges بانتظار النشر</small>
+    </div>
+  </section>
+
+  <div class="co-grid">
+
+    <!-- ================= Main column ================= -->
+    <div class="co-col">
+
+      <!-- Account requests -->
+      <section class="box">
+        <div class="box-head">
+          <h2><Icon Name="badge-check" />حسابات بانتظار التحقق</h2>
+          <a href="admin/accounts" class="box-link">كل الطلبات <Icon Name="arrow-left" /></a>
+        </div>
+        @foreach (var a in Admin.Accounts.Where(a => a.Status == "pending"))
+        {
+          <article class="req" @key="a.Id">
+            <span class="req-logo" style="color:@a.Color">@a.Logo</span>
+            <div class="req-info">
+              <h3>@a.Name <span class="type @a.Type">@(a.Type == "company" ? "شركة" : "جامعة")</span></h3>
+              <p><Icon Name="map-pin" />@a.City · <Icon Name="paperclip" />@a.Documents.Length مستندات · <Icon Name="clock" />@a.Received</p>
+            </div>
+            <div class="req-actions">
+              <button type="button" class="ok-btn" @onclick='() => Admin.SetAccount(a, "approved")'><Icon Name="check" />توثيق</button>
+              <a href="admin/accounts" class="more-btn">التفاصيل</a>
+            </div>
+          </article>
+        }
+        @if (Admin.PendingAccounts == 0)
+        {
+          <p class="all-done"><Icon Name="circle-check-big" />تم التحقق من كل الحسابات.</p>
+        }
+      </section>
+
+      <!-- Challenges waiting -->
+      <section class="box">
+        <div class="box-head">
+          <h2><Icon Name="clipboard-check" />تحديات بانتظار النشر</h2>
+          <a href="admin/challenges" class="box-link">مراجعة التحديات <Icon Name="arrow-left" /></a>
+        </div>
+        @foreach (var c in Admin.Challenges.Where(c => c.Status == "pending"))
+        {
+          <article class="req" @key="c.Id">
+            <span class="req-logo" style="color:@c.Color">@c.Logo</span>
+            <div class="req-info">
+              <h3>@c.Title</h3>
+              <p><Icon Name="building-2" />@c.Company · <Icon Name="clock" />أُرسل @c.Sent</p>
+              <div class="checks-mini">
+                <span class="@(c.Checks.All(x => x) ? "ok" : "")">@c.Checks.Count(x => x) / @c.Checks.Length نقاط المراجعة</span>
+              </div>
+            </div>
+            <div class="req-actions">
+              <a href="admin/challenges" class="more-btn">مراجعة</a>
+            </div>
+          </article>
+        }
+        @if (Admin.PendingChallenges == 0)
+        {
+          <p class="all-done"><Icon Name="circle-check-big" />لا توجد تحديات بانتظار النشر.</p>
+        }
+      </section>
+    </div>
+
+    <!-- ================= Side column ================= -->
+    <div class="co-col">
+
+      <!-- Sign-ups chart -->
+      <section class="box">
+        <div class="box-head">
+          <h2><Icon Name="chart-no-axes-column" />التسجيلات آخر 6 أشهر</h2>
+        </div>
+        <!-- simple bar chart: --h is the height of each bar -->
+        <div class="bars">
+          <div class="bar" style="--h:34%"><span>180</span><small>يوليو</small></div>
+          <div class="bar" style="--h:42%"><span>220</span><small>أغسطس</small></div>
+          <div class="bar" style="--h:88%"><span>470</span><small>سبتمبر</small></div>
+          <div class="bar" style="--h:70%"><span>375</span><small>أكتوبر</small></div>
+          <div class="bar now" style="--h:77%"><span>410</span><small>نوفمبر</small></div>
+          <div class="bar" style="--h:12%"><span>64</span><small>ديسمبر</small></div>
+        </div>
+      </section>
+
+      <!-- Users by type -->
+      <section class="box">
+        <div class="box-head">
+          <h2><Icon Name="chart-pie" />المستخدمون حسب النوع</h2>
+        </div>
+        <div class="donut-row">
+          <!-- donut drawn with one conic-gradient -->
+          <div class="donut"><b>3,304</b><small>مستخدم</small></div>
+          <ul class="legend">
+            <li><i class="c1"></i>طلاب<b>98%</b></li>
+            <li><i class="c2"></i>شركات<b>1.4%</b></li>
+            <li><i class="c3"></i>جامعات<b>0.6%</b></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Recent activity -->
+      <section class="box">
+        <div class="box-head">
+          <h2><Icon Name="activity" />آخر النشاطات</h2>
+        </div>
+        <ul class="log">
+          <li><span class="l-dot green"></span><p>سلّم <b>فريق بُعد</b> حلاً لتحدي تجربة العملاء</p><time>منذ ساعتين</time></li>
+          <li><span class="l-dot blue"></span><p>وافقت <b>جامعة اليرموك</b> على طلب تحدي "ذاكر"</p><time>منذ 5 ساعات</time></li>
+          <li><span class="l-dot purple"></span><p>نشرت <b>شركة أفق</b> تحدياً جديداً للمراجعة</p><time>منذ يومين</time></li>
+          <li><span class="l-dot orange"></span><p>بلاغ عن تعليق مسيء في تحدي "تحليل آراء العملاء"</p><time>منذ 3 أيام</time></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</main>
+
+@code {
+    // redraw when something is reviewed (here or on the other admin pages)
+    protected override void OnInitialized() => Admin.Changed += Redraw;
+    private void Redraw() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Admin.Changed -= Redraw;
+}

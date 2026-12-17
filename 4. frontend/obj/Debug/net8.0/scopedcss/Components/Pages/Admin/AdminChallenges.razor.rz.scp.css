@@ -1,0 +1,117 @@
+/* =========================================================
+   TalentBridge — AdminChallenges.razor.css (isolated: only for this page)
+   Reviewing challenges before they are published. Uses wwwroot/css/common.css for the shared parts.
+   Icons come from the <Icon> component, so their rules need ::deep.
+   ========================================================= */
+
+/* =================== Title + tabs =================== */
+.rv-title[b-5013258fwa] { margin-bottom: 18px; }
+.rv-title h1[b-5013258fwa] { display: flex; align-items: center; gap: 10px; font-size: clamp(22px, 2.4vw, 28px); color: var(--navy); }
+.rv-title h1[b-5013258fwa]  svg { width: 28px; height: 28px; color: var(--primary); }
+.rv-title p[b-5013258fwa] { color: var(--text-light); }
+
+.rv-tabs[b-5013258fwa] {
+  display: inline-flex; gap: 4px; padding: 5px; margin-bottom: 20px; max-width: 100%; overflow-x: auto; scrollbar-width: none;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+}
+.rv-tab[b-5013258fwa] {
+  display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 14px; border: 0; border-radius: 10px;
+  background: none; font-family: inherit; font-size: 14px; font-weight: 600; color: var(--text-light);
+  white-space: nowrap; cursor: pointer; transition: background .2s, color .2s;
+}
+.rv-tab[b-5013258fwa]  svg { width: 16px; height: 16px; }
+.rv-tab span[b-5013258fwa] { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center; background: var(--surface-2); font-size: 12px; }
+.rv-tab.pending.on[b-5013258fwa] { background: var(--orange-soft); color: var(--orange); }
+.rv-tab.changes.on[b-5013258fwa] { background: var(--purple-soft); color: #6d4fe0; }
+.rv-tab.published.on[b-5013258fwa] { background: var(--success-soft); color: #16a34a; }
+.rv-tab.declined.on[b-5013258fwa] { background: var(--danger-soft); color: #e5484d; }
+.rv-tab.on span[b-5013258fwa] { background: var(--surface); }
+
+/* =================== Cards =================== */
+.rv-list[b-5013258fwa] { display: flex; flex-direction: column; gap: 18px; }
+.rv-card[b-5013258fwa] {
+  display: grid; grid-template-columns: 220px minmax(0, 1fr); overflow: hidden;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 18px; animation: fade-in-b-5013258fwa .3s;
+}
+@keyframes fade-in-b-5013258fwa { from { opacity: 0; transform: translateY(6px); } }
+.rv-cover[b-5013258fwa] { position: relative; overflow: hidden; min-height: 180px; }
+/* the images have a label printed at their left edge: pin them right and make them wider */
+.rv-cover img[b-5013258fwa] { position: absolute; top: 0; right: 0; height: 100%; width: auto; min-width: 135%; max-width: none; object-fit: cover; }
+.rv-logo[b-5013258fwa] {
+  position: absolute; top: 12px; inset-inline-start: 12px; padding: 6px 10px; border-radius: 10px;
+  background: #fff; font-weight: 800; font-size: 13px; box-shadow: 0 4px 12px rgba(0, 0, 0, .12);
+}
+.rv-body[b-5013258fwa] { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; }
+.rv-head[b-5013258fwa] { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.rv-head h2[b-5013258fwa] { font-size: 17px; color: var(--navy); line-height: 1.5; }
+.rv-company[b-5013258fwa] { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 13px; color: var(--muted); }
+.rv-company[b-5013258fwa]  svg { width: 14px; height: 14px; }
+.lvl[b-5013258fwa] { padding: 2px 11px; border-radius: 99px; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+.lvl.green[b-5013258fwa] { background: var(--success-soft); color: #16a34a; }
+.lvl.orange[b-5013258fwa] { background: var(--orange-soft); color: var(--orange); }
+.lvl.red[b-5013258fwa] { background: var(--danger-soft); color: #e5484d; }
+.rv-summary[b-5013258fwa] { color: var(--text-light); font-size: 14px; line-height: 1.8; }
+.rv-facts[b-5013258fwa] { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--text); }
+.rv-facts li[b-5013258fwa] { display: inline-flex; align-items: center; gap: 6px; }
+.rv-facts[b-5013258fwa]  svg { width: 15px; height: 15px; color: var(--muted); }
+
+/* review checklist */
+.checklist[b-5013258fwa] { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
+.checklist > strong[b-5013258fwa] { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 13.5px; color: var(--navy); }
+.checklist > strong small[b-5013258fwa] { color: var(--muted); font-weight: 600; }
+.check[b-5013258fwa] { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-light); cursor: pointer; }
+.check input[b-5013258fwa] { position: absolute; opacity: 0; pointer-events: none; }
+.check .box[b-5013258fwa] {
+  width: 20px; height: 20px; border-radius: 6px; flex-shrink: 0; display: grid; place-items: center;
+  border: 2px solid var(--border-strong); background: var(--surface); color: transparent; transition: background .2s, border-color .2s;
+}
+.check .box[b-5013258fwa]  svg { width: 13px; height: 13px; stroke-width: 3; }
+.check.on[b-5013258fwa] { color: var(--navy); }
+.check.on .box[b-5013258fwa] { background: #16a34a; border-color: #16a34a; color: #fff; }
+.check:has(input:focus-visible) .box[b-5013258fwa] { outline: 3px solid rgba(47, 107, 255, .3); }
+.check:has(input:disabled)[b-5013258fwa] { cursor: default; }
+
+.rv-actions[b-5013258fwa] { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+.publish[b-5013258fwa] { background: #16a34a; color: #fff; box-shadow: 0 8px 20px rgba(22, 163, 74, .25); }
+.publish:hover[b-5013258fwa] { background: #15803d; }
+.publish:disabled[b-5013258fwa] { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-outline.danger:hover[b-5013258fwa] { border-color: #e5484d; color: #e5484d; }
+.changes-confirm[b-5013258fwa] { background: #6d4fe0; color: #fff; }
+.decline-confirm[b-5013258fwa] { background: #e5484d; color: #fff; }
+
+.note-box[b-5013258fwa] { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; animation: fade-in-b-5013258fwa .25s; }
+.note-box.changes[b-5013258fwa] { background: var(--purple-soft); border: 1px solid #c9bdf7; }
+.note-box.declined[b-5013258fwa] { background: var(--danger-soft); border: 1px solid #f3b4b6; }
+.note-box label[b-5013258fwa] { font-size: 13.5px; font-weight: 600; color: var(--navy); }
+.note-box textarea[b-5013258fwa] {
+  width: 100%; min-height: 76px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px;
+  background: var(--surface); font-family: inherit; font-size: 14px; color: var(--text); resize: vertical;
+}
+.note-box textarea:focus[b-5013258fwa] { outline: none; border-color: var(--primary); }
+
+.result[b-5013258fwa] { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 12px; font-size: 13.5px; font-weight: 600; }
+.result[b-5013258fwa]  svg { width: 18px; height: 18px; flex-shrink: 0; }
+.result.published[b-5013258fwa] { background: var(--success-soft); color: #16a34a; }
+.result.changes[b-5013258fwa] { background: var(--purple-soft); color: #6d4fe0; }
+.result.declined[b-5013258fwa] { background: var(--danger-soft); color: #e5484d; }
+
+.empty[b-5013258fwa] {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 50px 20px; text-align: center;
+  background: var(--surface); border: 1px dashed var(--border-strong); border-radius: 18px;
+}
+.empty[b-5013258fwa]  svg { width: 34px; height: 34px; color: var(--muted); margin-bottom: 6px; }
+.empty strong[b-5013258fwa] { color: var(--navy); }
+.empty small[b-5013258fwa] { color: var(--muted); }
+
+/* =================== Responsive =================== */
+@media (max-width: 900px) {
+  .rv-card[b-5013258fwa] { grid-template-columns: 1fr; }
+  .rv-cover[b-5013258fwa] { min-height: 90px; height: 90px; }
+  .rv-cover img[b-5013258fwa] { width: 135%; }
+}
+@media (max-width: 600px) {
+  .rv-body[b-5013258fwa] { padding: 16px 14px; }
+  .rv-head[b-5013258fwa] { flex-direction: column; }
+  .checklist[b-5013258fwa] { grid-template-columns: 1fr; }
+  .rv-actions .btn[b-5013258fwa] { flex: 1 1 100%; }
+}

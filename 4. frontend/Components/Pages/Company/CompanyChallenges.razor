@@ -1,0 +1,169 @@
+@page "/company/challenges"
+@layout CompanyLayout
+
+<PageTitle>تحدياتي | TalentBridge</PageTitle>
+
+<main class="page">
+
+  <!-- ================= Title ================= -->
+  <div class="cc-title">
+    <div>
+      <h1><Icon Name="target" />تحدياتي</h1>
+      <p>كل التحديات التي نشرتها شركتك، من التسجيل حتى إعلان الفائزين.</p>
+    </div>
+    <a href="company/new-challenge" class="btn btn-primary"><Icon Name="circle-plus" />نشر تحدٍ جديد</a>
+  </div>
+
+  <!-- ================= Summary ================= -->
+  <section class="cc-stats">
+    <div><Icon Name="target" /><strong>@challenges.Count(c => c.Status != "draft")</strong><span>تحديات منشورة</span></div>
+    <div><Icon Name="users" /><strong>@challenges.Sum(c => c.Participants)</strong><span>مشارك</span></div>
+    <div><Icon Name="send" /><strong>@challenges.Sum(c => c.Solutions)</strong><span>حلاً مقدّماً</span></div>
+    <div><Icon Name="trophy" /><strong>@challenges.Count(c => c.Winner is not null)</strong><span>فائزين معلنين</span></div>
+  </section>
+
+  <!-- ================= Filter + search ================= -->
+  <div class="cc-tools">
+    <nav class="cc-tabs">
+      @foreach (var tab in tabs)
+      {
+        <button type="button" class="cc-tab @(filter == tab.Key ? "on" : "")" @onclick="() => filter = tab.Key">
+          @tab.Name <span>@CountFor(tab.Key)</span>
+        </button>
+      }
+    </nav>
+    <div class="cc-search input-box">
+      <Icon Name="search" />
+      <input type="search" placeholder="ابحث في تحدياتك..." @bind="search" @bind:event="oninput">
+    </div>
+  </div>
+
+  <!-- ================= Challenges ================= -->
+  @if (!Shown.Any())
+  {
+    <div class="empty"><Icon Name="search-x" /><strong>لا توجد تحديات مطابقة</strong><small>جرّب كلمة بحث أخرى أو تبويباً آخر.</small></div>
+  }
+
+  <div class="cc-grid">
+    @foreach (var c in Shown)
+    {
+      <article class="cc-card @c.Status" @key="c.Title">
+        <div class="cc-cover">
+          <img src="@c.Image" alt="">
+          <span class="cc-status @c.Status">
+            @if (c.Status == "open") { <span class="dot"></span> }
+            @StatusName(c.Status)
+          </span>
+          <span class="cc-audience"><Icon Name="@(c.ForUniversity ? "landmark" : "globe")" />@(c.ForUniversity ? "موجه لجامعة" : "عام")</span>
+        </div>
+
+        <div class="cc-body">
+          <h3>@c.Title</h3>
+          <p class="cc-date"><Icon Name="calendar" />@c.DateText</p>
+
+          @if (c.Status == "draft")
+          {
+            <p class="cc-note"><Icon Name="file-pen" />مسودة لم تُنشر بعد — اكتمل منها @c.Progress%</p>
+            <div class="bar gray"><span style="width:@(c.Progress)%"></span></div>
+          }
+          else
+          {
+            <ul class="cc-numbers">
+              <li><b>@c.Participants</b><small>مشارك</small></li>
+              <li><b>@c.Teams</b><small>فريق</small></li>
+              <li><b>@c.Solutions</b><small>حل</small></li>
+            </ul>
+
+            @if (c.Status == "open")
+            {
+              <div class="bar"><span style="width:@(c.Progress)%"></span></div>
+              <small class="bar-text">مضى @c.Progress% من مدة التحدي</small>
+            }
+            else if (c.Status == "review")
+            {
+              <div class="bar purple"><span style="width:@(c.Progress)%"></span></div>
+              <small class="bar-text">تم تقييم @c.Reviewed من @c.Solutions حلاً</small>
+            }
+            else if (c.Winner is not null)
+            {
+              <p class="winner"><Icon Name="trophy" />الفائز: <b>@c.Winner</b></p>
+            }
+          }
+        </div>
+
+        <div class="cc-foot">
+          @switch (c.Status)
+          {
+            case "open":
+              <a href="challenge-details" class="cc-btn">عرض التحدي</a>
+              <a href="company/solutions" class="cc-btn main">الحلول (@c.Solutions)</a>
+              break;
+            case "review":
+              <a href="company/solutions" class="cc-btn main">متابعة التقييم</a>
+              break;
+            case "ended":
+              <a href="#" @onclick:preventDefault class="cc-btn">تقرير التحدي</a>
+              <a href="company/solutions" class="cc-btn main">الحلول الفائزة</a>
+              break;
+            default:
+              <a href="#" @onclick:preventDefault class="cc-btn danger"><Icon Name="trash-2" />حذف</a>
+              <a href="company/new-challenge" class="cc-btn main">إكمال المسودة</a>
+              break;
+          }
+          <button type="button" class="more" aria-label="خيارات أخرى"><Icon Name="ellipsis-vertical" /></button>
+        </div>
+      </article>
+    }
+  </div>
+</main>
+
+@code {
+    // One challenge of the company (design data: the real data will come from the backend)
+    private record Challenge(
+        string Title, string Status, string Image, bool ForUniversity,
+        int Participants, int Teams, int Solutions, int Reviewed,
+        int Progress, string DateText, string? Winner = null);
+
+    // status: "open", "review" (being evaluated), "ended", "draft"
+    private readonly List<Challenge> challenges = new()
+    {
+        new("حلول مبتكرة لتحسين تجربة العملاء باستخدام الذكاء الاصطناعي", "open", "assets/challenge-2.jpg", false,
+            72, 18, 9, 0, 62, "ينتهي في 30 ديسمبر 2026"),
+        new("نظام ذكي لكشف أعطال الشبكة قبل حدوثها", "open", "assets/challenge-4.jpg", false,
+            34, 8, 0, 0, 18, "ينتهي في 20 يناير 2027"),
+        new("تحليل آراء العملاء على وسائل التواصل الاجتماعي", "review", "assets/challenge-1.jpg", false,
+            58, 15, 14, 9, 64, "التقييم ينتهي في 5 ديسمبر 2026"),
+        new("تطبيق خدمة ذاتية لمشتركي الإنترنت المنزلي", "ended", "assets/challenge-4.jpg", false,
+            34, 9, 10, 10, 100, "انتهى في سبتمبر 2026", "فريق بُعد — الجامعة الأردنية"),
+        new("توقع استهلاك البيانات لدى المشتركين", "ended", "assets/challenge-3.jpg", true,
+            28, 6, 7, 7, 100, "انتهى في يونيو 2026", "لينا يوسف — جامعة الحسين التقنية"),
+        new("تحسين تغطية الشبكة في المناطق الريفية", "ended", "assets/challenge-1.jpg", false,
+            14, 4, 4, 4, 100, "انتهى في مارس 2026", "فريق رواد — جامعة العلوم والتكنولوجيا"),
+        new("منصة لإدارة شكاوى العملاء ومتابعتها", "draft", "assets/challenge-2.jpg", false,
+            0, 0, 0, 0, 40, "آخر تعديل: أمس"),
+    };
+
+    // the tabs on top: key + name
+    private readonly (string Key, string Name)[] tabs =
+    {
+        ("all", "الكل"), ("open", "مفتوحة"), ("review", "قيد التقييم"), ("ended", "منتهية"), ("draft", "مسودات")
+    };
+
+    private string filter = "all";
+    private string search = "";
+
+    // the challenges of the chosen tab that match the search
+    private IEnumerable<Challenge> Shown => challenges
+        .Where(c => filter == "all" || c.Status == filter)
+        .Where(c => string.IsNullOrWhiteSpace(search) || c.Title.Contains(search.Trim()));
+
+    private int CountFor(string key) => key == "all" ? challenges.Count : challenges.Count(c => c.Status == key);
+
+    private static string StatusName(string status) => status switch
+    {
+        "open" => "مفتوح للتسجيل",
+        "review" => "قيد التقييم",
+        "ended" => "منتهي",
+        _ => "مسودة"
+    };
+}

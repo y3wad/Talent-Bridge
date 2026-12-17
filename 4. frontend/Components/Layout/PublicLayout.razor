@@ -1,0 +1,53 @@
+@*
+    Layout of the public pages (home, create account, login): header on top, footer at the bottom.
+    A page uses it with:  @layout PublicLayout
+*@
+@inherits LayoutComponentBase
+@inject IJSRuntime JS
+
+<!-- ================= Header ================= -->
+<header class="header">
+    <div class="container header-inner">
+        <a href="" class="logo">
+            <img src="assets/logo.svg" alt="" class="logo-mark">
+            <span>TalentBridge</span>
+        </a>
+
+        <div class="header-actions">
+            <a href="register" class="btn btn-primary">إنشاء حساب</a>
+            <a href="login" class="login-link">
+                تسجيل الدخول
+                <span class="login-icon"><Icon Name="user" /></span>
+            </a>
+        </div>
+    </div>
+</header>
+
+@Body
+
+<!-- ================= Footer ================= -->
+<footer class="footer">
+    <div class="container footer-inner">
+        <div>
+            <a href="" class="logo logo-light">
+                <img src="assets/logo.svg" alt="" class="logo-mark">
+                <span>TalentBridge</span>
+            </a>
+            <p class="footer-tagline">أفكار اليوم ... حلول الغد</p>
+        </div>
+        <div class="socials">
+            <a href="#" @onclick:preventDefault aria-label="LinkedIn"><Icon Name="linkedin" /></a>
+            <a href="#" @onclick:preventDefault aria-label="X"><Icon Name="twitter" /></a>
+            <a href="#" @onclick:preventDefault aria-label="Instagram"><Icon Name="instagram" /></a>
+            <a href="#" @onclick:preventDefault aria-label="YouTube"><Icon Name="youtube" /></a>
+        </div>
+    </div>
+</footer>
+
+@code {
+    // the public pages are Arabic only: make sure the page is right-to-left
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await JS.InvokeVoidAsync("tb.setLanguage", "ar");
+    }
+}

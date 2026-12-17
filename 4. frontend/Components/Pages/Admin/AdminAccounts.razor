@@ -1,0 +1,134 @@
+@page "/admin/accounts"
+@layout AdminLayout
+@implements IDisposable
+@inject AdminState Admin
+
+<PageTitle>طلبات الحسابات | TalentBridge</PageTitle>
+
+<main class="page">
+
+  <!-- ================= Title ================= -->
+  <div class="ac-title">
+    <h1><Icon Name="badge-check" />طلبات الحسابات</h1>
+    <p>شركات وجامعات سجّلت على المنصة. تحقق من مستنداتها قبل توثيق الحساب.</p>
+  </div>
+
+  <!-- ================= Tabs + type filter ================= -->
+  <div class="ac-tools">
+    <nav class="ac-tabs">
+      @foreach (var tab in tabs)
+      {
+        <button type="button" class="ac-tab @tab.Key @(status == tab.Key ? "on" : "")" @onclick="() => status = tab.Key">
+          <Icon Name="@tab.Icon" />@tab.Name <span>@Admin.Accounts.Count(a => a.Status == tab.Key)</span>
+        </button>
+      }
+    </nav>
+    <div class="type-filter">
+      @foreach (var t in types)
+      {
+        <button type="button" class="tf @(type == t.Key ? "on" : "")" @onclick="() => type = t.Key">@t.Name</button>
+      }
+    </div>
+  </div>
+
+  <!-- ================= Requests ================= -->
+  <div class="ac-grid">
+    @foreach (var a in Shown)
+    {
+      <article class="ac-card" @key="a.Id">
+        <div class="ac-head">
+          <span class="ac-logo" style="color:@a.Color">@a.Logo</span>
+          <div>
+            <h2>@a.Name</h2>
+            <span class="type @a.Type"><Icon Name="@(a.Type == "company" ? "building-2" : "landmark")" />@(a.Type == "company" ? "شركة" : "جامعة")</span>
+          </div>
+          <small class="when"><Icon Name="clock" />@a.Received</small>
+        </div>
+
+        <ul class="ac-info">
+          <li><Icon Name="briefcase" /><span>@(a.Type == "company" ? "المجال" : "النوع")</span><b>@a.Field</b></li>
+          <li><Icon Name="map-pin" /><span>المدينة</span><b>@a.City</b></li>
+          <li><Icon Name="mail" /><span>البريد</span><b dir="ltr">@a.Email</b></li>
+          <li><Icon Name="user-check" /><span>المسؤول</span><b>@a.Contact</b></li>
+        </ul>
+
+        <div class="docs">
+          <strong>المستندات المرفقة</strong>
+          @foreach (var d in a.Documents)
+          {
+            <a href="#" @onclick:preventDefault class="doc">
+              <span class="d-icon @(d.EndsWith(".pdf") ? "pdf" : "img")">@(d.EndsWith(".pdf") ? "PDF" : "IMG")</span>
+              <span class="d-name">@d</span>
+              <Icon Name="eye" />
+            </a>
+          }
+        </div>
+
+        @switch (a.Status)
+        {
+          case "pending":
+            if (decliningId == a.Id)
+            {
+              <div class="decline-box">
+                <label for="why-@a.Id">سبب الرفض <span class="optional">(يصل للجهة بالبريد)</span></label>
+                <textarea id="why-@a.Id" placeholder="مثال: المستندات غير واضحة، يرجى إعادة رفعها" @bind="reason" @bind:event="oninput"></textarea>
+                <div class="ac-actions">
+                  <button type="button" class="btn btn-outline" @onclick="() => decliningId = null">تراجع</button>
+                  <button type="button" class="btn decline-confirm" @onclick='() => { Admin.SetAccount(a, "declined", reason == "" ? "لم يُذكر سبب." : reason); decliningId = null; }'><Icon Name="x" />تأكيد الرفض</button>
+                </div>
+              </div>
+            }
+            else
+            {
+              <div class="ac-actions">
+                <button type="button" class="btn btn-outline" @onclick="() => { decliningId = a.Id; reason = string.Empty; }"><Icon Name="x" />رفض</button>
+                <button type="button" class="btn approve" @onclick='() => Admin.SetAccount(a, "approved")'><Icon Name="badge-check" />توثيق الحساب</button>
+              </div>
+            }
+            break;
+
+          case "approved":
+            <p class="result ok"><Icon Name="badge-check" />حساب موثّق — يمكنه استخدام المنصة</p>
+            break;
+
+          default:
+            <p class="result no"><Icon Name="circle-x" />مرفوض: @a.Reason</p>
+            break;
+        }
+      </article>
+    }
+  </div>
+
+  @if (!Shown.Any())
+  {
+    <div class="empty">
+      <Icon Name="inbox" />
+      <strong>لا توجد طلبات هنا</strong>
+      <small>@(status == "pending" ? "تم التحقق من كل الحسابات، أحسنت!" : "ستظهر الطلبات هنا عند وجودها.")</small>
+    </div>
+  }
+</main>
+
+@code {
+    private readonly (string Key, string Name, string Icon)[] tabs =
+    {
+        ("pending", "بانتظار التحقق", "hourglass"),
+        ("approved", "موثّقة", "badge-check"),
+        ("declined", "مرفوضة", "circle-x"),
+    };
+
+    private readonly (string Key, string Name)[] types = { ("all", "الكل"), ("company", "شركات"), ("university", "جامعات") };
+
+    private string status = "pending";
+    private string type = "all";
+    private int? decliningId;   // the request whose decline reason is being written
+    private string reason = "";
+
+    private IEnumerable<AdminState.AccountRequest> Shown =>
+        Admin.Accounts.Where(a => a.Status == status && (type == "all" || a.Type == type));
+
+    // redraw when a request changes (here or on the dashboard)
+    protected override void OnInitialized() => Admin.Changed += Redraw;
+    private void Redraw() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Admin.Changed -= Redraw;
+}
