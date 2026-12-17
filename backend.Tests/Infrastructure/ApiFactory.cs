@@ -92,16 +92,60 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await using (var connection = new NpgsqlConnection(TestDatabase.ConnectionString))
         {
             await connection.OpenAsync();
-            await using var list = new NpgsqlCommand(
-                "SELECT string_agg(format('%I', tablename), ', ') FROM pg_tables " +
-                "WHERE schemaname = 'public' AND tablename <> '__EFMigrationsHistory'", connection);
-            var tables = (string)(await list.ExecuteScalarAsync())!;
-            await using var truncate = new NpgsqlCommand($"TRUNCATE {tables} RESTART IDENTITY CASCADE", connection);
-            await truncate.ExecuteNonQueryAsync();
+            try
+            {
+                // Deleting the few rows a test made takes milliseconds; TRUNCATE of every table took 0.8 s per test (D84).
+                await using var delete = new NpgsqlCommand(await EmptyTablesSqlAsync(connection), connection);
+                await delete.ExecuteNonQueryAsync();
+            }
+            catch (PostgresException)
+            {
+                // A table order the deletes cannot follow (for example a cycle of foreign keys): the slow, sure way.
+                await using var list = new NpgsqlCommand(
+                    "SELECT string_agg(format('%I', tablename), ', ') FROM pg_tables " +
+                    "WHERE schemaname = 'public' AND tablename <> '__EFMigrationsHistory'", connection);
+                var tables = (string)(await list.ExecuteScalarAsync())!;
+                await using var truncate = new NpgsqlCommand($"TRUNCATE {tables} RESTART IDENTITY CASCADE", connection);
+                await truncate.ExecuteNonQueryAsync();
+            }
         }
         var config = Services.GetRequiredService<IConfiguration>();
         await AdminSeeder.SeedAsync(Services, config, NullLogger.Instance);
         await CategorySeeder.SeedAsync(Services, NullLogger.Instance);
+    }
+
+    private static string? _emptyTablesSql;
+
+    /// <summary>
+    /// One batch that deletes every row, children before parents, and restarts every sequence, like
+    /// <c>TRUNCATE ... RESTART IDENTITY</c>. The order is read once from the foreign keys of the migrated schema.
+    /// </summary>
+    private static async Task<string> EmptyTablesSqlAsync(NpgsqlConnection connection)
+    {
+        if (_emptyTablesSql is not null)
+            return _emptyTablesSql;
+        const string order = """
+            WITH RECURSIVE tables AS (
+                SELECT c.oid, c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname <> '__EFMigrationsHistory'),
+            links AS (
+                SELECT DISTINCT conrelid AS child, confrelid AS parent FROM pg_constraint
+                WHERE contype = 'f' AND conrelid <> confrelid),
+            depth AS (
+                SELECT oid, 0 AS level FROM tables
+                UNION ALL
+                SELECT l.child, d.level + 1 FROM depth d JOIN links l ON l.parent = d.oid WHERE d.level < 50)
+            SELECT format('%I', t.relname) FROM tables t JOIN depth d ON d.oid = t.oid
+            GROUP BY t.relname ORDER BY max(d.level) DESC, t.relname
+            """;
+        var tables = new List<string>();
+        await using (var query = new NpgsqlCommand(order, connection))
+        await using (var reader = await query.ExecuteReaderAsync())
+            while (await reader.ReadAsync())
+                tables.Add(reader.GetString(0));
+        return _emptyTablesSql = string.Concat(tables.Select(t => $"DELETE FROM {t};")) +
+            "SELECT setval(s.oid::regclass, 1, false) FROM pg_class s JOIN pg_namespace n ON n.oid = s.relnamespace " +
+            "WHERE s.relkind = 'S' AND n.nspname = 'public';";
     }
 
     /// <summary>A database context on the test database, for direct checks and setup.</summary>

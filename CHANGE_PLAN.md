@@ -39,8 +39,8 @@ This file hands off the decisions made in a planning chat on 15 Dec 2026, update
   2. **Auth rate limits (D70, changed by D82):** login: 60 per IP per minute, 10 failures per email and IP in 15 minutes (reset on success), and above 50 failures per email in an hour a 2–5 s slowdown instead of a block; registration: 100 per IP (trusted networks higher) and 5 per email in 15 minutes; refresh: 120 per IP per minute. 429 ProblemDetails with Retry-After; bounded in-memory counters, per instance.
   3. **Forwarded headers (D71):** `UseForwardedHeaders` first, trusting only `ForwardedHeaders:KnownProxies`/`KnownNetworks`.
   4. **Errors (D72):** `AddProblemDetails` + `UseExceptionHandler` outside Development: ProblemDetails with a trace id, no stack trace; details only in the logs.
-  4a. **Faster tests (D83):** one shared API instance per limit configuration where tests do not interfere; the slow limit tests marked `Category=Limits`; a documented fast local run, while CI runs everything.
-  5. **Logs (D73):** `access_token` redacted from logged URLs; no tokens, passwords, ID names, image keys or file paths in logs; checked by a test.
+  4a. **Faster tests (D83, changed by D84):** measured first; the per-test reset deletes rows in foreign-key order instead of `TRUNCATE` (0.8 s down to milliseconds), the bounded-counter test is made smaller (30 s down to a few seconds), and no API instances are shared, since starting one costs under 0.2 s; the slow limit tests are marked `Category=Limits`; a documented fast local run, while CI runs everything. Full run 4 min 28 s down to about 3 minutes.
+  5. **Logs (D73):** `access_token` redacted from logged URLs; no tokens, passwords, ID names, image keys or file paths in logs; exception messages in the D72 error log redacted (emails, names, file paths, tokens); checked by a test.
   6. **HSTS (D74):** `UseHsts` outside Development; production `AllowedHosts` documented.
   7. **Production configuration (D75):** environment variables, documented in `backend/Readme.md`.
   8. **Migrations (D76):** `dotnet ef migrations bundle` as a deploy step, documented.
@@ -48,7 +48,8 @@ This file hands off the decisions made in a planning chat on 15 Dec 2026, update
   10. **Docker (D78):** Dockerfiles for the backend and both AI services; `docker-compose.yml` with PostgreSQL 18, volumes for the database and the ID files, the AI services in an optional profile. The Compose network's subnet is pinned and listed in `ForwardedHeaders:KnownNetworks`; `backend/Readme.md` documents the proxy settings for nginx on the same host (`127.0.0.1` in `KnownProxies`) and for Cloudflare in front of nginx (`ForwardLimit` 2 plus Cloudflare's published ranges).
   11. **Backups (D79):** PostgreSQL and ID file backups documented, within the 30-day ID retention.
   12. **CI (D80):** GitHub Actions runs `backend.Tests` against a PostgreSQL service on every push and builds the images (changes D61).
-  13. **Build output (D81):** the committed `4. frontend/bin` and `obj` files untracked; `.gitignore` already covers `bin/` and `obj/`. |
+  13. **Build output (D81):** the committed `4. frontend/bin` and `obj` files untracked; `.gitignore` already covers `bin/` and `obj/`.
+  14. **Later, low priority (after item 13): faster test setup.** Each test reuses one Admin session instead of signing the Admin in again for every helper call (about 0.5 s each, measured for D84). The password hashing cost is never lowered for tests: they must run the same hashing as production. |
 
 ## Step 0: apply the Step 1 patch (already written)
 

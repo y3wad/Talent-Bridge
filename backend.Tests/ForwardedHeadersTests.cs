@@ -9,6 +9,7 @@ namespace backend.Tests;
 /// Forwarded headers (D71): the per-IP rate limits count the forwarded client address only when the request comes
 /// straight from a configured proxy; from anyone else, and from loopback by default, the headers are ignored.
 /// </summary>
+[Trait("Category", "Limits")] // the slow set, left out of the fast local run (D83)
 public class ForwardedHeadersTests(ApiFactory api) : ApiTest(api)
 {
     private const string Proxy = "10.0.0.5";

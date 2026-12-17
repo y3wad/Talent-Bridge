@@ -15,6 +15,7 @@ namespace backend.Tests;
 /// success, a slowdown per email across addresses, registration per address with trusted networks, refresh per
 /// address, and bounded counters.
 /// </summary>
+[Trait("Category", "Limits")] // the slow set, left out of the fast local run (D83)
 public class AuthRateLimitTests(ApiFactory api) : ApiTest(api)
 {
     /// <summary>A separate API with some limits changed; the others stay high.</summary>
@@ -211,15 +212,16 @@ public class AuthRateLimitTests(ApiFactory api) : ApiTest(api)
     [Fact]
     public async Task Many_unique_emails_do_not_grow_the_counters_without_bound()
     {
-        await using var limited = With(("RateLimits:MaxTrackedKeys", "25"));
+        // Eight times the bound is enough to show it holds; every login checks a password hash, so more only adds time.
+        await using var limited = With(("RateLimits:MaxTrackedKeys", "5"));
         using var client = limited.CreateClient();
-        for (var i = 0; i < 300; i++)
-            Expect(await Login(client, $"192.0.2.{i % 200 + 1}", $"nobody{i}@company.test", "Wrong-Passw0rd"), 401);
-        for (var i = 0; i < 100; i++)
+        for (var i = 0; i < 40; i++)
+            Expect(await Login(client, $"192.0.2.{i % 20 + 1}", $"nobody{i}@company.test", "Wrong-Passw0rd"), 401);
+        for (var i = 0; i < 40; i++)
             await PostFrom(client, "192.0.2.99", "/api/auth/register", new { email = $"new{i}@nowhere.test", password = Password, fullName = "N", organizationId = 99999 });
 
-        // Three stores (per pair, per email, registrations), each at most 25 keys.
-        Assert.InRange(limited.Services.GetRequiredService<AuthAttemptLimiter>().TrackedKeys, 1, 75);
+        // Three stores (per pair, per email, registrations), each at most 5 keys.
+        Assert.InRange(limited.Services.GetRequiredService<AuthAttemptLimiter>().TrackedKeys, 1, 15);
     }
 
     [Fact]

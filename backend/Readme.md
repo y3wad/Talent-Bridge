@@ -63,4 +63,12 @@ The API tests in `backend.Tests` run the real HTTP pipeline against a separate d
 dotnet test backend.Tests
 ```
 
-Run it from the repository root. A full run takes about four to five minutes.
+Run it from the repository root. A full run takes about three minutes.
+
+The rate-limit and forwarded-header tests are marked `Category=Limits` (D83). While working on something else, run the rest only:
+
+```bash
+dotnet test backend.Tests --filter "Category!=Limits"
+```
+
+Run the full suite before committing changes to the limits, the proxy settings or the startup checks; CI always runs everything.

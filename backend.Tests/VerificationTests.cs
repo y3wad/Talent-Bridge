@@ -160,6 +160,7 @@ public class VerificationTests(ApiFactory api) : ApiTest(api)
     }
 
     [Fact]
+    [Trait("Category", "Limits")]
     public async Task One_IP_address_is_limited_too()
     {
         await using var limited = Api.WithWebHostBuilder(b => b.UseSetting("Verification:ApplyPerIpLimit", "3"));

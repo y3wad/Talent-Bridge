@@ -82,7 +82,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D69 | CORS from configuration, explicit origins only | 17 Dec 2026 | Accepted |
 | D70 | Rate limits on login, refresh and registration | 17 Dec 2026 | Changed by D82 |
 | D71 | Forwarded headers from known proxies only | 17 Dec 2026 | Accepted |
-| D72 | Unexpected errors answer ProblemDetails with a trace id | 17 Dec 2026 | Accepted |
+| D72 | Unexpected errors answer ProblemDetails with a trace id | 17 Dec 2026 | Accepted; changed by D73 |
 | D73 | Tokens, ID data and file paths are kept out of the logs | 17 Dec 2026 | Accepted |
 | D74 | HSTS outside Development; AllowedHosts set in production | 17 Dec 2026 | Accepted |
 | D75 | Production configuration through environment variables | 17 Dec 2026 | Accepted |
@@ -93,7 +93,8 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D80 | Continuous integration on GitHub Actions | 17 Dec 2026 | Accepted |
 | D81 | Build output out of git | 17 Dec 2026 | Accepted |
 | D82 | Login limits count failures per email and address; bounded in-memory counters | 17 Dec 2026 | Accepted |
-| D83 | Faster tests: shared instances per limit configuration, slow limit tests marked, a fast local run | 17 Dec 2026 | Accepted |
+| D83 | Faster tests: shared instances per limit configuration, slow limit tests marked, a fast local run | 17 Dec 2026 | Changed by D84 |
+| D84 | Faster tests from measurements: a delete-based reset and a smaller counter test instead of shared instances | 17 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -793,18 +794,20 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
 
 ### D72. Unexpected errors answer ProblemDetails with a trace id
-- **Decision:** `AddProblemDetails` and `UseExceptionHandler` in every environment except Development, which keeps the developer exception page. An unhandled exception answers 500 with a ProblemDetails body (`title` "Something went wrong on our side. Try again later.", `traceId`), never a stack trace or exception message; the exception is logged with the same trace id. Error status codes without a body (for example 401 and 403 from authorization) also get a ProblemDetails body with the trace id. Business errors keep their ServiceResult answers (Section 4.3 of the chapter).
+- **Decision:** `AddProblemDetails` and `UseExceptionHandler` in every environment except Development, which keeps the developer exception page. An unhandled exception answers 500 with a ProblemDetails body (`title` "Something went wrong on our side. Try again later.", `traceId`), never a stack trace or exception message; the exception is logged with the same trace id (its message redacted, see D73). Error status codes without a body (for example 401 and 403 from authorization) also get a ProblemDetails body with the trace id. Business errors keep their ServiceResult answers (Section 4.3 of the chapter).
 - **Why:** clients get one error format, users and support can quote the trace id, and internal details stay in the logs.
 - **Source:** Step 6, backend completion pass (item 4).
 - **Affects:** CHANGE_PLAN. No database change.
+- **Changed by D73:** the logged exception's message (and those of its inner exceptions) is redacted before it is written; the type, trace id and stack frames stay.
 
 ### D73. Tokens, ID data and file paths are kept out of the logs
 - **Decision:**
   - The query string's `access_token` (sent by SignalR clients, D54) is replaced with `***` wherever ASP.NET Core logs a request URL. The hosting request logs stay at Warning in every environment as a second guard.
   - The backend's own log messages never contain an access or refresh token, a password, an applicant's or student's name, an ID image key or file path. The storage startup message no longer prints the storage folder. A test scans the logs of a full ID application, review and support hub session for these values.
+  - Exception text in the D72 error log is redacted too: the handler logs the exception type, the trace id and the stack frames, and the message of the exception and of every inner exception with emails, file paths, tokens (JWTs, bearer values, `access_token`/`refresh_token`/`password` values) and long random strings replaced by `[redacted]`. Names cannot be found reliably in free text, so they are kept out at the source: the backend's own exceptions never put a name or other personal value in their message, and the database driver's error detail (which can echo row values) stays off (`Include Error Detail` is never set). A test throws an exception holding an email, a file path and tokens and checks that none of them reaches the log.
   - The AI services do not log request bodies, names or image data (D59); this is re-checked.
 - **Why:** logs are copied, shared and kept longer than the data itself; tokens in logs can be replayed, and ID data must leave the system after 30 days (D53).
-- **Source:** Step 6, backend completion pass (item 5).
+- **Source:** Step 6, backend completion pass (item 5). The exception text rule was added by the user after item 4.
 - **Affects:** CHANGE_PLAN. No database change.
 
 ### D74. HSTS outside Development; AllowedHosts set in production
@@ -885,4 +888,15 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - Locally, `dotnet test backend.Tests --filter "Category!=Limits"` runs the fast set; the full suite still runs before each commit of limit-related changes, and CI (D80) always runs everything.
 - **Why:** the suite grew from about three to six minutes, mostly from the limit tests each starting their own API instance. A fast set keeps the everyday loop short without dropping any test.
 - **Source:** Step 6, after item 3. The user asked to share one instance per limit configuration, mark the slow tests with a trait and document the fast local run.
+- **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+- **Changed by D84:** measuring the suite showed that instances were not the cost; the shared instances were dropped, the trait and the fast run kept.
+
+### D84. Faster tests from measurements: a delete-based reset and a smaller counter test instead of shared instances
+- **Decision:**
+  - Before each test the database is emptied by one batch of `DELETE` statements, children before parents (the order is read once from the foreign keys), followed by a restart of every sequence, which leaves it as `TRUNCATE ... RESTART IDENTITY` did. If a delete fails (for example after a future cycle of foreign keys), the reset falls back to `TRUNCATE`.
+  - The bounded-counter test (D82) uses `MaxTrackedKeys` 5 and 40 logins and 40 registrations instead of 25, 300 and 100; it still sends eight times the bound into each store.
+  - The limit tests keep their own API instances; no instance is shared between tests. The `Category=Limits` trait and the fast local run of D83 stay: the rate-limit and forwarded-header test classes and the application limit test of student verification carry it.
+- **Why:** timings of a full run (114 tests, 4 min 28 s) showed that about two minutes went to the reset, where `TRUNCATE` of the 28 tables took 0.8 s per test against about 20 ms for the deletes, and 30 s to the bounded-counter test alone, while starting a separate API instance took under 0.2 s. After the change the full run takes about 3 minutes and the reset about 0.17 s, most of it seeding the Admin and the categories again. Most of the remaining time is spent inside the tests, mainly signing in, which hashes a password each time.
+- **Source:** Step 6, item 4a. The user chose the measured fixes over sharing instances.
+- **Changes:** D83 (shared instances per limit configuration).
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
