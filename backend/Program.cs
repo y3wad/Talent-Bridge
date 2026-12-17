@@ -182,6 +182,9 @@ builder.Services.AddRateLimiter(options =>
     };
 });
 
+// Behind a reverse proxy: the client's address and scheme, trusted only from the configured proxies (D71).
+builder.Services.AddTalentBridgeForwardedHeaders(builder.Configuration);
+
 // Browsers may call the API and the hub only from the configured client origins (D69).
 builder.Services.AddTalentBridgeCors(builder.Configuration);
 
@@ -198,6 +201,9 @@ await AdminSeeder.SeedAsync(app.Services, app.Configuration, app.Logger);
 await CategorySeeder.SeedAsync(app.Services, app.Logger);
 
 // Configure the HTTP request pipeline.
+// First: everything after it (HTTPS redirection, CORS, the per-IP rate limits) sees the real client address and scheme.
+app.UseForwardedHeaders();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();

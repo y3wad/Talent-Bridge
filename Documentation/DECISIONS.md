@@ -786,6 +786,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 
 ### D71. Forwarded headers from known proxies only
 - **Decision:** `UseForwardedHeaders` (X-Forwarded-For and X-Forwarded-Proto) runs first in the pipeline, before HTTPS redirection, HSTS and the rate limiter, so the limits see the client's address and the app sees the original scheme. Only proxies listed in `ForwardedHeaders:KnownProxies` (addresses) and `ForwardedHeaders:KnownNetworks` (CIDR ranges) are trusted; with none configured the headers are ignored.
+  - **Details:** the framework's default trust in loopback (127.0.0.1, ::1) is removed. With both lists empty, ASP.NET Core would trust the headers from any sender, so nothing is applied then. Only the last `ForwardedHeaders:ForwardLimit` hops are read (default 1, the address the proxy itself added), so addresses a client writes into X-Forwarded-For are not believed. A wrong entry stops the startup. The per-IP limits and the login pair key (D82) all read the resulting client address.
 - **Why:** behind a reverse proxy every request would otherwise come from the proxy's address, so the per-IP limits would treat all users as one. Trusting the headers from anyone would let a client pick its own address and escape the limits.
 - **Source:** Step 6, backend completion pass (item 3).
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
