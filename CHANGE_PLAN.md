@@ -41,7 +41,7 @@ This file hands off the decisions made in a planning chat on 15 Dec 2026, update
   4. **Errors (D72):** `AddProblemDetails` + `UseExceptionHandler` outside Development: ProblemDetails with a trace id, no stack trace; details only in the logs.
   4a. **Faster tests (D83, changed by D84):** measured first; the per-test reset deletes rows in foreign-key order instead of `TRUNCATE` (0.8 s down to milliseconds), the bounded-counter test is made smaller (30 s down to a few seconds), and no API instances are shared, since starting one costs under 0.2 s; the slow limit tests are marked `Category=Limits`; a documented fast local run, while CI runs everything. Full run 4 min 28 s down to about 3 minutes.
   5. **Logs (D73):** `access_token` redacted from logged URLs; no tokens, passwords, ID names, image keys or file paths in logs; exception messages in the D72 error log redacted (emails, names, file paths, tokens); checked by a test.
-  6. **HSTS (D74):** `UseHsts` outside Development; production `AllowedHosts` documented.
+  6. **HSTS (D74):** `UseHsts` outside Development, max-age from `Hsts:MaxAgeDays` (default 365; 7 for the first deployment, raised after a few stable weeks; the frontend's domain gets its own header from its proxy); production `AllowedHosts` documented; tested through a known proxy and with a host list.
   7. **Production configuration (D75):** environment variables, documented in `backend/Readme.md`.
   8. **Migrations (D76):** `dotnet ef migrations bundle` as a deploy step, documented.
   9. **Health (D77):** `GET /health` with a database check; the AI services reported as Degraded when down, never failing the check.

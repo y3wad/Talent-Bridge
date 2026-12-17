@@ -32,6 +32,13 @@ Login, registration and refresh are rate limited (D70, D82); every number is in 
 
 Behind a reverse proxy (D71), list the proxy in `ForwardedHeaders:KnownProxies` (addresses) or `ForwardedHeaders:KnownNetworks` (CIDR ranges). Only requests that come straight from those get their client address and scheme from `X-Forwarded-For` and `X-Forwarded-Proto`; from anyone else, and with nothing listed, the headers are ignored, so a client cannot choose its own address to escape the rate limits. `ForwardedHeaders:ForwardLimit` (default 1) is the number of proxy hops to read; raise it only for a chain of known proxies.
 
+In production (D74), set `AllowedHosts` to the API's public host names, separated by semicolons (for example `AllowedHosts=api.talentbridge.example`); requests naming any other host get 400. The `*` in `appsettings.json` is for development only. Behind a proxy, the proxy must pass the original `Host` header through (nginx: `proxy_set_header Host $host;`). Outside Development the API also sends HSTS (`Strict-Transport-Security`) on HTTPS answers, so browsers keep to HTTPS for its max-age; behind a proxy that ends TLS, it needs the proxy listed as above so `X-Forwarded-Proto` is believed. The max-age is `Hsts:MaxAgeDays` (default 365). Browsers remember it, and a mistake cannot be taken back before it runs out, so:
+
+- for the first deployment, set `Hsts:MaxAgeDays` to `7`;
+- raise it to `365` once HTTPS has been stable for a few weeks (certificate renewals included).
+
+The API's header covers the API's host only. The frontend's domain needs its own HSTS header, added by the proxy or web server that serves the frontend (nginx: `add_header Strict-Transport-Security "max-age=604800" always;` in its HTTPS server block, raised the same way).
+
 The first Admin is created on startup when no Admin exists. To use the AI services, set `Ai:BaseUrl` (text service, for example `http://localhost:8765`) and `IdVerificationAi:BaseUrl` (ID service, for example `http://localhost:8766`).
 
 ## Run

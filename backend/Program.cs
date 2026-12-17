@@ -193,6 +193,13 @@ builder.Services.AddTalentBridgeErrors();
 // Every log entry is redacted: tokens, emails, file paths and exception text (D73).
 builder.Services.AddTalentBridgeLogRedaction();
 
+// HSTS (D74): max-age from Hsts:MaxAgeDays, a year by default (ASP.NET Core's own default is 30 days); subdomains
+// are not included, nor preloading. A first deployment uses 7 days until HTTPS has proved stable.
+var hstsMaxAgeDays = builder.Configuration.GetValue<int?>("Hsts:MaxAgeDays") ?? 365;
+if (hstsMaxAgeDays < 1)
+    throw new InvalidOperationException("Hsts:MaxAgeDays must be 1 or more.");
+builder.Services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(hstsMaxAgeDays));
+
 // Behind a reverse proxy: the client's address and scheme, trusted only from the configured proxies (D71).
 builder.Services.AddTalentBridgeForwardedHeaders(builder.Configuration);
 
@@ -216,6 +223,10 @@ await CategorySeeder.SeedAsync(app.Services, app.Logger);
 app.UseForwardedHeaders();
 // Outside Development: exceptions and bodiless error codes become ProblemDetails with a trace id (D72).
 app.UseTalentBridgeErrors();
+// Outside Development: browsers are told to keep to HTTPS (D74). Sent only on HTTPS answers (behind a proxy, as told
+// by X-Forwarded-Proto from a known proxy) and never to localhost.
+if (!app.Environment.IsDevelopment())
+    app.UseHsts();
 
 if (app.Environment.IsDevelopment())
 {
