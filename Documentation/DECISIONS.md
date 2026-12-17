@@ -859,6 +859,13 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** hosts, Docker and monitoring need one URL that says whether to route traffic to the app; the AI services are optional by design.
 - **Source:** Step 6, backend completion pass (item 9).
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+- **Details (as built):**
+  - `backend/Common/HealthEndpoint.cs` uses ASP.NET Core health checks (no extra package): `database` (`CanConnectAsync` on the app's own `AppDbContext`; fails as Unhealthy), `textAi` and `idAi` (each service's `GET /health` through its own HTTP client; not configured, an error answer, an exception or a timeout all report Degraded).
+  - The answer is `{ "status", "checks": { name: status } }`: 503 only when the overall status is Unhealthy, 200 otherwise, `Cache-Control: no-store`, anonymous, left out of the API description.
+  - Timeouts from `Health:DatabaseTimeoutSeconds` (5) and `Health:AiTimeoutSeconds` (3); a value below 1 stops the startup.
+  - `Logging:LogLevel:Microsoft.Extensions.Diagnostics.HealthChecks` is `Error`: the health check service logs every Degraded result as a warning, which would be one warning per probe while an AI service is not configured. An Unhealthy database is still logged as an error.
+  - `AllowedHosts` (D74) also applies to `/health`, so a probe must send an allowed host name; `backend/Readme.md` shows how. This matters for the Docker health check (D78).
+  - Tests: degraded without the AI services, healthy with both up, degraded and no detail leaked when a service fails or is unreachable, a slow service cut off by its timeout, 503 with no address leaked when the database cannot be reached, no warning per probe, and a zero timeout stopping the startup.
 
 ### D78. Docker images and a Compose file
 - **Decision:**

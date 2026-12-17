@@ -179,6 +179,25 @@ Back up the PostgreSQL database and the two private folders together:
 - `FileStorage:RootPath`: the student ID images (kept at most 30 days, D53).
 - `DataProtection:KeysPath`: the keys that encrypt the two-factor secrets (D86). **Losing this folder locks every user out of two-factor authentication**: the secrets in the database can no longer be read, every code is refused, and every account needs an Admin reset (and the last Admin the break-glass command). A database restored without the matching keys has the same effect. Keep the keys as private as the database backup: with both, the secrets can be read.
 
+## Health
+
+`GET /health` needs no token and tells a load balancer, Docker or a monitor whether to send traffic to this instance (D77):
+
+```json
+{ "status": "Degraded", "checks": { "database": "Healthy", "textAi": "Degraded", "idAi": "Degraded" } }
+```
+
+| Check | Fails as | What it means |
+|---|---|---|
+| `database` | Unhealthy, answer **503** | PostgreSQL cannot be reached with the app's connection string within `Health:DatabaseTimeoutSeconds` (5). Take the instance out of rotation. |
+| `textAi`, `idAi` | Degraded, answer **200** | The AI service is not configured, answers an error, or does not answer its own `GET /health` within `Health:AiTimeoutSeconds` (3). The platform keeps working without it (D38, D53): challenges wait for an Admin check, ID applications get no AI flag. |
+
+- The overall status is the worst check: `Healthy`, `Degraded` (200) or `Unhealthy` (503). Treat only 503 as down. A Degraded answer is worth an alert, not a restart.
+- The answer holds only these names and statuses: no error messages, addresses or timings. It is never cached (`Cache-Control: no-store`).
+- Each call checks the database and both AI services, so probe every 10–30 seconds, not more often.
+- `Logging:LogLevel:Microsoft.Extensions.Diagnostics.HealthChecks` is `Error`, so a missing AI service does not write a warning on every probe; an unreachable database is still logged.
+- `AllowedHosts` (D74) applies to `/health` too: a probe that sends `Host: localhost` gets 400 when `AllowedHosts` lists only the public name. Probe with the public host name (`curl -H "Host: api.talentbridge.example" http://127.0.0.1:8080/health`) or add the probe's host name to `AllowedHosts`.
+
 ## Logs
 
 Every log entry is redacted before it is written (D73), whatever the log level: tokens (including the hub's `access_token` in request URLs), passwords, emails, file paths, ID image keys and long random values become `[redacted]`, and logged exceptions keep their types and stack frames with their messages redacted. Names cannot be recognized in free text, so the backend never puts one in a log message or an exception message. Keep `Logging:LogLevel:Microsoft.AspNetCore` at `Warning` (the default) in production; the redaction still applies if it is raised to find a problem.

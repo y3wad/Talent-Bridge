@@ -177,6 +177,9 @@ builder.Services.AddHttpClient<IIdVerificationAi, HttpIdVerificationAi>((service
     client.Timeout = TimeSpan.FromSeconds(Math.Max(1, idAi.TimeoutSeconds));
 });
 builder.Services.AddSingleton<ApplicationRateLimiter>();
+
+// ---------- Health (D77): GET /health; the database decides, the AI services only report Degraded ----------
+builder.Services.AddTalentBridgeHealth(builder.Configuration);
 builder.Services.AddScoped<UniversityService>();
 builder.Services.AddScoped<OrganizationService>();
 builder.Services.AddScoped<CollegeService>();
@@ -325,6 +328,7 @@ app.UseRateLimiter();
 
 app.MapControllers();
 app.MapHub<SupportHub>(SupportHub.Path);
+app.MapTalentBridgeHealth();
 
 app.Run();
 return 0;
