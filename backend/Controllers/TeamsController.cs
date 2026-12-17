@@ -83,19 +83,19 @@ public class TeamsController(TeamService teams, ViewerResolver viewers) : Viewer
     public Task<IActionResult> WithdrawRepresentation(Guid id, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await teams.WithdrawRepresentationAsync(v, id, ct), Ok), ct);
 
-    /// <summary>University representative: approve a team's pending request to represent your university.</summary>
+    /// <summary>The lead, or a representative of the college of the team leader's major (D66): approve a team's pending request to represent your university.</summary>
     [HttpPost("{id:guid}/representation/approve")]
     [Authorize(Roles = Roles.Representative)]
     public Task<IActionResult> ApproveRepresentation(Guid id, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await teams.DecideRepresentationAsync(v, id, approve: true, ct), Ok), ct);
 
-    /// <summary>University representative: decline a team's pending request to represent your university.</summary>
+    /// <summary>The lead, or a representative of the college of the team leader's major (D66): decline a team's pending request to represent your university.</summary>
     [HttpPost("{id:guid}/representation/decline")]
     [Authorize(Roles = Roles.Representative)]
     public Task<IActionResult> DeclineRepresentation(Guid id, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await teams.DecideRepresentationAsync(v, id, approve: false, ct), Ok), ct);
 
-    /// <summary>University representative: teams asking to represent your university (pending unless a status is given).</summary>
+    /// <summary>The lead (all) or a college representative (their college's students, D66): teams asking to represent your university (pending unless a status is given).</summary>
     [HttpGet("/api/representation-requests")]
     [Authorize(Roles = Roles.Representative)]
     public Task<IActionResult> RepresentationRequests([FromQuery] RepresentationStatus? status, CancellationToken ct) =>

@@ -76,6 +76,9 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D63 | Evaluator accounts: Admins, a company's representatives and a university's lead add, disable and enable them | 17 Dec 2026 | Changed by D64 |
 | D64 | A university's challenges and evaluators belong to its colleges; college representatives manage their evaluators, who can be renamed | 17 Dec 2026 | Accepted |
 | D65 | At a university, the copy check blocks only within the same college | 17 Dec 2026 | Accepted |
+| D66 | Representation requests are decided by the lead or the college of the team leader's major | 17 Dec 2026 | Accepted |
+| D67 | On approval, a major of another university is matched by name at the linked university | 17 Dec 2026 | Accepted |
+| D68 | Student and applicant names collapse repeated spaces | 17 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -388,6 +391,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Representing a university speaks for it, so the university decides, not any student.
 - **Source:** Step 5, teams and submissions review (user: "representing universities can't be decided by students, that needs a representative"; chose "Team asks, rep approves").
 - **Affects:** DATABASE_V2 (`Teams`), DOMAIN_MODEL_V2 (`Team`, `RepresentationStatus`), sequence 4, FUNCTION_DIAGRAM module 4, D7, D42.
+- **Changed by:** D66 (only the lead and the representatives of the college of the team leader's major decide).
 
 ### D48. Evaluations: one 0–100 score, two required feedback texts, after the deadline
 - **Decision:**
@@ -550,7 +554,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **The major of ID applicants (changes D53):**
     - The application may name a major of the picked university (`majorId`). It cannot be named with a typed new university (400), and it must belong to the picked university (404).
     - At review the Admin checks it against the ID image and may correct it (`majorId` in the review). A correction must be a major of the final university (404 otherwise). A rejection cannot carry a university or a major (400).
-    - On approval the student gets the corrected major, or else the applied one if it belongs to the final university. When the Admin links another university, a major of the first one is dropped.
+    - On approval the student gets the corrected major, or else the applied one if it belongs to the final university. When the Admin links another university, a major of the first one is dropped. *Changed by D67: it is matched by name at the linked university first.*
     - A partner-email student's first pick is trusted, because the email already proves the university.
   - **Replacing the lead (changes D55):** `PUT /api/organizations/{id}/lead` with a current lead needs exactly one of these (400 otherwise):
     - `formerLeadCollegeId`: the old lead becomes a representative of that college.
@@ -578,6 +582,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - DATABASE_V2 (`MajorTransfers`, `StudentVerifications`) and DOMAIN_MODEL_V2 (`MajorTransfer`, `StudentVerification`).
   - Sequences 9 and 13, FUNCTION_DIAGRAM modules 2 and 9, USE_CASE_DIAGRAM (UC5, UC31, UC47, new UC48).
   - CHANGE_PLAN, D53 and D55. Migration `MajorTransfers`.
+- **Changed by:** D67 (majors are matched by name when the Admin links another university).
 
 ### D57. Oversize ID uploads get a clear error the applicant can act on
 - **Decision:**
@@ -718,3 +723,29 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, review of D64. The user said: "make it that within a uni also between collages copies are not blocked between collages , but blocked within the same collage".
 - **Changes:** D60. No database or AI service change.
 - **Affects:** FUNCTION_DIAGRAM, sequence 3, CHANGE_PLAN.
+
+### D66. Representation requests are decided by the lead or the college of the team leader's major
+- **Decision:** a team's request to represent its university (D47) is listed, opened and approved or declined only by:
+  - the university's lead representative, for every request;
+  - the representatives of the college that the team leader's major belongs to, at the time they look.
+  A leader without a major yet is handled by the lead only. Other college representatives get no such requests in `GET /api/representation-requests` and 404 for the team and the decision.
+- **Why:** colleges manage their own students, challenges and evaluators (D55, D64); a representative of an unrelated college should not speak for another college's students.
+- **Source:** Step 5, teams suite review. The user said: "yes limit to the lead repesentaitive and the college represintative".
+- **Changes:** D47. No database change.
+- **Affects:** DATABASE_V2 (team notes), DOMAIN_MODEL_V2, sequence 4, CHANGE_PLAN.
+
+### D67. On approval, a major of another university is matched by name at the linked university
+- **Decision:** each university keeps its own majors, so two universities' "Biology" are different rows. When an Admin approves an ID application and the major (the applicant's pick, or one the Admin gives) is not one of the final university's:
+  - the final university's major with the same name, ignoring case, is used (major names are unique within a university);
+  - if it has none: a major the Admin gave is refused (404, "This university has no major named …"); the applicant's own pick is dropped, as before, and the student picks a major later.
+  A major of the final university is used as it is.
+- **Why:** universities teach the same majors. When the Admin links a different university than the one the applicant picked (for example to avoid a duplicate), the major on the ID card is still right and should carry over instead of failing or being lost.
+- **Source:** Step 5, verification suite review. The user said: "unis can have the asme majors so how does this work ? it shold not get 404 if there is a major the same".
+- **Changes:** D56. No database change.
+- **Affects:** sequence 9, CHANGE_PLAN.
+
+### D68. Student and applicant names collapse repeated spaces
+- **Decision:** a registering student's full name and an ID applicant's full name are trimmed and repeated spaces are collapsed ("  Hala   Nasser " becomes "Hala Nasser"), as organization, college, major, representative and evaluator names already are. The cleaned name is stored and sent to the ID verification AI for the comparison with the card (D59).
+- **Why:** consistent names, and the AI's name check compares words, so stray spaces should not matter.
+- **Source:** Step 5, verification suite review. Asked whether student and applicant names should collapse repeated spaces like the others, the user said: "the answer is yes".
+- **Affects:** CHANGE_PLAN. No database change; existing names are unchanged.

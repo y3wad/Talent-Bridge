@@ -52,7 +52,7 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
     {
         var allowed = viewer.IsAdmin
             || (viewer.Role == AccountRole.Representative
-                && await db.Teams.AnyAsync(t => t.Id == id && t.RepresentationStatus != null && t.UniversityId == viewer.OrganizationId, ct))
+                && await RepresentationRequestsFor(viewer).AnyAsync(t => t.Id == id, ct))
             || await db.TeamMembers.AnyAsync(m => m.TeamId == id && m.StudentEmail == viewer.Email, ct);
         var response = allowed ? await LoadResponseAsync(id, ct) : null;
         return response ?? ServiceResult<TeamResponse>.Fail(ServiceError.NotFound, "Team not found.");
@@ -272,14 +272,13 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
     }
 
     /// <summary>
-    /// A representative of the university approves or declines a pending request, before the team's result.
-    /// Representatives of other organizations get 404.
+    /// The university's lead, or a representative of the college of the team leader's major, approves or declines a
+    /// pending request, before the team's result (D66). Other representatives get 404.
     /// </summary>
     public async Task<ServiceResult<RepresentationRequestResponse>> DecideRepresentationAsync(
         Viewer representative, Guid teamId, bool approve, CancellationToken ct)
     {
-        var team = await db.Teams.FirstOrDefaultAsync(t => t.Id == teamId
-            && t.RepresentationStatus != null && t.UniversityId == representative.OrganizationId, ct);
+        var team = await RepresentationRequestsFor(representative).FirstOrDefaultAsync(t => t.Id == teamId, ct);
         if (team is null)
             return ServiceResult<RepresentationRequestResponse>.Fail(ServiceError.NotFound, "Representation request not found.");
         if (team.RepresentationStatus != RepresentationStatus.Pending)
@@ -297,12 +296,12 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
         return (await LoadRequestsAsync(db.Teams.Where(t => t.Id == teamId), ct)).Single();
     }
 
-    /// <summary>Requests to represent the representative's university; pending ones unless a status is given.</summary>
+    /// <summary>Requests the representative handles (D66): all of the university's for the lead, those of their college's students for a college representative; pending ones unless a status is given.</summary>
     public async Task<IReadOnlyList<RepresentationRequestResponse>> ListRepresentationRequestsAsync(
         Viewer representative, RepresentationStatus? status, CancellationToken ct)
     {
         var wanted = status ?? RepresentationStatus.Pending;
-        var query = db.Teams.Where(t => t.UniversityId == representative.OrganizationId && t.RepresentationStatus == wanted);
+        var query = RepresentationRequestsFor(representative).Where(t => t.RepresentationStatus == wanted);
         return await LoadRequestsAsync(query, ct);
     }
 
@@ -329,6 +328,20 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
     };
 
     // ---------- Helpers ----------
+
+    /// <summary>
+    /// Representation requests a representative handles (D66): every request to the university for its lead; for a
+    /// college representative, those whose team leader studies a major of their college. A leader without a major
+    /// goes to the lead only.
+    /// </summary>
+    private IQueryable<Team> RepresentationRequestsFor(Viewer representative)
+    {
+        var universityId = representative.OrganizationId;
+        var isLead = representative.IsLead;
+        var collegeId = representative.CollegeId;
+        return db.Teams.Where(t => t.RepresentationStatus != null && t.UniversityId == universityId
+            && (isLead || db.Students.Any(s => s.Email == t.CreatedByEmail && s.Major != null && s.Major.CollegeId == collegeId)));
+    }
 
     private Task<bool> InTeamForChallengeAsync(string email, Guid challengeId, CancellationToken ct) =>
         db.TeamMembers.AnyAsync(m => m.ChallengeId == challengeId && m.StudentEmail == email, ct);

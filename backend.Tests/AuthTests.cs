@@ -12,7 +12,7 @@ public class AuthTests(ApiFactory api) : ApiTest(api)
     {
         var (uni, domain) = await CreatePartnerUniversity();
         var email = $"Layla.Haddad@{domain.ToUpperInvariant()}";
-        var answer = await Post("/api/auth/register", new { email, password = Password, fullName = "  Layla Haddad ", organizationId = uni });
+        var answer = await Post("/api/auth/register", new { email, password = Password, fullName = "  Layla   Haddad ", organizationId = uni });
         Expect(answer, 201);
         Assert.Equal(email.ToLowerInvariant(), answer["email"].GetString());
 

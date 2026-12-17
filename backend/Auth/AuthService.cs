@@ -1,5 +1,6 @@
 using backend.Data;
 using backend.Models;
+using backend.Organizations;
 using Microsoft.EntityFrameworkCore;
 
 namespace backend.Auth;
@@ -46,7 +47,7 @@ public class AuthService(AppDbContext db, PasswordService passwords, TokenServic
         if (await db.Accounts.AnyAsync(a => a.Email == email, ct))
             return AuthOutcome.EmailTaken;
 
-        var fullName = request.FullName.Trim();
+        var fullName = NameText.Clean(request.FullName); // spaces collapsed, as for other names (D68)
         db.Accounts.Add(new Account
         {
             Email = email,

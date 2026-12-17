@@ -3,6 +3,7 @@ using backend.Auth;
 using backend.Common;
 using backend.Data;
 using backend.Models;
+using backend.Organizations;
 using backend.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -108,7 +109,7 @@ public class VerificationService(
         try
         {
             var application = StudentVerification.ApplyWithProof(
-                email, request.FullName, universityId, typedName, passwords.Hash(request.Password), key, request.MajorId);
+                email, NameText.Clean(request.FullName), universityId, typedName, passwords.Hash(request.Password), key, request.MajorId);
 
             // The AI only adds a flag; when it is unavailable the fields stay empty and an Admin still reviews (D9).
             // The applicant's name and university go with the image, so the card can be compared with them (D59).
@@ -249,14 +250,17 @@ public class VerificationService(
             }
         }
 
-        // The Admin has checked the major against the ID image and may correct it (D56). The applicant's pick is
-        // dropped when the Admin links a university it does not belong to.
-        int? majorId = request.MajorId ?? application.MajorId;
-        if (majorId is not null && !await db.Majors.AnyAsync(m => m.Id == majorId && m.College.UniversityId == universityId, ct))
+        // The Admin has checked the major against the ID image and may correct it (D56). Each university has its own
+        // majors, so a major of another university is matched by name at the linked one (D67). The applicant's pick
+        // is dropped when it has no single match there; the student then picks a major later.
+        int? majorId = null;
+        if ((request.MajorId ?? application.MajorId) is int wantedMajorId)
         {
-            if (request.MajorId is not null)
-                return Fail<VerificationDetailResponse>(ServiceError.NotFound, "Major not found at this university.");
-            majorId = null;
+            var match = await MatchMajorAsync(wantedMajorId, universityId, ct);
+            if (match.Succeeded)
+                majorId = match.Value;
+            else if (request.MajorId is not null)
+                return Fail<VerificationDetailResponse>(match.Error, match.Message!);
         }
         application.MajorId = majorId;
 
@@ -305,6 +309,29 @@ public class VerificationService(
         v.ProofDeletedAt, v.SubmittedAt, v.ReviewedAt,
         v.ReviewedBy is null ? null : new AdminRef(v.ReviewedBy.Id, v.ReviewedBy.Name),
         v.ReviewNote);
+
+    /// <summary>
+    /// The major at <paramref name="universityId"/> for <paramref name="majorId"/> (D67): the major itself when it is
+    /// that university's, otherwise that university's major with the same name, ignoring case (major names are unique
+    /// within a university). Fails when there is none.
+    /// </summary>
+    private async Task<ServiceResult<int>> MatchMajorAsync(int majorId, int universityId, CancellationToken ct)
+    {
+        var major = await db.Majors.AsNoTracking().Where(m => m.Id == majorId)
+            .Select(m => new { m.Id, m.Name, m.College.UniversityId }).FirstOrDefaultAsync(ct);
+        if (major is null)
+            return Fail<int>(ServiceError.NotFound, "Major not found.");
+        if (major.UniversityId == universityId)
+            return major.Id;
+
+        var name = major.Name.ToLower();
+        var same = await db.Majors.AsNoTracking()
+            .Where(m => m.College.UniversityId == universityId && m.Name.ToLower() == name)
+            .Select(m => (int?)m.Id).FirstOrDefaultAsync(ct);
+        return same is int id
+            ? id
+            : Fail<int>(ServiceError.NotFound, $"This university has no major named \"{major.Name}\". Pick one of its majors.");
+    }
 
     /// <summary>Trims and collapses spaces; null when blank.</summary>
     private static string? NormalizeName(string? name) =>
