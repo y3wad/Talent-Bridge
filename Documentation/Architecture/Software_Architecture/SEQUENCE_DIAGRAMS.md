@@ -14,6 +14,8 @@ This document shows how the main flows of **TalentBridge** run through the ASP.N
 
 This route is for students of a **partner** university. The email must match the university's `EmailDomain`, and the account is created straight away. The email is the primary key of `Accounts` and `Students`, so it is normalized (trimmed, lowercase) before it is checked or saved. Applicants from non-partner universities use flow 9.
 
+- **Limits (D70, D82):** at most 100 registrations per IP address (more for addresses in a configured trusted network, such as a partner campus) and 5 attempts per email in 15 minutes; more answer 429 with a Retry-After header.
+
 ```mermaid
 sequenceDiagram
     actor S as Student
@@ -24,6 +26,7 @@ sequenceDiagram
 
     S->>C: Fill in registration form
     C->>A: POST /api/auth/register
+    Note over C,A: Over the per-IP or per-email limit: 429 Too Many Requests (D70, D82)
     A->>SV: Register(request)
     SV->>SV: Normalize email (trim, lowercase)
     SV->>DB: Find university by OrganizationId
@@ -60,6 +63,8 @@ sequenceDiagram
 
 All roles log in the same way, through `Accounts`. A disabled account cannot log in. A successful login returns a short-lived access token and a refresh token (flow 12). An applicant from a non-partner university has no account yet, so login also looks for their latest application and, if the password matches, shows whether it is pending or rejected (with the Admin's note).
 
+- **Limits (D70, D82):** at most 60 attempts per IP address per minute. Failed attempts are counted per email and address: after 10 in 15 minutes that pair answers 429 with a Retry-After header, and a successful login resets it. Across addresses, past 50 failures for one email in an hour every attempt for it waits 2 to 5 seconds first, but is never refused, so the owner can still sign in.
+
 ```mermaid
 sequenceDiagram
     actor U as User
@@ -70,6 +75,8 @@ sequenceDiagram
 
     U->>C: Enter email and password
     C->>A: POST /api/auth/login
+    Note over C,A: Over the per-IP limit, or 10 failures for this email and address: 429 Too Many Requests (D70, D82)
+    Note over A: Past 50 failures for the email across addresses: wait 2-5 s first (D82)
     A->>SV: Login(request)
     SV->>SV: Normalize email
     SV->>DB: Find account by Email
@@ -1011,6 +1018,8 @@ sequenceDiagram
 
 The access token lasts a few minutes (`Jwt:AccessTokenMinutes`). The client then swaps its refresh token for a new pair. Each refresh token works once: the used token is revoked and linked to the one that replaced it. If a replaced token is presented again, it may have been stolen, so every token of the account is revoked and the user must log in again. Every authenticated request also checks `Accounts.IsActive`, so an account disabled by an Admin is locked out at once.
 
+- **Limits (D70):** at most 120 refreshes per IP address per minute; more answer 429 with a Retry-After header. A refresh carries no email, so there is no per-email limit.
+
 ```mermaid
 sequenceDiagram
     actor U as User
@@ -1033,6 +1042,7 @@ sequenceDiagram
 
     Note over C,A: Refresh
     C->>A: POST /api/auth/refresh with refresh token
+    Note over C,A: Over the per-IP limit: 429 Too Many Requests (D70)
     A->>SV: Refresh(token)
     SV->>SV: Hash the token (SHA-256)
     SV->>DB: Find RefreshToken by TokenHash, with its Account

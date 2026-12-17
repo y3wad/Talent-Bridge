@@ -36,7 +36,7 @@ This file hands off the decisions made in a planning chat on 15 Dec 2026, update
   - **Swagger (D61, 17 Dec 2026):** Swagger UI at `/swagger` over the built-in OpenAPI document `/openapi/v1.json`, in Development only (a test checks neither is served elsewhere). XML comments give the descriptions, locked endpoints carry the JWT bearer scheme for the Authorize button, and the main requests have example bodies. Run and test instructions are in `backend/Readme.md`. No CI for now. |
 | 6. Backend completion pass (production readiness) | Planned 17 Dec 2026 (D69–D81). Done one item at a time, each shown before the next, with tests where it makes sense:
   1. **CORS (D69):** origins from `Cors:AllowedOrigins`, explicit only, with credentials for the hub; no wildcard.
-  2. **Auth rate limits (D70):** login, refresh and registration, per IP and (login, registration) per email; 429 ProblemDetails.
+  2. **Auth rate limits (D70, changed by D82):** login: 60 per IP per minute, 10 failures per email and IP in 15 minutes (reset on success), and above 50 failures per email in an hour a 2–5 s slowdown instead of a block; registration: 100 per IP (trusted networks higher) and 5 per email in 15 minutes; refresh: 120 per IP per minute. 429 ProblemDetails with Retry-After; bounded in-memory counters, per instance.
   3. **Forwarded headers (D71):** `UseForwardedHeaders` first, trusting only `ForwardedHeaders:KnownProxies`/`KnownNetworks`.
   4. **Errors (D72):** `AddProblemDetails` + `UseExceptionHandler` outside Development: ProblemDetails with a trace id, no stack trace; details only in the logs.
   5. **Logs (D73):** `access_token` redacted from logged URLs; no tokens, passwords, ID names, image keys or file paths in logs; checked by a test.

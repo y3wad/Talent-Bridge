@@ -133,9 +133,30 @@ builder.Services.AddSignalR()
 builder.Services.AddScoped<VerificationService>();
 builder.Services.AddHostedService<ProofRetentionService>();
 var verification = builder.Configuration.GetSection(VerificationOptions.SectionName).Get<VerificationOptions>() ?? new VerificationOptions();
+// Login, refresh and registration (D70, D82): per-IP policies here, per-email limits in AuthAttemptLimiter.
+builder.Services.Configure<AuthRateLimitOptions>(builder.Configuration.GetSection(AuthRateLimitOptions.SectionName));
+builder.Services.AddSingleton<AuthAttemptLimiter>();
+var authLimits = builder.Configuration.GetSection(AuthRateLimitOptions.SectionName).Get<AuthRateLimitOptions>() ?? new AuthRateLimitOptions();
+var trustedNetworks = authLimits.ParseTrustedNetworks();
+static RateLimitPartition<string> PerAddress(HttpContext context, int permits, int windowMinutes) =>
+    RateLimitPartition.GetFixedWindowLimiter(
+        AuthRateLimitPolicies.ClientAddress(context)?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = Math.Max(1, permits),
+            Window = TimeSpan.FromMinutes(Math.Max(1, windowMinutes)),
+            QueueLimit = 0
+        });
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(AuthRateLimitPolicies.Login, context => PerAddress(context, authLimits.LoginPerIp, authLimits.LoginPerIpWindowMinutes));
+    // Addresses in a trusted network (for example a partner campus) register with their own, higher limit.
+    options.AddPolicy(AuthRateLimitPolicies.Register, context =>
+        AuthRateLimitPolicies.ClientAddress(context) is { } address && trustedNetworks.Any(n => n.Contains(address))
+            ? PerAddress(context, authLimits.RegisterPerTrustedIp, authLimits.RegisterWindowMinutes)
+            : PerAddress(context, authLimits.RegisterPerIp, authLimits.RegisterWindowMinutes));
+    options.AddPolicy(AuthRateLimitPolicies.Refresh, context => PerAddress(context, authLimits.RefreshPerIp, authLimits.RefreshWindowMinutes));
     // Anonymous uploads: a wide per-IP guard (campus networks share addresses); the per-email limit is in VerificationService.
     options.AddPolicy(backend.Controllers.VerificationsController.ApplyRateLimitPolicy, context =>
         RateLimitPartition.GetFixedWindowLimiter(
@@ -148,11 +169,15 @@ builder.Services.AddRateLimiter(options =>
             }));
     options.OnRejected = async (context, ct) =>
     {
-        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-        await context.HttpContext.Response.WriteAsJsonAsync(new ProblemDetails
+        var response = context.HttpContext.Response;
+        TimeSpan? retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait) ? wait : null;
+        var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName;
+        response.StatusCode = StatusCodes.Status429TooManyRequests;
+        RateLimitAnswers.SetRetryAfter(response, retryAfter);
+        await response.WriteAsJsonAsync(new ProblemDetails
         {
             Status = StatusCodes.Status429TooManyRequests,
-            Title = "Too many applications from this address. Try again later."
+            Title = RateLimitAnswers.ForAddress(policy, retryAfter)
         }, ct);
     };
 });

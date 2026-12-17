@@ -2,18 +2,25 @@ using System.Security.Claims;
 using backend.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace backend.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(AuthService auth) : ControllerBase
+public class AuthController(AuthService auth, AuthAttemptLimiter limits) : ControllerBase
 {
-    /// <summary>Registers a student of a partner university (flow 1). Others apply with an ID proof (flow 9).</summary>
+    /// <summary>
+    /// Registers a student of a partner university (flow 1). Others apply with an ID proof (flow 9).
+    /// Limited per address and per email (D70).
+    /// </summary>
     [HttpPost("register")]
     [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimitPolicies.Register)]
     public async Task<IActionResult> Register(RegisterStudentRequest request, CancellationToken ct)
     {
+        if (limits.TryRegister(request.Email) is { } wait)
+            return TooMany("Too many registration attempts for this email. ", wait);
         var outcome = await auth.RegisterStudentAsync(request, ct);
         return outcome switch
         {
@@ -27,15 +34,34 @@ public class AuthController(AuthService auth) : ControllerBase
         };
     }
 
-    /// <summary>Logs in any role (flow 2). Returns an access token and a refresh token.</summary>
+    /// <summary>
+    /// Logs in any role (flow 2). Returns an access token and a refresh token. Limited per address; failed attempts
+    /// are limited per email and address, and slowed down per email across addresses (D82).
+    /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
-    public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct) =>
-        ToResponse(await auth.LoginAsync(request, ct));
+    [EnableRateLimiting(AuthRateLimitPolicies.Login)]
+    public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
+    {
+        var address = AuthRateLimitPolicies.ClientAddress(HttpContext)?.ToString() ?? "unknown";
+        if (limits.LoginBlocked(request.Email, address) is { } wait)
+            return TooMany("Too many sign-in attempts for this account. ", wait);
+        var delay = limits.LoginDelay(request.Email);
+        if (delay > TimeSpan.Zero)
+            await Task.Delay(delay, ct);
 
-    /// <summary>Swaps a refresh token for a new pair; the old one stops working (flow 12).</summary>
+        var result = await auth.LoginAsync(request, ct);
+        if (result.Outcome == AuthOutcome.InvalidCredentials)
+            limits.LoginFailed(request.Email, address);
+        else if (result.Outcome == AuthOutcome.Success)
+            limits.LoginSucceeded(request.Email, address);
+        return ToResponse(result);
+    }
+
+    /// <summary>Swaps a refresh token for a new pair; the old one stops working (flow 12). Limited per address (D70).</summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimitPolicies.Refresh)]
     public async Task<IActionResult> Refresh(RefreshRequest request, CancellationToken ct) =>
         ToResponse(await auth.RefreshAsync(request.RefreshToken, ct));
 
@@ -56,6 +82,12 @@ public class AuthController(AuthService auth) : ControllerBase
         var email = User.FindFirstValue(AuthClaims.Email);
         var me = email is null ? null : await auth.GetMeAsync(email, ct);
         return me is null ? Unauthorized() : Ok(me);
+    }
+
+    private ObjectResult TooMany(string reason, TimeSpan wait)
+    {
+        RateLimitAnswers.SetRetryAfter(Response, wait);
+        return Problem(statusCode: StatusCodes.Status429TooManyRequests, title: reason + RateLimitAnswers.TryAgainIn(wait));
     }
 
     private IActionResult ToResponse(AuthResult result) => result.Outcome switch

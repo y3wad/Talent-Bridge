@@ -1,0 +1,166 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using backend.Common;
+using backend.Models;
+using Microsoft.Extensions.Options;
+
+namespace backend.Auth;
+
+/// <summary>
+/// Rate limits on the anonymous account endpoints (D70, D82), from the <c>RateLimits</c> section. Every number is
+/// configuration; the defaults are below.
+/// </summary>
+public class AuthRateLimitOptions
+{
+    public const string SectionName = "RateLimits";
+
+    /// <summary>Login attempts per IP address (any outcome).</summary>
+    public int LoginPerIp { get; set; } = 60;
+    public int LoginPerIpWindowMinutes { get; set; } = 1;
+
+    /// <summary>Failed logins per email and IP address; a success resets the pair.</summary>
+    public int LoginFailuresPerEmailAndIp { get; set; } = 10;
+    public int LoginFailureWindowMinutes { get; set; } = 15;
+
+    /// <summary>Failed logins per email across all addresses; past it, attempts are slowed down, never blocked.</summary>
+    public int LoginFailuresPerEmail { get; set; } = 50;
+    public int LoginFailuresPerEmailWindowMinutes { get; set; } = 60;
+    public int LoginSlowdownMinMilliseconds { get; set; } = 2000;
+    public int LoginSlowdownStepMilliseconds { get; set; } = 250;
+    public int LoginSlowdownMaxMilliseconds { get; set; } = 5000;
+
+    public int RegisterPerIp { get; set; } = 100;
+    public int RegisterPerEmail { get; set; } = 5;
+    public int RegisterWindowMinutes { get; set; } = 15;
+
+    /// <summary>IP ranges in CIDR notation (for example partner campuses) whose addresses register with a higher limit.</summary>
+    public string[] TrustedNetworks { get; set; } = [];
+    public int RegisterPerTrustedIp { get; set; } = 1000;
+
+    /// <summary>Refresh requests carry no email, so only the address is limited; token reuse is caught by D29.</summary>
+    public int RefreshPerIp { get; set; } = 120;
+    public int RefreshWindowMinutes { get; set; } = 1;
+
+    /// <summary>The most keys each in-memory counter store holds; when full, the oldest go first.</summary>
+    public int MaxTrackedKeys { get; set; } = 100_000;
+
+    /// <summary>The trusted ranges, parsed; a wrong entry stops the startup.</summary>
+    public IReadOnlyList<IPNetwork> ParseTrustedNetworks() =>
+        TrustedNetworks.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n =>
+            IPNetwork.TryParse(n.Trim(), out var network)
+                ? network
+                : throw new InvalidOperationException(
+                    $"{SectionName}:TrustedNetworks entry \"{n}\" is not an IP range. Use CIDR notation, for example 10.20.0.0/16.")).ToList();
+}
+
+/// <summary>Names of the per-IP policies in Program.cs, used with [EnableRateLimiting] on the auth endpoints.</summary>
+public static class AuthRateLimitPolicies
+{
+    public const string Login = "auth-login";
+    public const string Register = "auth-register";
+    public const string Refresh = "auth-refresh";
+
+    /// <summary>The address a client is counted under; IPv4 addresses written as IPv6 are read as IPv4.</summary>
+    public static IPAddress? ClientAddress(HttpContext context)
+    {
+        var address = context.Connection.RemoteIpAddress;
+        return address is { IsIPv4MappedToIPv6: true } ? address.MapToIPv4() : address;
+    }
+}
+
+/// <summary>
+/// The per-email limits for login and registration (D82), in bounded in-memory stores, per server instance.
+/// </summary>
+public sealed class AuthAttemptLimiter(IOptions<AuthRateLimitOptions> options, ILogger<AuthAttemptLimiter> logger, TimeProvider? time = null)
+{
+    private readonly AuthRateLimitOptions _o = options.Value;
+    private readonly RateLimitCounterStore _pairFailures = new(
+        TimeSpan.FromMinutes(Math.Max(1, options.Value.LoginFailureWindowMinutes)), options.Value.MaxTrackedKeys, time);
+    private readonly RateLimitCounterStore _emailFailures = new(
+        TimeSpan.FromMinutes(Math.Max(1, options.Value.LoginFailuresPerEmailWindowMinutes)), options.Value.MaxTrackedKeys, time);
+    private readonly RateLimitCounterStore _registrations = new(
+        TimeSpan.FromMinutes(Math.Max(1, options.Value.RegisterWindowMinutes)), options.Value.MaxTrackedKeys, time);
+
+    /// <summary>Keys held by the three stores (for tests and diagnostics).</summary>
+    public int TrackedKeys => _pairFailures.Count + _emailFailures.Count + _registrations.Count;
+
+    /// <summary>How long this email and address must wait, when their failures reached the limit; otherwise null.</summary>
+    public TimeSpan? LoginBlocked(string email, string address)
+    {
+        var (count, retryAfter) = _pairFailures.Peek(PairKey(email, address));
+        return count >= Math.Max(1, _o.LoginFailuresPerEmailAndIp) ? retryAfter : null;
+    }
+
+    /// <summary>The wait before this login attempt: zero until the email's failures across addresses reach the cap.</summary>
+    public TimeSpan LoginDelay(string email)
+    {
+        var cap = Math.Max(1, _o.LoginFailuresPerEmail);
+        var (count, _) = _emailFailures.Peek(Key(email));
+        if (count < cap)
+            return TimeSpan.Zero;
+        var ms = Math.Min(Math.Max(0, _o.LoginSlowdownMaxMilliseconds),
+            Math.Max(0, _o.LoginSlowdownMinMilliseconds) + (long)Math.Max(0, _o.LoginSlowdownStepMilliseconds) * (count - cap));
+        return TimeSpan.FromMilliseconds(ms);
+    }
+
+    /// <summary>Counts a wrong email or password for the pair and for the email.</summary>
+    public void LoginFailed(string email, string address)
+    {
+        _pairFailures.Increment(PairKey(email, address));
+        if (_emailFailures.Increment(Key(email)) == Math.Max(1, _o.LoginFailuresPerEmail))
+            logger.LogWarning(
+                "Failed logins for account {AccountRef} reached {Cap} in {Minutes} minutes from several addresses; further attempts are slowed down.",
+                AccountRef(email), _o.LoginFailuresPerEmail, _o.LoginFailuresPerEmailWindowMinutes);
+    }
+
+    /// <summary>A successful login clears its pair's failures; the email's cross-address count stays.</summary>
+    public void LoginSucceeded(string email, string address) => _pairFailures.Reset(PairKey(email, address));
+
+    /// <summary>Takes one registration attempt for the email; when its limit is used up, returns how long to wait.</summary>
+    public TimeSpan? TryRegister(string email)
+    {
+        var key = Key(email);
+        var (count, retryAfter) = _registrations.Peek(key);
+        if (count >= Math.Max(1, _o.RegisterPerEmail))
+            return retryAfter;
+        _registrations.Increment(key);
+        return null;
+    }
+
+    private static string Key(string email) => string.IsNullOrWhiteSpace(email) ? string.Empty : EmailNormalizer.Normalize(email);
+
+    private static string PairKey(string email, string address) => Key(email) + "|" + address;
+
+    /// <summary>A short, stable reference to an account for logs, without the email itself (D73).</summary>
+    private static string AccountRef(string email) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Key(email))))[..12];
+}
+
+/// <summary>Plain-language 429 answers with a Retry-After header (D53, D70).</summary>
+public static class RateLimitAnswers
+{
+    /// <summary>"Try again in a minute." or "Try again in 12 minutes."</summary>
+    public static string TryAgainIn(TimeSpan? retryAfter)
+    {
+        if (retryAfter is not { } wait)
+            return "Try again later.";
+        var minutes = (int)Math.Ceiling(Math.Max(1, wait.TotalSeconds) / 60);
+        return minutes <= 1 ? "Try again in a minute." : $"Try again in {minutes} minutes.";
+    }
+
+    public static void SetRetryAfter(HttpResponse response, TimeSpan? retryAfter)
+    {
+        if (retryAfter is { } wait)
+            response.Headers.RetryAfter = ((int)Math.Ceiling(Math.Max(1, wait.TotalSeconds))).ToString();
+    }
+
+    /// <summary>The message for a per-IP limit, by policy.</summary>
+    public static string ForAddress(string? policy, TimeSpan? retryAfter) => policy switch
+    {
+        AuthRateLimitPolicies.Login => "Too many sign-in attempts from this network. " + TryAgainIn(retryAfter),
+        AuthRateLimitPolicies.Register => "Too many registrations from this network. " + TryAgainIn(retryAfter),
+        AuthRateLimitPolicies.Refresh => "Too many session refreshes from this network. " + TryAgainIn(retryAfter),
+        _ => "Too many applications from this address. Try again later."
+    };
+}

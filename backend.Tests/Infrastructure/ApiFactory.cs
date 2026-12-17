@@ -57,6 +57,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("FileStorage:RootPath", FilesRoot);
         builder.UseSetting("Verification:ApplyPerIpLimit", ApplyPerIpLimit.ToString());
         builder.UseSetting("Cors:AllowedOrigins:0", ClientOrigin);
+        // The helpers sign in many times per test; the limit tests lower these (D70).
+        foreach (var limit in new[] { "LoginPerIp", "LoginFailuresPerEmailAndIp", "LoginFailuresPerEmail", "RegisterPerIp", "RegisterPerEmail", "RefreshPerIp" })
+            builder.UseSetting($"RateLimits:{limit}", "100000");
         builder.UseSetting("Ai:BaseUrl", "");
         builder.UseSetting("Ai:IndexSyncStartupDelay", "1.00:00:00");
         builder.UseSetting("IdVerificationAi:BaseUrl", "");
@@ -68,6 +71,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IAiService>(TextAi);
             services.RemoveAll<IIdVerificationAi>();
             services.AddSingleton<IIdVerificationAi>(IdAi);
+            services.AddTransient<IStartupFilter, TestClientAddress>();
         });
     }
 

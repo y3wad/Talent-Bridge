@@ -80,7 +80,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D67 | On approval, a major of another university is matched by name at the linked university | 17 Dec 2026 | Accepted |
 | D68 | Student and applicant names collapse repeated spaces | 17 Dec 2026 | Accepted |
 | D69 | CORS from configuration, explicit origins only | 17 Dec 2026 | Accepted |
-| D70 | Rate limits on login, refresh and registration | 17 Dec 2026 | Accepted |
+| D70 | Rate limits on login, refresh and registration | 17 Dec 2026 | Changed by D82 |
 | D71 | Forwarded headers from known proxies only | 17 Dec 2026 | Accepted |
 | D72 | Unexpected errors answer ProblemDetails with a trace id | 17 Dec 2026 | Accepted |
 | D73 | Tokens, ID data and file paths are kept out of the logs | 17 Dec 2026 | Accepted |
@@ -92,6 +92,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D79 | Backups of the database and the ID files | 17 Dec 2026 | Accepted |
 | D80 | Continuous integration on GitHub Actions | 17 Dec 2026 | Accepted |
 | D81 | Build output out of git | 17 Dec 2026 | Accepted |
+| D82 | Login limits count failures per email and address; bounded in-memory counters | 17 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -780,6 +781,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** login and registration are anonymous and are the first targets of password guessing and account flooding; the limits slow them down without blocking a classroom signing in at once.
 - **Trade-off:** someone who knows a user's email can make their logins wait up to 15 minutes. That is accepted, and the message says when to try again.
 - **Source:** Step 6, backend completion pass (item 2).
+- **Changed by:** D82 (login counts failures per email and address, with a slowdown instead of a block per email; registration per IP 100, with trusted networks; bounded counters).
 - **Affects:** CHANGE_PLAN, sequence 1 and 2 notes. No database change.
 
 ### D71. Forwarded headers from known proxies only
@@ -857,3 +859,18 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** build output differs per machine, bloats the repository and causes merge conflicts.
 - **Source:** Step 6, backend completion pass (item 13). The user chose "Untrack them".
 - **Affects:** CHANGE_PLAN. No database change.
+
+### D82. Login limits count failures per email and address; bounded in-memory counters
+- **Decision:**
+  - **Login, per email and address:** only failed attempts (wrong email or password) count, keyed on the normalized email together with the client's IP address: 10 failures in 15 minutes, then that pair answers 429 with the same message and Retry-After as before, until its window ends. A successful login resets the pair's counter. A disabled account or a pending ID application (the password matched) neither counts nor resets.
+  - **Login, per email across addresses:** a looser cap of 50 failures in an hour. Reaching it never blocks the account: every further attempt for that email waits first (2 s, growing by 0.25 s per further failure up to 5 s), right or wrong password, so guessing from many addresses becomes slow while the owner can still sign in from an address that is not limited. Reaching the cap is logged once per window as a warning with a short hash of the email, not the email itself (D73). A success does not reset this counter.
+  - **Login, per address:** 60 per minute, unchanged.
+  - **Registration:** per IP raised to 100 in 15 minutes; per email stays 5 in 15 minutes. `RateLimits:TrustedNetworks` optionally lists IP ranges (CIDR, for example a partner campus) whose addresses get their own higher limit, `RegisterPerTrustedIp` (default 1000 in 15 minutes). An entry that is not a valid range stops the startup.
+  - **Refresh:** 120 per IP per minute, unchanged.
+  - **Counters:** the per-email and per-pair counters (and the ID application counter, D53) live in bounded in-memory stores: an entry expires when its window ends, and each store holds at most `RateLimits:MaxTrackedKeys` entries (default 100,000); when it is full, expired entries go first and then the oldest. The per-IP limits use ASP.NET Core's limiter, which drops idle partitions on its own. Every number is configuration.
+  - **Known limit:** a distributed attacker sending many unique emails could fill `MaxTrackedKeys` and evict existing entries (resetting their counts); accepted for the first release.
+  - **Per instance:** the counters belong to one server process and start empty after a restart. If the backend ever runs as more than one instance, they move to a shared store (for example Redis), as the live support connections would (D56).
+- **Why:** counting every attempt per email let anyone lock a user out by typing their email (D70's trade-off). Counting failures per email and address stops guessing from one place without touching the owner's own sign-in; the slowdown across addresses limits distributed guessing without a lock-out. Campus networks share an address, so registration per IP was too tight, and known partner networks can be trusted further. Unbounded counters would let many unique emails exhaust memory.
+- **Source:** Step 6, review of item 2. The user asked for failures-only counting per email and IP with a reset on success, a 50-per-hour cap with a progressive delay instead of a block, registration 100 per IP with trusted ranges, bounded expiring counters, and the same messages.
+- **Changes:** D70.
+- **Affects:** CHANGE_PLAN, sequence 1 and 2 notes, `backend/Readme.md`. No database change.
