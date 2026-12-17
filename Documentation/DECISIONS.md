@@ -832,6 +832,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** environment variables are how hosts and containers pass secrets, and they keep secrets out of git and images.
 - **Source:** Step 6, backend completion pass (item 7).
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+- **Details (as built):** `backend/Readme.md` has a "Production settings" section: the naming rule, the required variables, those for the first start only (the `Seed__…` values, removed after the first Admin exists), those that depend on the setup (`ASPNETCORE_ENVIRONMENT`, never `Development` on a server; `ASPNETCORE_HTTP_PORTS`; proxies; `Hsts__MaxAgeDays`; the AI services; logging), and an example environment file kept readable only by the service account. A missing or empty connection string and a missing or short signing key stop the startup with a message naming both the user secret and the environment variable; an empty connection string used to pass the check and fail only at the first database call. Tests check both messages.
 
 ### D76. Migrations run as a deploy step from a migrations bundle
 - **Decision:** the database schema is changed by a separate deploy step, not by the app at startup. `dotnet ef migrations bundle` builds a self-contained `efbundle` executable from the migrations; the deploy runs it with the connection string before starting the new version. `backend/Readme.md` documents building and running it, and Docker Compose runs it as a one-off `migrate` service before the backend (D78).

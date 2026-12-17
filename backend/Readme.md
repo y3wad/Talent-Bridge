@@ -11,7 +11,7 @@ ASP.NET Core (.NET 10) Web API with EF Core and PostgreSQL. The live support cha
 
 ## Settings
 
-Secrets live in user secrets, never in `appsettings.json` or in git. From the `backend` folder:
+In development, secrets live in user secrets, never in `appsettings.json` or in git; in production they come from environment variables (see Production settings). From the `backend` folder:
 
 ```bash
 dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=talentbridge;Username=<user>;Password=<password>"
@@ -40,6 +40,52 @@ In production (D74), set `AllowedHosts` to the API's public host names, separate
 The API's header covers the API's host only. The frontend's domain needs its own HSTS header, added by the proxy or web server that serves the frontend (nginx: `add_header Strict-Transport-Security "max-age=604800" always;` in its HTTPS server block, raised the same way).
 
 The first Admin is created on startup when no Admin exists. To use the AI services, set `Ai:BaseUrl` (text service, for example `http://localhost:8765`) and `IdVerificationAi:BaseUrl` (ID service, for example `http://localhost:8766`).
+
+## Production settings
+
+Outside development every secret and every machine-specific setting is an environment variable (D75). The name is the setting's path with `__` (two underscores) for each `:`, and a list entry adds its number: `Jwt:SigningKey` becomes `Jwt__SigningKey`, the first CORS origin `Cors__AllowedOrigins__0`. Environment variables override `appsettings.json`; user secrets are read only in Development.
+
+Required:
+
+| Variable | What it is for |
+|---|---|
+| `ConnectionStrings__Default` | The PostgreSQL connection string. Use a database user that owns only the TalentBridge database. Missing or empty stops the startup. |
+| `Jwt__SigningKey` | Signs the access tokens: at least 32 random bytes (for example `openssl rand -base64 48`). Shorter or missing stops the startup. Changing it signs everyone out. |
+| `AllowedHosts` | The API's public host names, separated by semicolons (D74). |
+| `Cors__AllowedOrigins__0` | The frontend's origin, for example `https://app.talentbridge.example`; `__1` and on for more (D69). |
+| `FileStorage__RootPath` | The private folder for student ID images (D11): outside the web root and the app folder, on its own persistent volume, included in backups (D79). Left empty, the images go to `App_Data/private` inside the app folder, which is fit for development only. |
+
+For the first start only (used only while no Admin exists; remove them from the environment afterwards):
+
+| Variable | What it is for |
+|---|---|
+| `Seed__AdminEmail`, `Seed__AdminName`, `Seed__AdminPassword` | The first Admin account. `Seed__AdminJobTitle` is optional (default "Administrator"). |
+
+Depending on the setup:
+
+| Variable | What it is for |
+|---|---|
+| `ASPNETCORE_ENVIRONMENT` | Leave unset or `Production`. Never `Development` on a server: it shows exception details and Swagger and turns off HSTS and the error pages. |
+| `ASPNETCORE_HTTP_PORTS` | The port the API listens on behind a proxy, for example `8080`. |
+| `ForwardedHeaders__KnownProxies__0`, `ForwardedHeaders__KnownNetworks__0`, `ForwardedHeaders__ForwardLimit` | The reverse proxy or proxies (D71). |
+| `Hsts__MaxAgeDays` | `7` for the first deployment, then `365` (D74). |
+| `Ai__BaseUrl`, `IdVerificationAi__BaseUrl` | The two AI services, for example `http://text-ai:8765`; empty means the backend works without them. |
+| `Logging__LogLevel__Default` | `Information` by default; logs are redacted at every level (D73). |
+
+Every other value in `appsettings.json` can be changed the same way, for example `RateLimits__LoginPerIp` or `Jwt__AccessTokenMinutes`. Keep `Verification__RetentionDays` at 30 or less (D53).
+
+Keep the variables in a file only the service account can read (for example `chmod 600`), used as a systemd `EnvironmentFile` or a Compose `env_file`, and never in git or in an image:
+
+```bash
+ConnectionStrings__Default=Host=db;Port=5432;Database=talentbridge;Username=talentbridge;Password=<password>
+Jwt__SigningKey=<at least 32 random bytes>
+AllowedHosts=api.talentbridge.example
+Cors__AllowedOrigins__0=https://app.talentbridge.example
+FileStorage__RootPath=/data/private
+ForwardedHeaders__KnownProxies__0=127.0.0.1
+Hsts__MaxAgeDays=7
+ASPNETCORE_HTTP_PORTS=8080
+```
 
 ## Run
 

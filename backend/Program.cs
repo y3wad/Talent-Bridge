@@ -22,10 +22,12 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Connection string comes from user secrets locally (never commit it).
-var connectionString = builder.Configuration.GetConnectionString("Default")
-    ?? throw new InvalidOperationException(
-        "Connection string 'Default' is missing. Set it with: dotnet user-secrets set \"ConnectionStrings:Default\" \"Host=localhost;Port=5432;Database=talentbridge;Username=postgres;Password=YOUR_PASSWORD\"");
+// Secrets come from user secrets in development and from environment variables in production (D75); never commit them.
+var connectionString = builder.Configuration.GetConnectionString("Default");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException(
+        "Connection string 'Default' is missing. In development: dotnet user-secrets set \"ConnectionStrings:Default\" \"Host=localhost;Port=5432;Database=talentbridge;Username=postgres;Password=YOUR_PASSWORD\". " +
+        "In production: set the ConnectionStrings__Default environment variable.");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
@@ -36,7 +38,8 @@ if (string.IsNullOrWhiteSpace(jwt.Issuer) || string.IsNullOrWhiteSpace(jwt.Audie
     throw new InvalidOperationException("Jwt:Issuer and Jwt:Audience must be set in appsettings.json.");
 if (Encoding.UTF8.GetByteCount(jwt.SigningKey) < 32)
     throw new InvalidOperationException(
-        "Jwt:SigningKey is missing or shorter than 32 bytes. Set it with: dotnet user-secrets set \"Jwt:SigningKey\" \"<at least 32 random characters>\"");
+        "Jwt:SigningKey is missing or shorter than 32 bytes. In development: dotnet user-secrets set \"Jwt:SigningKey\" \"<at least 32 random characters>\". " +
+        "In production: set the Jwt__SigningKey environment variable.");
 if (jwt.AccessTokenMinutes <= 0 || jwt.RefreshTokenDays <= 0)
     throw new InvalidOperationException("Jwt:AccessTokenMinutes and Jwt:RefreshTokenDays must be positive.");
 
