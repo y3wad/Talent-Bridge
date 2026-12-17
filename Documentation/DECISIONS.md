@@ -95,6 +95,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D82 | Login limits count failures per email and address; bounded in-memory counters | 17 Dec 2026 | Accepted |
 | D83 | Faster tests: shared instances per limit configuration, slow limit tests marked, a fast local run | 17 Dec 2026 | Changed by D84 |
 | D84 | Faster tests from measurements: a delete-based reset and a smaller counter test instead of shared instances | 17 Dec 2026 | Accepted |
+| D85 | Startup checks outside Development: a writable ID image folder is required; open settings are warned about | 17 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -911,4 +912,12 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** timings of a full run (114 tests, 4 min 28 s) showed that about two minutes went to the reset, where `TRUNCATE` of the 28 tables took 0.8 s per test against about 20 ms for the deletes, and 30 s to the bounded-counter test alone, while starting a separate API instance took under 0.2 s. After the change the full run takes about 3 minutes and the reset about 0.17 s, most of it seeding the Admin and the categories again. Most of the remaining time is spent inside the tests, mainly signing in, which hashes a password each time.
 - **Source:** Step 6, item 4a. The user chose the measured fixes over sharing instances.
 - **Changes:** D83 (shared instances per limit configuration).
+- **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+
+### D85. Startup checks outside Development: a writable ID image folder is required; open settings are warned about
+- **Decision:**
+  - Outside Development the startup stops if `FileStorage:RootPath` is empty or names a folder the app cannot create and write to (checked by writing and deleting a small file). The message names the setting and the `FileStorage__RootPath` environment variable, and the kind of error, but not the path (D73).
+  - Outside Development the startup logs a warning, not a failure, if `AllowedHosts` is `*` (or empty) or `Cors:AllowedOrigins` lists no origin. Both are valid for some setups (a host check done by the proxy, an API used without a browser frontend), so they do not stop the app.
+- **Why:** with the folder left empty, the ID images went to `App_Data/private` inside the app folder, which a container loses whenever it is recreated, together with every pending application's image; a mistake there should be found at the first start, not weeks later. The open host list and the empty CORS list are development defaults that a deployment usually forgets; a warning makes them visible without blocking a deliberate choice.
+- **Source:** Step 6, after item 7. The user asked for the folder check and the two warnings.
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.

@@ -53,7 +53,7 @@ Required:
 | `Jwt__SigningKey` | Signs the access tokens: at least 32 random bytes (for example `openssl rand -base64 48`). Shorter or missing stops the startup. Changing it signs everyone out. |
 | `AllowedHosts` | The API's public host names, separated by semicolons (D74). |
 | `Cors__AllowedOrigins__0` | The frontend's origin, for example `https://app.talentbridge.example`; `__1` and on for more (D69). |
-| `FileStorage__RootPath` | The private folder for student ID images (D11): outside the web root and the app folder, on its own persistent volume, included in backups (D79). Left empty, the images go to `App_Data/private` inside the app folder, which is fit for development only. |
+| `FileStorage__RootPath` | The private folder for student ID images (D11): outside the web root and the app folder, on its own persistent volume, included in backups (D79). Outside Development, an empty value or a folder the app cannot write to stops the startup (D85). |
 
 For the first start only (used only while no Admin exists; remove them from the environment afterwards):
 
@@ -71,6 +71,8 @@ Depending on the setup:
 | `Hsts__MaxAgeDays` | `7` for the first deployment, then `365` (D74). |
 | `Ai__BaseUrl`, `IdVerificationAi__BaseUrl` | The two AI services, for example `http://text-ai:8765`; empty means the backend works without them. |
 | `Logging__LogLevel__Default` | `Information` by default; logs are redacted at every level (D73). |
+
+At startup outside Development, the log warns if `AllowedHosts` is still `*` or no CORS origin is listed (D85): both are allowed, but usually forgotten.
 
 Every other value in `appsettings.json` can be changed the same way, for example `RateLimits__LoginPerIp` or `Jwt__AccessTokenMinutes`. Keep `Verification__RetentionDays` at 30 or less (D53).
 

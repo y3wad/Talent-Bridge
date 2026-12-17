@@ -216,7 +216,16 @@ builder.Services.AddControllers()
 // OpenAPI document with the JWT bearer scheme; served with Swagger UI in development only (D61).
 builder.Services.AddTalentBridgeOpenApi();
 
+// Outside Development: the ID image folder must be set and writable, or the startup stops (D85).
+if (!builder.Environment.IsDevelopment())
+    StartupChecks.RequireWritableFolder(builder.Configuration["FileStorage:RootPath"], "FileStorage:RootPath",
+        "for student ID images, outside the web root and the app folder, on a persistent volume");
+
 var app = builder.Build();
+
+// Outside Development: settings still open as for development are warned about, not refused (D85).
+if (!app.Environment.IsDevelopment())
+    StartupChecks.WarnAboutOpenSettings(app.Configuration, app.Logger);
 
 await AdminSeeder.SeedAsync(app.Services, app.Configuration, app.Logger);
 await CategorySeeder.SeedAsync(app.Services, app.Logger);
