@@ -111,7 +111,12 @@ public class VerificationService(
                 email, request.FullName, universityId, typedName, passwords.Hash(request.Password), key, request.MajorId);
 
             // The AI only adds a flag; when it is unavailable the fields stay empty and an Admin still reviews (D9).
-            var check = await idAi.CheckIdImageAsync(bytes, format.ContentType, "id" + format.Extension, ct);
+            // The applicant's name and university go with the image, so the card can be compared with them (D59).
+            var universityName = universityId is int listedId
+                ? await db.Organizations.Where(o => o.Id == listedId).Select(o => o.Name).FirstOrDefaultAsync(ct)
+                : typedName;
+            var check = await idAi.CheckIdImageAsync(bytes, format.ContentType, "id" + format.Extension,
+                new IdApplicant(application.FullName, universityName), ct);
             if (check is not null)
                 application.RecordAiCheck(check.Suspicious, check.Score, check.Reasons);
 

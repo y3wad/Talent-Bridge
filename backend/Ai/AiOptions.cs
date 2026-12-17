@@ -13,4 +13,10 @@ public class AiOptions
     public string? BaseUrl { get; set; }
 
     public int TimeoutSeconds { get; set; } = 10;
+
+    /// <summary>How often the backend re-sends challenges whose vectors the service is missing (D58).</summary>
+    public TimeSpan IndexSyncInterval { get; set; } = TimeSpan.FromHours(6);
+
+    /// <summary>Wait after startup before the first re-sync, so the AI service has time to load its model.</summary>
+    public TimeSpan IndexSyncStartupDelay { get; set; } = TimeSpan.FromSeconds(30);
 }

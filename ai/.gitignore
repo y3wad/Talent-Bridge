@@ -1,0 +1,6 @@
+# Python environments, caches and the text AI's vector file
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+text-service/data/

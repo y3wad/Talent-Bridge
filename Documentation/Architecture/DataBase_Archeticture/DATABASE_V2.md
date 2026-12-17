@@ -193,6 +193,7 @@ erDiagram
         DateTime Deadline
         double QualityScore "nullable"
         string QualityReasons "nullable"
+        string AdminNotes "nullable"
         DateTime QualityCheckedAt "nullable"
         int ModeratedByAdminId FK "nullable"
         DateTime ModeratedAt "nullable"
@@ -527,6 +528,7 @@ The text fields follow the challenge template (D41) that the template rules and 
 | Deadline | DateTime | timestamptz | | Submission deadline (UTC) |
 | QualityScore | double? | double precision | | Last low-effort check score from the AI service, 0 to 1 |
 | QualityReasons | string? | text | | Reasons from the last check |
+| AdminNotes | string? | text | | Notes from the last check for Admins only, such as a near match with another organization's challenge (D60) |
 | QualityCheckedAt | DateTime? | timestamptz | | When the last check ran (UTC) |
 | ModeratedByAdminId | int? | integer | FK → Admins.Id, nullable | Admin who last unblocked or manually checked the challenge, if any |
 | ModeratedAt | DateTime? | timestamptz | | When that Admin decision was made (UTC) |

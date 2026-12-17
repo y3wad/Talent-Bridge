@@ -361,6 +361,7 @@ classDiagram
         +DateTime Deadline
         +double? QualityScore
         +string? QualityReasons
+        +string? AdminNotes
         +DateTime? QualityCheckedAt
         +int? ModeratedByAdminId
         +DateTime? ModeratedAt
@@ -377,8 +378,8 @@ classDiagram
         +ICollection~Team~ Teams
         --
         +MarkCompleted(Guid teamId) void
-        +Block(double score, string reasons) void
-        +Open(double score, string? reasons) void
+        +Block(double score, string reasons, string? adminNotes) void
+        +Open(double score, string? reasons, string? adminNotes) void
         +Unblock(int adminId) void
         +MarkPendingReview() void
         +OpenByAdmin(int adminId) void
@@ -768,8 +769,9 @@ modelBuilder.Entity<TeamMember>()
 
 ### 5. Challenge Moderation
 - Every post and every content edit first runs the template rules in the backend (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections), then the AI classification and low-effort check. A rule failure blocks the challenge with score 0 and the rule reasons, even when the AI service is down.
-- `Block(score, reasons)` sets `Status` to `Blocked` and stores the check result. A blocked challenge is hidden from students but never deleted.
-- `Open(score, reasons)` is called after a passing check. It stores the check result and sets `Status` to `Open`.
+- `Block(score, reasons, adminNotes)` sets `Status` to `Blocked` and stores the check result. A blocked challenge is hidden from students but never deleted.
+- `Open(score, reasons, adminNotes)` is called after a passing check. It stores the check result and sets `Status` to `Open`.
+- `AdminNotes` holds notes from the check that only Admins see, such as a near match with another organization's challenge (D60).
 - `Unblock(adminId)` is the Admin override for a blocked challenge. It sets `Status` to `Open`.
 - If the AI service is unavailable (for example during a mass failure), `MarkPendingReview()` hides the new or edited challenge in `PendingReview`. Admins then check it by hand: `OpenByAdmin(adminId)` opens it, and `BlockByAdmin(adminId, reasons)` blocks it.
 - Every Admin decision records `ModeratedByAdminId` and `ModeratedAt`.

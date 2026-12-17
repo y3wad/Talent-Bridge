@@ -102,7 +102,7 @@ sequenceDiagram
 
 ## 3. Posting a Challenge
 
-A representative or evaluator posts a challenge for their own organization, filling in the challenge template (D41): problem statement, goals, objectives, deliverables, evaluation criteria and required skills, plus optional difficulty, estimated hours and team size. A company challenge is either `Public` or goes through one partner university (`University`). A university's own `University` challenge targets the university itself. The challenge is created with a new `Guid` and `CompletedByTeamId` left null. New skill names are added to the shared skills list. The backend first runs the template rules (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections); a failure blocks the challenge with those reasons, even when the AI service is down. The AI service then assigns one or more categories and checks whether the challenge is low-effort. If the AI service is unavailable (for example during a mass failure), the challenge is saved in `PendingReview`, hidden from students, and Admins check it by hand (flow 10).
+A representative or evaluator posts a challenge for their own organization, filling in the challenge template (D41): problem statement, goals, objectives, deliverables, evaluation criteria and required skills, plus optional difficulty, estimated hours and team size. A company challenge is either `Public` or goes through one partner university (`University`). A university's own `University` challenge targets the university itself. The challenge is created with a new `Guid` and `CompletedByTeamId` left null. New skill names are added to the shared skills list. The backend first runs the template rules (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections); a failure blocks the challenge with those reasons, even when the AI service is down. The AI service then assigns one or more categories (at most three, or "unclear" so the poster chooses) and checks whether the challenge is low-effort. A challenge is a copy only if it nearly matches another challenge of the same organization that is open now; a near match with another organization's challenge only adds a note for Admins (D60). If the AI service is unavailable (for example during a mass failure), the challenge is saved in `PendingReview`, hidden from students, and Admins check it by hand (flow 10).
 
 ```mermaid
 sequenceDiagram
@@ -133,11 +133,11 @@ sequenceDiagram
     end
     SV->>SV: Create Challenge (Draft) with new Guid, PostedByOrganizationId, PostedByEmail, ChallengeSkills
     SV->>SV: Run template rules (D41: skills, description, goals, objectives, criteria, placeholders, repeats)
-    SV->>AI: POST /classify (template fields)
+    SV->>AI: POST /classify (template fields, organizationId, category names)
     opt AI service responds
         AI-->>SV: Categories with scores, or "unclear"
         opt Classifier is sure
-            SV->>SV: Keep known categories (top 5); ignore names not in Categories
+            SV->>SV: Keep the known categories returned (at most 3); ignore names not in Categories
         end
     end
     alt Template rules fail
@@ -145,15 +145,17 @@ sequenceDiagram
     else AI service unavailable
         SV->>SV: Challenge.MarkPendingReview()
     else AI service responds
-        SV->>AI: POST /quality (template fields)
+        SV->>DB: Load the organization's other Open challenge ids
+        DB-->>SV: Ids
+        SV->>AI: POST /quality (template fields, organizationId, openChallengeIds)
         alt No answer
             SV->>SV: Challenge.MarkPendingReview()
         else Level is low_effort
-            AI-->>SV: Score, level, reasons
-            SV->>SV: Challenge.Block(score, reasons)
+            AI-->>SV: Score, level, reasons, adminNotes
+            SV->>SV: Challenge.Block(score, reasons, adminNotes)
         else Passes (ok or warning)
-            AI-->>SV: Score, level, reasons
-            SV->>SV: Challenge.Open(score, reasons)
+            AI-->>SV: Score, level, reasons, adminNotes
+            SV->>SV: Challenge.Open(score, reasons, adminNotes)
         end
     end
     SV->>DB: Add Challenge with ChallengeCategories and ChallengeSkills, and SaveChanges
@@ -587,7 +589,7 @@ sequenceDiagram
 
 ## 8. AI Challenge Recommendation
 
-The backend sends the student's profile and the categories of the challenges the student has contributed to through team submissions, so the AI service can recommend more of the same kind. A challenge with several categories can match students of any of those majors. The backend then loads the ranked challenges and keeps only those the student is allowed to see. If the AI service is unavailable, the backend falls back to a plain list of open challenges visible to the student. Only running challenges are candidates: `Open`, deadline not passed (D40).
+The backend sends the student's profile and the categories of the challenges the student has contributed to through team submissions, so the AI service can recommend more of the same kind. A challenge with several categories can match students of any of those majors. The backend then loads the ranked challenges and keeps only those the student is allowed to see. If the AI service is unavailable, the backend falls back to a plain list of open challenges visible to the student. Only running challenges are candidates: `Open`, deadline not passed (D40). The service ranks the challenges it has a stored vector for; the backend keeps that store complete by re-sending missing published challenges at startup, every 6 hours and on an Admin's request (`POST /api/ai/index-sync`, D58).
 
 ```mermaid
 sequenceDiagram
@@ -626,7 +628,7 @@ This route is **only** for applicants whose university is not a partner. If the 
 - **The image (D53):** a JPEG, PNG or WebP image of at most 5 MB, recognised by its content. It is stored under a random key in private file storage (D11). The server reads uploads up to 25 MB, so a larger photo gets a clear 400 asking for a smaller image; above 25 MB the answer is 413 with the same advice (D57).
 - **University list:** the form searches `GET /api/universities?search=` as the applicant types; the list narrows to universities whose name contains every typed word. When nothing matches, the typed name is kept, as GitHub Education and Gemini student verification do.
 - **Limits:** each applicant email may make 5 attempts per 15 minutes, refused ones included; a wider per-IP guard (30 per 15 minutes) stops floods without blocking students who share a campus network. More answer 429.
-- **AI check:** a separate ID verification AI, not the text AI of the challenge flows, only adds a suspicious flag (`POST /verify-id`, D53). When it is unavailable the fields stay empty and the application still goes to an Admin.
+- **AI check:** a separate ID verification AI, not the text AI of the challenge flows, only adds a suspicious flag (`POST /verify-id`, D53). The backend sends the image with the applicant's name and university and waits up to 30 seconds. The service scores the face, a text area and the whole card with an AI-image detector and adds MRZ, barcode, name, metadata and screen-photo checks (D59). When it is unavailable the fields stay empty and the application still goes to an Admin.
 - **The result:** the applicant sees it by logging in with the email and password used to apply (flow 2). A rejected applicant applies again with new proof through the same endpoint, which adds a new `StudentVerifications` row.
 - **Admin review:** Admins list applications (pending ones oldest first), open one with the AI flag and the same email's other attempts, and view the ID image while it is kept. A rejection needs a note for the applicant. On approval the Admin may link a listed non-partner university instead of the one chosen or typed, so no duplicate is created.
 - **The major (D56):** with a listed university the applicant may pick a major from its list. The Admin checks it against the ID image and may correct it on approval; the student gets the final major. With a typed university there is no list yet, so the lead or an Admin sets the major later (flow 13).
@@ -786,7 +788,7 @@ sequenceDiagram
     else Allowed
         SV->>SV: Apply edits and required skills
         SV->>SV: Run template rules (as in flow 3)
-        SV->>AI: POST /classify and POST /quality (edited template fields)
+        SV->>AI: POST /classify and POST /quality (edited template fields, as in flow 3)
         alt Template rules fail
             SV->>SV: Challenge.Block(0, rule reasons)
         else AI service unavailable
@@ -795,9 +797,9 @@ sequenceDiagram
             AI-->>SV: Categories, score, level, reasons
             SV->>SV: Replace categories if the classifier is sure, otherwise keep them
             alt Low-effort
-                SV->>SV: Challenge.Block(score, reasons)
+                SV->>SV: Challenge.Block(score, reasons, adminNotes)
             else Passes
-                SV->>SV: Challenge.Open(score, reasons)
+                SV->>SV: Challenge.Open(score, reasons, adminNotes)
             end
         end
         SV->>DB: SaveChanges

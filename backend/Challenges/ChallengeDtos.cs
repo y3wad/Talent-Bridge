@@ -41,7 +41,9 @@ public record OrganizationRef(int Id, string Name);
 public record CategoryRef(int Id, string Name, double? Score);
 
 /// <summary>Result of the last checks. Shown only to the posting organization and to Admins.</summary>
-public record ModerationInfo(double? QualityScore, string? QualityReasons, DateTime? QualityCheckedAt, int? ModeratedByAdminId, DateTime? ModeratedAt);
+/// <summary><see cref="AdminNotes"/> is shown to Admins only (D60).</summary>
+public record ModerationInfo(double? QualityScore, string? QualityReasons, DateTime? QualityCheckedAt, int? ModeratedByAdminId, DateTime? ModeratedAt,
+    string? AdminNotes);
 
 public record ChallengeResponse(
     Guid Id,

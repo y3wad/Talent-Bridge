@@ -100,6 +100,9 @@ namespace backend.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AdminNotes")
+                        .HasColumnType("text");
+
                     b.Property<Guid?>("CompletedByTeamId")
                         .HasColumnType("uuid");
 

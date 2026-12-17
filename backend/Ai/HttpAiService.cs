@@ -3,7 +3,10 @@ using Microsoft.Extensions.Options;
 
 namespace backend.Ai;
 
-/// <summary>Calls the AI service over HTTP: POST /classify, /quality and /recommend with JSON bodies.</summary>
+/// <summary>
+/// Calls the text AI service over HTTP: POST /classify, /quality, /recommend, /index/missing and /index with JSON bodies
+/// (D38, D58).
+/// </summary>
 public class HttpAiService(HttpClient http, IOptions<AiOptions> options, ILogger<HttpAiService> logger) : IAiService
 {
     private readonly bool _configured = !string.IsNullOrWhiteSpace(options.Value.BaseUrl);
@@ -16,6 +19,12 @@ public class HttpAiService(HttpClient http, IOptions<AiOptions> options, ILogger
 
     public async Task<IReadOnlyList<Guid>?> RecommendAsync(RecommendRequest request, CancellationToken ct) =>
         (await PostAsync<RecommendRequest, RecommendResponse>("recommend", request, ct))?.ChallengeIds;
+
+    public async Task<IReadOnlyList<Guid>?> FindMissingAsync(IReadOnlyList<Guid> challengeIds, CancellationToken ct) =>
+        (await PostAsync<MissingRequest, MissingResponse>("index/missing", new MissingRequest(challengeIds), ct))?.Missing;
+
+    public async Task<int?> IndexAsync(IReadOnlyList<ChallengeText> challenges, CancellationToken ct) =>
+        (await PostAsync<IndexRequest, IndexResponse>("index", new IndexRequest(challenges), ct))?.Indexed;
 
     private async Task<TResponse?> PostAsync<TRequest, TResponse>(string path, TRequest body, CancellationToken ct)
         where TResponse : class
@@ -42,4 +51,8 @@ public class HttpAiService(HttpClient http, IOptions<AiOptions> options, ILogger
     }
 
     private record RecommendResponse(IReadOnlyList<Guid> ChallengeIds);
+    private record MissingRequest(IReadOnlyList<Guid> ChallengeIds);
+    private record MissingResponse(IReadOnlyList<Guid> Missing);
+    private record IndexRequest(IReadOnlyList<ChallengeText> Challenges);
+    private record IndexResponse(int Indexed);
 }

@@ -96,6 +96,8 @@ builder.Services.AddHttpClient<IAiService, HttpAiService>((services, client) =>
 });
 builder.Services.AddScoped<ViewerResolver>();
 builder.Services.AddScoped<ChallengeService>();
+builder.Services.AddScoped<AiIndexSync>();
+builder.Services.AddHostedService<AiIndexSyncWorker>();
 builder.Services.AddScoped<RecommendationService>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<TeamService>();

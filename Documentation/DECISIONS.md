@@ -68,6 +68,9 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D55 | University colleges: a lead representative, college representatives, majors, college-scoped support threads and student list | 16 Dec 2026 | Accepted |
 | D56 | Major changes and transfers, the Admin-checked major of ID applicants, removing a replaced lead | 16 Dec 2026 | Accepted |
 | D57 | Oversize ID uploads get a clear error the applicant can act on | 16 Dec 2026 | Accepted |
+| D58 | The text AI service: multilingual-e5-base behind FastAPI, vectors kept by the service and re-synced | 16 Dec 2026 | Accepted |
+| D59 | The ID verification AI service: Community Forensics multi-crop ensemble with deterministic checks | 16 Dec 2026 | Accepted |
+| D60 | Copy check: only the same organization's open challenges block; matches across organizations are an Admin note | 17 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -267,6 +270,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** The AI service and the backend must agree on the names. A fixed starting list keeps it clean, and Admin edits avoid a migration for every new major.
 - **Source:** Step 5, challenges API (user chose "Seeded list + Admin edits").
 - **Affects:** DATABASE_V2 (Categories), FUNCTION_DIAGRAM module 3, sequence 3.
+- **Changed by:** D58 (the classifier receives the current category names, so new categories can be chosen without changing the AI service).
 
 ### D35. Required skills entered by name
 - **Decision:** Posters send required skills as names (up to 20, each up to 100 characters). Names are trimmed, repeated spaces are collapsed, and matching is case-insensitive (`c#` is `C#`). A name that does not exist yet is added to the shared `Skills` list, which students also use. `GET /api/skills?search=` suggests existing names.
@@ -275,7 +279,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** DATABASE_V2 (Skills), sequence 3.
 
 ### D36. Who sees which challenges
-- **Decision:** Only signed-in users can browse. Students browse only running challenges (see D40). Representatives and evaluators see `Open` and `Closed` challenges that are `Public` or target their organization, plus every challenge of their own organization in any status (`mine=true` lists only those). Admins see all, and use `status=PendingReview` as the manual check queue. A challenge the viewer may not see answers 404. Check results and moderation details (`QualityScore`, `QualityReasons`, moderator) are shown only to the posting organization and to Admins. The list supports `search` (title, description and goals, case-insensitive), `categoryId`, `skill`, `status`, `visibility` and paging (`page`, `pageSize` up to 100).
+- **Decision:** Only signed-in users can browse. Students browse only running challenges (see D40). Representatives and evaluators see `Open` and `Closed` challenges that are `Public` or target their organization, plus every challenge of their own organization in any status (`mine=true` lists only those). Admins see all, and use `status=PendingReview` as the manual check queue. A challenge the viewer may not see answers 404. Check results and moderation details (`QualityScore`, `QualityReasons`, moderator) are shown only to the posting organization and to Admins. *Changed by D60: the check's Admin notes are shown to Admins only.* The list supports `search` (title, description and goals, case-insensitive), `categoryId`, `skill`, `status`, `visibility` and paging (`page`, `pageSize` up to 100).
 - **Why:** Matches the visibility rules in the V2 docs while letting organizations follow their own challenges, including blocked ones.
 - **Source:** Step 5, challenges API (user chose "Signed-in users only").
 - **Affects:** FUNCTION_DIAGRAM (business rules), sequence 8.
@@ -298,7 +302,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** The AI service is not built yet, so the contract is fixed here, following the AI pipeline design (sections 3 to 5 and 8).
 - **Source:** Step 5, challenges API.
 - **Affects:** `TalentBridge AI Model.docx` (the service must implement this), sequences 3, 8 and 10.
-- **Changed by:** D53 (ID image checks go to a separate ID verification AI service with its own settings, `IdVerificationAi`, not to this text AI).
+- **Changed by:** D53 (ID image checks go to a separate ID verification AI service with its own settings, `IdVerificationAi`, not to this text AI). D58 (the service is built in `ai/text-service`; `/classify` also receives the current category names; new `/index/missing` and `/index` endpoints for the backend's re-sync).
 
 ### D39. Closing challenges and choosing categories
 - **Decision:** Representatives and evaluators of the posting organization close a challenge with `POST /api/challenges/{id}/close` (`Challenge.Close()`); a closed or archived challenge can no longer be edited, re-categorized or closed again (409). They can replace a challenge's categories at any time with `PUT /api/challenges/{id}/categories` (1 to 5 existing categories, scores cleared); this does not re-run the checks, because the content did not change. The API reads and writes enums by name (`"Public"`, `"Open"`), as stored in the database.
@@ -446,7 +450,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Images only, so the AI check and the Admin's browser view both work; 5 MB is enough for a phone photo. 30 days leaves time for disputes without keeping personal documents long. Linking at approval prevents duplicates at the source, which is cheaper and safer than a merge tool. A required note tells the applicant what to fix before applying again. A list that narrows while typing steers applicants to existing universities, which keeps duplicates down. Limiting per email is narrow and fair to students on shared networks; the IP guard only catches floods. ID checks are a different model and workload from the text AI, so they run as a separate service.
 - **Source:** Step 5, student verification API (user chose: images up to 5 MB, 30 days, pick at approval, note required; then: "the text should be within the list scope ... if there is indeed no university within the name it leaves it as a text like what github/gemini verification does", "it should be per university email address as that narrows the scope", "there are two ai in this project one for texts per the talentbridge ai model and another separate one for id verifications").
 - **Affects:** DATABASE_V2 (`StudentVerifications`, notes), DOMAIN_MODEL_V2 (`StudentVerification`), sequence 9, FUNCTION_DIAGRAM modules 8 and 9, USE_CASE_DIAGRAM (UC30, UC31, UC32 and a new ID Verification AI actor), CHANGE_PLAN, D9, D10, D11, D38. Migration `StudentVerificationRules`.
-- **Changed by:** D56 (an ID application may name a major, which the Admin checks against the ID image and may correct at review). D57 (the server reads uploads up to 25 MB, so an oversize photo gets a clear "at most 5 MB, upload it again" error rather than a dropped connection).
+- **Changed by:** D56 (an ID application may name a major, which the Admin checks against the ID image and may correct at review). D57 (the server reads uploads up to 25 MB, so an oversize photo gets a clear "at most 5 MB, upload it again" error rather than a dropped connection). D59 (the ID verification AI is built in `ai/id-service`; `/verify-id` also receives the applicant's name and university; the backend waits up to 30 seconds).
 
 ### D54. Support threads API: organization-wide access, shared staff inbox, reopening, reporting a student
 - **Decision:**
@@ -577,3 +581,69 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** with the old hard limit, a normal phone photo (8 MB or more) was cut off in the middle of the upload, and the client often saw only a dropped connection. The applicant got no message and did not know what to fix. 25 MB covers photos from current phones, including 48 MP cameras.
 - **Source:** Step 5, D56 review. The user said: "it should not crash recheck it should return the error to the user to act and reupload not crash". The user then chose a 25 MB ceiling.
 - **Affects:** sequence 9, FUNCTION_DIAGRAM module 9 (F91), USE_CASE_DIAGRAM UC30, CHANGE_PLAN, D53. No database change.
+
+### D58. The text AI service: multilingual-e5-base behind FastAPI, vectors kept by the service and re-synced
+- **Decision:**
+  - **Where and how:** `ai/text-service` in this repository, a Python FastAPI service on `intfloat/multilingual-e5-base` (sentence-transformers, CPU), following `TalentBridge AI Model.docx`. Run with `uvicorn app.main:app --port 8765`; the backend's `Ai:BaseUrl` points to it. The first run downloads the model (about 1.1 GB).
+  - **`/classify`:**
+    - **Comparison:** the challenge's text is an E5 "query" compared against a "passage" for each category. The query is the full text (title, description, goals, objectives, deliverables, skills) weighted 0.6, plus the "work" text (title, deliverables, skills) weighted 0.4. Each category's passage is its name and a short English and Arabic description (`app/categories.json`).
+    - **Unclear:** E5 similarities sit in a narrow band (about 0.78–0.86), so a category is judged by how far it stands above the others (z-score). The challenge is `unclear` when the best category's z-score is below 2.0. With fewer than 5 categories, the test is the best similarity being below 0.80.
+    - **Answer:** the best category plus up to two runners-up with a z-score of 1.8 or more, each with its similarity, so at most three categories, as the AI model design says ("top 2 or 3"). When the challenge is unclear, the top three are still returned as suggestions.
+    - **Category names:** the backend now also sends `categories[]`, the current category names (D34), so categories Admins add are classified by their name.
+  - **`/quality`:** the template rules stay in the backend (D37). The service adds:
+    - **Copies:** a stored challenge at least `TEXT_AI_DUPLICATE_AT` (0.95) similar → `low_effort`. *Changed by D60: only the same organization's challenges that are open now block; matches with other organizations become an Admin note.*
+    - **Filler:** placeholder text (lorem ipsum, keyboard mashing), long runs of one character, or a description of 40+ words with under 35% distinct words → `low_effort`.
+    - **Vagueness:** this gives a `warning`, which does not block (D16), in two cases:
+      - the description is far from its title (below `TEXT_AI_VAGUE_BELOW`, 0.83);
+      - the deliverables are far from the description (below `TEXT_AI_DELIVERABLES_BELOW`, 0.75).
+  - **`/recommend`:** the student's major, skills and past categories as a "query"; each candidate's stored vector by cosine similarity, plus a bonus when the challenge's categories include the student's major (0.15) or a past category (0.05). Candidates without a stored vector come after the ranked ones, in the backend's order.
+  - **Vectors:** the service stores each challenge's "passage" vector and its closest categories in a SQLite file (`ai/text-service/data/vectors.db`, not committed) whenever it classifies or checks a challenge; an edit replaces them.
+  - **Re-sync:** new endpoints `POST /index/missing` (`{ challengeIds[] }` → `{ missing[] }`) and `POST /index` (`{ challenges[] }`, at most 200 → `{ indexed }`). The backend's `AiIndexSyncWorker` runs 30 seconds after startup and every 6 hours (`Ai:IndexSyncInterval`, `Ai:IndexSyncStartupDelay`): it asks which published (Open or Closed) challenges the service is missing and sends their text in batches of 50. Admins can run it at once with `POST /api/ai/index-sync` (503 when the service is unreachable).
+  - **Calibration (17 Dec 2026):** thresholds are environment variables, set with 17 realistic English and Arabic challenges across 14 fields and the bad cases (unclear, vague, off-topic, filler, copied, related-but-different):
+    - The right field comes first for 14 of 17 challenges and is in the top three for 15 of 17.
+    - Clear and unclear challenges separate cleanly: clear z ≥ 2.14, unclear z ≤ 1.89.
+    - A near copy scores 0.997; related challenges score at most 0.92.
+    - A vague title scores 0.817 and an off-topic one 0.757, against 0.850 and up for good challenges.
+    - Description-to-deliverables similarity does not separate good from bad (both go down to 0.771), so that check only warns on extreme cases.
+    - **Known weakness:** software for one sector (a clinic booking app) can be classified under that sector. The poster's organization or an Admin corrects categories with `PUT /api/challenges/{id}/categories`.
+    - The trained classifier of the AI model design waits for labelled real challenges. Re-check these values once real challenges exist.
+- **Why:** the AI pipeline design names this model and service shape. One multilingual model covers Arabic and English challenges. Keeping vectors in the service follows D38 and keeps the backend's schema unchanged; the re-sync means a reinstalled service is complete again within minutes instead of under-recommending older challenges until they are edited.
+- **Source:** Step 5, before API tests. The user said: "before moving to the testing step we should integrate the ai models", then chose: build them here, Python FastAPI, "Store in SQLite + backend re-sync".
+- **Affects:** D34, D38 (contract additions), CHANGE_PLAN, sequences 3 and 8, FUNCTION_DIAGRAM module 8. No database change.
+
+### D59. The ID verification AI service: Community Forensics multi-crop ensemble with deterministic checks
+- **Decision:**
+  - **Where and how:** `ai/id-service`, a Python FastAPI service on CPU. Run with `uvicorn app.main:app --port 8766`; the backend's `IdVerificationAi:BaseUrl` points to it. `POST /verify-id` takes the image and now also the applicant's `fullName` and `universityName` (the listed university's name or the typed one), and answers `{ suspicious, score, reasons[], cropScores }`.
+  - **Detector:** `OwensLab/commfor-model-384` (Community Forensics, MIT licence), a ViT-Small/16 at 384x384 giving the probability that an image is AI-generated. Its weights are loaded into the same timm architecture; the authors' training code is not copied. It runs on three 384x384 crops:
+    1. the face or portrait at native resolution (OpenCV's YuNet face detector; its 230 KB MIT-licensed model ships with the service, since OpenCV 5 no longer includes the older Haar cascades), for generated portraits and face swaps;
+    2. the densest text area (name, birth date, number) at 1:1 pixel scale, found from the OCR boxes, for font edges and guilloche patterns;
+    3. the whole card resized to 384x384, for global lighting and layout.
+    An image under 384 pixels on a side is enlarged first, with a note.
+  - **Deterministic checks**, each adding a reason:
+    - **MRZ** (ICAO 9303, TD1, TD2, TD3): every check digit is recomputed; a mismatch is hard when the OCR was confident, otherwise context.
+    - **Barcodes, QR and PDF417** (zxing-cpp): a number that differs from the number printed on the card, or a name that differs from the applicant's, is hard; a QR link is reported with its host so the Admin can open it.
+    - **Name and university** (EasyOCR, English and Arabic): the applicant's name missing from a well-read card in the same script is hard; a name typed in another script than the card's is reported as not checked; a missing university name is context.
+    - **Metadata:** editing software or an AI generator in EXIF, AI generator settings in PNG text, an IPTC "trained algorithmic media" source type, and C2PA content credentials naming AI or editing tools are hard; a photo without camera data is context.
+    - **Screen replay:** a strong moire peak in the frequency spectrum together with screen glare is hard; moire alone is context; glare alone is not reported, because white card areas, paper and flash on a laminated card all look like it.
+  - **Combining:** `score` is the highest crop probability. `suspicious` is true when the score reaches `ID_AI_THRESHOLD` (0.5) or any hard finding fired. Reasons list hard findings first, then crops over the threshold, then context. The applicant's name is never logged.
+  - **The backend** sends `fullName` and `universityName` with the image and waits up to 30 seconds (`IdVerificationAi:TimeoutSeconds`, was 15), because reading the card's text is the slow part on a CPU. OCR runs on a copy no larger than 1024 pixels (`ID_AI_OCR_MAX_SIDE`): on the development PC (4 threads, little free memory) a full card took 16 seconds instead of 25–29 at 1600 pixels, and every field was still read; an image with no text takes 2–4 seconds. It still never rejects on its own: an Admin always decides (D9, D53).
+  - **Thresholds** (detector, moire, glare) are starting values in environment variables.
+    - **First check (17 Dec 2026):** unedited real photos and a mock student card scored 0.000–0.009, far below 0.5. A card whose name did not match the applicant was flagged by the hard name check. A real C2PA sample's credentials were read and reported as context.
+    - **Still needed:** calibrating the thresholds with real, consented student ID images and known AI-made or edited ones is future work.
+- **Why:** a single downscaled pass over the whole card loses the pixel detail where generated faces and edited text show, and a global real-or-fake classifier is confused when only the birth date was changed or a real card is photographed from a screen. The crops keep detail; the deterministic checks catch partial edits and replays the model cannot. Hard findings flag the image even with a low model score, because an Admin should look at it.
+- **Source:** Step 5, before API tests. The user specified the design: commfor-model-384 as a multi-crop ensemble (face at native 384, a text patch over the name, birth date and number at 1:1, the full card resized) paired with MRZ check digits, PDF417 and QR cross-checks, EXIF and C2PA inspection and a moire and glare check. The user then chose: EasyOCR with the applicant's data sent; score is the highest crop plus hard flags.
+- **Affects:** D9, D53 (contract additions, timeout), sequence 9, FUNCTION_DIAGRAM modules 8 and 9, CHANGE_PLAN. No database change.
+
+### D60. Copy check: only the same organization's open challenges block; matches across organizations are an Admin note
+- **Decision:**
+  - **What blocks:** a challenge is blocked as a copy (similarity ≥ `TEXT_AI_DUPLICATE_AT`, 0.95) only if it nearly matches another challenge of the **same organization** that is **currently `Open`**. The organization's `Closed` and `Archived` challenges don't count, so re-running last semester's challenge is allowed. Its `Draft`, `PendingReview` and `Blocked` challenges don't count either, so a fixed version of a blocked challenge passes, whether it is edited or posted again. A challenge is never compared with itself.
+  - **Across organizations:** a near match with another organization's challenge never blocks. It becomes a note for Admins ("Nearly identical to challenge {id} of another organization.").
+  - **Contract (D38, D58):**
+    - `ChallengeText` gains `organizationId`, kept by the service with the vector (also for `/classify` and `/index`).
+    - `/quality` also gets `openChallengeIds`: the same organization's other challenges that are `Open` now. The backend knows the status; the service does not.
+    - `/quality` answers `adminNotes[]` besides `reasons[]`.
+    - The service's SQLite file gets an `organization_id` column, added on first start to older files. The re-sync sends the organization too.
+  - **Admin notes are stored apart:** new nullable column `Challenges.AdminNotes` (migration `ChallengeAdminNotes`), written by `Challenge.Open` and `Challenge.Block` with each check. `ModerationInfo.AdminNotes` is shown to Admins only. The posting organization still sees its score and reasons (D36), but not the notes, because a note reveals that another organization has a near-identical challenge, which may target only one university.
+- **Why:** in testing, a company whose challenge was blocked for a too-short description posted a fixed version, and it was blocked as a copy of its own rejected draft. Re-running a challenge is normal for companies. Different organizations can honestly post similar challenges, so a cross-organization match is something for Admins to look at, not a reason to block.
+- **Source:** Step 5, the end-to-end check of the text AI. The user said: "Copies across organizations are allowed. Only the same organization is checked: a new challenge is blocked as a copy (>= 0.95) only if it nearly matches another challenge of the same organization that is currently Open. Closed and Archived challenges don't count, so re-running last semester's challenge is allowed. Draft and Blocked challenges don't count, and a challenge is never compared against itself, so editing and resubmitting a blocked challenge works. If a challenge nearly matches another organization's challenge, don't block it; just add a non-blocking note for admins. The backend sends the organization id and challenge id with the text."
+- **Affects:** D36 (who sees moderation details), D38 and D58 (contract), DATABASE_V2 and DOMAIN_MODEL_V2 (`Challenges.AdminNotes`), sequences 3 and 10, FUNCTION_DIAGRAM module 8, CHANGE_PLAN.

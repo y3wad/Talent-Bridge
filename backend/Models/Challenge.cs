@@ -64,6 +64,9 @@ public class Challenge
     /// <summary>Last low-effort check score from the AI service, 0 to 1.</summary>
     public double? QualityScore { get; private set; }
     public string? QualityReasons { get; private set; }
+
+    /// <summary>Notes from the last check for Admins only, such as a near match with another organization's challenge (D60).</summary>
+    public string? AdminNotes { get; private set; }
     public DateTime? QualityCheckedAt { get; private set; }
 
     /// <summary>Admin who last unblocked or manually checked the challenge.</summary>
@@ -99,18 +102,18 @@ public class Challenge
     }
 
     /// <summary>The AI check failed: hide the challenge from students and keep the result.</summary>
-    public void Block(double score, string reasons)
+    public void Block(double score, string reasons, string? adminNotes = null)
     {
         EnsureEditable();
-        RecordQualityCheck(score, reasons);
+        RecordQualityCheck(score, reasons, adminNotes);
         Status = ChallengeStatus.Blocked;
     }
 
     /// <summary>The AI check passed: open the challenge and keep the result.</summary>
-    public void Open(double score, string? reasons = null)
+    public void Open(double score, string? reasons = null, string? adminNotes = null)
     {
         EnsureEditable();
-        RecordQualityCheck(score, reasons);
+        RecordQualityCheck(score, reasons, adminNotes);
         Status = ChallengeStatus.Open;
     }
 
@@ -158,10 +161,11 @@ public class Challenge
         Status = ChallengeStatus.Closed;
     }
 
-    private void RecordQualityCheck(double score, string? reasons)
+    private void RecordQualityCheck(double score, string? reasons, string? adminNotes)
     {
         QualityScore = score;
         QualityReasons = reasons;
+        AdminNotes = adminNotes;
         QualityCheckedAt = DateTime.UtcNow;
     }
 

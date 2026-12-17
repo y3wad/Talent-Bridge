@@ -30,6 +30,7 @@ gantt
     Evaluations rewards and job offers API :done, be8, 2026-12-16, 1d
     Student verification API              :done, be9, 2026-12-16, 1d
     Support threads API                   :done, be11, 2026-12-16, 1d
+    AI services (text and ID)             :done, be12, 2026-12-16, 2d
     API tests and Swagger documentation   :be10, 2026-12-27, 5d
 
     section Frontend
@@ -64,6 +65,7 @@ gantt
 | Evaluations, rewards and job offers API | 16 Dec | Done | Review after the deadline, one evaluation per evaluator with a 0–100 score and two feedback texts, team feedback without scores or rankings, rejection only for invalid work, winner selection with at least one described reward and the others marked NotSelected, Admins change or delete rewards, job offers from company representatives and evaluators (attached offers to one, several or all recorded members) with answers and withdrawal |
 | Student verification API | 16 Dec | Done | Applications with student ID proof (no account until approved), private server file storage for ID images with retention, university list that narrows while typing (typed name kept when nothing matches), image check by a separate ID verification AI, Admin review with a required rejection note and linking a listed university at approval, result shown at login, reapplying, limits per email and per IP |
 | Support threads API | 16 Dec | Done | Real-time threads between representatives and staff (SignalR hub with staff, organization and thread groups; messages stored, then pushed; REST fallback), any Admin replies, assigning, closing and reopening, reporting a student; university colleges with a lead representative, college representatives and majors, college-scoped threads (university-wide ones for the lead) and student list, Admin organization management; major changes and transfers between colleges, the Admin-checked major of ID applicants, removing a replaced lead (D56), clear errors for oversize ID uploads (D57) |
+| AI services (text and ID) | 16 Dec to 17 Dec | Done | Two Python FastAPI services in `ai/`. The text AI (multilingual-e5-base) classifies challenges into at most three categories, flags copies within an organization's open challenges, filler and vagueness, and ranks recommendations; its vectors are re-synced by the backend. The ID AI scores face, text and full-card crops with Community Forensics and adds MRZ, barcode, name, metadata and screen-photo checks. Calibrated on sample data, tested with the real models and end to end with the backend (D58–D60) |
 | API tests and Swagger documentation | 27 Dec to 31 Dec | | Automated tests for key endpoints, documented API |
 
 ### Frontend
@@ -103,6 +105,8 @@ gantt
 | Blazor WebAssembly first load is slow on weak connections | Test on a real Android phone early, rely on PWA caching |
 | Schema changes during development | Keep `DATABASE_V2.md` and migrations in sync, commit each change separately |
 | Late deployment problems | Deploy a first test version to a hosted environment before December |
+| The AI services need memory | The text AI uses about 2.2 GB and the ID AI about 2.0 GB of RAM; on the 8 GB development PC they could not run at the same time as the rest. Host them on a server with at least 8 GB free, or on separate machines; the backend works without them (fallbacks, D38, D53) |
+| AI thresholds were set on small sample sets | Re-check them with real challenges and real, consented ID images after release; every threshold is an environment variable |
 
 ## Future work
 
@@ -110,3 +114,4 @@ Out of budget for the first release (see D27 in [DECISIONS.md](DECISIONS.md)):
 
 - **Email notifications**, starting with application results for students of non-partner universities (shown at login until then).
 - **Cloud object storage** for uploaded files, replacing the private server file storage behind `IFileStorage`.
+- **AI calibration with real data:** the trained challenge classifier from the AI model design once labelled challenges exist, and the ID AI thresholds checked against real, consented student ID images and known AI-made or edited ones (D58, D59).

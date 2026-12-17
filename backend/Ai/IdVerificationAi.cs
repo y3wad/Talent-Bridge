@@ -15,7 +15,10 @@ public class IdVerificationAiOptions
     /// <summary>For example http://localhost:8100. Empty means not configured.</summary>
     public string? BaseUrl { get; set; }
 
-    public int TimeoutSeconds { get; set; } = 15;
+    /// <summary>
+    /// The service reads the card's text on a CPU, which takes a few seconds per image (D59); the applicant waits for it.
+    /// </summary>
+    public int TimeoutSeconds { get; set; } = 30;
 }
 
 /// <summary>
@@ -24,19 +27,29 @@ public class IdVerificationAiOptions
 /// </summary>
 public interface IIdVerificationAi
 {
-    Task<IdCheckResult?> CheckIdImageAsync(byte[] image, string contentType, string fileName, CancellationToken ct);
+    Task<IdCheckResult?> CheckIdImageAsync(byte[] image, string contentType, string fileName, IdApplicant applicant, CancellationToken ct);
 }
+
+/// <summary>
+/// What the applicant typed, sent with the image so the service can compare it with the card's text and barcodes
+/// (D59). <see cref="UniversityName"/> is the listed university's name or the typed one.
+/// </summary>
+public record IdApplicant(string FullName, string? UniversityName);
 
 /// <summary><see cref="Score"/> is from 0 to 1; higher means more likely generated or edited.</summary>
 public record IdCheckResult(bool Suspicious, double Score, IReadOnlyList<string>? Reasons);
 
-/// <summary>Calls POST /verify-id on the ID verification AI with the image as multipart form data (field "image").</summary>
+/// <summary>
+/// Calls POST /verify-id on the ID verification AI with multipart form data: the image (field "image") and the
+/// applicant's "fullName" and "universityName" (D59).
+/// </summary>
 public class HttpIdVerificationAi(HttpClient http, IOptions<IdVerificationAiOptions> options, ILogger<HttpIdVerificationAi> logger)
     : IIdVerificationAi
 {
     private readonly bool _configured = !string.IsNullOrWhiteSpace(options.Value.BaseUrl);
 
-    public async Task<IdCheckResult?> CheckIdImageAsync(byte[] image, string contentType, string fileName, CancellationToken ct)
+    public async Task<IdCheckResult?> CheckIdImageAsync(
+        byte[] image, string contentType, string fileName, IdApplicant applicant, CancellationToken ct)
     {
         if (!_configured)
             return null;
@@ -44,7 +57,13 @@ public class HttpIdVerificationAi(HttpClient http, IOptions<IdVerificationAiOpti
         {
             using var file = new ByteArrayContent(image);
             file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-            using var form = new MultipartFormDataContent { { file, "image", fileName } };
+            using var form = new MultipartFormDataContent
+            {
+                { file, "image", fileName },
+                { new StringContent(applicant.FullName), "fullName" },
+            };
+            if (!string.IsNullOrWhiteSpace(applicant.UniversityName))
+                form.Add(new StringContent(applicant.UniversityName), "universityName");
             using var response = await http.PostAsync("verify-id", form, ct);
             if (!response.IsSuccessStatusCode)
             {

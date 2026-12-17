@@ -256,11 +256,13 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
     {
         var text = new ChallengeText(challenge.Id, challenge.Title, challenge.Description, challenge.Goals,
             challenge.Objectives, challenge.Deliverables, challenge.EvaluationCriteria, skills, challenge.Deadline,
-            challenge.Difficulty?.ToString(), challenge.EstimatedHours);
+            challenge.Difficulty?.ToString(), challenge.EstimatedHours, OrganizationId: challenge.PostedByOrganizationId);
 
         var ruleReasons = ChallengeRules.Check(new ChallengeTemplate(challenge.Title, challenge.Description, challenge.Goals,
             challenge.Objectives, challenge.Deliverables, challenge.EvaluationCriteria, skills));
-        var classification = await ai.ClassifyAsync(text, ct);
+        // The classifier gets the current category names, so new categories can be chosen too (D58).
+        var categoryNames = await db.Categories.AsNoTracking().OrderBy(c => c.Name).Select(c => c.Name).ToListAsync(ct);
+        var classification = await ai.ClassifyAsync(text with { Categories = categoryNames }, ct);
         if (classification is not null)
             await ApplyClassificationAsync(challenge, classification, ct);
 
@@ -270,7 +272,12 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             return;
         }
 
-        var quality = classification is null ? null : await ai.CheckQualityAsync(text, ct);
+        // Copies are judged only against the organization's other challenges that are open now (D60).
+        var openIds = classification is null ? [] : await db.Challenges.AsNoTracking()
+            .Where(c => c.PostedByOrganizationId == challenge.PostedByOrganizationId && c.Status == ChallengeStatus.Open && c.Id != challenge.Id)
+            .Select(c => c.Id)
+            .ToListAsync(ct);
+        var quality = classification is null ? null : await ai.CheckQualityAsync(text with { OpenChallengeIds = openIds }, ct);
         if (quality is null)
         {
             challenge.MarkPendingReview();
@@ -279,10 +286,11 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
 
         var score = double.IsFinite(quality.Score) ? Math.Clamp(quality.Score, 0, 1) : 0;
         var reasons = quality.Reasons is { Count: > 0 } ? string.Join(ReasonSeparator, quality.Reasons) : null;
+        var adminNotes = quality.AdminNotes is { Count: > 0 } ? string.Join(ReasonSeparator, quality.AdminNotes) : null;
         if (quality.IsLowEffort)
-            challenge.Block(score, reasons ?? "Low-effort challenge");
+            challenge.Block(score, reasons ?? "Low-effort challenge", adminNotes);
         else
-            challenge.Open(score, reasons);
+            challenge.Open(score, reasons, adminNotes);
     }
 
     private async Task ApplyClassificationAsync(Challenge challenge, ClassifyResult result, CancellationToken ct)
@@ -460,11 +468,15 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         return ForViewer(response, viewer);
     }
 
-    /// <summary>Moderation details are shown only to the posting organization and to Admins.</summary>
-    private static ChallengeResponse ForViewer(ChallengeResponse response, Viewer viewer) =>
-        viewer.IsAdmin || (viewer.IsPoster && viewer.OrganizationId == response.PostedByOrganization.Id)
-            ? response
-            : response with { Moderation = null };
+    /// <summary>Moderation details are shown only to the posting organization and to Admins; Admin notes to Admins only (D60).</summary>
+    private static ChallengeResponse ForViewer(ChallengeResponse response, Viewer viewer)
+    {
+        if (viewer.IsAdmin)
+            return response;
+        if (viewer.IsPoster && viewer.OrganizationId == response.PostedByOrganization.Id)
+            return response.Moderation is null ? response : response with { Moderation = response.Moderation with { AdminNotes = null } };
+        return response with { Moderation = null };
+    }
 
     private static DateTime ToUtc(DateTime value) => value.Kind switch
     {
@@ -499,5 +511,5 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         c.Categories.OrderByDescending(x => x.Score).ThenBy(x => x.Category.Name)
             .Select(x => new CategoryRef(x.CategoryId, x.Category.Name, x.Score)).ToList(),
         c.RequiredSkills.OrderBy(x => x.Skill.Name).Select(x => x.Skill.Name).ToList(),
-        new ModerationInfo(c.QualityScore, c.QualityReasons, c.QualityCheckedAt, c.ModeratedByAdminId, c.ModeratedAt));
+        new ModerationInfo(c.QualityScore, c.QualityReasons, c.QualityCheckedAt, c.ModeratedByAdminId, c.ModeratedAt, c.AdminNotes));
 }

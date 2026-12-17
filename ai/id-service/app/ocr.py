@@ -1,0 +1,60 @@
+"""Text reading with EasyOCR (Apache-2.0), English and Arabic.
+
+OCR runs on a reduced copy of the image so one card takes a few seconds on a CPU; boxes are scaled back to the
+original image's pixels.
+"""
+
+from __future__ import annotations
+
+import threading
+from dataclasses import dataclass
+from typing import Protocol
+
+import numpy as np
+from PIL import Image
+
+
+@dataclass(frozen=True)
+class TextBox:
+    left: int
+    top: int
+    right: int
+    bottom: int
+    text: str
+    confidence: float
+
+    @property
+    def area(self) -> int:
+        return max(0, self.right - self.left) * max(0, self.bottom - self.top)
+
+    @property
+    def center(self) -> tuple[float, float]:
+        return ((self.left + self.right) / 2, (self.top + self.bottom) / 2)
+
+
+class TextReader(Protocol):
+    def read(self, image: Image.Image) -> list[TextBox]:
+        """Text boxes in the coordinates of the given image."""
+
+
+class EasyOcrReader:
+    def __init__(self, max_side: int = 1024, languages: tuple[str, ...] = ("en", "ar")) -> None:
+        import easyocr
+
+        self._reader = easyocr.Reader(list(languages), gpu=False, verbose=False)
+        self._max_side = max_side
+        self._lock = threading.Lock()  # EasyOCR is not documented as thread-safe.
+
+    def read(self, image: Image.Image) -> list[TextBox]:
+        rgb = image.convert("RGB")
+        scale = min(1.0, self._max_side / max(rgb.size))
+        if scale < 1.0:
+            rgb = rgb.resize((round(rgb.width * scale), round(rgb.height * scale)), Image.Resampling.LANCZOS)
+        with self._lock:
+            results = self._reader.readtext(np.asarray(rgb))
+        boxes = []
+        for points, text, confidence in results:
+            xs = [p[0] / scale for p in points]
+            ys = [p[1] / scale for p in points]
+            boxes.append(TextBox(int(min(xs)), int(min(ys)), int(max(xs)), int(max(ys)), str(text), float(confidence)))
+        return boxes
