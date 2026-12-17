@@ -44,9 +44,13 @@ dotnet run --launch-profile http
 
 The API listens on `http://localhost:5076`.
 
+## Logs
+
+Every log entry is redacted before it is written (D73), whatever the log level: tokens (including the hub's `access_token` in request URLs), passwords, emails, file paths, ID image keys and long random values become `[redacted]`, and logged exceptions keep their types and stack frames with their messages redacted. Names cannot be recognized in free text, so the backend never puts one in a log message or an exception message. Keep `Logging:LogLevel:Microsoft.AspNetCore` at `Warning` (the default) in production; the redaction still applies if it is raised to find a problem.
+
 ## Errors
 
-Every error answer is a ProblemDetails body (`application/problem+json`, D72) with `status`, `title` and a `traceId`, whether a controller refused the request (400, 403, 404, 409), sign-in is missing (401), the route or method is unknown (404, 405) or a rate limit refused it (429). Outside Development an unexpected exception answers 500 with only "Something went wrong on our side. Try again later." and the `traceId`: no exception message, stack trace or file path reaches the client. The full exception is written once to the error log with the same trace id, so a user can quote the id and it leads straight to the log entry. In Development the detailed exception page is shown instead.
+Every error answer is a ProblemDetails body (`application/problem+json`, D72) with `status`, `title` and a `traceId`, whether a controller refused the request (400, 403, 404, 409), sign-in is missing (401), the route or method is unknown (404, 405) or a rate limit refused it (429). Outside Development an unexpected exception answers 500 with only "Something went wrong on our side. Try again later." and the `traceId`: no exception message, stack trace or file path reaches the client. The exception is written once to the error log with the same trace id (its messages redacted, see Logs), so a user can quote the id and it leads straight to the log entry. In Development the detailed exception page is shown instead.
 
 ## API documentation (development only)
 

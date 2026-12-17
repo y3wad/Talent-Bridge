@@ -19,7 +19,8 @@ public partial class LocalFileStorage : IFileStorage
             ? Path.Combine(environment.ContentRootPath, "App_Data", "private")
             : configured);
         Directory.CreateDirectory(_root);
-        logger.LogInformation("Private file storage folder: {Root}", _root);
+        // The folder itself is not logged (D73): paths of private files stay out of the logs.
+        logger.LogInformation("Private file storage is ready.");
     }
 
     public async Task<string> SaveAsync(Stream content, string extension, CancellationToken ct)

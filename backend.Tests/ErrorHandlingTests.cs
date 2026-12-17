@@ -17,10 +17,17 @@ namespace backend.Tests;
 [Route("test/throw")]
 public class ThrowingTestController : ControllerBase
 {
-    public const string Secret = "Secret detail at C:\\private\\ids\\4f2a.jpg";
+    // Personal data, a private file path and tokens, as a careless exception message might hold them (D73).
+    public const string Email = "hala.nasser@applicant.test";
+    public const string FilePath = "C:\\TalentBridge\\private\\0f3c9a7e5b1d4c2a8e6f9b0d1c2e3f4a.jpg";
+    public const string Jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiJ9.c2lnbmF0dXJlLXBhcnQtb2YtdGhlLXRva2Vu";
+    public const string RefreshToken = "q8Zr3Kd7WmP2xY9tLb4Nc6Vh1Fg5Js0Ae7Ru3Io8Tp2Yw6Xz";
+    public static readonly string[] Secrets = [Email, FilePath, Jwt, RefreshToken, "0f3c9a7e5b1d4c2a8e6f9b0d1c2e3f4a"];
 
     [HttpGet]
-    public IActionResult Throw() => throw new InvalidOperationException(Secret);
+    public IActionResult Throw() => throw new InvalidOperationException(
+        $"Could not read {FilePath} for {Email} with Bearer {Jwt}.",
+        new IOException($"refresh_token={RefreshToken} was rejected; key {RefreshToken}"));
 }
 
 /// <summary>Errors answer ProblemDetails with a trace id and never show exception details (D72).</summary>
@@ -51,14 +58,18 @@ public class ErrorHandlingTests(ApiFactory api) : ApiTest(api)
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         Assert.Equal(ErrorHandling.ServerErrorTitle, answer.Title);
         var traceId = TraceIdOf(answer);
-        foreach (var hidden in new[] { "Secret detail", "InvalidOperationException", "ThrowingTestController", "private", " at " })
+        foreach (var hidden in ThrowingTestController.Secrets.Concat(["Could not read", "InvalidOperationException", "ThrowingTestController", " at "]))
             Assert.DoesNotContain(hidden, answer.Text);
         Assert.False(answer.Json.TryGetProperty("detail", out var detail) && detail.ValueKind != JsonValueKind.Null);
 
-        // The full exception is in the logs, with the same trace id.
+        // The exception is logged once with the same trace id: its types, its stack frames and its messages with the
+        // personal data, paths and tokens redacted (D73). Nothing else in the logs holds them either.
         var logged = Assert.Single(logs.Entries, e => e.Level == LogLevel.Error && e.Message.Contains(traceId));
-        Assert.Contains(ThrowingTestController.Secret, logged.Message);
-        Assert.Contains("InvalidOperationException", logged.Message);
+        Assert.Contains("System.InvalidOperationException: Could not read [redacted] for [redacted] with Bearer [redacted].", logged.Message);
+        Assert.Contains("System.IO.IOException: refresh_token=[redacted] was rejected; key [redacted]", logged.Message);
+        Assert.Contains("ThrowingTestController.Throw()", logged.Message);
+        foreach (var secret in ThrowingTestController.Secrets)
+            Assert.DoesNotContain(logs.Entries, e => e.Message.Contains(secret, StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

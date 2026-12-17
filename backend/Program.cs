@@ -190,6 +190,9 @@ builder.Services.AddRateLimiter(options =>
 // Errors answer ProblemDetails with a trace id; unexpected exceptions are logged, never shown (D72).
 builder.Services.AddTalentBridgeErrors();
 
+// Every log entry is redacted: tokens, emails, file paths and exception text (D73).
+builder.Services.AddTalentBridgeLogRedaction();
+
 // Behind a reverse proxy: the client's address and scheme, trusted only from the configured proxies (D71).
 builder.Services.AddTalentBridgeForwardedHeaders(builder.Configuration);
 
