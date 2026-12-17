@@ -842,6 +842,13 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** a failed migration stops the deploy instead of a half-started app; several app instances never race to migrate; the production database user of the running app need not own the schema.
 - **Source:** Step 6, backend completion pass (item 8).
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+- **Details (as built):**
+  - `backend/Data/DesignTimeDbContextFactory.cs` (an `IDesignTimeDbContextFactory<AppDbContext>`) is what `dotnet ef` and the bundle use. It reads only the connection string, from `ConnectionStrings__Default` and then the backend's user secrets, so they never run `Program.cs`: no startup checks (D75, D85, D86), no JWT key, ID image folder or Data Protection keys, and no `ASPNETCORE_ENVIRONMENT=Development`.
+  - A missing connection string stops them with a message naming the environment variable and the user-secrets command, without printing any value.
+  - The bundle is built with `dotnet ef migrations bundle --configuration Release --self-contained -r linux-x64` into the git-ignored `artifacts/` folder, and run with the connection string in `ConnectionStrings__Default`. `--connection` is not used: a command line is visible to other users of the server, and the factory refuses to start without the variable.
+  - Tried on 17 Dec 2026 with a Windows build against an empty test database: all 13 migrations applied, a second run applied none, both exited 0.
+  - A test checks that the factory takes the environment variable ahead of the user secrets and that the test database has every migration.
+  - `backend/Readme.md` has a "Migrations" section for development use and the deploy step.
 
 ### D77. Health endpoint
 - **Decision:** `GET /health`, anonymous, answers JSON with an overall status and one entry per check:

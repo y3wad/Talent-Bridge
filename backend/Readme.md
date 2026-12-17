@@ -6,7 +6,7 @@ ASP.NET Core (.NET 10) Web API with EF Core and PostgreSQL. The live support cha
 
 - .NET 10 SDK
 - PostgreSQL (developed on 18)
-- `dotnet-ef` for migrations: `dotnet tool install --global dotnet-ef`
+- `dotnet-ef` for migrations: `dotnet tool install --global dotnet-ef` (see Migrations)
 - Optional: the two AI services in `ai/text-service` and `ai/id-service` (see their READMEs). Without them the backend still works: challenges are checked by its own rules only, and student ID applications wait for an Admin without an AI result.
 
 ## Settings
@@ -101,6 +101,45 @@ dotnet run --launch-profile http
 ```
 
 The API listens on `http://localhost:5076`.
+
+## Migrations
+
+`dotnet ef` and the migrations bundle do not start the app. They create the `AppDbContext` through `Data/DesignTimeDbContextFactory.cs`, which reads only the connection string: the `ConnectionStrings__Default` environment variable first, then the backend's user secrets. So they never run the startup checks in `Program.cs`, need no JWT key, ID image folder or Data Protection keys, and need no `ASPNETCORE_ENVIRONMENT=Development` (D76). With no connection string they stop with a message naming the environment variable and the user-secrets command.
+
+On a development machine the user secret is enough:
+
+```bash
+cd backend
+dotnet ef migrations list          # which migrations the database has
+dotnet ef database update          # apply the pending ones
+dotnet ef migrations add <Name>    # after changing the model
+```
+
+### Deploy step: the migrations bundle
+
+The app never migrates the database at startup. A deploy applies the migrations first, with a bundle: one self-contained executable that holds the migrations and needs no .NET SDK on the server. If it fails, stop the deploy and keep the old version running.
+
+Build it from the backend folder (the `artifacts/` folder is git-ignored):
+
+```bash
+cd backend
+dotnet ef migrations bundle --configuration Release --self-contained -r linux-x64 -o ../artifacts/efbundle --force
+```
+
+Use `-r win-x64 -o ../artifacts/efbundle.exe` for a Windows server. Build a new bundle for each release that has new migrations.
+
+Run it on the server before starting the new version, with the same connection string the app uses, given as an environment variable:
+
+```bash
+set -a; . /etc/talentbridge/backend.env; set +a   # the file from "Production settings"
+./efbundle
+```
+
+- It applies only the pending migrations and prints each one. A second run prints "No migrations were applied" and exits 0. It exits non-zero on any failure.
+- It takes a database lock while it migrates, so two deploys never migrate at the same time.
+- Pass the connection string as `ConnectionStrings__Default`, not with `--connection`: a command line is visible to other users of the server (`ps`), and the factory refuses to start without the variable.
+- On a development machine with user secrets, a bundle run without `ConnectionStrings__Default` falls back to the user secret, which is the development database. Set the variable when you try a bundle locally.
+- The database user that runs the bundle needs rights to change the schema. The app's own user can then be one with data rights only.
 
 ## Two-factor authentication
 
