@@ -220,6 +220,8 @@ classDiagram
         +Organization University
         +ICollection~Major~ Majors
         +ICollection~Representative~ Representatives
+        +ICollection~Evaluator~ Evaluators
+        +ICollection~Challenge~ Challenges
     }
 
     class Major {
@@ -263,8 +265,10 @@ classDiagram
         +int OrganizationId
         +string Email
         +string Name
+        +int? CollegeId
         --
         +Organization Organization
+        +College? College
         +Account Account
         +ICollection~Evaluation~ Evaluations
         +ICollection~Reward~ GrantedRewards
@@ -345,6 +349,7 @@ classDiagram
         +int PostedByOrganizationId
         +string PostedByEmail
         +int? TargetUniversityId
+        +int? CollegeId
         +Guid? CompletedByTeamId
         +string Title
         +string Description
@@ -384,6 +389,7 @@ classDiagram
         +MarkPendingReview() void
         +OpenByAdmin(int adminId) void
         +BlockByAdmin(int adminId, string reasons) void
+        +EditByAdmin(int adminId) void
         +Close() void
     }
 
@@ -775,7 +781,8 @@ modelBuilder.Entity<TeamMember>()
 - `Unblock(adminId)` is the Admin override for a blocked challenge. It sets `Status` to `Open`.
 - If the AI service is unavailable (for example during a mass failure), `MarkPendingReview()` hides the new or edited challenge in `PendingReview`. Admins then check it by hand: `OpenByAdmin(adminId)` opens it, and `BlockByAdmin(adminId, reasons)` blocks it.
 - Every Admin decision records `ModeratedByAdminId` and `ModeratedAt`.
-- `Close()` closes the challenge to new submissions. Only the posting organization can close it, and a closed or archived challenge cannot be edited or checked again.
+- `EditByAdmin(adminId)` is called after an Admin edits the challenge (D62). No checks run: a challenge that is not closed or archived becomes `Open`, a closed or archived one keeps its status, and the Admin is recorded.
+- `Close()` closes the challenge to new submissions. The posting organization or an Admin can close it. A closed or archived challenge cannot be edited or checked again by the organization; only Admins can still edit it (D62).
 
 ### 6. Submission Status
 `Submission` changes status only through its methods: `StartReview()` (`Submitted` → `UnderReview`), `MarkEvaluated()` (→ `Evaluated`), `MarkWinner()` (`Evaluated` → `Winner`), `MarkNotSelected()` (`Evaluated` → `NotSelected`: valid, did not win) and `Reject(feedback)` (before the result → `Rejected`: invalid, with optional `RejectionFeedback`; D49). `Submission.Decided` (`Winner`, `NotSelected`, `Rejected`) is the result, and `Submission.Participation` (`Winner`, `NotSelected`) counts on profiles. `UpdateSolution(url)` replaces the link only while the status is `Submitted`; the service also checks that the challenge is still open (D43). `UpdateRejectionFeedback(feedback)` adds or changes the feedback of a rejected submission afterwards. Each method refuses a transition that is not allowed.

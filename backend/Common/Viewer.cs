@@ -12,13 +12,20 @@ public record Viewer(string Email, AccountRole Role, int? OrganizationId, int? A
     public bool IsAdmin => Role == AccountRole.Admin;
     public bool IsPoster => Role is AccountRole.Representative or AccountRole.Evaluator;
 
-    /// <summary>Representatives only: the organization's type.</summary>
+    /// <summary>
+    /// Manages and reviews a challenge of this organization and college (D64): its representatives and evaluators; for
+    /// a university's challenge, only those of its college, and the lead.
+    /// </summary>
+    public bool ManagesChallenge(int organizationId, int? collegeId) =>
+        IsPoster && OrganizationId == organizationId && (collegeId is null || IsLead || CollegeId == collegeId);
+
+    /// <summary>Representatives and evaluators: the organization's type.</summary>
     public OrganizationType? OrganizationType { get; init; }
 
     /// <summary>Representatives only: the university's lead representative (D55).</summary>
     public bool IsLead { get; init; }
 
-    /// <summary>Representatives only: the university college they belong to (D55).</summary>
+    /// <summary>Representatives and evaluators: the university college they belong to (D55, D64).</summary>
     public int? CollegeId { get; init; }
 
     /// <summary>Representative id, for representatives.</summary>
@@ -51,7 +58,11 @@ public class ViewerResolver(AppDbContext db)
                     RepresentativeId = r.Id
                 }).FirstOrDefaultAsync(ct),
             AccountRole.Evaluator => await db.Evaluators.AsNoTracking().Where(e => e.Email == email)
-                .Select(e => new Viewer(email, role, e.OrganizationId, null)).FirstOrDefaultAsync(ct),
+                .Select(e => new Viewer(email, role, e.OrganizationId, null)
+                {
+                    OrganizationType = e.Organization.Type,
+                    CollegeId = e.CollegeId
+                }).FirstOrDefaultAsync(ct),
             AccountRole.Admin => await db.Admins.AsNoTracking().Where(a => a.Email == email)
                 .Select(a => new Viewer(email, role, null, a.Id)).FirstOrDefaultAsync(ct),
             _ => null

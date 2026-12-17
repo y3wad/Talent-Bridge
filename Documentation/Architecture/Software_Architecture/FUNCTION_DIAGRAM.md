@@ -41,7 +41,7 @@ flowchart TB
         direction TB
         F21["Register company or university, set partner status"]
         F22["Manage representatives (Admin; a university's lead adds its college representatives, moves and disables them)"]
-        F23["Manage evaluators"]
+        F23["Manage evaluators (add, rename, disable, enable; by college at universities; D63, D64)"]
         F24["Representative console: staff, ongoing and evaluated challenges"]
         F25["Read-only list of students with their activity (the lead: whole university; a college representative: their college)"]
         F27["Appoint and replace a university's lead representative; the old lead moves to a college or is removed and disabled (Admin)"]
@@ -54,7 +54,7 @@ flowchart TB
     subgraph M3["3. Challenge Management"]
         direction TB
         F31["Create challenge from the template (Public, or University through a partner university)"]
-        F32["Edit, publish and close challenge (every edit is re-checked; template rules run in the backend)"]
+        F32["Edit, publish and close challenge (every edit is re-checked; template rules run in the backend; Admin edits are not checked)"]
         F33["Browse, search and filter visible challenges"]
         F34["Mark challenge completed by the winning team"]
         F35["Unblock a blocked challenge (Admin)"]
@@ -171,7 +171,7 @@ flowchart TB
 | Student | 1, 4, 5, 9 (applicants from non-partner universities), picking a major in 2, plus browsing in 3, answering offers in 7, and recommendations in 8 |
 | Representative (company or university) | 1, 2 (console, evaluators, student list for universities; a university's lead also manages colleges and college representatives, college representatives their majors; changing students' majors and transfers between colleges), 3 (post and edit challenges), reading submissions in 5, sending (companies) and withdrawing offers in 7, 10 |
 | Evaluator (company or university) | 1, 3 (post and edit challenges), 6, 7 (rewards; job offers for company evaluators) |
-| Admin (`AccountRole.Admin`, TalentBridge staff with a profile) | 1 (staff, disabling accounts), 2, 9 (review), 10, unblocking in 3, deleting rewards and withdrawing offers in 7 |
+| Admin (`AccountRole.Admin`, TalentBridge staff with a profile) | 1 (staff, disabling accounts), 2, 9 (review), 10, unblocking, editing, closing and re-categorizing any challenge in 3 (not posting, D62), deleting rewards and withdrawing offers in 7 |
 
 ---
 
@@ -187,11 +187,11 @@ flowchart TB
 - Only a representative of a university approves a team's request to represent it; every member must come from that university (D47).
 - A team submits once, to its own challenge, while it is `Open` and before the deadline, and can replace its link until then (D43). Every member must be eligible for the challenge and the team size must fit its optional limits (D44). Submitting records the members; a student's history comes from that record (D46).
 - Challenges are shown only to signed-in users. Students browse only running challenges: `Open`, deadline not passed, `Public` or targeting their own university. A challenge that is closed or past its deadline drops out of browsing and is reachable only by students recorded in a submission to it, from their profile (D40, D46). Representatives and evaluators see `Open` and `Closed` challenges for their audience and every challenge of their own organization, and Admins see all. Check results and moderation details are shown only to the posting organization and to Admins; the check's Admin notes only to Admins (D60).
-- Representatives and evaluators of a company or university can post challenges using the challenge template. A company challenge is either `Public` or goes through one partner university (`University`). A `University` challenge is visible only to students of that partner university.
-- The AI service assigns one or more categories to every challenge, at most three, or marks it unclear so the poster chooses. Every post and every edit is checked for low effort; a failing challenge is blocked, not deleted, and an Admin can unblock it. If the AI service fails, the challenge waits in `PendingReview` until an Admin checks it by hand.
-- A challenge is blocked as a copy only when it nearly matches another challenge of the same organization that is open now; re-running a closed challenge and fixing a blocked one are allowed. A near match with another organization's challenge only adds a note that Admins see (D60).
+- Representatives and evaluators of a company or university can post challenges using the challenge template. A university's college representatives and evaluators post for their own college; the lead chooses the college (D64). A company challenge is either `Public` or goes through one partner university (`University`). A `University` challenge is visible only to students of that partner university.
+- The AI service assigns one or more categories to every challenge, at most three, or marks it unclear so the poster chooses. Every post and every edit is checked for low effort; a failing challenge is blocked, not deleted, and an Admin can unblock it. Admins can edit, close and re-categorize any challenge, also a closed one; their edits are not checked and open the challenge (D62). If the AI service fails, the challenge waits in `PendingReview` until an Admin checks it by hand.
+- A challenge is blocked as a copy only when it nearly matches another challenge of the same organization that is open now (at a university, of the same college, D65); re-running a closed challenge and fixing a blocked one are allowed. A near match with another organization's challenge only adds a note that Admins see (D60).
 - The text AI keeps each challenge's vector; the backend re-sends any published challenge it is missing, at startup, every 6 hours and when an Admin asks (D58).
-- Only the posting organization's evaluators evaluate its challenges. For company challenges, they are always the final evaluators.
+- Only the posting organization's evaluators evaluate its challenges. For company challenges, they are always the final evaluators. A university's challenge belongs to one of its colleges, and only that college's evaluators evaluate it; its representatives, the lead and Admins manage it (D64).
 - A submission moves from `Submitted` to `UnderReview` to `Evaluated`, then ends as `Winner` or `NotSelected`. `Rejected` is only for invalid submissions and can carry feedback. Review starts after the deadline, or once the challenge is closed.
 - Each evaluator gives a submission at most one evaluation: a score from 0 to 100, "What worked well" and "What to improve". Students see only their own team's feedback texts once the result is out, never scores, rankings or other teams' evaluations.
 - Every `Winner` or `NotSelected` submission counts as participation on its recorded members' profiles.

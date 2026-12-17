@@ -39,7 +39,24 @@ public record CollegeSummaryResponse(int Id, string Name, int MajorCount, int Re
 public record OrganizationDetailResponse(
     OrganizationSummaryResponse Organization,
     IReadOnlyList<RepresentativeResponse> Representatives,
-    IReadOnlyList<CollegeSummaryResponse> Colleges);
+    IReadOnlyList<CollegeSummaryResponse> Colleges,
+    IReadOnlyList<EvaluatorResponse> Evaluators);
+
+/// <summary>An evaluator of the organization (D63); a university's evaluators belong to a college (D64).</summary>
+public record EvaluatorResponse(int Id, string Email, string Name, CollegeRef? College, bool IsActive);
+
+/// <summary>
+/// Add an evaluator account to the organization (D63). <see cref="CollegeId"/> is required for a university's
+/// evaluators (a college representative may leave it empty for their own college) and not allowed for a company's (D64).
+/// </summary>
+public record CreateEvaluatorRequest(
+    [Required, EmailAddress, MaxLength(256)] string Email,
+    [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string Password,
+    [Required, MaxLength(200)] string Name,
+    [Range(1, int.MaxValue)] int? CollegeId = null);
+
+/// <summary>Rename an evaluator (D64).</summary>
+public record RenameEvaluatorRequest([Required, MaxLength(200)] string Name);
 
 /// <summary>
 /// Add a representative account (D55). A company's representative uses neither <see cref="IsLead"/> nor

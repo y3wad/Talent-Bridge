@@ -103,6 +103,9 @@ namespace backend.Migrations
                     b.Property<string>("AdminNotes")
                         .HasColumnType("text");
 
+                    b.Property<int?>("CollegeId")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("CompletedByTeamId")
                         .HasColumnType("uuid");
 
@@ -182,6 +185,8 @@ namespace backend.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CollegeId");
 
                     b.HasIndex("ModeratedByAdminId");
 
@@ -314,6 +319,9 @@ namespace backend.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("CollegeId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasColumnType("text");
@@ -326,6 +334,8 @@ namespace backend.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CollegeId");
 
                     b.HasIndex("Email")
                         .IsUnique();
@@ -1092,6 +1102,11 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Models.Challenge", b =>
                 {
+                    b.HasOne("backend.Models.College", "College")
+                        .WithMany("Challenges")
+                        .HasForeignKey("CollegeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("backend.Models.Admin", "ModeratedBy")
                         .WithMany()
                         .HasForeignKey("ModeratedByAdminId")
@@ -1119,6 +1134,8 @@ namespace backend.Migrations
                         .HasForeignKey("CompletedByTeamId", "Id")
                         .HasPrincipalKey("Id", "ChallengeId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("College");
 
                     b.Navigation("CompletedByTeam");
 
@@ -1201,6 +1218,11 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Models.Evaluator", b =>
                 {
+                    b.HasOne("backend.Models.College", "College")
+                        .WithMany("Evaluators")
+                        .HasForeignKey("CollegeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("backend.Models.Account", "Account")
                         .WithOne("Evaluator")
                         .HasForeignKey("backend.Models.Evaluator", "Email")
@@ -1214,6 +1236,8 @@ namespace backend.Migrations
                         .IsRequired();
 
                     b.Navigation("Account");
+
+                    b.Navigation("College");
 
                     b.Navigation("Organization");
                 });
@@ -1675,6 +1699,10 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Models.College", b =>
                 {
+                    b.Navigation("Challenges");
+
+                    b.Navigation("Evaluators");
+
                     b.Navigation("Majors");
 
                     b.Navigation("Representatives");

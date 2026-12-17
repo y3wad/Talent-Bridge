@@ -67,10 +67,10 @@ public class SubmissionService(AppDbContext db)
     public async Task<ServiceResult<SubmissionResponse>> GetAsync(Viewer viewer, int id, CancellationToken ct)
     {
         var access = await db.Submissions.AsNoTracking().Where(s => s.Id == id)
-            .Select(s => new { s.Challenge.PostedByOrganizationId }).FirstOrDefaultAsync(ct);
+            .Select(s => new { s.Challenge.PostedByOrganizationId, s.Challenge.CollegeId }).FirstOrDefaultAsync(ct);
         if (access is null)
             return Fail(ServiceError.NotFound, "Submission not found.");
-        if (SeesScores(viewer, access.PostedByOrganizationId))
+        if (SeesScores(viewer, access.PostedByOrganizationId, access.CollegeId))
             return (await LoadForOrganizationAsync(id, ct))!;
         return await IsRecordedMemberAsync(viewer, id, ct)
             ? (await LoadAsync(id, ct))!
@@ -81,11 +81,14 @@ public class SubmissionService(AppDbContext db)
     public async Task<ServiceResult<IReadOnlyList<SubmissionResponse>>> ListForChallengeAsync(
         Viewer viewer, Guid challengeId, SubmissionStatus? status, CancellationToken ct)
     {
-        var postedBy = await db.Challenges.Where(c => c.Id == challengeId).Select(c => (int?)c.PostedByOrganizationId).FirstOrDefaultAsync(ct);
+        var postedBy = await db.Challenges.Where(c => c.Id == challengeId)
+            .Select(c => new { c.PostedByOrganizationId, c.CollegeId }).FirstOrDefaultAsync(ct);
         if (postedBy is null)
             return ServiceResult<IReadOnlyList<SubmissionResponse>>.Fail(ServiceError.NotFound, "Challenge not found.");
-        if (!SeesScores(viewer, postedBy.Value))
-            return ServiceResult<IReadOnlyList<SubmissionResponse>>.Fail(ServiceError.Forbidden, "Only the posting organization can see its submissions.");
+        if (!SeesScores(viewer, postedBy.PostedByOrganizationId, postedBy.CollegeId))
+            return ServiceResult<IReadOnlyList<SubmissionResponse>>.Fail(ServiceError.Forbidden, postedBy.CollegeId is null
+                ? "Only the posting organization can see its submissions."
+                : "Only the challenge's college and the university's lead can see its submissions.");
 
         var query = db.Submissions.AsNoTracking().Where(s => s.ChallengeId == challengeId);
         if (status is { } wanted)
@@ -161,8 +164,9 @@ public class SubmissionService(AppDbContext db)
         return response is null ? null : (await WithReviewAsync([response], ct))[0];
     }
 
-    private static bool SeesScores(Viewer viewer, int postedByOrganizationId) =>
-        viewer.IsAdmin || (viewer.IsPoster && viewer.OrganizationId == postedByOrganizationId);
+    /// <summary>Admins and those who manage the challenge: for a university's challenge, its college and the lead (D64).</summary>
+    private static bool SeesScores(Viewer viewer, int postedByOrganizationId, int? collegeId) =>
+        viewer.IsAdmin || viewer.ManagesChallenge(postedByOrganizationId, collegeId);
 
     /// <summary>Adds the score summary (count and average) to each submission (D48).</summary>
     private async Task<IReadOnlyList<SubmissionResponse>> WithReviewAsync(IReadOnlyList<SubmissionResponse> responses, CancellationToken ct)

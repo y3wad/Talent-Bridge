@@ -18,4 +18,10 @@ public class College
     public Organization University { get; set; } = null!;
     public ICollection<Major> Majors { get; set; } = new List<Major>();
     public ICollection<Representative> Representatives { get; set; } = new List<Representative>();
+
+    /// <summary>The college's evaluators (D64).</summary>
+    public ICollection<Evaluator> Evaluators { get; set; } = new List<Evaluator>();
+
+    /// <summary>The university's challenges that belong to this college (D64).</summary>
+    public ICollection<Challenge> Challenges { get; set; } = new List<Challenge>();
 }

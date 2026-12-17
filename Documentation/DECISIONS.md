@@ -71,6 +71,11 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D58 | The text AI service: multilingual-e5-base behind FastAPI, vectors kept by the service and re-synced | 16 Dec 2026 | Accepted |
 | D59 | The ID verification AI service: Community Forensics multi-crop ensemble with deterministic checks | 16 Dec 2026 | Accepted |
 | D60 | Copy check: only the same organization's open challenges block; matches across organizations are an Admin note | 17 Dec 2026 | Accepted |
+| D61 | API tests in the repository against a separate local test database; Swagger UI in development only | 17 Dec 2026 | Accepted |
+| D62 | Admins edit, close and re-categorize any challenge without the checks, but do not post | 17 Dec 2026 | Accepted |
+| D63 | Evaluator accounts: Admins, a company's representatives and a university's lead add, disable and enable them | 17 Dec 2026 | Changed by D64 |
+| D64 | A university's challenges and evaluators belong to its colleges; college representatives manage their evaluators, who can be renamed | 17 Dec 2026 | Accepted |
+| D65 | At a university, the copy check blocks only within the same college | 17 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -163,6 +168,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Keeps low-effort projects away from students without losing the poster's work. Re-checking every edit stops a good challenge from being edited into a poor one. The Admin override covers mistakes by the AI, and the manual check keeps the site working when the AI fails.
 - **Source:** planning chat (block, not delete); Step 3 review (every edit re-checked, Admin unblock, Admin manual check during AI failures). Replaces the AI model document's "warn and let the poster override"; a note in `TalentBridge AI Model.docx` points here.
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequences 3, 10, UC8, UC27, UC35.
+- **Changed by:** D62 (an Admin's own edit is not checked and opens the challenge).
 
 ### D17. Challenge template fields
 - **Decision:** Challenges have `Deliverables`, `EvaluationCriteria` and required skills (`ChallengeSkills`), besides title, description and deadline.
@@ -283,7 +289,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Matches the visibility rules in the V2 docs while letting organizations follow their own challenges, including blocked ones.
 - **Source:** Step 5, challenges API (user chose "Signed-in users only").
 - **Affects:** FUNCTION_DIAGRAM (business rules), sequence 8.
-- **Changed by:** D40 (students no longer see ended challenges when browsing).
+- **Changed by:** D40 (students no longer see ended challenges when browsing); D62 (Admins also edit, close and re-categorize any challenge).
 
 ### D37. Template rules run in the backend
 - **Decision:** Before the AI check, the backend runs the deterministic template rules from the AI pipeline design (section 5.1), made stricter by D41. A missing section is refused with 400. A rule failure blocks the challenge with `QualityScore = 0` and the rule reasons, even when the AI service is down. If the rules pass and the AI service is down, the challenge goes to `PendingReview` as before (D16).
@@ -327,6 +333,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** A thorough template makes challenges clearer for students and evaluators, and gives the rules and the AI checks more to judge.
 - **Source:** Step 5, challenges review (user chose "Add Goals + Objectives" with lists, and optional team size, difficulty and effort).
 - **Affects:** DATABASE_V2 (`Challenges`), DOMAIN_MODEL_V2 (`Challenge`), sequence 3, D17, D37, D38.
+- **Changed by:** D62 (Admin edits skip the template rules).
 
 ### D42. Students join teams by accepting an invitation
 - **Decision:** The team leader invites a student by email (`POST /api/teams/{id}/invitations`) instead of adding them directly. The student sees pending invitations (`GET /api/invitations`) and accepts or declines; the leader can cancel a pending one. A new `TeamInvitations` table keeps the history (`Pending`, `Accepted`, `Declined`, `Cancelled`), with at most one pending invitation per team and student. Invitations are part of the `Team` aggregate (`Team.Invite`, `Team.AcceptInvitation`) and are deleted with the team. Only the leader invites, cancels, renames the team and removes members; any other member can leave (`POST /api/teams/{id}/leave`). The leader cannot leave or be removed. A team can be marked as representing the leader's university when it is created. Members see their own teams; Admins can open any team.
@@ -392,6 +399,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** One comparable score keeps judging simple; the two required texts make sure every team gets useful feedback; judging after the deadline is fair to every team.
 - **Source:** Step 5, evaluations, rewards and job offers API (user chose "One score 0–100", "After the deadline", and feedback only for students, with the two required fields, no rankings and no other teams' evaluations).
 - **Affects:** DATABASE_V2 (`Evaluations`), DOMAIN_MODEL_V2 (`Evaluation`), sequence 6, FUNCTION_DIAGRAM module 6, D19.
+- **Changed by:** D64 (a university's challenge is reviewed only by evaluators of its college).
 
 ### D49. NotSelected for valid non-winners; Rejected for invalid; participation on profiles
 - **Decision:**
@@ -522,7 +530,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - Moving connections at once means a moved or disabled representative cannot keep reading threads they no longer handle.
 - **Source:** Step 5, support threads review. The user asked: "every lead rep and sub rep for the certain college with the student problem can see the thread and reply but not all the organization reps, also there should be a lead rep and sub representative for each college within a university". The user then chose: one whole-university lead with each college's own representatives managing the college's majors; Admin appoints the lead, the lead adds the rest; a college's own threads stay in the college, and university-wide problems go to the lead only; companies unchanged; the major sets the college; the lead sees all of the university's threads; the opener picks the scope and the thread can be transferred.
 - **Affects:** DATABASE_V2 (`Colleges`, `Majors`, `Representatives`, `Students`, `SupportThreads`), DOMAIN_MODEL_V2 (`College`, `Major`, `Representative`, `Student`, `SupportThread`), sequences 11 and 13, FUNCTION_DIAGRAM modules 2 and 10, USE_CASE_DIAGRAM (UC5, UC42, UC43, UC44, new UC46 and UC47), CHANGE_PLAN, D22, D23, D54. Migration `UniversityColleges`.
-- **Changed by:** D56 (students pick their own major only once; after that representatives change it, across colleges by a transfer the receiving college accepts. A replaced lead is either moved to a college or removed).
+- **Changed by:** D56 (students pick their own major only once; after that representatives change it, across colleges by a transfer the receiving college accepts. A replaced lead is either moved to a college or removed).; D64 (a university's challenges and evaluators belong to its colleges; college representatives manage their college's evaluators).
 
 ### D56. Major changes and transfers, the Admin-checked major of ID applicants, removing a replaced lead
 - **Decision:**
@@ -647,3 +655,66 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** in testing, a company whose challenge was blocked for a too-short description posted a fixed version, and it was blocked as a copy of its own rejected draft. Re-running a challenge is normal for companies. Different organizations can honestly post similar challenges, so a cross-organization match is something for Admins to look at, not a reason to block.
 - **Source:** Step 5, the end-to-end check of the text AI. The user said: "Copies across organizations are allowed. Only the same organization is checked: a new challenge is blocked as a copy (>= 0.95) only if it nearly matches another challenge of the same organization that is currently Open. Closed and Archived challenges don't count, so re-running last semester's challenge is allowed. Draft and Blocked challenges don't count, and a challenge is never compared against itself, so editing and resubmitting a blocked challenge works. If a challenge nearly matches another organization's challenge, don't block it; just add a non-blocking note for admins. The backend sends the organization id and challenge id with the text."
 - **Affects:** D36 (who sees moderation details), D38 and D58 (contract), DATABASE_V2 and DOMAIN_MODEL_V2 (`Challenges.AdminNotes`), sequences 3 and 10, FUNCTION_DIAGRAM module 8, CHANGE_PLAN.
+- **Changed by:** D65 (at a university, only the same college's open challenges can block).
+
+### D61. API tests in the repository against a separate local test database; Swagger UI in development only
+- **Decision:**
+  - **Tests:** a new xUnit project, `backend.Tests`, runs the API in memory over its real HTTP pipeline (`WebApplicationFactory`) against a separate local PostgreSQL database, `talentbridge_test`. The project creates and migrates that database and clears its data between tests, so the development database is never touched. The connection comes from the backend's user secrets with only the database name changed.
+  - **Scope:** every lost smoke suite is rebuilt as integration tests, module by module: authentication, challenges, teams and submissions, evaluations, rewards and job offers, student verification, and support with organizations and colleges, including the live hub checks. The two AI services are replaced by in-process fakes whose answers each test sets, so outages and every AI outcome can be tested.
+  - **Swagger:** Swagger UI over the built-in OpenAPI document, with XML comments, a JWT "Authorize" button and example bodies, served in Development only.
+  - **CI:** none for now. Tests run locally with `dotnet test` and `pytest`.
+- **Why:** the smoke scripts lived outside the repository and were lost when the scratch folder was cleared. Tests in the repository can be re-run after every change. A real PostgreSQL keeps the constraints, row locks and cascading updates under test, which an in-memory provider would skip. Keeping the API description out of production does not reveal its full surface.
+- **Source:** Step 5, before writing the tests. The user chose: "Separate local test DB", "Port all smoke suites", "Swagger UI, dev only", "Local only for now".
+- **Affects:** CHANGE_PLAN, PROJECT_PLAN. No database change.
+
+### D62. Admins edit, close and re-categorize any challenge without the checks, but do not post
+- **Decision:**
+  - **Edit:** Admins edit any challenge with `PUT /api/challenges/{id}`, including a `Closed` or `Archived` one (the posting organization gets 409 there). The request is validated as usual (400s, a changed deadline must be in the future).
+  - **No checks:** an Admin's edit runs neither the template rules nor the AI checks. `Challenge.EditByAdmin(adminId)` records the Admin in `ModeratedByAdminId` and `ModeratedAt`. A `Draft`, `PendingReview`, `Blocked` or `Open` challenge becomes `Open`; a `Closed` or `Archived` one keeps its status. The last check's score and reasons are kept as they were, as with an unblock.
+  - **AI index:** after an Admin edit the backend sends the new text to the text AI (`POST /index`), so recommendations and the copy check use it. If the service is down this is only logged; the vector then keeps the old text until the next edit.
+  - **Close and categories:** Admins close any challenge (`POST /api/challenges/{id}/close`; 409 if already closed or archived) and set the categories of any challenge (`PUT /api/challenges/{id}/categories`), also a closed one.
+  - **Posting:** Admins still do not post (403). A challenge always belongs to an organization, and the Admin has none.
+- **Why:** Admins are TalentBridge staff and super users. They need to fix a challenge directly (a wrong deadline, a typo, wrong categories) instead of asking the organization, also after it closed. Running the checks on their own edit could block a challenge an Admin just fixed.
+- **Source:** Step 5, review of the challenges test suite. The user said: "admins are super users they should be able to post ;/ edit posts if nessesary", then chose: "Edit only, no posting", "Skip checks, open it", and close any challenge, set categories and edit closed challenges too.
+- **Changes:** D16 and D36 (Admins also edit), D41 (Admin edits skip the template rules), UC8 (Admin added). No database change.
+- **Affects:** CHANGE_PLAN, DATABASE_V2, DOMAIN_MODEL_V2, FUNCTION_DIAGRAM, SEQUENCE_DIAGRAMS flow 10, USE_CASE_DIAGRAM.
+
+### D63. Evaluator accounts: Admins, a company's representatives and a university's lead add, disable and enable them
+- **Decision:**
+  - **Add:** `POST /api/organizations/{id}/evaluators` (`email`, `password`, `name`) creates an `Evaluator` account (role `Evaluator`) in the organization: 201, 409 if the email is registered, 400 for a blank name or a weak password.
+  - **Disable and enable:** `PUT /api/organizations/{id}/evaluators/{evaluatorId}/active` (`isActive`). Disabling takes effect at once, as for every account (D30).
+  - **Who:** Admins for any organization; any representative of a company for their own company (companies have no lead); for a university, only its lead, as with college representatives (D55). A college representative gets 403, a representative of another organization 404.
+  - **List:** `GET /api/organizations/{id}` (Admins, the organization's representatives) now includes the organization's evaluators with their active state.
+  - Renaming an evaluator is not included.
+- **Why:** UC6 and the representative console (UC33) say representatives manage their organization's evaluators, but no endpoint created evaluators; every review, evaluation, winner, reward and evaluator's job offer needs one. Found while writing the evaluations test suite.
+- **Source:** Step 5, before the evaluations suite. The user chose: "Add evaluator API now".
+- **Affects:** UC6, UC33, FUNCTION_DIAGRAM module 2, CHANGE_PLAN. No database change.
+- **Changed by:** D64 (a university's evaluators belong to a college and are managed by its representatives; the lead only for a college without one; evaluators can be renamed).
+
+### D64. A university's challenges and evaluators belong to its colleges; college representatives manage their evaluators, who can be renamed
+- **Decision:**
+  - **Challenges:** every challenge a university posts belongs to one of its colleges (new nullable `Challenges.CollegeId`, null for company challenges).
+    - College representatives and college evaluators post for their own college; `collegeId` in the request may be left empty, and another college is refused (400).
+    - The lead chooses the college (`collegeId`, required); it must be one of the university's colleges (400).
+    - On edit, a college member keeps the college; the lead and Admins may move the challenge to another college of the university.
+    - A company challenge with a `collegeId` is refused (400). `ChallengeResponse` shows the `college`.
+  - **Who manages and reviews a university's challenge:** that college's representatives and evaluators, the university's lead, and Admins. This covers editing, closing and categories, the check's details, the submission list and score summaries, the evaluations list, and reviewing, evaluating, rejecting and selecting the winner, which stay with evaluators: the college's evaluators only. Other colleges' representatives and evaluators still see the challenge where its visibility allows (D36), without the check's details, and get 403 or 404 for the rest. Company challenges are unchanged.
+  - **Evaluators:** a university's evaluators belong to one college (new nullable `Evaluators.CollegeId`, null for company evaluators). They are added, renamed, disabled and enabled by:
+    - Admins (any; for a university they name the college);
+    - a company's representatives, for the company's evaluators;
+    - a college's representatives, for their college (the college may be left empty);
+    - the lead, only for a college that has no active representative. Once the college has one, the lead gets 403. If the college's representatives are all disabled, the lead takes over again.
+  - **Rename:** `PUT /api/organizations/{id}/evaluators/{evaluatorId}` (`name`), by the same people. The organization detail lists evaluators with their college.
+  - **Database:** migration `CollegeScopedChallengesAndEvaluators` (two nullable foreign keys to `Colleges`, restrict on delete).
+- **Why:** college representatives are the direct managers of their college's evaluators, and a college's evaluators work on that college's challenges. The lead oversees the university (D55) but does not run a college's people while it has its own representative.
+- **Source:** Step 5, review of the evaluator API. The user said: "lead doesnt have control over evalutors unless there isnt a collage reps. , collage reps are the direct managers to thier evaluators as for every collage a rep can add evluator withi his collag chanllenges scope and evaluators are like users so they can be renamed", then chose: "Every uni challenge in a college", "Only if that college has no rep", rename by "Their manager and Admins".
+- **Changes:** D48 (university challenges are reviewed by their college's evaluators), D55, D63.
+- **Affects:** DATABASE_V2 (`Challenges`, `Evaluators`, relationships), DOMAIN_MODEL_V2 (`Challenge`, `Evaluator`, `College`), FUNCTION_DIAGRAM, sequences 3 and 6, UC6, CHANGE_PLAN.
+
+### D65. At a university, the copy check blocks only within the same college
+- **Decision:** for a university's challenge, `openChallengeIds` sent to `/quality` (D60) holds only the other `Open` challenges of the **same college**, so a near copy blocks only within the college. Colleges of one university may post near-identical challenges. Company challenges are unchanged: all of the company's open challenges count. The challenge itself is still never compared, and a challenge the lead moves to another college is compared with that college's challenges on the next check.
+- **Admin notes:** a near match with another college of the same university adds no Admin note. The service's note (D60) is only for other organizations, and the AI service does not change.
+- **Why:** each college runs its own challenges (D64); two colleges can honestly offer the same kind of project to their students.
+- **Source:** Step 5, review of D64. The user said: "make it that within a uni also between collages copies are not blocked between collages , but blocked within the same collage".
+- **Changes:** D60. No database or AI service change.
+- **Affects:** FUNCTION_DIAGRAM, sequence 3, CHANGE_PLAN.

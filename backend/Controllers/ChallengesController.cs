@@ -14,6 +14,9 @@ public class ChallengesController(ChallengeService challenges, RecommendationSer
 {
     private const string Posters = Roles.Representative + "," + Roles.Evaluator;
 
+    /// <summary>Admins manage every challenge but do not post (D62).</summary>
+    private const string Managers = Posters + "," + Roles.Admin;
+
     /// <summary>Browse, search and filter the challenges you may see (UC9, UC10). Admins use status=PendingReview for the manual check queue.</summary>
     [HttpGet]
     public Task<IActionResult> List([FromQuery] ChallengeQuery query, CancellationToken ct) =>
@@ -36,21 +39,21 @@ public class ChallengesController(ChallengeService challenges, RecommendationSer
         WithViewer(async v => this.ToActionResult(await challenges.CreateAsync(v, request, ct),
             created => CreatedAtAction(nameof(Get), new { id = created.Id }, created)), ct);
 
-    /// <summary>Edit a challenge (UC8). Every edit is checked again.</summary>
+    /// <summary>Edit a challenge (UC8). Every edit by the posting organization is checked again; an Admin edit opens it without checks, and Admins may also edit a closed challenge (D62).</summary>
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = Posters)]
+    [Authorize(Roles = Managers)]
     public Task<IActionResult> Update(Guid id, ChallengeRequest request, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await challenges.UpdateAsync(v, id, request, ct), Ok), ct);
 
-    /// <summary>Close a challenge to new submissions (UC8).</summary>
+    /// <summary>Close a challenge to new submissions (UC8). The posting organization or an Admin (D62).</summary>
     [HttpPost("{id:guid}/close")]
-    [Authorize(Roles = Posters)]
+    [Authorize(Roles = Managers)]
     public Task<IActionResult> Close(Guid id, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await challenges.CloseAsync(v, id, ct), Ok), ct);
 
-    /// <summary>Choose the challenge's categories, for example when the classifier was unsure.</summary>
+    /// <summary>Choose the challenge's categories, for example when the classifier was unsure. The posting organization or an Admin (D62).</summary>
     [HttpPut("{id:guid}/categories")]
-    [Authorize(Roles = Posters)]
+    [Authorize(Roles = Managers)]
     public Task<IActionResult> SetCategories(Guid id, SetCategoriesRequest request, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await challenges.SetCategoriesAsync(v, id, request, ct), Ok), ct);
 

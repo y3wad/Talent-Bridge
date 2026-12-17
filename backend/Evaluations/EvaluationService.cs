@@ -57,7 +57,7 @@ public class EvaluationService(AppDbContext db, SubmissionService submissions)
         if (evaluation is null)
             return ServiceResult<EvaluationResponse>.Fail(ServiceError.NotFound, "Evaluation not found.");
 
-        var evaluatorId = await EvaluatorIdAsync(viewer, evaluation.Submission.Challenge.PostedByOrganizationId, ct);
+        var evaluatorId = await EvaluatorIdAsync(viewer, evaluation.Submission.Challenge, ct);
         if (evaluatorId is null)
             return ServiceResult<EvaluationResponse>.Fail(ServiceError.NotFound, "Evaluation not found.");
         if (evaluation.EvaluatorId != evaluatorId)
@@ -74,8 +74,8 @@ public class EvaluationService(AppDbContext db, SubmissionService submissions)
     public async Task<ServiceResult<IReadOnlyList<EvaluationResponse>>> ListAsync(Viewer viewer, int submissionId, CancellationToken ct)
     {
         var postedBy = await db.Submissions.Where(s => s.Id == submissionId)
-            .Select(s => (int?)s.Challenge.PostedByOrganizationId).FirstOrDefaultAsync(ct);
-        if (postedBy is null || !(viewer.IsAdmin || (viewer.IsPoster && viewer.OrganizationId == postedBy)))
+            .Select(s => new { s.Challenge.PostedByOrganizationId, s.Challenge.CollegeId }).FirstOrDefaultAsync(ct);
+        if (postedBy is null || !(viewer.IsAdmin || viewer.ManagesChallenge(postedBy.PostedByOrganizationId, postedBy.CollegeId)))
             return ServiceResult<IReadOnlyList<EvaluationResponse>>.Fail(ServiceError.NotFound, "Submission not found.");
 
         return await db.Evaluations.AsNoTracking().Where(e => e.SubmissionId == submissionId)
@@ -208,9 +208,11 @@ public class EvaluationService(AppDbContext db, SubmissionService submissions)
         if (submission is null)
             return (null, 0, (ServiceError.NotFound, "Submission not found."));
 
-        var evaluatorId = await EvaluatorIdAsync(viewer, submission.Challenge.PostedByOrganizationId, ct);
+        var evaluatorId = await EvaluatorIdAsync(viewer, submission.Challenge, ct);
         if (evaluatorId is null)
-            return (null, 0, (ServiceError.Forbidden, "Only evaluators of the posting organization can do this."));
+            return (null, 0, (ServiceError.Forbidden, submission.Challenge.CollegeId is null
+                ? "Only evaluators of the posting organization can do this."
+                : "Only evaluators of the challenge's college can do this."));
 
         if (checkReviewWindow)
         {
@@ -225,9 +227,12 @@ public class EvaluationService(AppDbContext db, SubmissionService submissions)
         return (submission, evaluatorId.Value, null);
     }
 
-    /// <summary>The viewer's evaluator id if they are an evaluator of the organization, else null.</summary>
-    private async Task<int?> EvaluatorIdAsync(Viewer viewer, int organizationId, CancellationToken ct) =>
-        viewer.Role != AccountRole.Evaluator || viewer.OrganizationId != organizationId
+    /// <summary>
+    /// The viewer's evaluator id if they evaluate this challenge, else null: an evaluator of the posting organization,
+    /// and for a university's challenge of its college (D64).
+    /// </summary>
+    private async Task<int?> EvaluatorIdAsync(Viewer viewer, Challenge challenge, CancellationToken ct) =>
+        viewer.Role != AccountRole.Evaluator || !viewer.ManagesChallenge(challenge.PostedByOrganizationId, challenge.CollegeId)
             ? null
             : await db.Evaluators.Where(e => e.Email == viewer.Email).Select(e => (int?)e.Id).FirstOrDefaultAsync(ct);
 

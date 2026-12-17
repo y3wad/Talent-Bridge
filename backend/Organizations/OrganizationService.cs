@@ -12,7 +12,9 @@ namespace backend.Organizations;
 /// Organizations and their representatives (UC33, D22, D55).
 /// - Admins add and change companies and universities, add any representative, and appoint a university's lead.
 /// - A university's lead adds its college representatives, moves them between colleges, and disables or enables them.
-/// - Representatives see their own organization with its representatives and colleges.
+/// - Representatives see their own organization with its representatives, colleges and evaluators.
+/// - Evaluators: Admins, a company's representatives, and a university college's representatives (the lead while
+///   the college has none) add, rename, disable and enable them (D63, D64).
 /// Whenever a representative's access changes, their live support connections follow at once.
 /// </summary>
 public partial class OrganizationService(AppDbContext db, PasswordService passwords, StaffService staff, SupportService support)
@@ -54,7 +56,12 @@ public partial class OrganizationService(AppDbContext db, PasswordService passwo
                 c.Id, c.Name, c.Majors.Count, c.Representatives.Count,
                 db.Students.Count(s => s.Major != null && s.Major.CollegeId == c.Id)))
             .ToListAsync(ct);
-        return new OrganizationDetailResponse(summary, representatives, colleges);
+        var evaluators = await db.Evaluators.AsNoTracking()
+            .Where(e => e.OrganizationId == id)
+            .OrderBy(e => e.College == null ? "" : e.College.Name).ThenBy(e => e.Name)
+            .Select(EvaluatorProjection)
+            .ToListAsync(ct);
+        return new OrganizationDetailResponse(summary, representatives, colleges, evaluators);
     }
 
     public async Task<ServiceResult<OrganizationSummaryResponse>> CreateAsync(CreateOrganizationRequest request, CancellationToken ct)
@@ -255,6 +262,118 @@ public partial class OrganizationService(AppDbContext db, PasswordService passwo
             return Fail<RepresentativeResponse>(ServiceError.NotFound, "Representative not found.");
         return (await RepresentativeAsync(representativeId, ct))!;
     }
+
+    /// <summary>
+    /// Adds an evaluator account (D63, D64). A company's evaluators: Admins and the company's representatives. A
+    /// university's evaluators belong to a college: Admins, that college's representatives, and the lead while the
+    /// college has no active representative.
+    /// </summary>
+    public async Task<ServiceResult<EvaluatorResponse>> AddEvaluatorAsync(
+        Viewer viewer, int organizationId, CreateEvaluatorRequest request, CancellationToken ct)
+    {
+        var organization = await db.Organizations.AsNoTracking().FirstOrDefaultAsync(o => o.Id == organizationId, ct);
+        if (organization is null || !CanSee(viewer, organizationId))
+            return Fail<EvaluatorResponse>(ServiceError.NotFound, "Organization not found.");
+
+        int? collegeId = null;
+        if (organization.Type == OrganizationType.Company)
+        {
+            if (request.CollegeId is not null)
+                return Fail<EvaluatorResponse>(ServiceError.Validation, "A company's evaluators have no college.");
+        }
+        else
+        {
+            collegeId = request.CollegeId ?? (viewer.IsAdmin ? null : viewer.CollegeId);
+            if (collegeId is null)
+                return Fail<EvaluatorResponse>(ServiceError.Validation, "Choose the evaluator's college.");
+            if (!await db.Colleges.AnyAsync(c => c.Id == collegeId && c.UniversityId == organizationId, ct))
+                return Fail<EvaluatorResponse>(ServiceError.NotFound, "College not found at this university.");
+        }
+        var denied = await CheckEvaluatorManagerAsync(viewer, organization, collegeId, ct);
+        if (denied is not null)
+            return Fail<EvaluatorResponse>(denied.Value.Error, denied.Value.Message);
+
+        var name = NameText.Clean(request.Name);
+        if (name.Length == 0)
+            return Fail<EvaluatorResponse>(ServiceError.Validation, "Enter the evaluator's name.");
+        string email;
+        try { email = EmailNormalizer.Normalize(request.Email); }
+        catch (ArgumentException) { return Fail<EvaluatorResponse>(ServiceError.Validation, "Enter a valid email."); }
+        if (await db.Accounts.AnyAsync(a => a.Email == email, ct))
+            return Fail<EvaluatorResponse>(ServiceError.Conflict, "This email is already registered.");
+
+        db.Accounts.Add(new Account { Email = email, PasswordHash = passwords.Hash(request.Password), Role = AccountRole.Evaluator });
+        var evaluator = new Evaluator { OrganizationId = organizationId, Email = email, Name = name, CollegeId = collegeId };
+        db.Evaluators.Add(evaluator);
+        // A parallel request may have taken the email first.
+        if (!await DbErrors.TrySaveAsync(db, ct))
+            return Fail<EvaluatorResponse>(ServiceError.Conflict, "This email is already registered.");
+        return (await EvaluatorAsync(evaluator.Id, ct))!;
+    }
+
+    /// <summary>The evaluator's managers (see <see cref="AddEvaluatorAsync"/>) and Admins rename an evaluator (D64).</summary>
+    public async Task<ServiceResult<EvaluatorResponse>> RenameEvaluatorAsync(
+        Viewer viewer, int organizationId, int evaluatorId, RenameEvaluatorRequest request, CancellationToken ct)
+    {
+        var evaluator = await db.Evaluators.Include(e => e.Organization)
+            .FirstOrDefaultAsync(e => e.Id == evaluatorId && e.OrganizationId == organizationId, ct);
+        if (evaluator is null || !CanSee(viewer, organizationId))
+            return Fail<EvaluatorResponse>(ServiceError.NotFound, "Evaluator not found.");
+        var denied = await CheckEvaluatorManagerAsync(viewer, evaluator.Organization, evaluator.CollegeId, ct);
+        if (denied is not null)
+            return Fail<EvaluatorResponse>(denied.Value.Error, denied.Value.Message);
+
+        var name = NameText.Clean(request.Name);
+        if (name.Length == 0)
+            return Fail<EvaluatorResponse>(ServiceError.Validation, "Enter the evaluator's name.");
+        evaluator.Name = name;
+        await db.SaveChangesAsync(ct);
+        return (await EvaluatorAsync(evaluatorId, ct))!;
+    }
+
+    /// <summary>The evaluator's managers and Admins disable or enable an evaluator (D63, D64). Disabling takes effect at once (D30).</summary>
+    public async Task<ServiceResult<EvaluatorResponse>> SetEvaluatorActiveAsync(
+        Viewer viewer, int organizationId, int evaluatorId, bool isActive, CancellationToken ct)
+    {
+        var evaluator = await db.Evaluators.AsNoTracking().Include(e => e.Organization)
+            .FirstOrDefaultAsync(e => e.Id == evaluatorId && e.OrganizationId == organizationId, ct);
+        if (evaluator is null || !CanSee(viewer, organizationId))
+            return Fail<EvaluatorResponse>(ServiceError.NotFound, "Evaluator not found.");
+        var denied = await CheckEvaluatorManagerAsync(viewer, evaluator.Organization, evaluator.CollegeId, ct);
+        if (denied is not null)
+            return Fail<EvaluatorResponse>(denied.Value.Error, denied.Value.Message);
+
+        var (result, _) = await staff.SetActiveAsync(evaluator.Email, isActive, viewer.Email, ct);
+        if (result != AccountChange.Success)
+            return Fail<EvaluatorResponse>(ServiceError.NotFound, "Evaluator not found.");
+        return (await EvaluatorAsync(evaluatorId, ct))!;
+    }
+
+    /// <summary>
+    /// Who manages an evaluator (D63, D64): Admins; a company's representatives for its evaluators; for a university,
+    /// the college's representatives, and the lead only while that college has no active representative.
+    /// </summary>
+    private async Task<(ServiceError Error, string Message)?> CheckEvaluatorManagerAsync(
+        Viewer viewer, Organization organization, int? collegeId, CancellationToken ct)
+    {
+        if (viewer.IsAdmin)
+            return null;
+        if (viewer.Role != AccountRole.Representative || viewer.OrganizationId != organization.Id)
+            return (ServiceError.Forbidden, "Only Admins and the organization's representatives manage evaluators.");
+        if (organization.Type == OrganizationType.Company)
+            return null;
+        if (viewer.CollegeId is { } own)
+            return own == collegeId ? null : (ServiceError.Forbidden, "College representatives manage their own college's evaluators.");
+        if (viewer.IsLead && await db.Representatives.AnyAsync(r => r.CollegeId == collegeId && r.Account.IsActive, ct))
+            return (ServiceError.Forbidden, "This college has its own representatives; they manage its evaluators.");
+        return viewer.IsLead ? null : (ServiceError.Forbidden, "Only Admins and the organization's representatives manage evaluators.");
+    }
+
+    private Task<EvaluatorResponse?> EvaluatorAsync(int id, CancellationToken ct) =>
+        db.Evaluators.AsNoTracking().Where(e => e.Id == id).Select(EvaluatorProjection).FirstOrDefaultAsync(ct);
+
+    private static readonly System.Linq.Expressions.Expression<Func<Evaluator, EvaluatorResponse>> EvaluatorProjection =
+        e => new EvaluatorResponse(e.Id, e.Email, e.Name, e.College == null ? null : new CollegeRef(e.College.Id, e.College.Name), e.Account.IsActive);
 
     private static bool CanSee(Viewer viewer, int organizationId) =>
         viewer.IsAdmin || (viewer.Role == AccountRole.Representative && viewer.OrganizationId == organizationId);

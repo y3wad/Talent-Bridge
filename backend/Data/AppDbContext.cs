@@ -219,6 +219,12 @@ public class AppDbContext : DbContext
              .WithOne(acc => acc.Evaluator)
              .HasForeignKey<Evaluator>(ev => ev.Email)
              .OnDelete(DeleteBehavior.Restrict);
+            // A university evaluator works for one of its colleges (D64)
+            e.HasOne(ev => ev.College)
+             .WithMany(c => c.Evaluators)
+             .HasForeignKey(ev => ev.CollegeId)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
         });
 
         // ---------- Students (PK = Email, shared with Accounts) ----------
@@ -330,6 +336,13 @@ public class AppDbContext : DbContext
              .WithMany()
              .HasForeignKey(c => c.PostedByEmail)
              .IsRequired()
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // A university's challenge belongs to one of its colleges (D64)
+            e.HasOne(c => c.College)
+             .WithMany(col => col.Challenges)
+             .HasForeignKey(c => c.CollegeId)
+             .IsRequired(false)
              .OnDelete(DeleteBehavior.Restrict);
 
             // Organization.TargetedChallenges <-> Challenge.TargetUniversity (optional)

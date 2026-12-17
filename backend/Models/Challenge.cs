@@ -75,7 +75,14 @@ public class Challenge
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// The college a university's challenge belongs to (D64): required for university challenges, null for company
+    /// challenges. Only that college's representatives and evaluators (and the lead and Admins) manage and review it.
+    /// </summary>
+    public int? CollegeId { get; set; }
+
     public Organization PostedByOrganization { get; set; } = null!;
+    public College? College { get; set; }
     public Account PostedBy { get; set; } = null!;
     public Organization? TargetUniversity { get; set; }
     public Team? CompletedByTeam { get; private set; }
@@ -152,6 +159,17 @@ public class Challenge
         RecordModeration(adminId);
         QualityReasons = reasons;
         Status = ChallengeStatus.Blocked;
+    }
+
+    /// <summary>
+    /// An Admin edited the challenge (D62). Admins are trusted, so no checks run: a challenge that is not closed or
+    /// archived opens, and a closed or archived one keeps its status. The Admin is recorded as the moderator.
+    /// </summary>
+    public void EditByAdmin(int adminId)
+    {
+        RecordModeration(adminId);
+        if (Status is not (ChallengeStatus.Closed or ChallengeStatus.Archived))
+            Status = ChallengeStatus.Open;
     }
 
     /// <summary>The posting organization closes the challenge to new submissions. It stays visible where it was.</summary>

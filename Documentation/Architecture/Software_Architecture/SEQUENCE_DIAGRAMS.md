@@ -102,7 +102,7 @@ sequenceDiagram
 
 ## 3. Posting a Challenge
 
-A representative or evaluator posts a challenge for their own organization, filling in the challenge template (D41): problem statement, goals, objectives, deliverables, evaluation criteria and required skills, plus optional difficulty, estimated hours and team size. A company challenge is either `Public` or goes through one partner university (`University`). A university's own `University` challenge targets the university itself. The challenge is created with a new `Guid` and `CompletedByTeamId` left null. New skill names are added to the shared skills list. The backend first runs the template rules (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections); a failure blocks the challenge with those reasons, even when the AI service is down. The AI service then assigns one or more categories (at most three, or "unclear" so the poster chooses) and checks whether the challenge is low-effort. A challenge is a copy only if it nearly matches another challenge of the same organization that is open now; a near match with another organization's challenge only adds a note for Admins (D60). If the AI service is unavailable (for example during a mass failure), the challenge is saved in `PendingReview`, hidden from students, and Admins check it by hand (flow 10).
+A representative or evaluator posts a challenge for their own organization, filling in the challenge template (D41): problem statement, goals, objectives, deliverables, evaluation criteria and required skills, plus optional difficulty, estimated hours and team size. A company challenge is either `Public` or goes through one partner university (`University`). A university's own `University` challenge targets the university itself. Every university challenge belongs to one of its colleges: college representatives and evaluators post for their own college, and the lead chooses one (D64). The challenge is created with a new `Guid` and `CompletedByTeamId` left null. New skill names are added to the shared skills list. The backend first runs the template rules (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections); a failure blocks the challenge with those reasons, even when the AI service is down. The AI service then assigns one or more categories (at most three, or "unclear" so the poster chooses) and checks whether the challenge is low-effort. A challenge is a copy only if it nearly matches another challenge of the same organization that is open now (at a university, of the same college, D65); a near match with another organization's challenge only adds a note for Admins (D60). If the AI service is unavailable (for example during a mass failure), the challenge is saved in `PendingReview`, hidden from students, and Admins check it by hand (flow 10).
 
 ```mermaid
 sequenceDiagram
@@ -333,7 +333,7 @@ The student's profile lists every submission they were recorded in, won or not, 
 
 ## 6. Evaluation, Rejection and Selecting a Winner
 
-Only evaluators of the organization that posted the challenge can do these steps, and only once the **review window** is open: the deadline has passed, or the challenge was closed early (D48). A submission moves from `Submitted` to `UnderReview` when an evaluator starts reviewing it, then to `Evaluated` once it has at least one evaluation.
+Only evaluators of the organization that posted the challenge can do these steps (for a university's challenge, only evaluators of its college, D64), and only once the **review window** is open: the deadline has passed, or the challenge was closed early (D48). A submission moves from `Submitted` to `UnderReview` when an evaluator starts reviewing it, then to `Evaluated` once it has at least one evaluation.
 
 - **Evaluations.** Each evaluator writes at most one evaluation per submission: one overall score from 0 to 100 and two required texts, "What worked well" and "What to improve". The author can change it until the submission has its result.
 - **Who sees what.** The posting organization and Admins see every evaluation and each submission's score summary (count and average). Students see only their own team's feedback texts, without scores and only once the result is out. They never see rankings or other teams' evaluations.
@@ -762,7 +762,7 @@ sequenceDiagram
 
 ## 10. Editing a Challenge: Re-check, Admin Unblock and Manual Check
 
-Every content edit runs the template rules and the low-effort check again; a rule failure blocks the challenge even when the AI service is down. A failing check blocks the challenge (hidden from students, never deleted), and a passing check opens it. If the AI service is unavailable (for example during a mass failure), the edit is saved in `PendingReview`, hidden from students, so an unchecked version never goes live. Admins then check pending challenges by hand. An Admin can also unblock a blocked challenge directly. The posting organization can close a challenge to new submissions; a closed challenge can no longer be edited.
+Every content edit runs the template rules and the low-effort check again; a rule failure blocks the challenge even when the AI service is down. A failing check blocks the challenge (hidden from students, never deleted), and a passing check opens it. If the AI service is unavailable (for example during a mass failure), the edit is saved in `PendingReview`, hidden from students, so an unchecked version never goes live. Admins then check pending challenges by hand. An Admin can also unblock a blocked challenge directly. The posting organization can close a challenge to new submissions; a closed challenge can no longer be edited by it. Admins can edit, close and re-categorize any challenge, also a closed one; an Admin's edit runs no checks, opens the challenge (a closed one stays closed) and re-sends its text to the AI service (D62).
 
 ```mermaid
 sequenceDiagram
@@ -807,10 +807,21 @@ sequenceDiagram
         A-->>C: 200 OK with status and reasons
     end
 
+    AD->>C: Edit any challenge (D62)
+    C->>A: PUT /api/challenges/{id}
+    A->>SV: UpdateChallenge(id, adminId, request)
+    SV->>DB: Load Challenge
+    DB-->>SV: Challenge (any organization, also Closed or Archived)
+    SV->>SV: Apply edits and required skills, no checks
+    SV->>SV: Challenge.EditByAdmin(adminId) (Open unless Closed or Archived)
+    SV->>DB: SaveChanges
+    SV->>AI: POST /index (new text; a failure is only logged)
+    A-->>C: 200 OK
+
     P->>C: Close the challenge
     C->>A: POST /api/challenges/{id}/close
     A->>SV: Close(id, editorEmail)
-    alt Not the posting organization, or already Closed or Archived
+    alt Not the posting organization or an Admin, or already Closed or Archived
         A-->>C: 403 Forbidden or 409 Conflict
     else Allowed
         SV->>SV: Challenge.Close()
@@ -1253,7 +1264,7 @@ sequenceDiagram
 | 7 | Send a job offer (attached ones only to recorded members), list received offers, answer, withdraw pending recipients | Company representative or evaluator, student, Admin | `JobOffer`, `JobOfferRecipient`, `Reward`, `SubmissionMember`, `Student` |
 | 8 | AI challenge recommendation | Student, AI service | `Challenge`, `ChallengeCategory`, `Student` |
 | 9 | Student application with ID proof (image checks, rate limit, AI flag, optional major), Admin review with the image and a required rejection note, checking and correcting the major, approval linking or creating the university, retention job | Applicant, Admin, AI service | `StudentVerification`, `Account`, `Student`, `Organization`, `Major` |
-| 10 | Edit or close a challenge, with re-check, Admin unblock and manual check | Representative or evaluator, Admin, AI service | `Challenge`, `ChallengeCategory` |
+| 10 | Edit or close a challenge, with re-check, Admin edit, unblock and manual check | Representative or evaluator, Admin, AI service | `Challenge`, `ChallengeCategory` |
 | 11 | Real-time support thread: open in a college or university-wide (optionally reporting a student), college-scoped access with the lead and shared staff, hub groups and events, move between scopes, assign, close and reopen | Representative (college or lead), Admin | `SupportThread`, `SupportMessage`, `Student`, `College` |
 | 12 | Refresh a session, log out, disable an account | All roles, Admin | `RefreshToken`, `Account` |
 | 13 | Set up a university: organization, lead, colleges, college representatives, majors, students' first pick, changing majors and transfers between colleges, the student list, moving representatives, replacing the lead (moving or removing the old one) | Admin, university lead, college representatives, student | `Organization`, `Representative`, `Account`, `College`, `Major`, `Student`, `MajorTransfer` |

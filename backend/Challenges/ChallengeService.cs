@@ -3,6 +3,7 @@ using backend.Ai;
 using backend.Common;
 using backend.Data;
 using backend.Models;
+using backend.Support;
 using Microsoft.EntityFrameworkCore;
 
 namespace backend.Challenges;
@@ -117,6 +118,9 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         var target = await ResolveTargetAsync(organization, request, ct);
         if (!target.Succeeded)
             return ServiceResult<ChallengeResponse>.Fail(target.Error, target.Message!);
+        var college = await ResolveCollegeAsync(poster, organization, request.CollegeId, null, ct);
+        if (!college.Succeeded)
+            return ServiceResult<ChallengeResponse>.Fail(college.Error, college.Message!);
 
         var deadline = ToUtc(request.Deadline!.Value);
         if (deadline <= DateTime.UtcNow)
@@ -134,6 +138,7 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             PostedByOrganizationId = organization.Id,
             PostedByEmail = poster.Email,
             TargetUniversityId = target.Value,
+            CollegeId = college.Value,
             Deadline = deadline,
             Status = ChallengeStatus.Draft
         };
@@ -153,13 +158,16 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             .Include(c => c.Categories)
             .Include(c => c.RequiredSkills)
             .FirstOrDefaultAsync(c => c.Id == id, ct);
-        var denied = CheckCanManage(editor, challenge);
+        var denied = CheckCanManage(editor, challenge, adminMayChangeClosed: true);
         if (denied is not null)
             return ServiceResult<ChallengeResponse>.Fail(denied.Value.Error, denied.Value.Message);
 
         var target = await ResolveTargetAsync(challenge!.PostedByOrganization, request, ct);
         if (!target.Succeeded)
             return ServiceResult<ChallengeResponse>.Fail(target.Error, target.Message!);
+        var college = await ResolveCollegeAsync(editor, challenge.PostedByOrganization, request.CollegeId, challenge.CollegeId, ct);
+        if (!college.Succeeded)
+            return ServiceResult<ChallengeResponse>.Fail(college.Error, college.Message!);
 
         var deadline = ToUtc(request.Deadline!.Value);
         if (deadline != challenge.Deadline && deadline <= DateTime.UtcNow)
@@ -174,10 +182,21 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
 
         ApplyTemplate(challenge, request, lists.Value!);
         challenge.TargetUniversityId = target.Value;
+        challenge.CollegeId = college.Value;
         challenge.Deadline = deadline;
         await SetSkillsAsync(challenge, skillNames.Value!, ct);
-        await RunChecksAsync(challenge, skillNames.Value!, ct);
-        await db.SaveChangesAsync(ct);
+        if (editor.IsAdmin)
+        {
+            // Admins are trusted: no checks (D62). The AI service still gets the new text for recommendations.
+            challenge.EditByAdmin(editor.AdminId!.Value);
+            await db.SaveChangesAsync(ct);
+            await ReindexAsync(challenge, skillNames.Value!, ct);
+        }
+        else
+        {
+            await RunChecksAsync(challenge, skillNames.Value!, ct);
+            await db.SaveChangesAsync(ct);
+        }
 
         return await GetAfterChangeAsync(challenge.Id, editor, ct);
     }
@@ -198,7 +217,7 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
     public async Task<ServiceResult<ChallengeResponse>> SetCategoriesAsync(Viewer editor, Guid id, SetCategoriesRequest request, CancellationToken ct)
     {
         var challenge = await db.Challenges.Include(c => c.Categories).FirstOrDefaultAsync(c => c.Id == id, ct);
-        var denied = CheckCanManage(editor, challenge);
+        var denied = CheckCanManage(editor, challenge, adminMayChangeClosed: true);
         if (denied is not null)
             return ServiceResult<ChallengeResponse>.Fail(denied.Value.Error, denied.Value.Message);
 
@@ -272,9 +291,12 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             return;
         }
 
-        // Copies are judged only against the organization's other challenges that are open now (D60).
+        // Copies are judged only against the organization's other challenges that are open now (D60); at a
+        // university, only those of the same college, so colleges may post similar challenges (D65).
+        var collegeId = challenge.CollegeId;
         var openIds = classification is null ? [] : await db.Challenges.AsNoTracking()
-            .Where(c => c.PostedByOrganizationId == challenge.PostedByOrganizationId && c.Status == ChallengeStatus.Open && c.Id != challenge.Id)
+            .Where(c => c.PostedByOrganizationId == challenge.PostedByOrganizationId && c.CollegeId == collegeId
+                && c.Status == ChallengeStatus.Open && c.Id != challenge.Id)
             .Select(c => c.Id)
             .ToListAsync(ct);
         var quality = classification is null ? null : await ai.CheckQualityAsync(text with { OpenChallengeIds = openIds }, ct);
@@ -291,6 +313,18 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             challenge.Block(score, reasons ?? "Low-effort challenge", adminNotes);
         else
             challenge.Open(score, reasons, adminNotes);
+    }
+
+    /// <summary>Sends the challenge's current text to the AI service after an Admin edit (D62). Best effort.</summary>
+    private async Task ReindexAsync(Challenge challenge, IReadOnlyList<string> skills, CancellationToken ct)
+    {
+        var categoryNames = await db.Categories.AsNoTracking().OrderBy(c => c.Name).Select(c => c.Name).ToListAsync(ct);
+        var text = new ChallengeText(challenge.Id, challenge.Title, challenge.Description, challenge.Goals,
+            challenge.Objectives, challenge.Deliverables, challenge.EvaluationCriteria, skills, challenge.Deadline,
+            challenge.Difficulty?.ToString(), challenge.EstimatedHours, categoryNames, challenge.PostedByOrganizationId);
+        if (await ai.IndexAsync([text], ct) is null)
+            logger.LogWarning("Could not send challenge {ChallengeId} to the AI service after an Admin edit; recommendations use the old text.",
+                challenge.Id);
     }
 
     private async Task ApplyClassificationAsync(Challenge challenge, ClassifyResult result, CancellationToken ct)
@@ -450,13 +484,49 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             : ServiceResult<int?>.Fail(ServiceError.Validation, "The target university must be a partner university.");
     }
 
-    /// <summary>Only representatives and evaluators of the posting organization manage a challenge, and only while it is not closed.</summary>
-    private static (ServiceError Error, string Message)? CheckCanManage(Viewer viewer, Challenge? challenge)
+    /// <summary>
+    /// The college a university's challenge belongs to (D64). College representatives and evaluators post and edit
+    /// for their own college. The lead and Admins choose any college of the university (on edit, the current one is
+    /// kept unless another is given). Company challenges have no college.
+    /// </summary>
+    private async Task<ServiceResult<int?>> ResolveCollegeAsync(Viewer viewer, Organization organization, int? requested, int? current, CancellationToken ct)
+    {
+        if (organization.Type == OrganizationType.Company)
+            return requested is null
+                ? ServiceResult<int?>.Ok(null)
+                : ServiceResult<int?>.Fail(ServiceError.Validation, "A company's challenge has no college.");
+
+        if (!viewer.IsAdmin && !viewer.IsLead)
+        {
+            if (viewer.CollegeId is not { } own)
+                return ServiceResult<int?>.Fail(ServiceError.Forbidden, "Only the university's colleges and its lead post its challenges.");
+            return requested is null || requested == own
+                ? own
+                : ServiceResult<int?>.Fail(ServiceError.Validation, "You post and edit challenges for your own college only.");
+        }
+
+        if ((requested ?? current) is not { } collegeId)
+            return ServiceResult<int?>.Fail(ServiceError.Validation, "Choose the college this challenge belongs to.");
+        return await db.Colleges.AnyAsync(c => c.Id == collegeId && c.UniversityId == organization.Id, ct)
+            ? collegeId
+            : ServiceResult<int?>.Fail(ServiceError.Validation, "College not found at this university.");
+    }
+
+    /// <summary>
+    /// Representatives and evaluators of the posting organization manage a challenge while it is not closed; for a
+    /// university's challenge, only those of its college and the lead (D64). Admins manage every challenge (D62);
+    /// with <paramref name="adminMayChangeClosed"/> also a closed or archived one.
+    /// </summary>
+    private static (ServiceError Error, string Message)? CheckCanManage(Viewer viewer, Challenge? challenge, bool adminMayChangeClosed = false)
     {
         if (challenge is null)
             return (ServiceError.NotFound, "Challenge not found.");
-        if (!viewer.IsPoster || viewer.OrganizationId != challenge.PostedByOrganizationId)
-            return (ServiceError.Forbidden, "Only the posting organization can change this challenge.");
+        if (viewer.IsAdmin && adminMayChangeClosed)
+            return null;
+        if (!viewer.IsAdmin && !viewer.ManagesChallenge(challenge.PostedByOrganizationId, challenge.CollegeId))
+            return (ServiceError.Forbidden, challenge.CollegeId is null
+                ? "Only the posting organization can change this challenge."
+                : "Only the challenge's college and the university's lead can change this challenge.");
         if (challenge.Status is ChallengeStatus.Closed or ChallengeStatus.Archived)
             return (ServiceError.Conflict, "A closed or archived challenge cannot be changed.");
         return null;
@@ -473,7 +543,7 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
     {
         if (viewer.IsAdmin)
             return response;
-        if (viewer.IsPoster && viewer.OrganizationId == response.PostedByOrganization.Id)
+        if (viewer.ManagesChallenge(response.PostedByOrganization.Id, response.College?.Id))
             return response.Moderation is null ? response : response with { Moderation = response.Moderation with { AdminNotes = null } };
         return response with { Moderation = null };
     }
@@ -507,6 +577,7 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         new OrganizationRef(c.PostedByOrganization.Id, c.PostedByOrganization.Name),
         c.PostedByEmail,
         c.TargetUniversity == null ? null : new OrganizationRef(c.TargetUniversity.Id, c.TargetUniversity.Name),
+        c.College == null ? null : new CollegeRef(c.College.Id, c.College.Name),
         c.CompletedByTeamId,
         c.Categories.OrderByDescending(x => x.Score).ThenBy(x => x.Category.Name)
             .Select(x => new CategoryRef(x.CategoryId, x.Category.Name, x.Score)).ToList(),

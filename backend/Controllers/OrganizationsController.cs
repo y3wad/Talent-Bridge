@@ -10,6 +10,8 @@ namespace backend.Controllers;
 /// <summary>
 /// Organizations and their representatives (UC33, D22, D55). Admins manage organizations and appoint a university's
 /// lead representative; the lead adds its college representatives, moves them between colleges and disables them.
+/// Admins, a company's representatives and a university college's representatives (the lead while the college has
+/// none) manage the organization's evaluators (D63, D64).
 /// </summary>
 [ApiController]
 [Route("api/organizations")]
@@ -63,6 +65,28 @@ public class OrganizationsController(OrganizationService organizations, ViewerRe
     [Authorize(Roles = Members)]
     public Task<IActionResult> SetActive(int id, int representativeId, SetActiveRequest request, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await organizations.SetActiveAsync(v, id, representativeId, request.IsActive, ct), Ok), ct);
+
+    /// <summary>
+    /// Add an evaluator (D63, D64): Admins (any), a company's representatives, a university college's representatives
+    /// (for their college), or the lead for a college with no representative.
+    /// </summary>
+    [HttpPost("{id:int}/evaluators")]
+    [Authorize(Roles = Members)]
+    public Task<IActionResult> AddEvaluator(int id, CreateEvaluatorRequest request, CancellationToken ct) =>
+        WithViewer(async v => this.ToActionResult(await organizations.AddEvaluatorAsync(v, id, request, ct),
+            r => StatusCode(StatusCodes.Status201Created, r)), ct);
+
+    /// <summary>The evaluator's managers or Admins: rename an evaluator (D64).</summary>
+    [HttpPut("{id:int}/evaluators/{evaluatorId:int}")]
+    [Authorize(Roles = Members)]
+    public Task<IActionResult> RenameEvaluator(int id, int evaluatorId, RenameEvaluatorRequest request, CancellationToken ct) =>
+        WithViewer(async v => this.ToActionResult(await organizations.RenameEvaluatorAsync(v, id, evaluatorId, request, ct), Ok), ct);
+
+    /// <summary>The evaluator's managers or Admins: disable or enable an evaluator (D63, D64).</summary>
+    [HttpPut("{id:int}/evaluators/{evaluatorId:int}/active")]
+    [Authorize(Roles = Members)]
+    public Task<IActionResult> SetEvaluatorActive(int id, int evaluatorId, SetActiveRequest request, CancellationToken ct) =>
+        WithViewer(async v => this.ToActionResult(await organizations.SetEvaluatorActiveAsync(v, id, evaluatorId, request.IsActive, ct), Ok), ct);
 
     /// <summary>Admin: make a representative the university's lead; the current lead moves to a college or is removed.</summary>
     [HttpPut("{id:int}/lead")]

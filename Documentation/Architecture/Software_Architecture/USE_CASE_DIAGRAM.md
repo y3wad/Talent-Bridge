@@ -158,6 +158,7 @@ flowchart LR
     AD --- UC31
     AD --- UC34
     AD --- UC35
+    AD --- UC8
     AD --- UC37
     AD --- UC38
     AD --- UC39
@@ -194,7 +195,7 @@ flowchart LR
 **How to read it**
 - Every use case except "Register account" and "Apply with student ID proof" requires the actor to be logged in. That dependency is not drawn on each use case, to keep the diagram readable.
 - "Register account" is for students of partner universities. "Apply with student ID proof" is for applicants from non-partner universities: it always runs the AI image check, and no account exists until an Admin approves. An applicant who logs in before having an account sees the application result instead (an extension of "Log in").
-- "Post challenge" and "Edit or close challenge" always run the AI classification and the low-effort check. If the AI service fails, the challenge waits for an Admin to check it by hand.
+- "Post challenge" and "Edit or close challenge" always run the AI classification and the low-effort check, except an Admin's edit, which opens the challenge directly (D62). If the AI service fails, the challenge waits for an Admin to check it by hand.
 - "Select winner" always marks the challenge completed (sets `CompletedByTeamId`), grants at least one reward with a description, marks the other evaluated submissions `NotSelected` and closes the challenge. It needs every other submission evaluated or rejected first.
 - Review starts after the deadline, or once the challenge is closed. Students see only their own team's feedback texts once the result is out, never scores, rankings or other teams' evaluations.
 - "Report a student" always opens a support thread.
@@ -210,7 +211,7 @@ flowchart LR
 | Student | Primary | A verified university student (`Student`, role `Student`). Joins or forms teams and submits solutions. Applicants from non-partner universities apply with student ID proof before they have an account. |
 | Representative | Primary | A person from a company or university (`Representative`) who maintains the organization's presence and relations, manages its evaluators, posts challenges, sends (companies) and withdraws job offers, and talks to staff through support threads. A university has one lead representative for the whole university; its other representatives each belong to one college (D55). |
 | Evaluator | Primary | A person from a company or university (`Evaluator`) who posts challenges, scores and rejects submissions, selects winners and grants rewards. Company evaluators also send job offers. |
-| Admin | Primary | TalentBridge staff (site moderators and managers, role `Admin`) with a staff profile. Manages organizations, people and staff, reviews student applications, unblocks and manually checks challenges, changes and deletes rewards, withdraws job offers, and answers support threads. |
+| Admin | Primary | TalentBridge staff (site moderators and managers, role `Admin`) with a staff profile. Manages organizations, people and staff, reviews student applications, unblocks, manually checks, edits and closes challenges (not posting, D62), changes and deletes rewards, withdraws job offers, and answers support threads. |
 | AI Service (text) | Secondary | The model-backed text service (TalentBridge AI model) that classifies, screens and ranks challenges. |
 | ID Verification AI | Secondary | A separate model-backed service that flags student ID images that may be AI-generated or edited (D53). It never decides. |
 
@@ -225,9 +226,9 @@ flowchart LR
 | UC3 | Manage profile and skills | Student | Update name, phone number, major and skills. | `Student`, `StudentSkill` |
 | UC4 | Register organization | Admin | Add a company or university and set whether a university is a partner. | `Organization` |
 | UC5 | Manage representatives | Admin, Representative (university lead) | Add, edit, or disable representatives of an organization. Admins add any representative and appoint or replace a university's lead; the lead adds college representatives, moves them between colleges and disables or enables them (D55). When replacing the lead, the Admin moves the old lead to a college or removes them: no lead role, no college and a disabled account, with their history kept (D56). | `Representative`, `Account`, `College` |
-| UC6 | Manage evaluators | Admin, Representative | Add, edit, or disable evaluators. A representative manages only their own organization's evaluators. | `Evaluator`, `Account` |
+| UC6 | Manage evaluators | Admin, Representative | Add, rename, disable or enable evaluators. A company's representatives manage their own company's evaluators. A university's evaluators belong to a college and are managed by that college's representatives; the lead manages them only for a college without a representative (D63, D64). | `Evaluator`, `Account` |
 | UC7 | Post challenge | Representative, Evaluator | Create a challenge for their organization from the template (description, deliverables, evaluation criteria, required skills), `Public` or through a partner university (`University`). | `Challenge`, `ChallengeCategory`, `ChallengeSkill` |
-| UC8 | Edit or close challenge | Representative, Evaluator | Change a challenge, or close it to new submissions. Every edit runs the AI checks again. | `Challenge` |
+| UC8 | Edit or close challenge | Representative, Evaluator, Admin | Change a challenge, or close it to new submissions. Every edit runs the AI checks again, except an Admin's edit, which opens the challenge directly; Admins can also edit a closed challenge (D62). | `Challenge` |
 | UC9 | Browse challenges | Student | List challenges the student is allowed to see. `University` challenges are shown only to students of that partner university. | `Challenge` |
 | UC10 | Search and filter challenges | Student | Narrow the list by keyword, category or other criteria. | `Challenge`, `ChallengeCategory` |
 | UC11 | View recommended challenges | Student | See challenges ranked for the student by the AI service. | `Challenge`, `Student` |

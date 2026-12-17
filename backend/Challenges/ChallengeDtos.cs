@@ -1,11 +1,14 @@
 using System.ComponentModel.DataAnnotations;
 using backend.Models;
+using backend.Support;
 
 namespace backend.Challenges;
 
 /// <summary>
 /// The challenge template, used to post (UC7) and to edit (UC8) a challenge (D41). Objectives, deliverables and
 /// evaluation criteria are lists, one item each. Difficulty, estimated hours and team size are optional.
+/// <see cref="CollegeId"/> is for universities only (D64): the lead chooses the college; college representatives and
+/// evaluators may leave it empty, since they post for their own college.
 /// </summary>
 public record ChallengeRequest(
     [Required, MaxLength(200)] string Title,
@@ -21,7 +24,8 @@ public record ChallengeRequest(
     ChallengeDifficulty? Difficulty,
     [Range(1, ChallengeLimits.MaxEstimatedHours)] int? EstimatedHours,
     [Range(1, ChallengeLimits.MaxTeamSize)] int? MinTeamSize,
-    [Range(1, ChallengeLimits.MaxTeamSize)] int? MaxTeamSize);
+    [Range(1, ChallengeLimits.MaxTeamSize)] int? MaxTeamSize,
+    [Range(1, int.MaxValue)] int? CollegeId = null);
 
 public record SetCategoriesRequest([Required, MinLength(1), MaxLength(ChallengeLimits.MaxCategories)] List<int> CategoryIds);
 
@@ -64,6 +68,7 @@ public record ChallengeResponse(
     OrganizationRef PostedByOrganization,
     string PostedByEmail,
     OrganizationRef? TargetUniversity,
+    CollegeRef? College,
     Guid? CompletedByTeamId,
     IReadOnlyList<CategoryRef> Categories,
     IReadOnlyList<string> Skills,
