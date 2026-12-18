@@ -66,7 +66,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Cors:AllowedOrigins:0", ClientOrigin);
         // The helpers sign in many times per test; the limit tests lower these (D70).
         foreach (var limit in new[] { "LoginPerIp", "LoginFailuresPerEmailAndIp", "LoginFailuresPerEmail", "RegisterPerIp", "RegisterPerEmail", "RefreshPerIp",
-                     "TwoFactorFailuresPerAccount", "TwoFactorAttemptsPerIp" })
+                     "TwoFactorFailuresPerAccount", "TwoFactorAttemptsPerIp", "HealthPerIp" })
             builder.UseSetting($"RateLimits:{limit}", "100000");
         builder.UseSetting("Ai:BaseUrl", "");
         builder.UseSetting("Ai:IndexSyncStartupDelay", "1.00:00:00");

@@ -23,7 +23,7 @@ dotnet user-secrets set "Seed:AdminPassword" "<the first Admin's password>"
 
 Browsers may call the API and the support hub only from the origins in `Cors:AllowedOrigins` (D69): exact origins such as `https://app.talentbridge.example`, no wildcard. Development allows the frontend's local addresses (`appsettings.Development.json`); with no origin listed, no cross-origin call is allowed. A wildcard or a value that is not an origin stops the startup.
 
-Login, registration and refresh are rate limited (D70, D82); every number is in the `RateLimits` section of `appsettings.json`. A refused request answers 429 with a `Retry-After` header.
+Login, registration, refresh and `/health` are rate limited (D70, D82, D77); every number is in the `RateLimits` section of `appsettings.json`. A refused request answers 429 with a `Retry-After` header.
 
 - Login: 60 per IP address per minute; 10 failed attempts per email and address in 15 minutes (a success resets them); past 50 failures for one email in an hour, every attempt for it waits 2 to 5 seconds but is not refused.
 - Registration: 100 per IP address and 5 per email in 15 minutes. `RateLimits:TrustedNetworks` can list IP ranges in CIDR notation (for example a partner campus, `10.20.0.0/16`) whose addresses get `RegisterPerTrustedIp` instead.
@@ -194,7 +194,7 @@ Back up the PostgreSQL database and the two private folders together:
 
 - The overall status is the worst check: `Healthy`, `Degraded` (200) or `Unhealthy` (503). Treat only 503 as down. A Degraded answer is worth an alert, not a restart.
 - The answer holds only these names and statuses: no error messages, addresses or timings. It is never cached (`Cache-Control: no-store`).
-- Each call checks the database and both AI services, so probe every 10–30 seconds, not more often.
+- Each call checks the database and both AI services, so calls are limited per client address: `RateLimits:HealthPerIp` (60) per `RateLimits:HealthWindowMinutes` (1), answered with the usual 429, `Retry-After` and ProblemDetails. Probe every 10–30 seconds. Docker's own health check runs inside the container against `127.0.0.1`, which has a counter of its own (the probe sends no `X-Forwarded-For`, and loopback is not a trusted proxy unless listed), so outside callers can never use up its allowance. A monitor behind the reverse proxy is counted under its own address once the proxy is listed in `ForwardedHeaders` (D71).
 - `Logging:LogLevel:Microsoft.Extensions.Diagnostics.HealthChecks` is `Error`, so a missing AI service does not write a warning on every probe; an unreachable database is still logged.
 - `AllowedHosts` (D74) applies to `/health` too: a probe that sends `Host: localhost` gets 400 when `AllowedHosts` lists only the public name. Probe with the public host name (`curl -H "Host: api.talentbridge.example" http://127.0.0.1:8080/health`) or add the probe's host name to `AllowedHosts`.
 

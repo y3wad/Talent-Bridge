@@ -24,6 +24,7 @@ public record HealthResponse(string Status, IReadOnlyDictionary<string, string> 
 /// GET /health (D77), anonymous. The database decides: if it cannot be reached the status is Unhealthy and the
 /// answer 503. The text AI and the ID AI are optional (D38, D53): down, slow or not configured, they report Degraded
 /// and the answer stays 200. The answer holds only names and statuses: no exception messages, addresses or timings.
+/// Each call reaches the database and both AI services, so calls are limited per IP address.
 /// </summary>
 public static class HealthEndpoint
 {
@@ -31,6 +32,9 @@ public static class HealthEndpoint
     public const string Database = "database";
     public const string TextAi = "textAi";
     public const string IdAi = "idAi";
+
+    /// <summary>Per-IP limit on /health (RateLimits:HealthPerIp per RateLimits:HealthWindowMinutes), with the usual 429 answer.</summary>
+    public const string RateLimitPolicy = "health";
 
     public static IServiceCollection AddTalentBridgeHealth(this IServiceCollection services, IConfiguration configuration)
     {
@@ -63,6 +67,7 @@ public static class HealthEndpoint
                     statusCode: report.Status == HealthStatus.Unhealthy ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status200OK);
             })
             .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicy)
             .ExcludeFromDescription();
 }
 

@@ -130,6 +130,35 @@ public class HealthTests(ApiFactory api) : ApiTest(api)
     }
 
     [Fact]
+    public async Task Health_calls_are_limited_per_address_and_the_container_probe_has_its_own_counter()
+    {
+        using var api = Api.WithWebHostBuilder(b => b.UseSetting("RateLimits:HealthPerIp", "3"));
+        using var client = api.CreateClient();
+        Task<HttpResponseMessage> Call(string address)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, HealthEndpoint.Path);
+            request.Headers.Add(TestClientAddress.Header, address);
+            return client.SendAsync(request);
+        }
+
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(HttpStatusCode.OK, (await Call("203.0.113.9")).StatusCode);
+
+        using var limited = await Call("203.0.113.9");
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.NotNull(limited.Headers.RetryAfter);
+        using (var problem = JsonDocument.Parse(await limited.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal("Too many health checks from this address. Try again in a minute.", problem.RootElement.GetProperty("title").GetString());
+            Assert.True(problem.RootElement.TryGetProperty("traceId", out _));
+        }
+
+        // Docker's health check runs inside the container against 127.0.0.1: a counter of its own, untouched by outside callers.
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(HttpStatusCode.OK, (await Call("127.0.0.1")).StatusCode);
+    }
+
+    [Fact]
     public void A_health_timeout_below_one_second_stops_the_startup()
     {
         using var api = Api.WithWebHostBuilder(b => b.UseSetting("Health:AiTimeoutSeconds", "0"));

@@ -217,6 +217,7 @@ builder.Services.AddRateLimiter(options =>
             ? PerAddress(context, authLimits.RegisterPerTrustedIp, authLimits.RegisterWindowMinutes)
             : PerAddress(context, authLimits.RegisterPerIp, authLimits.RegisterWindowMinutes));
     options.AddPolicy(AuthRateLimitPolicies.Refresh, context => PerAddress(context, authLimits.RefreshPerIp, authLimits.RefreshWindowMinutes));
+    options.AddPolicy(HealthEndpoint.RateLimitPolicy, context => PerAddress(context, authLimits.HealthPerIp, authLimits.HealthWindowMinutes));
     // Anonymous uploads: a wide per-IP guard (campus networks share addresses); the per-email limit is in VerificationService.
     options.AddPolicy(backend.Controllers.VerificationsController.ApplyRateLimitPolicy, context =>
         RateLimitPartition.GetFixedWindowLimiter(
