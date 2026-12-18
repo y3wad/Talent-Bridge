@@ -38,6 +38,21 @@ public class DesignTimeFactoryTests(ApiFactory api) : ApiTest(api)
     }
 
     [Fact]
+    public async Task Without_a_connection_string_it_says_what_to_set_and_never_connects()
+    {
+        // Building a bundle (in Docker or CI, where no user secrets exist) creates the context without a connection string.
+        var output = new StringWriter();
+        var empty = new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build();
+        await using var db = new DesignTimeDbContextFactory(output).Create(empty);
+
+        Assert.Equal(DesignTimeDbContextFactory.MissingMessage, output.ToString().Trim());
+        Assert.Contains("ConnectionStrings__Default", output.ToString());
+        Assert.True(string.IsNullOrEmpty(db.Database.GetConnectionString()));
+        Assert.NotEmpty(db.Database.GetMigrations()); // the model and migrations are still there for the bundle
+        await Assert.ThrowsAnyAsync<Exception>(() => db.Database.GetAppliedMigrationsAsync());
+    }
+
+    [Fact]
     public void The_target_line_shows_only_the_host_and_the_database()
     {
         var line = DesignTimeDbContextFactory.DescribeTarget(
