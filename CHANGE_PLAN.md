@@ -52,6 +52,7 @@ This file hands off the decisions made in a planning chat on 15 Dec 2026, update
   12. **CI (D80):** GitHub Actions runs `backend.Tests` against a PostgreSQL service on every push and builds the images (changes D61).
   13. **Build output (D81):** the committed `4. frontend/bin` and `obj` files untracked; `.gitignore` already covers `bin/` and `obj/`.
   14. **Later, low priority (after item 13): faster test setup.** Each test reuses one Admin session instead of signing the Admin in again for every helper call (about 0.5 s each, measured for D84). The password hashing cost is never lowered for tests: they must run the same hashing as production. |
+  15. **Later (after item 13): AI models without internet at startup (D78).** Download the text AI model and the ID AI's detector and EasyOCR models at image build time, or with a one-off warm-up command into the cache volume, pinned to fixed revisions and checked against recorded checksums, so the services start without internet access and never depend on a download at first start. Found on the staging VM, where unreliable DNS and stalled connections took the ID AI three restarts to come up.
 
 ## Step 0: apply the Step 1 patch (already written)
 

@@ -6,7 +6,7 @@ ASP.NET Core (.NET 10) Web API with EF Core and PostgreSQL. The live support cha
 
 - .NET 10 SDK
 - PostgreSQL (developed on 18)
-- `dotnet-ef` for migrations: `dotnet tool install --global dotnet-ef` (see Migrations)
+- `dotnet-ef` for migrations, pinned in the repository's tool manifest (`dotnet-tools.json`): run `dotnet tool restore` once in the repository (see Migrations)
 - Optional: the two AI services in `ai/text-service` and `ai/id-service` (see their READMEs). Without them the backend still works: challenges are checked by its own rules only, and student ID applications wait for an Admin without an AI result.
 
 ## Settings
@@ -281,10 +281,10 @@ dotnet test backend.Tests
 
 Run it from the repository root. A full run takes about three minutes.
 
-The rate-limit and forwarded-header tests are marked `Category=Limits` (D83). While working on something else, run the rest only:
+The rate-limit and forwarded-header tests are marked `Category=Limits` (D83), and the migrations bundle test, which builds a real bundle (about a minute) and needs `dotnet tool restore` to work, is marked `Category=Slow` (D76). While working on something else, run the rest only:
 
 ```bash
-dotnet test backend.Tests --filter "Category!=Limits"
+dotnet test backend.Tests --filter "Category!=Limits&Category!=Slow"
 ```
 
-Run the full suite before committing changes to the limits, the proxy settings or the startup checks; CI always runs everything.
+Run the full suite before committing changes to the limits, the proxy settings, the startup checks or the migrations; CI always runs everything.
