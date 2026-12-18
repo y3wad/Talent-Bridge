@@ -168,6 +168,7 @@ docker compose ps           # backend should become "healthy"
 - **Updates:** `git pull`, then `docker compose up -d --build`. `migrate` runs first; if it fails, `up` stops before the new backend starts, and the error is in `docker compose logs migrate`.
 - **Break-glass 2FA reset:** `docker compose exec backend dotnet backend.dll reset-2fa <email>` (see Two-factor authentication).
 - **Volumes:** `db-data`, `id-files` and `dataprotection-keys` hold everything that must be backed up (see Backups). `docker compose down` keeps them; `docker compose down -v` deletes them.
+- **Expected warnings at startup:** "No XML encryptor configured" (the Data Protection keys are stored unencrypted in `/data/keys`, a folder only the `app` user can read: keep the volume and its backups private, because the keys decrypt every two-factor secret) and, once, "Failed to determine the https port for redirect" (TLS ends at the reverse proxy). On the very first start, "No Admin account exists" unless `SEED_ADMIN_*` is set.
 - **Network:** the Compose network's subnet is pinned (`DOCKER_SUBNET`, default `172.30.0.0/24`) and is the backend's `ForwardedHeaders:KnownNetworks`. See "Reverse proxy".
 
 ## Reverse proxy

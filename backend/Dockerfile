@@ -25,6 +25,10 @@ ENV PATH="${PATH}:/root/.dotnet/tools"
 RUN dotnet ef migrations bundle --project backend.csproj --configuration Release --self-contained -r linux-x64 -o /app/efbundle --force
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:${DOTNET_VERSION} AS migrate
+# Npgsql looks for the GSSAPI library when it connects; without it every run logs a "Cannot load library" error.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=bundle /app/efbundle ./efbundle
 USER $APP_UID
