@@ -106,3 +106,7 @@ The planned trained classifier (*TalentBridge AI Model*, section 5) needs labell
 .venv/Scripts/python -m pytest                           # fast: bag-of-words stand-in model
 TEXT_AI_MODEL_TESTS=1 .venv/Scripts/python -m pytest     # also loads the real model
 ```
+
+## Docker
+
+The `Dockerfile` here builds a CPU-only image (Python 3.12 slim, non-root user) that serves on port 8765. The model cache (`/cache`) and the challenge vectors (`/data`, `TEXT_AI_DB`) are volumes. The first start downloads the models, so the container's health check allows up to 10 minutes before it counts. From the repository root it runs as the `text-ai` service of `docker-compose.yml`, only with the `ai` or `text-ai` profile (`docker compose --profile text-ai up -d text-ai`); the backend reaches it at `http://text-ai:8765` (see `backend/Readme.md`, "Docker"). It has no published port.

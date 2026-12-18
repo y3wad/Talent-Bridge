@@ -64,3 +64,7 @@ The thresholds are **starting values**. Calibrate them with real, consented ID i
 .venv/Scripts/python -m pytest                         # fast: fake detector and fake OCR
 ID_AI_MODEL_TESTS=1 .venv/Scripts/python -m pytest     # also loads the real model and OCR
 ```
+
+## Docker
+
+The `Dockerfile` here builds a CPU-only image (Python 3.12 slim, non-root user) that serves on port 8766. The detector and EasyOCR model cache (`/cache`) is a volume; images are read in memory and never written to disk. The first start downloads the models, so the container's health check allows up to 10 minutes before it counts. From the repository root it runs as the `id-ai` service of `docker-compose.yml`, only with the `ai` or `id-ai` profile (`docker compose --profile id-ai up -d id-ai`); the backend reaches it at `http://id-ai:8766` (see `backend/Readme.md`, "Docker"). It has no published port.

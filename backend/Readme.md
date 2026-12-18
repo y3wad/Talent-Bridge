@@ -144,6 +144,62 @@ set -a; . /etc/talentbridge/backend.env; set +a   # the file from "Production se
 - On a development machine with user secrets, a bundle run without `ConnectionStrings__Default` falls back to the user secret, which is the development database. Set the variable when you try a bundle locally.
 - The database user that runs the bundle needs rights to change the schema. The app's own user can then be one with data rights only.
 
+## Docker
+
+`docker-compose.yml` at the repository root runs the platform (D78):
+
+| Service | Image | What it does |
+|---|---|---|
+| `db` | `postgres:18` | The database, on the `db-data` volume. No published port: only the containers on the Compose network reach it. |
+| `migrate` | `backend/Dockerfile`, target `migrate` | The migrations bundle (D76). Runs before every backend start, prints its target database, applies pending migrations and exits. If it fails, the backend does not start. |
+| `backend` | `backend/Dockerfile`, target `runtime` | The API as the non-root `app` user on port 8080, published on `127.0.0.1:8080` only. ID images on the `id-files` volume, Data Protection keys on `dataprotection-keys`. |
+| `text-ai`, `id-ai` | `ai/text-service/Dockerfile`, `ai/id-service/Dockerfile` | The AI services, only with a profile (below). Models download on the first start into a cache volume. About 2 GB of memory each. |
+
+```bash
+cp .env.example .env        # fill it in; chmod 600 .env
+docker compose up -d --build
+docker compose ps           # backend should become "healthy"
+```
+
+- **Settings:** `.env` (git-ignored) holds the secrets and the host names; `.env.example` lists every variable. The compose file turns them into the backend's environment variables from "Production settings". Values must not contain `;` or `$`.
+- **AI services:** `docker compose --profile ai up -d` starts both; `--profile text-ai` or `--profile id-ai` starts one (on a machine with little memory, run one at a time). Then set `TEXT_AI_URL=http://text-ai:8765` and/or `ID_AI_URL=http://id-ai:8766` in `.env` and run `docker compose up -d backend` so the backend uses them. Without them the backend works as described in "What you need".
+- **Health check:** the backend container runs `curl -f -H "Host: $API_HOST" http://127.0.0.1:8080/health` every 30 seconds. It sends the public host name because `AllowedHosts` refuses any other (D74), and calls from `127.0.0.1`, which has its own rate-limit counter (see Health). Only an unreachable database (503) marks it unhealthy; missing AI services do not.
+- **First start:** fill in `SEED_ADMIN_*`, start, sign in as that Admin, then empty them in `.env` and run `docker compose up -d backend`.
+- **Updates:** `git pull`, then `docker compose up -d --build`. `migrate` runs first; if it fails, `up` stops before the new backend starts, and the error is in `docker compose logs migrate`.
+- **Break-glass 2FA reset:** `docker compose exec backend dotnet backend.dll reset-2fa <email>` (see Two-factor authentication).
+- **Volumes:** `db-data`, `id-files` and `dataprotection-keys` hold everything that must be backed up (see Backups). `docker compose down` keeps them; `docker compose down -v` deletes them.
+- **Network:** the Compose network's subnet is pinned (`DOCKER_SUBNET`, default `172.30.0.0/24`) and is the backend's `ForwardedHeaders:KnownNetworks`. See "Reverse proxy".
+
+## Reverse proxy
+
+The backend speaks plain HTTP. TLS ends at a reverse proxy, which must pass the client address and scheme and the original host:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    # The support chat hub (SignalR WebSockets):
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;   # with: map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+}
+```
+
+The backend believes `X-Forwarded-For` and `X-Forwarded-Proto` only from the proxies it is told about (D71). Pick the set-up that matches the deployment:
+
+| Set-up | What the backend sees | Settings |
+|---|---|---|
+| **Docker Compose**, nginx on the host forwarding to `127.0.0.1:8080` | Requests from the Compose network's gateway (in `DOCKER_SUBNET`) | Nothing more: the compose file already sets `ForwardedHeaders__KnownNetworks__0` to the subnet. A proxy container on the same network is trusted the same way. |
+| **nginx on the same host, backend without Docker** | Requests from `127.0.0.1` | `ForwardedHeaders__KnownProxies__0=127.0.0.1` |
+| **Cloudflare in front of nginx** | Requests from nginx, with `X-Forwarded-For: <client>, <Cloudflare edge>` | `ForwardedHeaders__ForwardLimit=2`, nginx as above (`KnownProxies` or the Compose subnet), and every Cloudflare range in `KnownNetworks` |
+
+- **Why the Compose port is on `127.0.0.1` only:** everything that arrives through the published port looks like it comes from the trusted subnet. Published on every address, any client could reach the backend directly and choose its own `X-Forwarded-For`. Keep `127.0.0.1:` in the port mapping and let only the proxy listen publicly.
+- **Cloudflare ranges:** take them from https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6 (they change now and then; check them with each update) and list each one, for example `ForwardedHeaders__KnownNetworks__1=173.245.48.0/20`, `__2=…`, after the Compose subnet in `__0`. With Docker, put them in a `docker-compose.override.yml` under `backend.environment`. With `ForwardLimit` 2 the backend reads two hops back: nginx vouches for the Cloudflare edge address, and the Cloudflare range vouches for the client address. A request that reaches nginx without Cloudflare is counted under its own address, because that address is not in a Cloudflare range.
+- **Do not** use nginx's `real_ip` module to rewrite the address as well: the backend already does it, and doing it twice loses the hop it checks.
+- The frontend's domain needs its own HSTS header from the proxy (see Settings).
+
 ## Two-factor authentication
 
 Admins and Representatives must use two-factor authentication with an authenticator app (TOTP, as in Google Authenticator); Evaluators and Students may turn it on (D86). The roles come from `TwoFactor:RequiredRoles`.

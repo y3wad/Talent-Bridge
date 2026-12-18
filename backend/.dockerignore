@@ -1,0 +1,10 @@
+bin/
+obj/
+App_Data/
+Dockerfile
+.dockerignore
+*.user
+backend.http
+Readme.md
+appsettings.Development.json
+Properties/launchSettings.json
