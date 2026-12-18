@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # TalentBridge text AI (D58, D78): classify, quality, recommend. CPU-only PyTorch, non-root user.
 # The model (about 1.1 GB) downloads on the first start into /cache, and the challenge vectors live in /data:
 # both are volumes in Compose, so a restart neither downloads the model again nor loses the index.

@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # TalentBridge ID verification AI (D53, D59, D78): POST /verify-id. CPU-only PyTorch, non-root user.
 # The detector weights (Hugging Face) and the EasyOCR models download on the first start into /cache, a volume in
 # Compose, so a restart does not download them again. Images are read in memory and never written to disk.

@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # TalentBridge backend (D78). Build context: the backend folder.
 #   docker build --target runtime -t talentbridge-backend backend
 #   docker build --target migrate -t talentbridge-migrate backend
