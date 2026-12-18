@@ -2,11 +2,18 @@
 
 OCR runs on a reduced copy of the image so one card takes a few seconds on a CPU; boxes are scaled back to the
 original image's pixels.
+
+EasyOCR downloads its models on the first start with no network timeout, so one stalled connection would hang the
+startup for good. Loading runs under a socket timeout instead: a stalled download fails, the service exits, and
+Docker's restart policy starts a fresh attempt (D78).
 """
 
 from __future__ import annotations
 
+import socket
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -37,11 +44,27 @@ class TextReader(Protocol):
         """Text boxes in the coordinates of the given image."""
 
 
+MODEL_DOWNLOAD_TIMEOUT_SECONDS = 60.0
+
+
+@contextmanager
+def socket_timeout(seconds: float) -> Iterator[None]:
+    """A default timeout for new sockets while the block runs; the previous default comes back afterwards."""
+    previous = socket.getdefaulttimeout()
+    socket.setdefaulttimeout(seconds)
+    try:
+        yield
+    finally:
+        socket.setdefaulttimeout(previous)
+
+
 class EasyOcrReader:
     def __init__(self, max_side: int = 1024, languages: tuple[str, ...] = ("en", "ar")) -> None:
         import easyocr
 
-        self._reader = easyocr.Reader(list(languages), gpu=False, verbose=False)
+        # Runs at startup, before the server accepts requests, so the process-wide default touches nothing else.
+        with socket_timeout(MODEL_DOWNLOAD_TIMEOUT_SECONDS):
+            self._reader = easyocr.Reader(list(languages), gpu=False, verbose=False)
         self._max_side = max_side
         self._lock = threading.Lock()  # EasyOCR is not documented as thread-safe.
 
