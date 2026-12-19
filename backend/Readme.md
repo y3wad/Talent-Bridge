@@ -232,10 +232,82 @@ It resets that account's 2FA, revokes its refresh tokens, writes a `ResetByServe
 
 ## Backups
 
-Back up the PostgreSQL database and the two private folders together:
+The platform keeps its state in three places (D79). Back them up together, every night:
 
-- `FileStorage:RootPath`: the student ID images (kept at most 30 days, D53).
-- `DataProtection:KeysPath`: the keys that encrypt the two-factor secrets (D86). **Losing this folder locks every user out of two-factor authentication**: the secrets in the database can no longer be read, every code is refused, and every account needs an Admin reset (and the last Admin the break-glass command). A database restored without the matching keys has the same effect. Keep the keys as private as the database backup: with both, the secrets can be read.
+| What | Where | Why it matters |
+|---|---|---|
+| The database | PostgreSQL (`db-data` volume with Docker) | Everything except the files below. |
+| The ID images | `FileStorage:RootPath` (`id-files` volume, `/data/files`) | Pending applications need their image; decided ones are deleted 30 days after the decision (D53). |
+| The Data Protection keys | `DataProtection:KeysPath` (`dataprotection-keys` volume, `/data/keys`) | They decrypt the two-factor secrets (D86). **Losing them locks every user out of two-factor authentication**: every code is refused and every account needs an Admin reset (the last Admin the break-glass command). A database restored without the matching keys has the same effect. ASP.NET adds a new key every 90 days and keeps the old ones, so always back up the whole folder. |
+
+Rules:
+
+- **Encrypted.** The backup holds ID images, password hashes and the keys that open the two-factor secrets. Encrypt it before it leaves the process that makes it, to a public key whose private half is kept offline (the example uses [age](https://age-encryption.org); `gpg --encrypt` works the same way). Never keep an unencrypted copy on disk.
+- **Away from the server.** Copy each night's files to storage that is not on the database server and that the server cannot delete from (for example a bucket with object lock, or a pull from another machine).
+- **14 days, never more than 30.** Delete backups after 14 days, locally and in the remote storage (a lifecycle rule). Nothing may be kept longer than the 30-day ID retention, or deleted ID images and the password hashes of rejected applicants would live on in old backups.
+- **Restore before you rely on it.** Run the restore procedure below on a separate machine before the first release and after any change to the setup, and then every few months. A backup only counts once a restore from it has worked.
+
+### Nightly backup with Docker Compose
+
+A script for cron or a systemd timer, run by a user in the `docker` group, from the folder with `docker-compose.yml` and `.env`. It streams everything straight into `age`, so nothing unencrypted touches the disk:
+
+```bash
+#!/usr/bin/env bash
+# /usr/local/bin/talentbridge-backup — nightly TalentBridge backup (backend/Readme.md, "Backups")
+set -euo pipefail
+cd /srv/talentbridge                                  # the folder with docker-compose.yml and .env
+recipient=/etc/talentbridge/backup-recipient.txt      # the age public key; the private key is kept offline
+out=/var/backups/talentbridge/$(date -u +%Y-%m-%dT%H%MZ)
+umask 077; mkdir -p "$out"
+
+# 1. The database, in pg_dump's custom format (what pg_restore reads).
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' \
+  | age -R "$recipient" > "$out/db.dump.age"
+# 2. The ID images and the Data Protection keys, read through the backend container that owns them.
+docker compose exec -T backend tar -C /data -cf - files keys \
+  | age -R "$recipient" > "$out/data.tar.age"
+
+# 3. Copy "$out" to the remote storage here (rclone, restic, scp to a backup host...).
+
+# 4. Keep 14 days locally (the remote storage needs its own 14-day rule).
+find /var/backups/talentbridge -mindepth 1 -maxdepth 1 -type d -mtime +13 -exec rm -rf {} +
+```
+
+- `set -o pipefail` makes the script fail when `pg_dump` or `tar` fails, not only when `age` does. Let cron or the timer report a failure (an email or a monitor), and check now and then that a new folder appears every night.
+- Without Docker the same steps are `pg_dump -Fc` with the app's connection details (from a `~/.pgpass` file, never the command line) and `tar -C <parent> -cf - <files folder> <keys folder>`.
+- The two steps run a few seconds apart, so the files can be slightly newer or older than the database. The restore procedure removes files the database no longer refers to, so this never keeps an ID image beyond its retention.
+
+### Restore
+
+On the machine that holds the age private key, decrypt the night you want: `age -d -i key.txt db.dump.age > db.dump` and the same for `data.tar.age`. Then, on the server (or a test machine with the same `docker-compose.yml` and its own `.env`):
+
+```bash
+docker compose stop backend
+
+# 1. An empty database, then the dump (pg_restore reads the custom format from standard input).
+docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" --if-exists "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error' < db.dump
+
+# 2. The ID images and the keys, replacing what is in the volumes.
+docker compose run --rm -T --no-deps --entrypoint sh backend \
+  -c 'rm -rf /data/files/* /data/keys/* && tar -C /data -xf -' < data.tar
+
+# 3. Remove ID images the restored database no longer refers to (taken a few seconds apart, see above).
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "SELECT \"ProofReference\" FROM \"StudentVerifications\" WHERE \"ProofReference\" IS NOT NULL AND \"ProofDeletedAt\" IS NULL"' > keep.txt
+docker compose run --rm -T --no-deps --entrypoint sh backend \
+  -c 'cat > /tmp/keep; cd /data/files && for f in *; do [ -f "$f" ] && ! grep -qxF "$f" /tmp/keep && rm -- "$f" && echo "removed $f"; done; true' < keep.txt
+
+# 4. Sign everyone out: sessions revoked after the backup was taken would otherwise work again.
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE \"RefreshTokens\" SET \"RevokedAt\" = now() WHERE \"RevokedAt\" IS NULL"'
+
+# 5. Start: migrate brings an older schema up to date, and the ID retention job runs at startup,
+#    deleting images whose 30 days ran out since the backup.
+docker compose up -d
+```
+
+Then delete the decrypted `db.dump`, `data.tar` and `keep.txt`, and check `/health` and an Admin sign-in with a two-factor code (that proves the keys match the database).
+
+Everything after the backup's time is lost, including security changes. Tell the Admins the backup's date and time so they can redo what happened since: accounts disabled, two-factor resets, staff changes, ID decisions. Users who used a recovery code since then can use it once more; they can generate new codes.
 
 ## Health
 
