@@ -279,36 +279,52 @@ find /var/backups/talentbridge -mindepth 1 -maxdepth 1 -type d -mtime +13 -exec 
 
 ### Restore
 
-On the machine that holds the age private key, decrypt the night you want: `age -d -i key.txt db.dump.age > db.dump` and the same for `data.tar.age`. Then, on the server (or a test machine with the same `docker-compose.yml` and its own `.env`):
+Bring the night's two `.age` files and the age private key to the server (or to a test machine with the same `docker-compose.yml` and its own `.env`) only for the restore, and remove the key afterwards. The script decrypts as a stream, like the backup, so nothing decrypted is written to disk. Run it from the folder with `docker-compose.yml` and `.env`:
 
 ```bash
+#!/usr/bin/env bash
+# talentbridge-restore <backup folder> <age private key file>
+# Restores a TalentBridge backup (backend/Readme.md, "Backups"). Nothing decrypted is written to disk.
+set -euo pipefail
+backup=${1:?the backup folder with db.dump.age and data.tar.age}
+key=${2:?the age private key file}
+
 # 0. The database running, the backend stopped. On a new machine or a fresh project this starts an empty database;
 #    on a running one it changes nothing.
 docker compose up -d --wait db
 docker compose stop backend
 
-# 1. An empty database, then the dump (pg_restore reads the custom format from standard input).
+# 1. Both files decrypt (the right key, nothing damaged) before anything is deleted.
+age -d -i "$key" "$backup/db.dump.age" > /dev/null
+age -d -i "$key" "$backup/data.tar.age" > /dev/null
+
+# 2. An empty database, then the dump. pg_restore reads the custom format from the pipe, so it cannot use -j
+#    (parallel jobs need a file it can seek in).
 docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" --if-exists "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
-docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error' < db.dump
+age -d -i "$key" "$backup/db.dump.age" \
+  | docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error'
 
-# 2. The ID images and the keys, replacing what is in the volumes.
-docker compose run --rm -T --no-deps --entrypoint sh backend \
-  -c 'rm -rf /data/files/* /data/keys/* && tar -C /data -xf -' < data.tar
+# 3. The ID images and the keys, replacing what is in the volumes.
+age -d -i "$key" "$backup/data.tar.age" \
+  | docker compose run --rm -T --no-deps --entrypoint sh backend -c 'set -e; rm -rf /data/files/* /data/keys/*; tar -C /data -xf -'
 
-# 3. Remove ID images the restored database no longer refers to (taken a few seconds apart, see above).
-docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "SELECT \"ProofReference\" FROM \"StudentVerifications\" WHERE \"ProofReference\" IS NOT NULL AND \"ProofDeletedAt\" IS NULL"' > keep.txt
-docker compose run --rm -T --no-deps --entrypoint sh backend \
-  -c 'cat > /tmp/keep; cd /data/files && for f in *; do [ -f "$f" ] && ! grep -qxF "$f" /tmp/keep && rm -- "$f" && echo "removed $f"; done; true' < keep.txt
+# 4. Remove ID images the restored database no longer refers to (taken a few seconds apart, see above).
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "SELECT \"ProofReference\" FROM \"StudentVerifications\" WHERE \"ProofReference\" IS NOT NULL AND \"ProofDeletedAt\" IS NULL"' \
+  | docker compose run --rm -T --no-deps --entrypoint sh backend \
+      -c 'cat > /tmp/keep; cd /data/files && for f in *; do [ -f "$f" ] && ! grep -qxF "$f" /tmp/keep && rm -- "$f" && echo "removed $f"; done; true'
 
-# 4. Sign everyone out: sessions revoked after the backup was taken would otherwise work again.
+# 5. Sign everyone out: sessions revoked after the backup was taken would otherwise work again.
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE \"RefreshTokens\" SET \"RevokedAt\" = now() WHERE \"RevokedAt\" IS NULL"'
 
-# 5. Start: migrate brings an older schema up to date, and the ID retention job runs at startup,
+# 6. Start: migrate brings an older schema up to date, and the ID retention job runs at startup,
 #    deleting images whose 30 days ran out since the backup.
 docker compose up -d
 ```
 
-Then delete the decrypted `db.dump`, `data.tar` and `keep.txt`, and check `/health` and an Admin sign-in with a two-factor code (that proves the keys match the database).
+- `set -euo pipefail` stops the restore at the first failure, including a decryption that fails part way through a pipe, instead of carrying on with half the data. A wrong key or a damaged file stops it at step 1, before anything is deleted. If it stops later, fix the cause and run the whole script again; the backend stays stopped until step 6.
+- For a large database, where a parallel `pg_restore -j` matters, decrypt the dump to a file on an encrypted disk instead, restore from the file, and delete it afterwards.
+
+Then remove the private key from the server, and check `/health` and an Admin sign-in with a two-factor code (that proves the keys match the database).
 
 Everything after the backup's time is lost, including security changes. Tell the Admins the backup's date and time so they can redo what happened since: accounts disabled, two-factor resets, staff changes, ID decisions. Users who used a recovery code since then can use it once more; they can generate new codes.
 
