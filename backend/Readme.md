@@ -282,6 +282,9 @@ find /var/backups/talentbridge -mindepth 1 -maxdepth 1 -type d -mtime +13 -exec 
 On the machine that holds the age private key, decrypt the night you want: `age -d -i key.txt db.dump.age > db.dump` and the same for `data.tar.age`. Then, on the server (or a test machine with the same `docker-compose.yml` and its own `.env`):
 
 ```bash
+# 0. The database running, the backend stopped. On a new machine or a fresh project this starts an empty database;
+#    on a running one it changes nothing.
+docker compose up -d --wait db
 docker compose stop backend
 
 # 1. An empty database, then the dump (pg_restore reads the custom format from standard input).
