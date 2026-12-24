@@ -913,6 +913,8 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** build output differs per machine, bloats the repository and causes merge conflicts.
 - **Source:** Step 6, backend completion pass (item 13). The user chose "Untrack them".
 - **Affects:** CHANGE_PLAN. No database change.
+- **Details (as built):** done 24 Dec 2026: 66 files untracked (8 under `bin/`, 58 under `obj/`; 4 more than when this was decided), still on disk and ignored by `[Bb]in/` and `[Oo]bj/`.
+- **Extended (24 Dec 2026):** item 13 also removes the duplicate copy of the app in `4. frontend/Components/Pages/Company/` (uploaded on 17 Dec 2026): 46 files byte-identical to `Components/App.razor`, `Routes.razor`, `_Imports.razor`, `Components/Shared/*` and `Components/Pages/Student/*` and `University/*`, and 8 build files in its `bin/Debug/net8.0/`. The project compiles every `.razor` file under its folder, so it builds both copies, and the duplicate components stop the build (RZ10009); the duplicate pages would also repeat every route. The top-level copy is the one the app is meant to build, and a build without the duplicates succeeds. Nothing is deleted before the user approves the list. A frontend build job in CI follows (D80).
 
 ### D82. Login limits count failures per email and address; bounded in-memory counters
 - **Decision:**
