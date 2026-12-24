@@ -1,0 +1,8 @@
+# Weekly updates of the GitHub Actions used by the workflows (D80). The actions are pinned to full commit SHAs
+# with the version as a comment; Dependabot updates both in one pull request per action.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
