@@ -47,6 +47,15 @@ jobs:
       - run: dotnet tool restore
       # Every test, including Category=Limits and Category=Slow.
       - run: dotnet test backend.Tests --logger trx --results-directory TestResults
+      # The totals as a notice on the run and in the job summary, readable without downloading the artifact.
+      - name: Test totals
+        if: always()
+        run: |
+          counters=$(grep -oh '<Counters [^>]*' TestResults/*.trx | head -1)
+          get() { echo "$counters" | grep -o " $1=\"[0-9]*\"" | grep -o '[0-9]*'; }
+          line="Tests: $(get total) total, $(get passed) passed, $(get failed) failed, $(get notExecuted) not run"
+          echo "::notice title=backend.Tests::$line"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
