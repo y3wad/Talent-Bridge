@@ -379,3 +379,15 @@ dotnet test backend.Tests --filter "Category!=Limits&Category!=Slow"
 ```
 
 Run the full suite before committing changes to the limits, the proxy settings, the startup checks or the migrations; CI always runs everything.
+
+### CI
+
+GitHub Actions runs on every push and pull request, on any branch (D80):
+
+- **`.github/workflows/ci.yml`**, job *Backend tests*: every test, `Limits` and `Slow` included, against a PostgreSQL 18 service container, through `TALENTBRIDGE_TEST_CONNECTION` (a database named `talentbridge_test` on a throwaway server). It runs `dotnet tool restore` first for the bundle test. The test results (`.trx`) are kept as an artifact for 14 days, also when a test fails.
+- **`ci.yml`**, job *Backend images*: checks that `docker-compose.yml` parses (with dummy values), then builds the `runtime` and `migrate` images without pushing them.
+- **`.github/workflows/ai-images.yml`**: builds the two AI images, only when something under `ai/` changes, because they are large.
+
+No secrets are needed. The workflows can also be started by hand from the Actions tab (*Run workflow*). The frontend is not built by CI yet (after CHANGE_PLAN item 13).
+
+Every action is pinned to a full commit SHA, with its version as a comment (`actions/checkout@<sha> # v7.0.1`), so a moved tag cannot change what runs. `.github/dependabot.yml` opens a pull request each week when an action has a new release; check its release notes before merging.
