@@ -384,7 +384,7 @@ Run the full suite before committing changes to the limits, the proxy settings, 
 
 GitHub Actions runs on every push and pull request, on any branch (D80):
 
-- **`.github/workflows/ci.yml`**, job *Backend tests*: every test, `Limits` and `Slow` included, against a PostgreSQL 18 service container, through `TALENTBRIDGE_TEST_CONNECTION` (a database named `talentbridge_test` on a throwaway server). It runs `dotnet tool restore` first for the bundle test. The test results (`.trx`) are kept as an artifact for 14 days, also when a test fails.
+- **`.github/workflows/ci.yml`**, job *Backend tests*: every test, `Limits` and `Slow` included, against a PostgreSQL 18 service container, through `TALENTBRIDGE_TEST_CONNECTION` (a database named `talentbridge_test` on a throwaway server). It runs `dotnet tool restore` first for the bundle test. The totals (for example "181 total, 181 passed") appear as a notice on the run and in the job summary; the test results (`.trx`) are kept as an artifact for 14 days, also when a test fails.
 - **`ci.yml`**, job *Backend images*: checks that `docker-compose.yml` parses (with dummy values), then builds the `runtime` and `migrate` images without pushing them.
 - **`.github/workflows/ai-images.yml`**: builds the two AI images, only when something under `ai/` changes, because they are large.
 
