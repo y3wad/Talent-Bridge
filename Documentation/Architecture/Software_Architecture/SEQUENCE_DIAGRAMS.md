@@ -6,13 +6,13 @@ This document shows how the main flows of **TalentBridge** run through the ASP.N
 - **Database:** PostgreSQL
 - **Participants:** `Client` is the web or mobile app, `API` is the controller, `Service` holds the business rules, `DB` is the EF Core `DbContext` with PostgreSQL behind it, `AI Service` is the separate model service, `Storage` is the private file storage behind `IFileStorage`, and `Hub` is the SignalR hub for real-time messages.
 
-> Keep this document synchronized with `FUNCTION_DIAGRAM.md` whenever a flow, rule, or entity changes.
+> Keep this document synchronized with `FUNCTION_DIAGRAM.md` whenever a flow, rule, or entity changes. Do not write a semicolon inside a diagram: Mermaid reads it as the end of the line and the diagram does not show.
 
 ---
 
 ## 1. Student Registration (Partner University)
 
-This route is for students of a **partner** university. The email must match the university's `EmailDomain`, and the account is created straight away. The email is the primary key of `Accounts` and `Students`, so it is normalized (trimmed, lowercase) before it is checked or saved. Applicants from non-partner universities use flow 9.
+This route is for students of a **partner** university. The email must match the university's `EmailDomain`, and the account is created straight away. The email is the primary key of `Accounts` and `Students`, so it is normalized (trimmed, lowercase) before it is checked or saved. The student may name a major from the university's list (flow 13). Applicants from non-partner universities use flow 9. A profile setup walkthrough after registration is planned for after the release (D12, D93).
 
 - **Limits (D70, D82):** at most 100 registrations per IP address (more for addresses in a configured trusted network, such as a partner campus) and 5 attempts per email in 15 minutes; more answer 429 with a Retry-After header.
 
@@ -31,7 +31,10 @@ sequenceDiagram
     SV->>SV: Normalize email (trim, lowercase)
     SV->>DB: Find university by OrganizationId
     DB-->>SV: Organization
-    alt University is not a partner
+    alt University or major not found
+        SV-->>A: Validation error
+        A-->>C: 400 Bad Request
+    else University is not a partner
         SV-->>A: Use student ID verification instead
         A-->>C: 400 Bad Request
     else Email domain does not match EmailDomain
@@ -54,7 +57,7 @@ sequenceDiagram
             A-->>C: 201 Created
         end
     end
-    C-->>S: Show result, then the profile setup walkthrough
+    C-->>S: Show result, then the login page
 ```
 
 ---
@@ -151,7 +154,7 @@ sequenceDiagram
     opt AI service responds
         AI-->>SV: Categories with scores, or "unclear"
         opt Classifier is sure
-            SV->>SV: Keep the known categories returned (at most 3); ignore names not in Categories
+            SV->>SV: Keep the known categories returned (at most 3), ignore names not in Categories
         end
     end
     alt Template rules fail
@@ -183,7 +186,7 @@ sequenceDiagram
 
 ## 4. Student Creates a Team and Invites a Member
 
-A team is formed for one challenge (D46). `Team` is the aggregate root. Its constructor takes the challenge and adds the creator as `Leader`. A student is in at most one team per challenge, and joins only by accepting the leader's invitation (D42): `Team.Invite` creates a `Pending` `TeamInvitation`, and `Team.AcceptInvitation` closes it and adds the member. Only the team leader invites, cancels invitations, renames the team and removes members, which `TeamService` checks before calling the aggregate; any other member can leave. Members change only while the team is `Forming`: they are fixed once it submits, and the team is closed after the result or a missed deadline (D46). Removing a member and leaving follow the same stage check with `Team.RemoveMember`. The leader can ask to represent the university, and the university's lead or a representative of the college of the leader's major decides (D47, D66).
+A team is formed for one challenge (D46). `Team` is the aggregate root. Its constructor takes the challenge and adds the creator as `Leader`. A student is in at most one team per challenge, and joins only by accepting the leader's invitation (D42): `Team.Invite` creates a `Pending` `TeamInvitation`, and `Team.AcceptInvitation` closes it and adds the member. Only the team leader invites, cancels invitations, renames the team and removes members, which `TeamService` checks before calling the aggregate; any other member can leave. Members change only while the team is `Forming`: they are fixed once it submits, and the team is closed after the result or a missed deadline (D46). Removing a member and leaving follow the same stage check with `Team.RemoveMember`. `GET /api/teams` lists a student's teams; `GET /api/teams/{id}` opens one for its members, an Admin, or the representatives who decide its representation request. The leader can ask to represent the university, and the university's lead or a representative of the college of the leader's major decides (D47, D66).
 
 ```mermaid
 sequenceDiagram
@@ -250,7 +253,7 @@ sequenceDiagram
         SV->>DB: SaveChanges
         A-->>C: 200 OK (team)
     end
-    Note over I,A: Declining (POST /api/invitations/{id}/decline) and the leader cancelling<br/>(DELETE /api/teams/{id}/invitations/{invitationId}) close a Pending invitation the same way.
+    Note over I,A: Declining (POST /api/invitations/{id}/decline) and the leader cancelling<br/>(DELETE /api/teams/{id}/invitations/{invitationId}) close a Pending invitation the same way.<br/>While the team is Forming the leader renames it (PUT /api/teams/{id}) and removes a member<br/>(DELETE /api/teams/{id}/members/{email}), and a member leaves (POST /api/teams/{id}/leave).
 
     L->>C: Ask to represent my university
     C->>A: POST /api/teams/{id}/representation
@@ -269,11 +272,11 @@ sequenceDiagram
 
     R->>C: Open representation requests
     C->>A: GET /api/representation-requests
-    A-->>C: Pending requests for the representative's university
+    A-->>C: Pending requests: all of the university's for its lead, those of teams<br/>whose leader's major is in their college for a college representative (D66)
     R->>C: Approve (or decline)
     C->>A: POST /api/teams/{id}/representation/approve
     A->>SV: DecideRepresentation(teamId, representative, approve)
-    alt Team did not ask to represent this representative's university
+    alt No request to this university, or another college's (for a college representative, D66)
         A-->>C: 404 Not Found
     else Request already decided, or the team is closed
         A-->>C: 409 Conflict
@@ -505,7 +508,7 @@ sequenceDiagram
 
 ## 7. Company Sends a Job Offer
 
-A company's representative or evaluator sends the offer. It can be sent on its own to one student or several, or attached to a win with both `SubmissionId` and `RewardId` (D51). An attached offer must use a reward of that submission, on one of the company's own challenges, and can go only to the submission's recorded members; the company chooses which of them receive it, from one member to the whole team. If an Admin later deletes the reward, the offer and its answers are kept and it becomes an offer on its own (D52). Each recipient answers separately and sees only their own status. A representative of the company or an Admin can withdraw the offer, which affects only recipients who have not answered yet.
+A company's representative or evaluator sends the offer. It can be sent on its own to one student or several, or attached to a win with both `SubmissionId` and `RewardId` (D51). An attached offer must use a reward of that submission, on one of the company's own challenges, and can go only to the submission's recorded members; the company chooses which of them receive it, from one member to the whole team. If an Admin later deletes the reward (`DELETE /api/rewards/{id}`; `PUT` changes one), the offer and its answers are kept and it becomes an offer on its own (D52). Each recipient answers separately and sees only their own status. The company's representatives and evaluators follow their offers and every answer with `GET /api/job-offers` and `GET /api/job-offers/{id}`; Admins see all. A representative of the company or an Admin can withdraw the offer, which affects only recipients who have not answered yet.
 
 ```mermaid
 sequenceDiagram
@@ -603,7 +606,7 @@ sequenceDiagram
 
 ## 8. AI Challenge Recommendation
 
-The backend sends the student's profile and the categories of the challenges the student has contributed to through team submissions, so the AI service can recommend more of the same kind. A challenge with several categories can match students of any of those majors. The backend then loads the ranked challenges and keeps only those the student is allowed to see. If the AI service is unavailable, the backend falls back to a plain list of open challenges visible to the student. Only running challenges are candidates: `Open`, deadline not passed (D40). The service ranks the challenges it has a stored vector for; the backend keeps that store complete by re-sending missing published challenges at startup, every 6 hours and on an Admin's request (`POST /api/ai/index-sync`, D58).
+The backend sends the student's profile and the categories of the challenges the student has contributed to through team submissions, so the AI service can recommend more of the same kind. A challenge with several categories can match students of any of those majors. The backend first collects the challenges the student is allowed to see and sends their ids as the only candidates. If the AI service is unavailable, the backend falls back to the newest of them. Only running challenges are candidates: `Open`, deadline not passed (D40). The service ranks the challenges it has a stored vector for; the backend keeps that store complete by re-sending missing published challenges at startup, every 6 hours and on an Admin's request (`POST /api/ai/index-sync`, D58).
 
 ```mermaid
 sequenceDiagram
@@ -619,15 +622,16 @@ sequenceDiagram
     A->>SV: GetRecommendations(studentEmail)
     SV->>DB: Load student profile, skills, and categories of past team submissions
     DB-->>SV: Profile data
-    SV->>AI: POST /recommend (profile and contributed categories)
+    SV->>DB: Load the ids of the running challenges the student may see (newest 200)
+    DB-->>SV: Candidate ids
+    SV->>AI: POST /recommend (major, skills, contributed categories, candidate ids, limit 20)
     alt AI service responds
-        AI-->>SV: Ranked challenge ids
-        SV->>DB: Load Open challenges by id that are visible to the student
-        DB-->>SV: Challenges
+        AI-->>SV: Ranked challenge ids (ids outside the candidates are dropped)
     else AI service unavailable
-        SV->>DB: Load Open challenges visible to the student
-        DB-->>SV: Challenges
+        SV->>SV: Take the newest 20 candidates (source "fallback")
     end
+    SV->>DB: Load the chosen challenges
+    DB-->>SV: Challenges
     SV-->>A: Challenge list
     A-->>C: 200 OK
     C-->>S: Show recommendations
@@ -644,7 +648,7 @@ This route is **only** for applicants whose university is not a partner. If the 
 - **Limits:** each applicant email may make 5 attempts per 15 minutes, refused ones included; a wider per-IP guard (30 per 15 minutes) stops floods without blocking students who share a campus network. More answer 429.
 - **AI check:** a separate ID verification AI, not the text AI of the challenge flows, only adds a suspicious flag (`POST /verify-id`, D53). The backend sends the image with the applicant's name and university and waits up to 30 seconds. The service scores the face, a text area and the whole card with an AI-image detector and adds MRZ, barcode, name, metadata and screen-photo checks (D59). When it is unavailable the fields stay empty and the application still goes to an Admin.
 - **The result:** the applicant sees it by logging in with the email and password used to apply (flow 2). A rejected applicant applies again with new proof through the same endpoint, which adds a new `StudentVerifications` row.
-- **Admin review:** Admins list applications (pending ones oldest first), open one with the AI flag and the same email's other attempts, and view the ID image while it is kept. A rejection needs a note for the applicant. On approval the Admin may link a listed non-partner university instead of the one chosen or typed, so no duplicate is created.
+- **Admin review:** Admins list applications (oldest first when listing `Pending` ones, otherwise newest first), open one with the AI flag and the same email's other attempts, and view the ID image while it is kept. A rejection needs a note for the applicant. On approval the Admin may link a listed non-partner university instead of the one chosen or typed, so no duplicate is created.
 - **The major (D56):** with a listed university the applicant may pick a major from its list. The Admin checks it against the ID image and may correct it on approval; the student gets the final major. When the Admin links another university, the major is matched by name there (D67). With a typed university there is no list yet, so the lead or an Admin sets the major later (flow 13).
 
 ```mermaid
@@ -661,7 +665,7 @@ sequenceDiagram
     S->>C: Type the university name
     C->>A: GET /api/universities?search=...
     A-->>C: 200 OK, matching universities (partners show their email domain)
-    S->>C: Pick one, or keep the typed name; fill in the form and attach the student ID image
+    S->>C: Pick one, or keep the typed name, fill in the form and attach the student ID image
     C->>A: POST /api/verifications (multipart form)
     alt Too many applications from this IP address
         A-->>C: 429 Too Many Requests
@@ -729,7 +733,7 @@ sequenceDiagram
         A-->>C: 200 OK (image, Cache-Control: no-store)
     end
 
-    AD->>C: Check the major against the ID image; approve (optionally linking a listed university or correcting the major) or reject with a note
+    AD->>C: Check the major against the ID image, approve (optionally linking a listed university or correcting the major) or reject with a note
     C->>A: PUT /api/verifications/{id}/review
     A->>SV: Review(viewer, id, approve, note, universityId, majorId)
     alt Reject without a note, or reject with a university or a major
@@ -776,7 +780,7 @@ sequenceDiagram
 
 ## 10. Editing a Challenge: Re-check, Admin Unblock and Manual Check
 
-Every content edit runs the template rules and the low-effort check again; a rule failure blocks the challenge even when the AI service is down. A failing check blocks the challenge (hidden from students, never deleted), and a passing check opens it. If the AI service is unavailable (for example during a mass failure), the edit is saved in `PendingReview`, hidden from students, so an unchecked version never goes live. Admins then check pending challenges by hand. An Admin can also unblock a blocked challenge directly. The posting organization can close a challenge to new submissions; a closed challenge can no longer be edited by it. Admins can edit, close and re-categorize any challenge, also a closed one; an Admin's edit runs no checks, opens the challenge (a closed one stays closed) and re-sends its text to the AI service (D62).
+Every content edit runs the template rules and the low-effort check again; a rule failure blocks the challenge even when the AI service is down. A failing check blocks the challenge (hidden from students, never deleted), and a passing check opens it. If the AI service is unavailable (for example during a mass failure), the edit is saved in `PendingReview`, hidden from students, so an unchecked version never goes live. Admins then check pending challenges by hand. An Admin can also unblock a blocked challenge directly. The posting organization (at a university, the challenge's college and the lead, D64) can close a challenge to new submissions and replace its categories (`PUT /api/challenges/{id}/categories`); a closed challenge can no longer be edited by it. Admins can edit, close and re-categorize any challenge, also a closed one; an Admin's edit runs no checks, opens the challenge (a closed one stays closed) and re-sends its text to the AI service (D62).
 
 ```mermaid
 sequenceDiagram
@@ -829,7 +833,7 @@ sequenceDiagram
     SV->>SV: Apply edits and required skills, no checks
     SV->>SV: Challenge.EditByAdmin(adminId) (Open unless Closed or Archived)
     SV->>DB: SaveChanges
-    SV->>AI: POST /index (new text; a failure is only logged)
+    SV->>AI: POST /index (new text, a failure is only logged)
     A-->>C: 200 OK
 
     P->>C: Close the challenge
@@ -1055,7 +1059,7 @@ sequenceDiagram
     SV->>SV: Hash the token (SHA-256)
     SV->>DB: Find RefreshToken by TokenHash, with its Account
     DB-->>SV: Token or null
-    alt Not found, or expired
+    alt Not found, expired, or revoked without a replacement (logged out, password changed)
         A-->>C: 401 Unauthorized
     else Already revoked and replaced (reuse)
         SV->>DB: Revoke every active token of the account and SaveChanges
@@ -1088,7 +1092,7 @@ sequenceDiagram
     alt New password equal to the current one or against the rules, or code missing with 2FA on
         A-->>C: 400 Bad Request
     else Current password or code wrong
-        A-->>C: 400 Bad Request; counts against the account's limit
+        A-->>C: 400 Bad Request, counts against the account's limit
     else All right
         SV->>DB: Save the new hash, revoke every active token of the account, add a new RefreshToken, SaveChanges
         A-->>C: 200 OK with new access and refresh tokens
@@ -1105,6 +1109,7 @@ sequenceDiagram
         ST->>DB: Set IsActive false, revoke all its refresh tokens, SaveChanges
         A-->>AD: 200 OK
     end
+    Note over AD,A: POST /api/admin/accounts/{email}/enable turns the account on again, the user signs in anew.<br/>GET and POST /api/admin/staff list and add Admins.
 ```
 
 ---
@@ -1114,7 +1119,8 @@ sequenceDiagram
 An Admin adds the organization and appoints the university's one lead representative (D55). The lead adds the colleges and each college's representatives; the college's representatives keep its list of majors. Students pick a major from that list, which places them in its college, and representatives see a read-only list of their students (D22).
 
 - **Admins:** add and change organizations (`POST`, `PUT /api/organizations`), add any representative, and appoint a new lead (`PUT /api/organizations/{id}/lead`). In the same transaction the old lead either moves into a college or is removed: no lead role, no college and a disabled account, with their history kept (D56).
-- **The lead:** adds and renames colleges, adds college representatives, moves them between colleges, and disables or enables them.
+- **The lead and Admins:** add and rename colleges, add college representatives, move them between colleges, and disable or enable them (`PUT /api/organizations/{id}/representatives/{repId}/active`).
+- **Evaluators (D63, D64):** `POST /api/organizations/{id}/evaluators`, `PUT .../evaluators/{evaluatorId}` (rename) and `.../active`. Admins do it for any organization and a company's representatives for their company; at a university, a college's representatives do it for their college, and the lead only for a college without an active representative.
 - **College representatives, the lead and Admins:** add, rename and remove the college's majors (a major students have cannot be removed). A major may link to a challenge category for recommendations.
 - **Anyone:** reads a university's colleges and majors, for the registration form.
 - **Students:** pick a major once, when registering or later with `PUT /api/students/me/major`. Students verified by ID card do not pick it: the Admin checked it at review (flow 9), or the lead or an Admin sets it (D56).
@@ -1283,6 +1289,8 @@ sequenceDiagram
     end
 ```
 
+---
+
 ## 14. Two-Factor Authentication: Setup, Codes, Recovery and Resets
 
 Admins and Representatives must use two-factor authentication (the roles in `TwoFactor:RequiredRoles`); Evaluators and Students may turn it on (D86). Codes are TOTP (RFC 6238: 6 digits, 30-second steps, one step of tolerance), as in Google Authenticator. The secret is generated by the server and kept encrypted with ASP.NET Core Data Protection. Two short-lived tokens with their own audience carry a user between the password and the code: a **setup token** (15 minutes) for a required role without 2FA, and a **2FA token** (5 minutes) when 2FA is on. The rest of the API refuses both.
@@ -1308,7 +1316,7 @@ sequenceDiagram
     alt 2FA already on
         A-->>C: 409 Conflict
     else Access token without the right password (D87)
-        A-->>C: 400 Bad Request; counts against the account's code limit
+        A-->>C: 400 Bad Request, counts against the account's code limit
     else
         TF->>TF: New 20-byte secret, encrypted with Data Protection
         TF->>DB: Save Accounts.TwoFactorSecret (TwoFactorEnabledAt stays null)
@@ -1348,7 +1356,7 @@ sequenceDiagram
 
     Note over U,A: New recovery codes, or turning 2FA off
     C->>A: POST /api/auth/2fa/recovery-codes with a current code
-    A-->>C: 200 OK with 10 new codes; the old set stops working
+    A-->>C: 200 OK with 10 new codes, the old set stops working
     C->>A: POST /api/auth/2fa/disable with the password and a current code
     alt Role requires 2FA
         A-->>C: 409 Conflict
@@ -1396,3 +1404,160 @@ sequenceDiagram
 | 12 | Refresh a session, log out, change the password, disable an account | All roles, Admin | `RefreshToken`, `Account` |
 | 13 | Set up a university: organization, lead, colleges, college representatives, majors, students' first pick, changing majors and transfers between colleges, the student list, moving representatives, replacing the lead (moving or removing the old one) | Admin, university lead, college representatives, student | `Organization`, `Representative`, `Account`, `College`, `Major`, `Student`, `MajorTransfer` |
 | 14 | Two-factor authentication: setup with a QR code, sign-in with a code or a recovery code, replay protection, new recovery codes, turning it off, Admin reset, break-glass server command | All roles (required for Admins and Representatives), Admin, server operator | `Account`, `TwoFactorRecoveryCode`, `TwoFactorEvent`, `RefreshToken` |
+
+---
+
+## Endpoint Index
+
+Every endpoint of the API, who may call it and the flow above it belongs to. "Who" names the role the endpoint checks first; the service then checks the scope (own organization, own college, own team), and answers 403 or 404 outside it. Request and response bodies are in Swagger (development only). A new or changed endpoint is added here in the same commit (`CLAUDE.md`).
+
+### Accounts and sessions
+
+| Endpoint | Who | Flow | Purpose |
+| :--- | :--- | :--- | :--- |
+| `POST /api/auth/register` | Anyone | 1 | Register a student of a partner university |
+| `POST /api/auth/login` | Anyone | 2 | Sign in; answers with tokens, a two-factor step, or the state of an ID application |
+| `POST /api/auth/refresh` | Anyone with a refresh token | 12 | Swap a refresh token for a new pair |
+| `POST /api/auth/logout` | Anyone with a refresh token | 12 | End one session |
+| `POST /api/auth/password` | Any signed-in user | 12 | Change the password; ends the other sessions |
+| `GET /api/auth/me` | Any signed-in user | 2 | The account and its profile |
+| `GET /api/auth/2fa` | Any signed-in user | 14 | Whether two-factor authentication is on or required, and how many recovery codes are left |
+| `POST /api/auth/2fa/setup` | Any signed-in user, or a setup token | 14 | Start setup: QR code and key |
+| `POST /api/auth/2fa/confirm` | Any signed-in user, or a setup token | 14 | Confirm the first code; returns the recovery codes |
+| `POST /api/auth/2fa/verify` | A two-factor token | 14 | Finish signing in with a code or a recovery code |
+| `POST /api/auth/2fa/recovery-codes` | Any signed-in user | 14 | Replace the recovery codes |
+| `POST /api/auth/2fa/disable` | Any signed-in user | 14 | Turn it off (roles that may) |
+| `GET /api/admin/staff` | Admin | 12 | List the Admins |
+| `POST /api/admin/staff` | Admin | 12 | Add an Admin |
+| `POST /api/admin/accounts/{email}/disable` | Admin | 12 | Disable an account and end its sessions |
+| `POST /api/admin/accounts/{email}/enable` | Admin | 12 | Enable it again |
+| `POST /api/admin/accounts/{email}/2fa/reset` | Admin | 14 | Reset another account's two-factor authentication |
+
+### Student applications with an ID
+
+| Endpoint | Who | Flow | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET /api/universities` | Anyone | 9 | Search the university list |
+| `POST /api/verifications` | Anyone | 9 | Apply with a student ID image |
+| `GET /api/verifications` | Admin | 9 | List applications |
+| `GET /api/verifications/{id}` | Admin | 9 | One application with the email's other attempts |
+| `GET /api/verifications/{id}/proof` | Admin | 9 | The ID image, while it is kept |
+| `PUT /api/verifications/{id}/review` | Admin | 9 | Approve or reject |
+
+### Organizations, colleges and majors
+
+| Endpoint | Who | Flow | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET /api/organizations` | Admin | 13 | List organizations |
+| `POST /api/organizations` | Admin | 13 | Add a company or university |
+| `GET /api/organizations/{id}` | Representative (own), Admin | 13 | One organization with its representatives and evaluators |
+| `PUT /api/organizations/{id}` | Admin | 13 | Change an organization |
+| `POST /api/organizations/{id}/representatives` | University lead, Admin | 13 | Add a representative |
+| `PUT /api/organizations/{id}/representatives/{representativeId}/college` | University lead, Admin | 13 | Move a representative to another college |
+| `PUT /api/organizations/{id}/representatives/{representativeId}/active` | University lead, Admin | 13 | Disable or enable a representative |
+| `PUT /api/organizations/{id}/lead` | Admin | 13 | Appoint a new lead |
+| `POST /api/organizations/{id}/evaluators` | Representative (as in D64), Admin | 13 | Add an evaluator |
+| `PUT /api/organizations/{id}/evaluators/{evaluatorId}` | Representative (as in D64), Admin | 13 | Rename an evaluator |
+| `PUT /api/organizations/{id}/evaluators/{evaluatorId}/active` | Representative (as in D64), Admin | 13 | Disable or enable an evaluator |
+| `GET /api/universities/{universityId}/colleges` | Anyone | 13 | Colleges with their majors |
+| `POST /api/universities/{universityId}/colleges` | University lead, Admin | 13 | Add a college |
+| `PUT /api/universities/{universityId}/colleges/{collegeId}` | University lead, Admin | 13 | Rename a college |
+| `POST /api/colleges/{collegeId}/majors` | Representative (own college or lead), Admin | 13 | Add a major |
+| `PUT /api/colleges/{collegeId}/majors/{majorId}` | Representative (own college or lead), Admin | 13 | Rename a major or change its category |
+| `DELETE /api/colleges/{collegeId}/majors/{majorId}` | Representative (own college or lead), Admin | 13 | Remove an unused major |
+| `GET /api/universities/{universityId}/students` | Representative (own scope), Admin | 13 | Read-only student list |
+| `PUT /api/students/me/major` | Student | 13 | Pick a major, once |
+| `PUT /api/universities/{universityId}/students/{email}/major` | Representative (own scope), Admin | 13 | Change a student's major |
+| `GET /api/universities/{universityId}/major-transfers` | Representative (own scope), Admin | 13 | List transfers |
+| `POST /api/universities/{universityId}/major-transfers` | College representative | 13 | Ask to move a student to another college |
+| `PUT /api/universities/{universityId}/major-transfers/{id}/accept` | Receiving college, lead, Admin | 13 | Accept a transfer |
+| `PUT /api/universities/{universityId}/major-transfers/{id}/decline` | Receiving college, lead, Admin | 13 | Decline a transfer |
+| `PUT /api/universities/{universityId}/major-transfers/{id}/cancel` | Requesting college, lead, Admin | 13 | Cancel a pending transfer |
+
+### Challenges, categories and skills
+
+| Endpoint | Who | Flow | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET /api/challenges` | Any signed-in user | 8, 10 | Browse, search and filter what the user may see; `mine=true` for the own organization |
+| `GET /api/challenges/recommended` | Student | 8 | Challenges ranked for the student |
+| `GET /api/challenges/{id}` | Any signed-in user | 3, 10 | One challenge |
+| `POST /api/challenges` | Representative, Evaluator | 3 | Post a challenge |
+| `PUT /api/challenges/{id}` | Representative, Evaluator, Admin | 10 | Edit a challenge |
+| `POST /api/challenges/{id}/close` | Representative, Evaluator, Admin | 10 | Close it to new submissions |
+| `PUT /api/challenges/{id}/categories` | Representative, Evaluator, Admin | 3, 10 | Choose its categories |
+| `POST /api/challenges/{id}/unblock` | Admin | 10 | Open a blocked challenge |
+| `PUT /api/challenges/{id}/manual-review` | Admin | 10 | Open or block a challenge that waits for review |
+| `GET /api/categories` | Any signed-in user | 3 | List categories |
+| `POST /api/categories` | Admin | 3 | Add a category |
+| `PUT /api/categories/{id}` | Admin | 3 | Rename a category |
+| `GET /api/skills` | Any signed-in user | 3 | Suggest existing skill names |
+| `POST /api/ai/index-sync` | Admin | 8 | Re-send published challenges the text AI is missing |
+
+### Teams and submissions
+
+| Endpoint | Who | Flow | Purpose |
+| :--- | :--- | :--- | :--- |
+| `POST /api/challenges/{challengeId}/teams` | Student | 4 | Form a team for a challenge |
+| `GET /api/teams` | Student | 4 | The student's teams |
+| `GET /api/teams/{id}` | Members, deciding Representative, Admin | 4 | One team |
+| `PUT /api/teams/{id}` | Team leader | 4 | Rename the team |
+| `POST /api/teams/{id}/invitations` | Team leader | 4 | Invite a student |
+| `DELETE /api/teams/{id}/invitations/{invitationId}` | Team leader | 4 | Cancel an invitation |
+| `DELETE /api/teams/{id}/members/{email}` | Team leader | 4 | Remove a member |
+| `POST /api/teams/{id}/leave` | Team member | 4 | Leave the team |
+| `GET /api/invitations` | Student | 4 | The student's pending invitations |
+| `POST /api/invitations/{id}/accept` | Student | 4 | Accept an invitation |
+| `POST /api/invitations/{id}/decline` | Student | 4 | Decline an invitation |
+| `POST /api/teams/{id}/representation` | Team leader | 4 | Ask to represent the university |
+| `DELETE /api/teams/{id}/representation` | Team leader | 4 | Withdraw the request |
+| `GET /api/representation-requests` | Representative (as in D66) | 4 | Requests to decide |
+| `POST /api/teams/{id}/representation/approve` | Representative (as in D66) | 4 | Approve a request |
+| `POST /api/teams/{id}/representation/decline` | Representative (as in D66) | 4 | Decline a request |
+| `POST /api/challenges/{challengeId}/submissions` | Team member | 5 | Submit the team's solution |
+| `GET /api/challenges/{challengeId}/submissions` | Representative, Evaluator, Admin | 5 | A challenge's submissions |
+| `GET /api/submissions/mine` | Student | 5 | Submissions the student is recorded in |
+| `GET /api/submissions/{id}` | Recorded members, Representative, Evaluator, Admin | 5 | One submission |
+| `PUT /api/submissions/{id}` | Recorded member | 5 | Replace the solution link |
+
+### Evaluation, rewards and job offers
+
+| Endpoint | Who | Flow | Purpose |
+| :--- | :--- | :--- | :--- |
+| `POST /api/submissions/{id}/review` | Evaluator | 6 | Start reviewing |
+| `POST /api/submissions/{id}/evaluations` | Evaluator | 6 | Score with two feedback texts |
+| `GET /api/submissions/{id}/evaluations` | Representative, Evaluator, Admin | 6 | A submission's evaluations |
+| `PUT /api/evaluations/{evaluationId}` | Evaluator | 6 | Change the own evaluation |
+| `GET /api/submissions/{id}/feedback` | Recorded member | 6 | Feedback texts after the result |
+| `POST /api/submissions/{id}/reject` | Evaluator | 6 | Reject an invalid submission |
+| `PUT /api/submissions/{id}/rejection-feedback` | Evaluator | 6 | Add or change its feedback |
+| `POST /api/submissions/{id}/winner` | Evaluator | 6 | Select the winner and grant rewards |
+| `PUT /api/rewards/{rewardId}` | Admin | 6, 7 | Change a reward |
+| `DELETE /api/rewards/{rewardId}` | Admin | 6, 7 | Delete a reward |
+| `POST /api/job-offers` | Representative, Evaluator (company) | 7 | Send a job offer |
+| `GET /api/job-offers` | Representative, Evaluator (company), Admin | 7 | Offers sent, with every answer |
+| `GET /api/job-offers/{id}` | Representative, Evaluator (company), Admin | 7 | One sent offer |
+| `GET /api/job-offers/received` | Student | 7 | Offers received |
+| `PUT /api/job-offers/{id}/response` | Student | 7 | Accept or decline |
+| `POST /api/job-offers/{id}/withdraw` | Representative (company), Admin | 7 | Withdraw it from those who have not answered |
+
+### Support
+
+| Endpoint | Who | Flow | Purpose |
+| :--- | :--- | :--- | :--- |
+| `POST /api/support/threads` | Representative, Admin | 11 | Open a thread |
+| `GET /api/support/threads` | Representative, Admin | 11 | The threads the user may see |
+| `GET /api/support/threads/{id}` | Representative, Admin | 11 | One thread with its messages |
+| `POST /api/support/threads/{id}/messages` | Representative, Admin | 11 | Send a message |
+| `PUT /api/support/threads/{id}/assign` | Admin | 11 | Assign the thread to an Admin |
+| `PUT /api/support/threads/{id}/close` | Admin | 11 | Close it |
+| `PUT /api/support/threads/{id}/reopen` | Admin | 11 | Reopen it |
+| `PUT /api/support/threads/{id}/scope` | Representative, Admin | 11 | Move it between a college and university-wide |
+
+### Outside the API routes
+
+| Path | Who | Flow | Purpose |
+| :--- | :--- | :--- | :--- |
+| `/hubs/support` | Representative, Admin | 11 | The SignalR hub for live support threads (`JoinThread`, `LeaveThread`, `SendMessage`) |
+| `GET /health` | Anyone (limited per address) | none | State of the database and the AI services for hosts and monitoring (D77) |
+| `/swagger`, `/openapi/v1.json` | Anyone, in Development only | none | API documentation |
+| `dotnet backend.dll reset-2fa <email>` | A shell on the server | 14 | Two-factor reset for a locked-out last Admin; not reachable over HTTP (D86) |

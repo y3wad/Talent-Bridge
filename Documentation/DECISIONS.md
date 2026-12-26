@@ -19,68 +19,68 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D6 | Disable accounts instead of deleting them | 15 Dec 2026 | Accepted |
 | D7 | Universities act through representatives and evaluators | 15 Dec 2026 | Accepted |
 | D8 | Partner universities and email-domain registration | 15 Dec 2026 | Accepted |
-| D9 | ID proof route for non-partner universities | 15 Dec 2026 | Accepted |
-| D10 | Only verified students get an account | 15 Dec 2026 | Accepted |
-| D11 | ID images in private server file storage with retention | 15 Dec 2026 | Accepted |
-| D12 | Student skills and profile setup | 15 Dec 2026 | Accepted |
+| D9 | ID proof route for non-partner universities | 15 Dec 2026 | Accepted; changed by D53 |
+| D10 | Only verified students get an account | 15 Dec 2026 | Accepted; changed by D53 |
+| D11 | ID images in private server file storage with retention | 15 Dec 2026 | Accepted; changed by D53 |
+| D12 | Student skills and profile setup | 15 Dec 2026 | Accepted; not built yet (after release, D93) |
 | D13 | Recommendations learn contributed categories | 15 Dec 2026 | Accepted |
-| D14 | Who posts challenges, visibility, and who evaluates | 15 Dec 2026 | Accepted |
-| D15 | Several categories per challenge | 15 Dec 2026 | Accepted |
-| D16 | Low-effort challenges are blocked, re-checked, and can be unblocked | 15 Dec 2026 | Accepted |
-| D17 | Challenge template fields | 15 Dec 2026 | Accepted |
-| D18 | Only the team leader changes members | 15 Dec 2026 | Accepted |
-| D19 | Submission status flow and rejection feedback | 15 Dec 2026 | Accepted |
-| D20 | Rewards | 15 Dec 2026 | Accepted |
-| D21 | Job offers | 15 Dec 2026 | Accepted |
-| D22 | Representative console | 15 Dec 2026 | Accepted |
-| D23 | Support threads between representatives and staff | 15 Dec 2026 | Accepted |
+| D14 | Who posts challenges, visibility, and who evaluates | 15 Dec 2026 | Accepted; changed by D64 |
+| D15 | Several categories per challenge | 15 Dec 2026 | Accepted; changed by D58 |
+| D16 | Low-effort challenges are blocked, re-checked, and can be unblocked | 15 Dec 2026 | Accepted; changed by D62 |
+| D17 | Challenge template fields | 15 Dec 2026 | Accepted; changed by D41 |
+| D18 | Only the team leader changes members | 15 Dec 2026 | Accepted; changed by D42 |
+| D19 | Submission status flow and rejection feedback | 15 Dec 2026 | Accepted; changed by D49 |
+| D20 | Rewards | 15 Dec 2026 | Accepted; changed by D50, D52 |
+| D21 | Job offers | 15 Dec 2026 | Accepted; changed by D51 |
+| D22 | Representative console | 15 Dec 2026 | Accepted; changed by D54, D55 |
+| D23 | Support threads between representatives and staff | 15 Dec 2026 | Accepted; changed by D54, D55 |
 | D24 | Email key updates cascade through migration SQL | 15 Dec 2026 | Accepted |
 | D25 | Repository and documentation housekeeping | 15 Dec 2026 | Accepted |
 | D26 | Schedule: release stays 1 January 2027 | 15 Dec 2026 | Accepted |
 | D27 | Future work: email notifications and cloud object storage | 15 Dec 2026 | Accepted |
 | D28 | Local development database: PostgreSQL 18.7 | 16 Dec 2026 | Accepted |
-| D29 | Sessions: access tokens and rotated refresh tokens | 16 Dec 2026 | Accepted |
+| D29 | Sessions: access tokens and rotated refresh tokens | 16 Dec 2026 | Accepted; changed by D86, D92 |
 | D30 | Disabling an account takes effect at once | 16 Dec 2026 | Accepted |
-| D31 | First Admin seeded from configuration | 16 Dec 2026 | Accepted |
+| D31 | First Admin seeded from configuration | 16 Dec 2026 | Accepted; changed by D86 |
 | D32 | Password hashing and password rules | 16 Dec 2026 | Accepted |
 | D33 | Pinned patched Microsoft.Bcl.Cryptography | 16 Dec 2026 | Accepted |
-| D34 | Categories: seeded list, edited by Admins | 16 Dec 2026 | Accepted |
+| D34 | Categories: seeded list, edited by Admins | 16 Dec 2026 | Accepted; changed by D58 |
 | D35 | Required skills entered by name | 16 Dec 2026 | Accepted |
-| D36 | Who sees which challenges | 16 Dec 2026 | Accepted |
-| D37 | Template rules run in the backend | 16 Dec 2026 | Accepted |
-| D38 | AI service contract | 16 Dec 2026 | Accepted |
-| D39 | Closing challenges and choosing categories | 16 Dec 2026 | Accepted |
-| D40 | Students do not browse ended challenges | 16 Dec 2026 | Accepted |
-| D41 | A more thorough challenge template | 16 Dec 2026 | Accepted |
-| D42 | Students join teams by accepting an invitation | 16 Dec 2026 | Accepted |
-| D43 | One submission per team and challenge, editable until the deadline | 16 Dec 2026 | Accepted |
-| D44 | Every member eligible; one team per student per challenge | 16 Dec 2026 | Accepted |
+| D36 | Who sees which challenges | 16 Dec 2026 | Accepted; changed by D40, D60, D62, D64 |
+| D37 | Template rules run in the backend | 16 Dec 2026 | Accepted; changed by D41, D62 |
+| D38 | AI service contract | 16 Dec 2026 | Accepted; changed by D53, D58, D60 |
+| D39 | Closing challenges and choosing categories | 16 Dec 2026 | Accepted; changed by D62 |
+| D40 | Students do not browse ended challenges | 16 Dec 2026 | Accepted; changed by D46, D49 |
+| D41 | A more thorough challenge template | 16 Dec 2026 | Accepted; changed by D62 |
+| D42 | Students join teams by accepting an invitation | 16 Dec 2026 | Accepted; changed by D46, D47 |
+| D43 | One submission per team and challenge, editable until the deadline | 16 Dec 2026 | Accepted; changed by D46 |
+| D44 | Every member eligible; one team per student per challenge | 16 Dec 2026 | Accepted; changed by D46 |
 | D45 | Team members locked while a submission is in progress | 16 Dec 2026 | Superseded by D46 |
-| D46 | Teams belong to one challenge; members fixed from submission, recorded with it | 16 Dec 2026 | Accepted |
-| D47 | Representing a university needs a university representative's approval | 16 Dec 2026 | Accepted |
-| D48 | Evaluations: one 0–100 score, two required feedback texts, after the deadline | 16 Dec 2026 | Accepted |
+| D46 | Teams belong to one challenge; members fixed from submission, recorded with it | 16 Dec 2026 | Accepted; changed by D49 |
+| D47 | Representing a university needs a university representative's approval | 16 Dec 2026 | Accepted; changed by D66 |
+| D48 | Evaluations: one 0–100 score, two required feedback texts, after the deadline | 16 Dec 2026 | Accepted; changed by D64 |
 | D49 | NotSelected for valid non-winners; Rejected for invalid; participation on profiles | 16 Dec 2026 | Accepted |
-| D50 | Rewards carry a description; amount rules; Admin deletion limits | 16 Dec 2026 | Accepted |
+| D50 | Rewards carry a description; amount rules; Admin deletion limits | 16 Dec 2026 | Accepted; changed by D52 |
 | D51 | Job offer details: who receives attached offers, what students see | 16 Dec 2026 | Accepted |
 | D52 | Admins can change or delete any reward | 16 Dec 2026 | Accepted |
-| D53 | Student verification API: university list, ID images, separate ID AI, limits, Admin review, retention | 16 Dec 2026 | Accepted |
-| D54 | Support threads API: organization-wide access, shared staff inbox, reopening, reporting a student | 16 Dec 2026 | Accepted |
-| D55 | University colleges: a lead representative, college representatives, majors, college-scoped support threads and student list | 16 Dec 2026 | Accepted |
-| D56 | Major changes and transfers, the Admin-checked major of ID applicants, removing a replaced lead | 16 Dec 2026 | Accepted |
+| D53 | Student verification API: university list, ID images, separate ID AI, limits, Admin review, retention | 16 Dec 2026 | Accepted; changed by D56, D57, D59, D82 |
+| D54 | Support threads API: organization-wide access, shared staff inbox, reopening, reporting a student | 16 Dec 2026 | Accepted; changed by D55 |
+| D55 | University colleges: a lead representative, college representatives, majors, college-scoped support threads and student list | 16 Dec 2026 | Accepted; changed by D56, D64 |
+| D56 | Major changes and transfers, the Admin-checked major of ID applicants, removing a replaced lead | 16 Dec 2026 | Accepted; changed by D67 |
 | D57 | Oversize ID uploads get a clear error the applicant can act on | 16 Dec 2026 | Accepted |
-| D58 | The text AI service: multilingual-e5-base behind FastAPI, vectors kept by the service and re-synced | 16 Dec 2026 | Accepted |
+| D58 | The text AI service: multilingual-e5-base behind FastAPI, vectors kept by the service and re-synced | 16 Dec 2026 | Accepted; changed by D60 |
 | D59 | The ID verification AI service: Community Forensics multi-crop ensemble with deterministic checks | 16 Dec 2026 | Accepted |
-| D60 | Copy check: only the same organization's open challenges block; matches across organizations are an Admin note | 17 Dec 2026 | Accepted |
-| D61 | API tests in the repository against a separate local test database; Swagger UI in development only | 17 Dec 2026 | Changed by D80 |
+| D60 | Copy check: only the same organization's open challenges block; matches across organizations are an Admin note | 17 Dec 2026 | Accepted; changed by D65 |
+| D61 | API tests in the repository against a separate local test database; Swagger UI in development only | 17 Dec 2026 | Accepted; changed by D80 |
 | D62 | Admins edit, close and re-categorize any challenge without the checks, but do not post | 17 Dec 2026 | Accepted |
-| D63 | Evaluator accounts: Admins, a company's representatives and a university's lead add, disable and enable them | 17 Dec 2026 | Changed by D64 |
+| D63 | Evaluator accounts: Admins, a company's representatives and a university's lead add, disable and enable them | 17 Dec 2026 | Accepted; changed by D64 |
 | D64 | A university's challenges and evaluators belong to its colleges; college representatives manage their evaluators, who can be renamed | 17 Dec 2026 | Accepted |
 | D65 | At a university, the copy check blocks only within the same college | 17 Dec 2026 | Accepted |
 | D66 | Representation requests are decided by the lead or the college of the team leader's major | 17 Dec 2026 | Accepted |
 | D67 | On approval, a major of another university is matched by name at the linked university | 17 Dec 2026 | Accepted |
 | D68 | Student and applicant names collapse repeated spaces | 17 Dec 2026 | Accepted |
 | D69 | CORS from configuration, explicit origins only | 17 Dec 2026 | Accepted |
-| D70 | Rate limits on login, refresh and registration | 17 Dec 2026 | Changed by D82 |
+| D70 | Rate limits on login, refresh and registration | 17 Dec 2026 | Accepted; changed by D82 |
 | D71 | Forwarded headers from known proxies only | 17 Dec 2026 | Accepted |
 | D72 | Unexpected errors answer ProblemDetails with a trace id | 17 Dec 2026 | Accepted; changed by D73 |
 | D73 | Tokens, ID data and file paths are kept out of the logs | 17 Dec 2026 | Accepted |
@@ -93,7 +93,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D80 | Continuous integration on GitHub Actions | 17 Dec 2026 | Accepted |
 | D81 | Build output out of git | 17 Dec 2026 | Accepted |
 | D82 | Login limits count failures per email and address; bounded in-memory counters | 17 Dec 2026 | Accepted |
-| D83 | Faster tests: shared instances per limit configuration, slow limit tests marked, a fast local run | 17 Dec 2026 | Changed by D84 |
+| D83 | Faster tests: shared instances per limit configuration, slow limit tests marked, a fast local run | 17 Dec 2026 | Accepted; changed by D84 |
 | D84 | Faster tests from measurements: a delete-based reset and a smaller counter test instead of shared instances | 17 Dec 2026 | Accepted |
 | D85 | Startup checks outside Development: a writable ID image folder is required; open settings are warned about | 17 Dec 2026 | Accepted |
 | D86 | Two-factor authentication with TOTP: required for Admins and Representatives, optional for the others | 17 Dec 2026 | Accepted; changed by D87 |
@@ -108,47 +108,63 @@ This log records every design decision for **TalentBridge**: what was decided, w
 
 ## Decisions
 
+> **Audit, 26 Dec 2026:** every entry was compared with the backend code. *Details (as built)* says where a decision lives in the code and which tests cover it; test names are classes in `backend.Tests` unless another project is named. A *Why* marked *(reconstructed)* was not recorded when the decision was made: it was written in the audit from the design documents.
+
 ### D1. Backend scope; V2 docs are the source of truth
 - **Decision:** The current work covers the backend only (ASP.NET Core, EF Core, PostgreSQL). The V2 design documents are the source of truth. Every code change is reflected in them in the same change, and the other way round. When two sources conflict, the user decides.
 - **Why:** One agreed design avoids drift between code and documents.
 - **Source:** planning chat.
+- **Affects:** every design document, `CLAUDE.md`.
+- **Details (as built):** The V2 documents were compared with the whole backend on 26 Dec 2026. `CLAUDE.md` in the repository root now holds the rule that a backend change updates its documents in the same commit. The work covers the frontend too since 26 Dec 2026 (D88, D93).
 
 ### D2. C# naming, enums as text, UTC timestamps
 - **Decision:** PascalCase entities, plural PascalCase tables from the `DbSet` names, PascalCase columns. Enums are stored as text. Timestamps are `DateTime` in UTC (`timestamptz`).
 - **Why:** Matches C# conventions without a naming package; text enums keep records readable.
+- **Source:** planning chat.
 - **Affects:** all design documents.
+- **Details (as built):** `Data/AppDbContext.cs` stores every enum with `HasConversion<string>()`; times are written with `DateTime.UtcNow`.
 
 ### D3. Email keys for accounts and students
 - **Decision:** `Accounts.Email` is the primary key of `Accounts`. `Students.Email` is both the primary key of `Students` and a foreign key to `Accounts.Email`. `Admins`, `Representatives` and `Evaluators` keep an `int` key and have a unique `Email` foreign key to `Accounts`. Emails are always trimmed and lowercased.
 - **Why:** Students already used their email as primary key (earlier decision). Keying `Accounts` by email stores each email once, so there is nothing to keep in sync.
 - **Source:** planning chat (student key); Step 3 review (account key, chosen over an `int` account key).
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, migrations (see D24).
+- **Details (as built):** `Models/Account.cs`, `Models/Student.cs`; `EmailNormalizer` trims and lowercases in the property setters, so no caller can store another form.
 
 ### D4. One `Accounts` table with four roles
 - **Decision:** One shared `Accounts` table for all logins (email, password hash, role). Roles: `Student`, `Representative`, `Evaluator`, `Admin`. The old `StudentRole` enum is removed, because an Admin is not a student.
 - **Why:** One login path and one authorization model for everyone.
+- **Source:** planning chat.
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 2.
+- **Details (as built):** `Models/Account.cs`, `AccountRole`, `Auth/Roles.cs`.
 
 ### D5. Admins are TalentBridge staff with a profile
 - **Decision:** `Admin` means TalentBridge staff (site moderators and managers) only. Each Admin has a profile in `Admins` (name, job title).
 - **Why:** Staff members must be told apart, and it must be clear who reviewed what and who talks to which representative.
 - **Source:** planning chat (meaning of Admin); Step 3 review (profile).
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, use cases UC40.
+- **Details (as built):** `Models/Admin.cs`, `Auth/StaffService.cs`, `GET` and `POST /api/admin/staff` (`AuthTests`). A staff profile cannot be edited after it is created: there is no endpoint for it (see UC40).
 
 ### D6. Disable accounts instead of deleting them
 - **Decision:** `Accounts.IsActive` disables an account; a disabled account cannot log in. Accounts with history are disabled, not deleted.
 - **Why:** Evaluations, rewards and other records are kept (`Restrict`), so people who wrote them cannot be deleted. Representatives still need to remove evaluators from their organization.
 - **Source:** Step 3 review.
 - **Affects:** DATABASE_V2, sequence 2, UC39.
+- **Details (as built):** `StaffService.SetActiveAsync` (D30). No endpoint deletes an account.
 
 ### D7. Universities act through representatives and evaluators
 - **Decision:** Universities have no login of their own. Like companies, they act through their representatives and evaluators.
+- **Why:** *(reconstructed)* an organization is not a person. Accounts of named people show who posted, evaluated or approved, and companies and universities can share one sign-in and one set of rules.
 - **Source:** planning chat.
+- **Affects:** DOMAIN_MODEL_V2, UC5, UC6.
+- **Details (as built):** There is no university role; a university's people are Representatives and Evaluators of an organization of type `University`, since D55 and D64 also per college.
 
 ### D8. Partner universities and email-domain registration
 - **Decision:** `Organizations.IsPartner` marks a university that signed a collaboration agreement. Its representatives and evaluators use university emails. Its students register with an email that matches `EmailDomain` and are verified at once.
+- **Why:** *(reconstructed)* a partner university vouches for its email domain, so a student who has such an email needs no further check, while other universities need the ID route (D9).
 - **Source:** planning chat.
 - **Affects:** DATABASE_V2, sequence 1, UC1.
+- **Details (as built):** `AuthService.RegisterStudentAsync`: the exact domain after the `@` is compared, ignoring case; a `Verified` row with method `EmailDomain` is written as history (`AuthTests`). **Open question (audit, 26 Dec 2026):** this decision says a partner university's representatives and evaluators use university emails, but `POST /api/organizations/{id}/representatives` and `/evaluators` accept any email address. The user decides whether the API should refuse another domain.
 
 ### D9. ID proof route for non-partner universities
 - **Decision:** Students of a non-partner university apply with proof (a student ID). The route is refused when the email domain matches a partner university. An Admin reviews every proof. The AI service only adds a suspicious flag (score and reasons from metadata, content-credential checks and a detector model) and never rejects on its own. A rejected applicant can apply again; every attempt is kept in `StudentVerifications`. Students of non-partner universities can use the whole site except `University` challenges.
@@ -156,6 +172,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** planning chat.
 - **Affects:** DATABASE_V2, sequence 9, UC30–UC32.
 - **Changed by:** D53 (image types and size, limits per email and per IP, a separate ID verification AI, a searchable university list, partner universities also refused when picked or typed).
+- **Details (as built):** `Verification/VerificationService.cs` and `Ai/IdVerificationAi.cs` (`VerificationTests`); the rules in full are in D53.
 
 ### D10. Only verified students get an account
 - **Decision:** No account or student row exists for a pending or rejected applicant. The application row in `StudentVerifications` holds the applicant's data (name, email, university, password hash, proof, AI flag). On approval, the backend creates the account, the student, and the university if the applicant typed in a new one (`IsPartner = false`), and moves the password hash to the account. The applicant sees the result by logging in with the email and password used to apply: login finds no account but a pending or rejected application, and shows its status and the Admin's note. A rejected application keeps its password hash only until the retention period ends (see D11).
@@ -163,6 +180,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 3 review. This refines the planning chat's "the backend creates the university immediately".
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequences 2 and 9, UC30, UC31, UC45.
 - **Changed by:** D53 (a rejection needs a note; on approval the Admin may link a listed university instead of creating the typed one).
+- **Details (as built):** `VerificationService.ApplyAsync` and `ReviewAsync`; `AuthService.LoginAsync` answers 403 with the application's status and note (`VerificationTests`).
 
 ### D11. ID images in private server file storage with retention
 - **Decision:** ID images are stored on the server's disk, in a private folder outside the web root, behind an `IFileStorage` interface. The database stores only the file key (`ProofReference`). Images (and a rejected application's password hash) are deleted a configurable number of days after the decision (`ProofDeletedAt`). Submissions stay as links for this release.
@@ -170,27 +188,37 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 3 review.
 - **Affects:** DATABASE_V2, sequence 9.
 - **Changed by:** D53 (retention set to 30 days by default; the job runs at startup and then daily).
+- **Details (as built):** `Storage/LocalFileStorage.cs` behind `IFileStorage`; `ProofRetentionService` deletes (`VerificationTests`). Outside Development an empty or unwritable folder stops the startup (D85).
 
 ### D12. Student skills and profile setup
 - **Decision:** Students list skills on their profile (`Skills`, `StudentSkills`) and go through a setup walkthrough after registration. `Students.ProfileSetupCompleted` records when it is done.
+- **Why:** *(reconstructed)* recommendations and the skills a challenge asks for only work when students say what they can do; a walkthrough gets the profile filled in at the start.
 - **Source:** planning chat.
 - **Affects:** DATABASE_V2, UC3, UC29.
+- **Details (as built):** **not built yet.** The tables and the column exist, and recommendations read `StudentSkills`, but no endpoint writes a student's skills and `ProfileSetupCompleted` is always `false`. Student profile fields come after the release (D93).
 
 ### D13. Recommendations learn contributed categories
 - **Decision:** AI recommendations learn which challenge categories each student actually contributes to (through team submissions) and recommend more like them. If the AI service is down, the backend falls back to open challenges visible to the student.
+- **Why:** *(reconstructed)* what a student actually worked on says more than what they typed in a profile, and the page must still show something when the AI service is down.
 - **Source:** planning chat.
 - **Affects:** sequence 8.
+- **Details (as built):** `Challenges/RecommendationService.cs`: the student's major, skills and the categories of the challenges they are recorded in (D46); the answer says `source: "ai"` or `"fallback"` (`ChallengesTests`).
 
 ### D14. Who posts challenges, visibility, and who evaluates
 - **Decision:** Representatives and evaluators of a company or university can post challenges. A company challenge is `Public` (straight to students) or `University` (through one partner university, which only controls who sees it). A university's own challenges can be `Public` or `University` (its own students). A `University` challenge is visible only to students of that partner university. Only the posting organization's evaluators evaluate, select the winner and grant rewards; for company challenges they are always the final evaluators.
+- **Why:** *(reconstructed)* a university in the middle of a company challenge only decides who may see it; whoever set the problem judges the answers and pays the reward.
 - **Source:** planning chat; Step 3 review (university challenges and evaluation).
 - **Affects:** DATABASE_V2, sequences 3, 5, 6, UC7.
+- **Changed by:** D64 (at a university, only the evaluators of the challenge's college evaluate it).
+- **Details (as built):** `ChallengeService` (posting), `EvaluationService` (only evaluators of the posting organization) (`ChallengesTests`, `EvaluationsTests`, `CollegeScopeTests`).
 
 ### D15. Several categories per challenge
 - **Decision:** A challenge can have several categories (majors), stored in `ChallengeCategories` with the classifier's score, from a fixed `Categories` list. If the classifier is unsure, the poster chooses.
 - **Why:** One project can need several majors (for example an IT project that spans more than one major), and recommendations must reach students of each of them.
 - **Source:** Step 3 review. Changes the planning chat's "a category" and follows the AI model document's top 2–3 majors.
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequences 3, 8, 10, UC26.
+- **Changed by:** D58 (the text AI returns at most three categories).
+- **Details (as built):** The backend keeps the five best known categories (`ChallengeLimits.MaxCategories`); a poster chooses one to five (D39).
 
 ### D16. Low-effort challenges are blocked, re-checked, and can be unblocked
 - **Decision:** Every post and every content edit runs the AI low-effort check. A challenge that fails is `Blocked`: hidden from students but never deleted. A passing check opens it. An Admin can also unblock it. If the AI service is unavailable (for example during a mass failure), the new or edited challenge goes to `PendingReview`, hidden from students, and Admins check it by hand: they open it or block it with reasons. Admin decisions are recorded in `ModeratedByAdminId` and `ModeratedAt`.
@@ -198,6 +226,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** planning chat (block, not delete); Step 3 review (every edit re-checked, Admin unblock, Admin manual check during AI failures). Replaces the AI model document's "warn and let the poster override"; a note in `TalentBridge AI Model.docx` points here.
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequences 3, 10, UC8, UC27, UC35.
 - **Changed by:** D62 (an Admin's own edit is not checked and opens the challenge).
+- **Details (as built):** `Challenge.Block`, `Open`, `Unblock`, `MarkPendingReview`, `OpenByAdmin` and `BlockByAdmin`; `POST /api/challenges/{id}/unblock` and `PUT /api/challenges/{id}/manual-review` (`ChallengesTests`).
 
 ### D17. Challenge template fields
 - **Decision:** Challenges have `Deliverables`, `EvaluationCriteria` and required skills (`ChallengeSkills`), besides title, description and deadline.
@@ -205,30 +234,39 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 3 review, following the AI model document.
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 3, UC7.
 - **Changed by:** D41 (goals, objectives, list sections and optional fields).
+- **Details (as built):** `Models/Challenge.cs`; the template as extended by D41.
 
 ### D18. Only the team leader changes members
 - **Decision:** Only the team leader can add or remove members. The service checks it before calling the `Team` aggregate.
+- **Why:** *(reconstructed)* one person answers for the team, so members cannot remove each other.
 - **Source:** planning chat.
 - **Affects:** sequence 4, UC13.
 - **Changed by:** D42 (the leader invites instead of adding; members can leave).
+- **Details (as built):** `TeamService` compares the caller with `Team.CreatedByEmail` (`TeamsTests`).
 
 ### D19. Submission status flow and rejection feedback
 - **Decision:** `Submitted` → `UnderReview` → `Evaluated` → `Winner` or `Rejected`. An evaluator can reject a submission with optional feedback (`RejectionFeedback`). Selecting a winner rejects the challenge's other submissions, with optional feedback each.
+- **Why:** *(reconstructed)* evaluators need a step that shows a submission is being looked at, and a refused team should learn why.
 - **Source:** planning chat (status flow); Step 3 review (feedback, rejecting the others).
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 6, UC36, UC41.
 - **Changed by:** D49 (valid submissions that do not win become `NotSelected`, not `Rejected`; `Rejected` now marks an invalid submission; every other submission must be evaluated or rejected before a winner is selected).
+- **Details (as built):** The status changes only through methods of `Submission`; `EvaluationService` calls them. Rejection feedback can be changed afterwards with `PUT /api/submissions/{id}/rejection-feedback` (`EvaluationsTests`).
 
 ### D20. Rewards
 - **Decision:** A reward always goes to the whole team, records the evaluator who granted it, and stays with the submission after the challenge is finished. A submission can have several rewards. Selecting a winner requires at least one reward ("Grant reward" is an `include` of "Select winner"). Rewards use `Restrict`; only an Admin can delete one, through an explicit override. `Internship` stays a reward type: it is a reward, different from a job offer.
+- **Why:** *(reconstructed)* a team wins together, and a record of what was granted and by whom must survive the challenge.
 - **Source:** planning chat; Step 3 review (`Internship`).
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 6, UC21, UC23, UC37.
 - **Changed by:** D50 (each reward has a required description and amount rules), D52 (Admins can change any reward and delete any reward, including a winner's last one).
+- **Details (as built):** `EvaluationService.SelectWinnerAsync` refuses a winner without a reward; `Evaluations/RewardService.cs` holds the Admin's changes (`EvaluationsTests`).
 
 ### D21. Job offers
 - **Decision:** Job offers are not rewards and are optional. A company's representatives or evaluators send them, either attached to a win (`RewardId`, `SubmissionId`) or on their own to any student. The sender picks one student, several, or the whole team; each recipient accepts or declines in `JobOfferRecipients`. Representatives of the company and Admins can withdraw an offer. Evaluators cannot withdraw offers, even ones they sent.
+- **Why:** *(reconstructed)* a prize is owed to the winner, a job offer is not: a company may want one member of a team, or a student who did not win.
 - **Source:** planning chat; Step 3 review (representatives can send offers too, not only evaluators; evaluators confirmed unable to withdraw).
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 7, UC24, UC25, UC38.
 - **Changed by:** D51 (an offer attached to a win goes only to students recorded in that submission; students see only their own answer; evaluators send but never withdraw).
+- **Details (as built):** `JobOffers/JobOfferService.cs` (`EvaluationsTests`).
 
 ### D22. Representative console
 - **Decision:** Representatives manage their organization's evaluators, see its representatives, and see its ongoing and evaluated challenges. Representatives of a partner university also see a read-only list of their verified students and their activity, and can report a student to Admins through a support thread. Only Admins change or disable student accounts.
@@ -236,6 +274,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 3 review.
 - **Affects:** FUNCTION_DIAGRAM, UC33, UC42, UC44.
 - **Changed by:** D54 (a reported student must be one of the university's students; the report is a link on the thread). D55 (the student list is scoped: the lead sees the whole university, a college representative their college; non-partner universities get it too).
+- **Details (as built):** No endpoint of its own: `GET /api/organizations/{id}` lists the representatives and evaluators, `GET /api/challenges?mine=true` the challenges, `GET /api/universities/{id}/students` the students.
 
 ### D23. Support threads between representatives and staff
 - **Decision:** `SupportThreads` and `SupportMessages` give representatives and Admins a real-time direct channel for problems. Either side can open a thread; an Admin can take and close it. Messages are stored, then pushed at once to both sides through a SignalR hub (one group per thread); a client that was offline loads the stored messages.
@@ -243,62 +282,79 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 3 review.
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequence 11, UC43, UC44.
 - **Changed by:** D54 (every representative of the organization and every Admin can read and reply; only Admins assign, close and reopen). D55 (a university's threads are scoped to a college or university-wide).
+- **Details (as built):** `Support/SupportService.cs` and `Support/SupportHub.cs` (`SupportTests`).
 
 ### D24. Email key updates cascade through migration SQL
 - **Decision:** Foreign keys that reference `Accounts.Email` or `Students.Email` use `ON UPDATE CASCADE ON DELETE RESTRICT` (`StudentSkills` uses `ON DELETE CASCADE`), added in the migration's `Up()` because EF Core cannot set it. The schema starts fresh with an `InitialSchema` migration. The connection string stays in user secrets.
+- **Why:** *(reconstructed)* emails are keys (D3), so a corrected email must reach every table in one statement; `RESTRICT` keeps history from being deleted by accident.
 - **Source:** planning chat; list updated in Step 3.
 - **Affects:** DATABASE_V2, migrations.
+- **Details (as built):** Every email foreign key was checked in the audit; the full list, with the ones later migrations added, is in DATABASE_V2 ("Working with the schema").
 
 ### D25. Repository and documentation housekeeping
 - **Decision:** `BackEnd/` is renamed to `backend/` (matches `TalentBridge.slnx` and is required on Linux). The old `DATABASE.md` and `domain_model_class_diagram.md` are archived in `Documentation/Old/`. References point to `DATABASE_V2.md` and `DOMAIN_MODEL_V2.md`. This decision log is kept with the documentation.
+- **Why:** *(reconstructed)* one folder name on every system (Linux tells upper case from lower case), and no outdated design next to the current one.
 - **Source:** planning chat; Step 3 review (decision log).
+- **Affects:** folder names, links in the READMEs and design documents.
+- **Details (as built):** Done 15 Dec 2026.
 
 ### D26. Schedule: release stays 1 January 2027
 - **Decision:** The backend plan was replanned on 15 December 2026. The release stays on 1 January 2027, and the remaining backend work (authentication, all APIs, AI hooks, verification, support, tests, Swagger) must fit before then. Tasks overlap where needed, because the deadline cannot move.
+- **Why:** *(reconstructed)* the release date is fixed from outside the project, so the plan moves and the date does not.
 - **Source:** planning chat; Step 3 review (overlapping tasks).
 - **Affects:** PROJECT_PLAN.
+- **Details (as built):** The backend APIs and AI services were finished on 17 Dec 2026, the completion pass (D69 to D87) on 24 Dec 2026, and the frontend started on 26 Dec 2026.
 
 ### D27. Future work: email notifications and cloud object storage
 - **Decision:** An email-sending service and cloud object storage are out of budget for this release and are recorded as future work. Until then, applicants see their result at login (D10) and ID images are kept in private server file storage (D11).
 - **Why:** Budget. Both replacements sit behind interfaces or existing flows, so adding the services later needs no schema change.
 - **Source:** Step 3 review.
 - **Affects:** DATABASE_V2, sequences 2 and 9, PROJECT_PLAN (future work).
+- **Details (as built):** Nothing sends email; `IFileStorage` has one implementation, `LocalFileStorage`.
 
 ### D28. Local development database: PostgreSQL 18.7
 - **Decision:** Local development runs PostgreSQL 18.7 on port 5432 (Windows service `postgresql-x64-18`), with the `InitialSchema` migration applied to the `talentbridge` database. The connection string stays in user secrets.
 - **Why:** The previous local server was no longer installed. 18.7 is the current release, and the schema uses only standard features, so the hosted database for deployment can use the same major version.
 - **Source:** Step 4 (user chose to install PostgreSQL 18.7 locally).
 - **Affects:** CHANGE_PLAN (migration notes), local setup.
+- **Details (as built):** In use since 16 Dec 2026; Docker Compose and CI run `postgres:18` too (D78, D80).
 
 ### D29. Sessions: access tokens and rotated refresh tokens
 - **Decision:** Login returns a short-lived JWT access token (email and role, 15 minutes by default, not stored) and a refresh token. The refresh token is a random value; only its SHA-256 hash is stored, in a new `RefreshTokens` table. Every refresh revokes the used token, links it to its replacement and returns a new pair (rotation). Presenting a token that was already replaced revokes every token of the account, because it may have been stolen. Logout revokes the token. Registration returns `201 Created` without tokens; the client then logs in. Endpoints: `POST /api/auth/register`, `login`, `refresh`, `logout`, and `GET /api/auth/me`.
 - **Why:** Short access tokens limit the damage of a leaked token, and refresh tokens keep users signed in without long-lived access tokens. Rotation with reuse detection makes a stolen refresh token usable at most once.
 - **Source:** Step 5 (user chose access + refresh tokens).
 - **Affects:** DATABASE_V2 (`RefreshTokens`, now 13 email foreign keys with `ON UPDATE CASCADE`), DOMAIN_MODEL_V2, sequences 2 and 12, FUNCTION_DIAGRAM module 1, `AddRefreshTokens` migration.
+- **Changed by:** D86 (with two-factor authentication a password alone returns no tokens, and a role that must use it cannot refresh without it), D92 (a password change revokes every refresh token of the account).
+- **Details (as built):** `Auth/AuthService.cs`, `Auth/TokenService.cs`; `Jwt:AccessTokenMinutes` (15) and `Jwt:RefreshTokenDays` (14); `/refresh` is limited per address (D70) (`AuthTests`).
 
 ### D30. Disabling an account takes effect at once
 - **Decision:** Every authenticated request checks `Accounts.IsActive` for the token's email, so a disabled account is locked out on its next request, not when its access token expires. Disabling also revokes all of the account's refresh tokens. An Admin cannot disable or enable their own account. Endpoints: `POST /api/admin/accounts/{email}/disable` and `enable` (Admin only).
 - **Why:** An Admin who disables an account expects it to stop working straight away. The check is one indexed primary-key lookup per request.
 - **Source:** Step 5 (user chose "Immediately").
 - **Affects:** DOMAIN_MODEL_V2 (business rules), sequence 12, FUNCTION_DIAGRAM.
+- **Details (as built):** The JWT events in `Program.cs` read the account on every request, and every support hub call checks it again; `StaffService.SetActiveAsync` revokes the refresh tokens (`AuthTests`).
 
 ### D31. First Admin seeded from configuration
 - **Decision:** At startup, if no Admin account exists, the backend creates one from `Seed:AdminEmail`, `Seed:AdminPassword` and `Seed:AdminName` (optional `Seed:AdminJobTitle`, default "Administrator"). The values live in user secrets or environment variables, never in the repo. If they are missing, startup logs a warning and creates nothing. Later Admins are created by an Admin through `POST /api/admin/staff` (list with `GET /api/admin/staff`).
 - **Why:** Admins cannot register themselves, so the first one must come from outside the API, without a password in source control.
 - **Source:** Step 5 (user chose seeding from configuration).
 - **Affects:** DATABASE_V2 (Working with the schema), DOMAIN_MODEL_V2, FUNCTION_DIAGRAM.
+- **Changed by:** D86 (the first Admin's first sign-in goes to two-factor setup).
+- **Details (as built):** `Auth/AdminSeeder.cs`.
 
 ### D32. Password hashing and password rules
 - **Decision:** Passwords are hashed with ASP.NET Core Identity's `PasswordHasher` (PBKDF2 with a per-password salt), for accounts and for pending applications. A hash in an older format is upgraded at the next successful login. Passwords must be 8 to 128 characters. Login answers "invalid email or password" for both a wrong email and a wrong password, and does the same hashing work in both cases, so it does not reveal which emails exist.
 - **Why:** A standard, maintained algorithm with no extra package. Identical answers and timing make guessing registered emails harder.
 - **Source:** Step 5 (implementation choice within the approved plan).
 - **Affects:** DOMAIN_MODEL_V2 (section 12).
+- **Details (as built):** `Auth/PasswordService.cs` and `PasswordRules` (8 to 128); `AuthService.LoginAsync` hashes a dummy password when the email is unknown (`AuthTests`).
 
 ### D33. Pinned patched Microsoft.Bcl.Cryptography
 - **Decision:** `backend.csproj` references `Microsoft.Bcl.Cryptography` 10.0.16 directly. JwtBearer 10.0.12 brings in 10.0.2 through its IdentityModel packages, and 10.0.2 has a high-severity advisory (GHSA-jhxf-6qff-p2jg). Remove the pin once JwtBearer depends on a fixed version.
 - **Why:** The build reported the vulnerable package; pinning the latest 10.x patch fixes it without changing JwtBearer.
 - **Source:** Step 5 build warning NU1903.
 - **Affects:** `backend.csproj`.
+- **Details (as built):** Still pinned at 10.0.16 on 26 Dec 2026, with JwtBearer 10.0.12.
 
 ### D34. Categories: seeded list, edited by Admins
 - **Decision:** At startup, an empty `Categories` table is filled with a starting list of 27 majors (Computer Science, Software Engineering, Pharmacy, Civil Engineering, Business Administration, and so on). Admins add and rename categories through `POST /api/categories` and `PUT /api/categories/{id}`; names are unique without regard to case. Everyone signed in can list them (`GET /api/categories`). A category name from the AI service that is not in the list is ignored and logged; if no known category is left, the poster chooses.
@@ -306,26 +362,30 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, challenges API (user chose "Seeded list + Admin edits").
 - **Affects:** DATABASE_V2 (Categories), FUNCTION_DIAGRAM module 3, sequence 3.
 - **Changed by:** D58 (the classifier receives the current category names, so new categories can be chosen without changing the AI service).
+- **Details (as built):** `Challenges/CategoryService.cs` with `CategorySeeder` (27 names) (`ChallengesTests`).
 
 ### D35. Required skills entered by name
 - **Decision:** Posters send required skills as names (up to 20, each up to 100 characters). Names are trimmed, repeated spaces are collapsed, and matching is case-insensitive (`c#` is `C#`). A name that does not exist yet is added to the shared `Skills` list, which students also use. `GET /api/skills?search=` suggests existing names.
 - **Why:** Posters should not be blocked by a missing skill, and case-insensitive matching keeps duplicates out.
 - **Source:** Step 5, challenges API (user chose "Names, created if new").
 - **Affects:** DATABASE_V2 (Skills), sequence 3.
+- **Details (as built):** `ChallengeService` and `GET /api/skills` (`ChallengesTests`). Only posters add skills so far; students cannot enter theirs yet (D12).
 
 ### D36. Who sees which challenges
 - **Decision:** Only signed-in users can browse. Students browse only running challenges (see D40). Representatives and evaluators see `Open` and `Closed` challenges that are `Public` or target their organization, plus every challenge of their own organization in any status (`mine=true` lists only those). Admins see all, and use `status=PendingReview` as the manual check queue. A challenge the viewer may not see answers 404. Check results and moderation details (`QualityScore`, `QualityReasons`, moderator) are shown only to the posting organization and to Admins. *Changed by D60: the check's Admin notes are shown to Admins only.* The list supports `search` (title, description and goals, case-insensitive), `categoryId`, `skill`, `status`, `visibility` and paging (`page`, `pageSize` up to 100).
 - **Why:** Matches the visibility rules in the V2 docs while letting organizations follow their own challenges, including blocked ones.
 - **Source:** Step 5, challenges API (user chose "Signed-in users only").
 - **Affects:** FUNCTION_DIAGRAM (business rules), sequence 8.
-- **Changed by:** D40 (students no longer see ended challenges when browsing); D62 (Admins also edit, close and re-categorize any challenge).
+- **Changed by:** D40 (students no longer see ended challenges when browsing); D60 (the check's Admin notes are shown to Admins only); D62 (Admins also edit, close and re-categorize any challenge); D64 (at a university, the check results are shown to the challenge's college and the lead, not to the other colleges).
+- **Details (as built):** One visibility filter in `ChallengeService`, used by the list, the detail, team creation and recommendations (`ChallengesTests`, `CollegeScopeTests`).
 
 ### D37. Template rules run in the backend
 - **Decision:** Before the AI check, the backend runs the deterministic template rules from the AI pipeline design (section 5.1), made stricter by D41. A missing section is refused with 400. A rule failure blocks the challenge with `QualityScore = 0` and the rule reasons, even when the AI service is down. If the rules pass and the AI service is down, the challenge goes to `PendingReview` as before (D16).
 - **Why:** The rules need no model, so obviously incomplete challenges are caught at once and do not fill the Admins' manual check queue during an AI outage.
 - **Source:** Step 5, challenges API (user chose "HTTP client + local rule check").
 - **Affects:** DATABASE_V2 (low-effort note), DOMAIN_MODEL_V2 (section 5), sequences 3 and 10.
-- **Changed by:** D41 (the full list of rules).
+- **Changed by:** D41 (the full list of rules), D62 (an Admin's edit skips the rules).
+- **Details (as built):** `Challenges/ChallengeRules.cs` (`ChallengesTests`).
 
 ### D38. AI service contract
 - **Decision:** The backend calls the AI service at `Ai:BaseUrl` (empty means not configured) with a timeout of `Ai:TimeoutSeconds` (10). JSON uses camelCase.
@@ -337,13 +397,16 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** The AI service is not built yet, so the contract is fixed here, following the AI pipeline design (sections 3 to 5 and 8).
 - **Source:** Step 5, challenges API.
 - **Affects:** `TalentBridge AI Model.docx` (the service must implement this), sequences 3, 8 and 10.
-- **Changed by:** D53 (ID image checks go to a separate ID verification AI service with its own settings, `IdVerificationAi`, not to this text AI). D58 (the service is built in `ai/text-service`; `/classify` also receives the current category names; new `/index/missing` and `/index` endpoints for the backend's re-sync).
+- **Changed by:** D53 (ID image checks go to a separate ID verification AI service with its own settings, `IdVerificationAi`, not to this text AI). D58 (the service is built in `ai/text-service`; `/classify` also receives the current category names; new `/index/missing` and `/index` endpoints for the backend's re-sync). D60 (`organizationId`, `openChallengeIds` and `adminNotes`).
+- **Details (as built):** `Ai/IAiService.cs` (the contract) and `Ai/HttpAiService.cs`; the tests use an in-process fake.
 
 ### D39. Closing challenges and choosing categories
 - **Decision:** Representatives and evaluators of the posting organization close a challenge with `POST /api/challenges/{id}/close` (`Challenge.Close()`); a closed or archived challenge can no longer be edited, re-categorized or closed again (409). They can replace a challenge's categories at any time with `PUT /api/challenges/{id}/categories` (1 to 5 existing categories, scores cleared); this does not re-run the checks, because the content did not change. The API reads and writes enums by name (`"Public"`, `"Open"`), as stored in the database.
 - **Why:** UC8 needs a close action, and flow 3 needs a way for the poster to choose categories when the classifier is unsure.
 - **Source:** Step 5, challenges API.
 - **Affects:** DOMAIN_MODEL_V2 (`Close()`), sequence 10, FUNCTION_DIAGRAM module 3.
+- **Changed by:** D62 (Admins close and re-categorize any challenge, also set the categories of a closed one, and edit closed ones).
+- **Details (as built):** `POST /api/challenges/{id}/close` and `PUT /api/challenges/{id}/categories` (`ChallengesTests`).
 
 ### D40. Students do not browse ended challenges
 - **Decision:** A challenge has ended when it is `Closed` or its deadline has passed (even if it is still `Open`; no background job is needed). Student browsing (`GET /api/challenges`, and the recommendation candidates) shows only running challenges: `Open`, deadline not passed, `Public` or targeting the student's university. Asking for `status=Closed` returns nothing. An ended challenge stays reachable by id (`GET /api/challenges/{id}`) only for students whose team submitted to it, won or not, so it can be shown on their profile; that applies to `Open`, `Closed` and `Archived` challenges, and only for current members of the submitting team. Other students get 404. Representatives, evaluators and Admins are unchanged (D36).
@@ -351,6 +414,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, challenges review (user chose "Closed or deadline passed").
 - **Affects:** FUNCTION_DIAGRAM (business rules), sequence 8, the profile part of the teams and submissions API.
 - **Changed by:** D46 (the students who submitted are the members recorded with the submission, so a student keeps access after the team changes), D49 (`Winner` and `NotSelected` count as participation on the profile; `Rejected` does not).
+- **Details (as built):** The visibility filter of D36; access to an ended challenge comes from `SubmissionMembers` (`ChallengesTests`, `TeamsTests`).
 
 ### D41. A more thorough challenge template
 - **Decision:** The challenge template has these sections:
@@ -363,6 +427,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, challenges review (user chose "Add Goals + Objectives" with lists, and optional team size, difficulty and effort).
 - **Affects:** DATABASE_V2 (`Challenges`), DOMAIN_MODEL_V2 (`Challenge`), sequence 3, D17, D37, D38.
 - **Changed by:** D62 (Admin edits skip the template rules).
+- **Details (as built):** `ChallengeLimits` (the 400s) and `ChallengeRules` (the block), migration `ChallengeTemplateV2` (`ChallengesTests`).
 
 ### D42. Students join teams by accepting an invitation
 - **Decision:** The team leader invites a student by email (`POST /api/teams/{id}/invitations`) instead of adding them directly. The student sees pending invitations (`GET /api/invitations`) and accepts or declines; the leader can cancel a pending one. A new `TeamInvitations` table keeps the history (`Pending`, `Accepted`, `Declined`, `Cancelled`), with at most one pending invitation per team and student. Invitations are part of the `Team` aggregate (`Team.Invite`, `Team.AcceptInvitation`) and are deleted with the team. Only the leader invites, cancels, renames the team and removes members; any other member can leave (`POST /api/teams/{id}/leave`). The leader cannot leave or be removed. A team can be marked as representing the leader's university when it is created. Members see their own teams; Admins can open any team.
@@ -370,6 +435,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, teams and submissions API (user chose "Invite, student accepts").
 - **Affects:** DATABASE_V2 (`TeamInvitations`), DOMAIN_MODEL_V2 (`Team`, `TeamInvitation`), sequence 4, FUNCTION_DIAGRAM module 4, D18.
 - **Changed by:** D46 (a team belongs to one challenge and its members change only while it is forming), D47 (students can no longer mark a team as representing their university; a university representative approves it).
+- **Details (as built):** `Teams/TeamService.cs`, `Models/TeamInvitation.cs` (`TeamsTests`).
 
 ### D43. One submission per team and challenge, editable until the deadline
 - **Decision:** A team submits once per challenge (unique index on `Submissions (ChallengeId, TeamId)`). Any member can replace the solution link (`PUT /api/submissions/{id}`, `Submission.UpdateSolution`) while the challenge is `Open`, before its deadline, and while the submission is still `Submitted`; once review starts the link is fixed. The link must be a full `http` or `https` address of at most 2000 characters. Team members, the posting organization and Admins can open a submission; the posting organization and Admins list a challenge's submissions (optionally by status); a student's profile lists the submissions of their current teams, won or not (`GET /api/submissions/mine`, D40).
@@ -377,6 +443,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, teams and submissions API (user chose "One, editable until deadline").
 - **Affects:** DATABASE_V2 (`Submissions`), DOMAIN_MODEL_V2 (`Submission`), sequence 5, FUNCTION_DIAGRAM module 5.
 - **Changed by:** D46 (a team submits once, for its own challenge, so the unique index is on `TeamId`; access and the profile list follow the members recorded with the submission, not the team's current members).
+- **Details (as built):** `Submissions/SubmissionService.cs` (`TeamsTests`).
 
 ### D44. Every member eligible; one team per student per challenge
 - **Decision:** When a team submits, every member, not only the submitter, must be eligible: for a `University` challenge all members must be students of the target university. The team size must fit the challenge's optional `MinTeamSize` and `MaxTeamSize` (D41). A student can submit to a given challenge through one team only: if any member already belongs to another team that submitted to it, the submission is refused (409), naming the members. Ineligible members are named in the 400 answer.
@@ -384,6 +451,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, teams and submissions API (user chose "Everyone eligible, one team each").
 - **Affects:** sequence 5, FUNCTION_DIAGRAM (business rules), DOMAIN_MODEL_V2 (business rules).
 - **Changed by:** D46 (one team per student and challenge is enforced when a student joins, by a unique index; the university rule and the maximum size are checked when joining, and again at submission).
+- **Details (as built):** Checked when a student joins and again in `SubmissionService` when the team submits (`TeamsTests`).
 
 ### D45. Team members locked while a submission is in progress
 - **Decision:** While any of a team's submissions is `Submitted`, `UnderReview` or `Evaluated`, its members cannot change: inviting, accepting an invitation, removing a member and leaving all answer 409. Members can change again once every submission is decided (`Winner` or `Rejected`). The team response shows `locked`.
@@ -391,6 +459,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, teams and submissions API (user chose "Locked while a submission is in progress").
 - **Affects:** DATABASE_V2 (team aggregate note), DOMAIN_MODEL_V2 (section 3), sequence 4.
 - **Superseded by:** D46. It assumed a team lives on across challenges and unlocks after its results; teams now belong to one challenge, and history comes from the members recorded with each submission.
+- **Details (as built):** Built and replaced on 16 Dec 2026, before any release; nothing of it is left.
 
 ### D46. Teams belong to one challenge; members fixed from submission, recorded with it
 - **Decision:**
@@ -406,6 +475,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, teams and submissions review (user: "team making is rather only a per project thing"; members are fixed from submission until the result, then the team's member names are recorded with the finished project and students move on).
 - **Affects:** DATABASE_V2 (`Teams`, `TeamMembers`, `SubmissionMembers`, `Submissions`), DOMAIN_MODEL_V2 (`Team`, `TeamMember`, `SubmissionMember`, `Submission`, `TeamStage`), sequences 4 and 5, FUNCTION_DIAGRAM modules 4 and 5, D40, D42, D43, D44, D45.
 - **Changed by:** D49 (a team is also `Finished` when its submission is `NotSelected`; the winning team's challenge is checked by a composite foreign key).
+- **Details (as built):** `TeamService.StageOf` computes the stage; migration `TeamsAndSubmissions` (`TeamsTests`). `Missed` also covers a challenge that is hidden for a while: when an edit sends an open challenge to `Blocked` or `PendingReview`, its teams without a submission show `Missed` and cannot change, and they are `Forming` again if it reopens before the deadline.
 
 ### D47. Representing a university needs a university representative's approval
 - **Decision:**
@@ -418,6 +488,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, teams and submissions review (user: "representing universities can't be decided by students, that needs a representative"; chose "Team asks, rep approves").
 - **Affects:** DATABASE_V2 (`Teams`), DOMAIN_MODEL_V2 (`Team`, `RepresentationStatus`), sequence 4, FUNCTION_DIAGRAM module 4, D7, D42.
 - **Changed by:** D66 (only the lead and the representatives of the college of the team leader's major decide).
+- **Details (as built):** `TeamService.RequestRepresentationAsync`, `DecideRepresentationAsync` and `WithdrawRepresentationAsync` (`TeamsTests`).
 
 ### D48. Evaluations: one 0–100 score, two required feedback texts, after the deadline
 - **Decision:**
@@ -430,6 +501,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, evaluations, rewards and job offers API (user chose "One score 0–100", "After the deadline", and feedback only for students, with the two required fields, no rankings and no other teams' evaluations).
 - **Affects:** DATABASE_V2 (`Evaluations`), DOMAIN_MODEL_V2 (`Evaluation`), sequence 6, FUNCTION_DIAGRAM module 6, D19.
 - **Changed by:** D64 (a university's challenge is reviewed only by evaluators of its college).
+- **Details (as built):** `Evaluations/EvaluationService.cs`, migration `EvaluationsRewardsJobOffers` (`EvaluationsTests`).
 
 ### D49. NotSelected for valid non-winners; Rejected for invalid; participation on profiles
 - **Decision:**
@@ -441,6 +513,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Not winning is not the same as being invalid: valid work deserves to count on a student's profile.
 - **Source:** Step 5, evaluations, rewards and job offers API (user: "add a NotSelected submission status for valid non-winning submissions, keep Rejected for invalid ones"; "every valid submission appears on members' profiles as participation").
 - **Affects:** DATABASE_V2 (`Submissions`, `Challenges`, enums), DOMAIN_MODEL_V2 (`Submission`, `SubmissionStatus`), sequences 5 and 6, FUNCTION_DIAGRAM modules 5 and 6, D19, D40, D46.
+- **Details (as built):** `EvaluationService.SelectWinnerAsync` locks the challenge row (`SELECT … FOR UPDATE`) in one transaction (`EvaluationsTests`).
 
 ### D50. Rewards carry a description; amount rules; Admin deletion limits
 - **Decision:**
@@ -452,6 +525,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** The type alone does not say what the team receives; the amount rules keep the records meaningful.
 - **Source:** Step 5, evaluations, rewards and job offers API (user chose "Add a description").
 - **Affects:** DATABASE_V2 (`Rewards`), DOMAIN_MODEL_V2 (`Reward`), sequence 6, FUNCTION_DIAGRAM module 7, D20.
+- **Details (as built):** `Reward.AmountError` and `CK_Rewards_Amount` apply the same rule in the code and in the database (`EvaluationsTests`).
 
 ### D51. Job offer details: who receives attached offers, what students see
 - **Decision:**
@@ -461,6 +535,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** An offer tied to a win should reach that team; recipients' answers are private to them and the company.
 - **Source:** Step 5, evaluations, rewards and job offers API (details filled in within D21; user confirmed: "a job offer can be only offered to one/two/three or all team members at the companies offering discretion").
 - **Affects:** DOMAIN_MODEL_V2 (business rules), sequence 7, FUNCTION_DIAGRAM module 7, D21.
+- **Details (as built):** `JobOffers/JobOfferService.cs`, `JobOfferLimits` (`EvaluationsTests`).
 
 ### D52. Admins can change or delete any reward
 - **Decision:**
@@ -471,6 +546,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Staff must be able to correct or remove a reward (a wrong amount, a withdrawn prize) without being blocked by records that depend on it. Recording who changed it keeps the override accountable.
 - **Source:** Step 5, review of the evaluations, rewards and job offers API (user: "an admin should have the ability to modify or edit or delete a reward Talent bridge staff").
 - **Affects:** DATABASE_V2 (`Rewards`, relationships, notes), DOMAIN_MODEL_V2 (`Reward`, rules), sequence 7, FUNCTION_DIAGRAM module 7, USE_CASE_DIAGRAM (UC37), D20, D50. Migration `RewardAdminEdits`.
+- **Details (as built):** `Evaluations/RewardService.cs`, migration `RewardAdminEdits` (`EvaluationsTests`).
 
 ### D53. Student verification API: ID images, AI check, Admin review, retention
 - **Decision:**
@@ -488,7 +564,8 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Images only, so the AI check and the Admin's browser view both work; 5 MB is enough for a phone photo. 30 days leaves time for disputes without keeping personal documents long. Linking at approval prevents duplicates at the source, which is cheaper and safer than a merge tool. A required note tells the applicant what to fix before applying again. A list that narrows while typing steers applicants to existing universities, which keeps duplicates down. Limiting per email is narrow and fair to students on shared networks; the IP guard only catches floods. ID checks are a different model and workload from the text AI, so they run as a separate service.
 - **Source:** Step 5, student verification API (user chose: images up to 5 MB, 30 days, pick at approval, note required; then: "the text should be within the list scope ... if there is indeed no university within the name it leaves it as a text like what github/gemini verification does", "it should be per university email address as that narrows the scope", "there are two ai in this project one for texts per the talentbridge ai model and another separate one for id verifications").
 - **Affects:** DATABASE_V2 (`StudentVerifications`, notes), DOMAIN_MODEL_V2 (`StudentVerification`), sequence 9, FUNCTION_DIAGRAM modules 8 and 9, USE_CASE_DIAGRAM (UC30, UC31, UC32 and a new ID Verification AI actor), CHANGE_PLAN, D9, D10, D11, D38. Migration `StudentVerificationRules`.
-- **Changed by:** D56 (an ID application may name a major, which the Admin checks against the ID image and may correct at review). D57 (the server reads uploads up to 25 MB, so an oversize photo gets a clear "at most 5 MB, upload it again" error rather than a dropped connection). D59 (the ID verification AI is built in `ai/id-service`; `/verify-id` also receives the applicant's name and university; the backend waits up to 30 seconds).
+- **Changed by:** D56 (an ID application may name a major, which the Admin checks against the ID image and may correct at review). D57 (the server reads uploads up to 25 MB, so an oversize photo gets a clear "at most 5 MB, upload it again" error rather than a dropped connection). D59 (the ID verification AI is built in `ai/id-service`; `/verify-id` also receives the applicant's name and university; the backend waits up to 30 seconds). D82 (the application counters live in the bounded counter store).
+- **Details (as built):** `Verification/` (service, limiter, image check, retention), `Universities/UniversityService.cs` (`VerificationTests`). The list is oldest first only with `status=Pending`; any other list is newest first. Merging universities is not built.
 
 ### D54. Support threads API: organization-wide access, shared staff inbox, reopening, reporting a student
 - **Decision:**
@@ -522,6 +599,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, support threads API (user chose: link the student, whole organization, all Admins with assign marking the owner, Admin can reopen).
 - **Affects:** DATABASE_V2 (`SupportThreads.ReportedStudentEmail`, `SupportMessages.Body`), DOMAIN_MODEL_V2 (`SupportThread.Reopen()`, reported student), sequence 11, FUNCTION_DIAGRAM module 10, UC43, UC44, CHANGE_PLAN, D22, D23. Migration `SupportThreadReports`.
 - **Changed by:** D55 (for universities, "every representative of the organization" became the thread's college representatives and the lead; university-wide threads are the lead's only).
+- **Details (as built):** `Support/`; live connections are tracked in `SupportConnections` (`SupportTests`, over real WebSockets).
 
 ### D55. University colleges: a lead representative, college representatives, majors, college-scoped support threads and student list
 - **Decision:**
@@ -560,7 +638,8 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - Moving connections at once means a moved or disabled representative cannot keep reading threads they no longer handle.
 - **Source:** Step 5, support threads review. The user asked: "every lead rep and sub rep for the certain college with the student problem can see the thread and reply but not all the organization reps, also there should be a lead rep and sub representative for each college within a university". The user then chose: one whole-university lead with each college's own representatives managing the college's majors; Admin appoints the lead, the lead adds the rest; a college's own threads stay in the college, and university-wide problems go to the lead only; companies unchanged; the major sets the college; the lead sees all of the university's threads; the opener picks the scope and the thread can be transferred.
 - **Affects:** DATABASE_V2 (`Colleges`, `Majors`, `Representatives`, `Students`, `SupportThreads`), DOMAIN_MODEL_V2 (`College`, `Major`, `Representative`, `Student`, `SupportThread`), sequences 11 and 13, FUNCTION_DIAGRAM modules 2 and 10, USE_CASE_DIAGRAM (UC5, UC42, UC43, UC44, new UC46 and UC47), CHANGE_PLAN, D22, D23, D54. Migration `UniversityColleges`.
-- **Changed by:** D56 (students pick their own major only once; after that representatives change it, across colleges by a transfer the receiving college accepts. A replaced lead is either moved to a college or removed).; D64 (a university's challenges and evaluators belong to its colleges; college representatives manage their college's evaluators).
+- **Changed by:** D56 (students pick their own major only once; after that representatives change it, across colleges by a transfer the receiving college accepts. A replaced lead is either moved to a college or removed); D64 (a university's challenges and evaluators belong to its colleges; college representatives manage their college's evaluators).
+- **Details (as built):** `Organizations/OrganizationService.cs` and `CollegeService.cs`, `Support/SupportService.cs` (`OrganizationsTests`, `SupportTests`). Admins can add and rename colleges too, not only the lead.
 
 ### D56. Major changes and transfers, the Admin-checked major of ID applicants, removing a replaced lead
 - **Decision:**
@@ -609,6 +688,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - Sequences 9 and 13, FUNCTION_DIAGRAM modules 2 and 9, USE_CASE_DIAGRAM (UC5, UC31, UC47, new UC48).
   - CHANGE_PLAN, D53 and D55. Migration `MajorTransfers`.
 - **Changed by:** D67 (majors are matched by name when the Admin links another university).
+- **Details (as built):** `Organizations/MajorTransferService.cs`, `CollegeService.SetStudentMajorAsync`, `OrganizationService.AppointLeadAsync` (`OrganizationsTests`, `VerificationTests`).
 
 ### D57. Oversize ID uploads get a clear error the applicant can act on
 - **Decision:**
@@ -620,6 +700,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** with the old hard limit, a normal phone photo (8 MB or more) was cut off in the middle of the upload, and the client often saw only a dropped connection. The applicant got no message and did not know what to fix. 25 MB covers photos from current phones, including 48 MP cameras.
 - **Source:** Step 5, D56 review. The user said: "it should not crash recheck it should return the error to the user to act and reupload not crash". The user then chose a 25 MB ceiling.
 - **Affects:** sequence 9, FUNCTION_DIAGRAM module 9 (F91), USE_CASE_DIAGRAM UC30, CHANGE_PLAN, D53. No database change.
+- **Details (as built):** `VerificationLimits.MaxRequestBytes`, `Common/TooLargeRequests.cs` (`VerificationTests`).
 
 ### D58. The text AI service: multilingual-e5-base behind FastAPI, vectors kept by the service and re-synced
 - **Decision:**
@@ -649,6 +730,8 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** the AI pipeline design names this model and service shape. One multilingual model covers Arabic and English challenges. Keeping vectors in the service follows D38 and keeps the backend's schema unchanged; the re-sync means a reinstalled service is complete again within minutes instead of under-recommending older challenges until they are edited.
 - **Source:** Step 5, before API tests. The user said: "before moving to the testing step we should integrate the ai models", then chose: build them here, Python FastAPI, "Store in SQLite + backend re-sync".
 - **Affects:** D34, D38 (contract additions), CHANGE_PLAN, sequences 3 and 8, FUNCTION_DIAGRAM module 8. No database change.
+- **Changed by:** D60 (which copies block, and the contract additions).
+- **Details (as built):** `ai/text-service` with 18 tests of its own; `Ai/AiIndexSync.cs` (service and worker) in the backend.
 
 ### D59. The ID verification AI service: Community Forensics multi-crop ensemble with deterministic checks
 - **Decision:**
@@ -672,6 +755,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** a single downscaled pass over the whole card loses the pixel detail where generated faces and edited text show, and a global real-or-fake classifier is confused when only the birth date was changed or a real card is photographed from a screen. The crops keep detail; the deterministic checks catch partial edits and replays the model cannot. Hard findings flag the image even with a low model score, because an Admin should look at it.
 - **Source:** Step 5, before API tests. The user specified the design: commfor-model-384 as a multi-crop ensemble (face at native 384, a text patch over the name, birth date and number at 1:1, the full card resized) paired with MRZ check digits, PDF417 and QR cross-checks, EXIF and C2PA inspection and a moire and glare check. The user then chose: EasyOCR with the applicant's data sent; score is the highest crop plus hard flags.
 - **Affects:** D9, D53 (contract additions, timeout), sequence 9, FUNCTION_DIAGRAM modules 8 and 9, CHANGE_PLAN. No database change.
+- **Details (as built):** `ai/id-service` with 38 tests of its own; `Ai/IdVerificationAi.cs` in the backend. The model download at startup has a 60-second socket timeout since the Docker test (D78).
 
 ### D60. Copy check: only the same organization's open challenges block; matches across organizations are an Admin note
 - **Decision:**
@@ -687,6 +771,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, the end-to-end check of the text AI. The user said: "Copies across organizations are allowed. Only the same organization is checked: a new challenge is blocked as a copy (>= 0.95) only if it nearly matches another challenge of the same organization that is currently Open. Closed and Archived challenges don't count, so re-running last semester's challenge is allowed. Draft and Blocked challenges don't count, and a challenge is never compared against itself, so editing and resubmitting a blocked challenge works. If a challenge nearly matches another organization's challenge, don't block it; just add a non-blocking note for admins. The backend sends the organization id and challenge id with the text."
 - **Affects:** D36 (who sees moderation details), D38 and D58 (contract), DATABASE_V2 and DOMAIN_MODEL_V2 (`Challenges.AdminNotes`), sequences 3 and 10, FUNCTION_DIAGRAM module 8, CHANGE_PLAN.
 - **Changed by:** D65 (at a university, only the same college's open challenges can block).
+- **Details (as built):** `ChallengeService` sends the open challenge ids; the text service applies the threshold (`ChallengesTests`).
 
 ### D61. API tests in the repository against a separate local test database; Swagger UI in development only
 - **Decision:**
@@ -711,6 +796,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, review of the challenges test suite. The user said: "admins are super users they should be able to post ;/ edit posts if nessesary", then chose: "Edit only, no posting", "Skip checks, open it", and close any challenge, set categories and edit closed challenges too.
 - **Changes:** D16 and D36 (Admins also edit), D41 (Admin edits skip the template rules), UC8 (Admin added). No database change.
 - **Affects:** CHANGE_PLAN, DATABASE_V2, DOMAIN_MODEL_V2, FUNCTION_DIAGRAM, SEQUENCE_DIAGRAMS flow 10, USE_CASE_DIAGRAM.
+- **Details (as built):** `Challenge.EditByAdmin`, `ChallengeService.UpdateAsync` (`ChallengesTests`).
 
 ### D63. Evaluator accounts: Admins, a company's representatives and a university's lead add, disable and enable them
 - **Decision:**
@@ -723,6 +809,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, before the evaluations suite. The user chose: "Add evaluator API now".
 - **Affects:** UC6, UC33, FUNCTION_DIAGRAM module 2, CHANGE_PLAN. No database change.
 - **Changed by:** D64 (a university's evaluators belong to a college and are managed by its representatives; the lead only for a college without one; evaluators can be renamed).
+- **Details (as built):** `OrganizationService.AddEvaluatorAsync` and `SetEvaluatorActiveAsync` (`EvaluationsTests`).
 
 ### D64. A university's challenges and evaluators belong to its colleges; college representatives manage their evaluators, who can be renamed
 - **Decision:**
@@ -743,6 +830,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, review of the evaluator API. The user said: "lead doesnt have control over evalutors unless there isnt a collage reps. , collage reps are the direct managers to thier evaluators as for every collage a rep can add evluator withi his collag chanllenges scope and evaluators are like users so they can be renamed", then chose: "Every uni challenge in a college", "Only if that college has no rep", rename by "Their manager and Admins".
 - **Changes:** D48 (university challenges are reviewed by their college's evaluators), D55, D63.
 - **Affects:** DATABASE_V2 (`Challenges`, `Evaluators`, relationships), DOMAIN_MODEL_V2 (`Challenge`, `Evaluator`, `College`), FUNCTION_DIAGRAM, sequences 3 and 6, UC6, CHANGE_PLAN.
+- **Details (as built):** `ChallengeService`, `EvaluationService`, `OrganizationService`; migration `CollegeScopedChallengesAndEvaluators` (`CollegeScopeTests`).
 
 ### D65. At a university, the copy check blocks only within the same college
 - **Decision:** for a university's challenge, `openChallengeIds` sent to `/quality` (D60) holds only the other `Open` challenges of the **same college**, so a near copy blocks only within the college. Colleges of one university may post near-identical challenges. Company challenges are unchanged: all of the company's open challenges count. The challenge itself is still never compared, and a challenge the lead moves to another college is compared with that college's challenges on the next check.
@@ -751,6 +839,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, review of D64. The user said: "make it that within a uni also between collages copies are not blocked between collages , but blocked within the same collage".
 - **Changes:** D60. No database or AI service change.
 - **Affects:** FUNCTION_DIAGRAM, sequence 3, CHANGE_PLAN.
+- **Details (as built):** `ChallengeService`, where it collects the open challenge ids (`CollegeScopeTests`).
 
 ### D66. Representation requests are decided by the lead or the college of the team leader's major
 - **Decision:** a team's request to represent its university (D47) is listed, opened and approved or declined only by:
@@ -761,6 +850,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, teams suite review. The user said: "yes limit to the lead repesentaitive and the college represintative".
 - **Changes:** D47. No database change.
 - **Affects:** DATABASE_V2 (team notes), DOMAIN_MODEL_V2, sequence 4, CHANGE_PLAN.
+- **Details (as built):** `TeamService.RepresentationRequestsFor` (`TeamsTests`).
 
 ### D67. On approval, a major of another university is matched by name at the linked university
 - **Decision:** each university keeps its own majors, so two universities' "Biology" are different rows. When an Admin approves an ID application and the major (the applicant's pick, or one the Admin gives) is not one of the final university's:
@@ -771,18 +861,21 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, verification suite review. The user said: "unis can have the asme majors so how does this work ? it shold not get 404 if there is a major the same".
 - **Changes:** D56. No database change.
 - **Affects:** sequence 9, CHANGE_PLAN.
+- **Details (as built):** `VerificationService.MatchMajorAsync` (`VerificationTests`). **Open question (audit, 26 Dec 2026):** this decision says a student whose major was dropped "picks a major later". The code follows D56 instead: a student verified by ID card gets 403 from `PUT /api/students/me/major`, and the lead or an Admin sets the major. The user decides which one stands.
 
 ### D68. Student and applicant names collapse repeated spaces
 - **Decision:** a registering student's full name and an ID applicant's full name are trimmed and repeated spaces are collapsed ("  Hala   Nasser " becomes "Hala Nasser"), as organization, college, major, representative and evaluator names already are. The cleaned name is stored and sent to the ID verification AI for the comparison with the card (D59).
 - **Why:** consistent names, and the AI's name check compares words, so stray spaces should not matter.
 - **Source:** Step 5, verification suite review. Asked whether student and applicant names should collapse repeated spaces like the others, the user said: "the answer is yes".
 - **Affects:** CHANGE_PLAN. No database change; existing names are unchanged.
+- **Details (as built):** `AuthService` and `VerificationService.NormalizeName` (`VerificationTests`).
 
 ### D69. CORS from configuration, explicit origins only
 - **Decision:** the backend allows cross-origin calls only from the origins listed in `Cors:AllowedOrigins` (full origins such as `https://app.talentbridge.example`; no wildcard, no pattern). The policy allows any method and header and `AllowCredentials`, which the SignalR client needs for `/hubs/support`, and it applies to the REST API and the hub alike. With no origin configured, no cross-origin call is allowed. Development settings list the frontend's local addresses (`https://localhost:7197`, `http://localhost:5049`). A wildcard or an entry that is not an absolute `http`/`https` origin stops the startup with a clear message.
 - **Why:** the Blazor client is served from its own origin. Credentials with a wildcard origin are refused by browsers and would open the API to any site, so the list is explicit and comes from configuration per environment.
 - **Source:** Step 6, backend completion pass (item 1).
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+- **Details (as built):** `Common/CorsSetup.cs` (`CorsTests`). The Blazor Server frontend does not need it: its server calls the API, not the browser (D88).
 
 ### D70. Rate limits on login, refresh and registration
 - **Decision:** fixed-window limits, each answering 429 with a ProblemDetails title in plain language, like the ID application limit (D53):
@@ -795,6 +888,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 6, backend completion pass (item 2).
 - **Changed by:** D82 (login counts failures per email and address, with a slowdown instead of a block per email; registration per IP 100, with trusted networks; bounded counters).
 - **Affects:** CHANGE_PLAN, sequence 1 and 2 notes. No database change.
+- **Details (as built):** `Auth/AuthRateLimits.cs` (`AuthRateLimitTests`), with the numbers and counters of D82.
 
 ### D71. Forwarded headers from known proxies only
 - **Decision:** `UseForwardedHeaders` (X-Forwarded-For and X-Forwarded-Proto) runs first in the pipeline, before HTTPS redirection, HSTS and the rate limiter, so the limits see the client's address and the app sees the original scheme. Only proxies listed in `ForwardedHeaders:KnownProxies` (addresses) and `ForwardedHeaders:KnownNetworks` (CIDR ranges) are trusted; with none configured the headers are ignored.
@@ -802,13 +896,15 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** behind a reverse proxy every request would otherwise come from the proxy's address, so the per-IP limits would treat all users as one. Trusting the headers from anyone would let a client pick its own address and escape the limits.
 - **Source:** Step 6, backend completion pass (item 3).
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+- **Details (as built):** `Common/ForwardedHeadersSetup.cs` (`ForwardedHeadersTests`). `backend/Readme.md`, "Reverse proxy", has the settings for nginx, Docker Compose, Cloudflare and the frontend server (D88).
 
 ### D72. Unexpected errors answer ProblemDetails with a trace id
 - **Decision:** `AddProblemDetails` and `UseExceptionHandler` in every environment except Development, which keeps the developer exception page. An unhandled exception answers 500 with a ProblemDetails body (`title` "Something went wrong on our side. Try again later.", `traceId`), never a stack trace or exception message; the exception is logged with the same trace id (its message redacted, see D73). Error status codes without a body (for example 401 and 403 from authorization) also get a ProblemDetails body with the trace id. Business errors keep their ServiceResult answers (Section 4.3 of the chapter).
 - **Why:** clients get one error format, users and support can quote the trace id, and internal details stay in the logs.
 - **Source:** Step 6, backend completion pass (item 4).
 - **Affects:** CHANGE_PLAN. No database change.
-- **Changed by D73:** the logged exception's message (and those of its inner exceptions) is redacted before it is written; the type, trace id and stack frames stay.
+- **Changed by:** D73. The logged exception's message (and those of its inner exceptions) is redacted before it is written; the type, trace id and stack frames stay.
+- **Details (as built):** `Common/ErrorHandling.cs` (`ErrorHandlingTests`).
 
 ### D73. Tokens, ID data and file paths are kept out of the logs
 - **Decision:**
@@ -918,7 +1014,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - `.github/workflows/ci.yml`, on every push and pull request on any branch and by hand (`workflow_dispatch`); read-only `contents` permission; a newer run on the same branch cancels the older one. Job *Backend tests*: .NET 10.0.x, a `postgres:18` service container, `TALENTBRIDGE_TEST_CONNECTION` naming `talentbridge_test` on that throwaway server, `dotnet tool restore` (for the bundle test), then `dotnet test backend.Tests` with no filter, so `Limits` and `Slow` run too; the totals are posted as a notice annotation and in the job summary, and the `.trx` results kept as an artifact for 14 days, also when a test fails. Job *Backend images*: `docker compose config --quiet` with dummy values for the required settings (added by the user's choice: a broken `docker-compose.yml` fails in a second, nothing is started), then the `runtime` and `migrate` images built with Buildx and the GitHub Actions cache, not pushed.
   - `.github/workflows/ai-images.yml`: the two AI images (a matrix, `fail-fast` off), only when `ai/**` or the workflow itself changes, and by hand.
   - Every action is pinned to a full commit SHA with its version as a comment (checkout v7.0.1, setup-dotnet v6.1.0, upload-artifact v7.0.2, setup-buildx-action v4.4.1, build-push-action v7.4.0; each SHA checked to be the one its major tag points to). `.github/dependabot.yml` checks the `github-actions` ecosystem weekly.
-  - The frontend is not built yet: a frontend build job follows once item 13 removes the duplicate files that stop its build (D81).
+  - The frontend was left out until item 13 removed the duplicate files that stopped its build (D81). Since 26 Dec 2026 the job *Frontend* builds it and runs `frontend.Tests` (D89).
   - First runs on branch `ci`, 24 Dec 2026, all green on the first try: *Backend tests* 3 min 5 s (tests 2 min 34 s), *Backend images* 2 min 2 s, *Build text-service* 2 min 6 s, *Build id-service* 2 min 18 s. With the totals step: 181 tests, 181 passed, 0 failed, 0 not run (the same 181 as the full local run). Job logs and artifacts need a signed-in GitHub account even on a public repository; the totals annotation and the job results are public through the API.
 
 ### D81. Build output out of git
@@ -943,6 +1039,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 6, review of item 2. The user asked for failures-only counting per email and IP with a reset on success, a 50-per-hour cap with a progressive delay instead of a block, registration 100 per IP with trusted ranges, bounded expiring counters, and the same messages.
 - **Changes:** D70.
 - **Affects:** CHANGE_PLAN, sequence 1 and 2 notes, `backend/Readme.md`. No database change.
+- **Details (as built):** `AuthAttemptLimiter` in `Auth/AuthRateLimits.cs`, `Common/RateLimitCounterStore.cs` (`AuthRateLimitTests`). The two-factor codes, password changes and ID applications use the same store.
 
 ### D83. Faster tests: shared instances per limit configuration, slow limit tests marked, a fast local run
 - **Decision:**
@@ -952,7 +1049,8 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** the suite grew from about three to six minutes, mostly from the limit tests each starting their own API instance. A fast set keeps the everyday loop short without dropping any test.
 - **Source:** Step 6, after item 3. The user asked to share one instance per limit configuration, mark the slow tests with a trait and document the fast local run.
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
-- **Changed by D84:** measuring the suite showed that instances were not the cost; the shared instances were dropped, the trait and the fast run kept.
+- **Changed by:** D84. Measuring the suite showed that instances were not the cost; the shared instances were dropped, the trait and the fast run kept.
+- **Details (as built):** `AuthRateLimitTests` and `ForwardedHeadersTests` carry `Category=Limits`; `Category=Slow` came with the migrations bundle test (D76).
 
 ### D84. Faster tests from measurements: a delete-based reset and a smaller counter test instead of shared instances
 - **Decision:**
@@ -963,6 +1061,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 6, item 4a. The user chose the measured fixes over sharing instances.
 - **Changes:** D83 (shared instances per limit configuration).
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+- **Details (as built):** `backend.Tests/Infrastructure/TestDatabase.cs`. The suite has grown since: 188 tests in 4 min 32 s on the development machine on 26 Dec 2026.
 
 ### D85. Startup checks outside Development: a writable ID image folder is required; open settings are warned about
 - **Decision:**
@@ -971,6 +1070,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** with the folder left empty, the ID images went to `App_Data/private` inside the app folder, which a container loses whenever it is recreated, together with every pending application's image; a mistake there should be found at the first start, not weeks later. The open host list and the empty CORS list are development defaults that a deployment usually forgets; a warning makes them visible without blocking a deliberate choice.
 - **Source:** Step 6, after item 7. The user asked for the folder check and the two warnings.
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
+- **Details (as built):** `Common/StartupChecks.cs` (`StartupChecksTests`). The keys folder of D86 is checked the same way.
 
 ### D86. Two-factor authentication with TOTP: required for Admins and Representatives, optional for the others
 - **Status:** accepted on 17 Dec 2026, with the plan's choices 1–10 (setup token 15 minutes; turning off refused for required roles; 80-bit recovery codes hashed with SHA-256; 5 failures per account and 30 attempts per address in 15 minutes; a database record of 2FA events; required roles as a comma-separated setting checked at startup; the test API without required roles except in the 2FA tests, which use a test clock; the redaction additions; the Otp.NET and QRCoder packages; the docs listed under Affects).
@@ -986,7 +1086,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Turning off:** needs the password and a current code; refused for a required role. An Admin can reset another user's 2FA (not their own): this clears the secret and the recovery codes, revokes that user's refresh tokens, and is recorded with who and when.
   - **Records:** a new table keeps 2FA events (setup confirmed, turned off, recovery code used, recovery codes replaced, reset by an Admin) with the account, the Admin for resets, and the time. Logs name accounts only by the short hash reference (D82), because the redaction removes emails (D73).
   - **Logs:** secrets, codes, recovery codes, `otpauth://` URIs and 2FA tokens never appear in logs. The redaction (D73) gains the field names `code`, `recoveryCode` and `twoFactorToken`, `otpauth://` URIs, Base32 secrets and the recovery code format; the log tests cover a full setup, login, verify and recovery-code use.
-  - **First Admin:** the Admin seeded from configuration (D29) has no 2FA, so the first sign-in goes to setup.
+  - **First Admin:** the Admin seeded from configuration (D31) has no 2FA, so the first sign-in goes to setup.
   - **Lost authenticator and recovery codes:** there is no self-service reset in this release, since no email is sent yet (D27). A Representative is reset by an Admin after the Admin confirms the request with the organization's lead representative; Evaluators and Students are reset by an Admin. The procedure is in `backend/Readme.md`. Email self-reset is future work, for Students and Evaluators only: password plus an emailed link, taking effect after 48 to 72 hours, with a "cancel if this wasn't you" email. Never for Admins or Representatives.
   - **Break-glass command:** for when the last Admin is locked out, `dotnet backend.dll reset-2fa <email>` run in a shell on the server, with the server's own environment, resets that account's 2FA, revokes its refresh tokens and writes an event record (marked as done by the server command), then exits without starting the web server. It is a command-line path only: no HTTP endpoint can trigger it. Documented in `backend/Readme.md` and tested.
 - **Details (as built):**
@@ -998,6 +1098,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - The break-glass command takes its arguments before the web host is built, so the host never sees them, and returns before the seeders, the startup warnings and the web server.
   - Tests (`TwoFactorTests`, 14): setup of the first Admin through the setup token; the setup token and the 2FA token refused elsewhere; the short token after a password; replay of the same and an earlier step; six parallel requests with one code (exactly one passes); recovery codes once each, recorded and logged, and replaced only with a current code; old sessions of a required role ending; an optional role turning it on and off; a required role refused turning it off; the Admin reset (sessions ended, recorded with the Admin and the time, own account refused); the break-glass command run as a separate `dotnet backend.dll` process; the limits per account and per address; wrong settings stopping the startup; the warning without Admin; and a log scan at Trace level for secrets, keys, URIs, codes, recovery codes and 2FA tokens. The redaction rule tests cover the new patterns.
   - The test API runs without required roles (`TwoFactor:RequiredRoles` empty) with its own keys folder; the 2FA tests use the default roles and a manual clock.
+- **Changed by:** D87 (starting setup with a normal access token needs the password).
 - **Why:** an Admin or Representative account controls other people's data and organizations; a password alone is too weak for them. TOTP needs no SMS provider or email delivery and works offline with common apps.
 - **Source:** Step 6, item 7a, asked for by the user after item 7.
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`, SEQUENCE_DIAGRAMS (flows 2 and 12, and a new flow for setup), database (new columns on `Accounts` and two new tables, one migration), the frontend later (new login steps).
@@ -1008,6 +1109,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 6, after item 7a. Suggested when D86 was finished; the user asked for it.
 - **Changes:** D86 (setup with a normal access token).
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`, SEQUENCE_DIAGRAMS (flow 14). No database change. Tested: no password and a wrong password refused without starting setup, wrong passwords reaching the limit, the right password accepted, and the setup token still working without a body.
+- **Details (as built):** `TwoFactorService.BeginSetupAsync` (`TwoFactorTests`).
 
 ### D88. The frontend stays Blazor Server for the first release; it forwards each user's address to the API
 - **Decision:** the frontend in `4. frontend/` stays a **Blazor Server** app (interactive server rendering) for the 1 January release, instead of the Blazor WebAssembly PWA in `PROJECT_PLAN.md`. The installable PWA is future work. The browser never calls the API: the frontend server does, for each user, so the API would see the frontend server's address on every request. Therefore:
@@ -1060,6 +1162,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** six days are left; the core loop is what the release must show working.
 - **Source:** frontend phase; the user accepted the marks and the cut list and set the core loop.
 - **Affects:** `FRONTEND_GAPS.md`, PROJECT_PLAN (future work), CHANGE_PLAN.
+- **Details (as built):** The foundation is built (D88 to D91); the pages follow one role at a time (CHANGE_PLAN, "Frontend phase"). Students' skills and profile setup (D12) are among the fields after the release.
 
 ### D94. A short grace window for a refresh token that was just swapped
 - **Decision (proposed, not built):** a refresh token presented again within a short window after it was swapped (default 10 s) gets the same successor instead of ending every session of the account; after the window, reuse still ends them all (D29). See the design in CHANGE_PLAN, "Frontend phase", to be approved before coding.

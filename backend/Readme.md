@@ -28,6 +28,7 @@ Login, registration, refresh and `/health` are rate limited (D70, D82, D77); eve
 - Login: 60 per IP address per minute; 10 failed attempts per email and address in 15 minutes (a success resets them); past 50 failures for one email in an hour, every attempt for it waits 2 to 5 seconds but is not refused.
 - Registration: 100 per IP address and 5 per email in 15 minutes. `RateLimits:TrustedNetworks` can list IP ranges in CIDR notation (for example a partner campus, `10.20.0.0/16`) whose addresses get `RegisterPerTrustedIp` instead.
 - Refresh: 120 per IP address per minute.
+- Two-factor codes (D86): 30 attempts per IP address and 5 wrong codes per account in 15 minutes.
 - Password change (D92): 10 per IP address in 15 minutes; wrong passwords count with the two-factor codes, 5 per account in 15 minutes.
 - The counters are kept in memory with at most `MaxTrackedKeys` entries per store. They belong to one server instance and start empty after a restart; running more than one instance needs a shared store such as Redis.
 
@@ -51,7 +52,7 @@ Required:
 | Variable | What it is for |
 |---|---|
 | `ConnectionStrings__Default` | The PostgreSQL connection string. Use a database user that owns only the TalentBridge database. Missing or empty stops the startup. |
-| `Jwt__SigningKey` | Signs the access tokens: at least 32 random bytes (for example `openssl rand -base64 48`). Shorter or missing stops the startup. Changing it signs everyone out. |
+| `Jwt__SigningKey` | Signs the access tokens: at least 32 random bytes (for example `openssl rand -base64 48`). Shorter or missing stops the startup. Changing it ends every access token (15 minutes at most) and every half-finished two-factor sign-in at once, but not the sessions: refresh tokens are not signed with it. |
 | `AllowedHosts` | The API's public host names, separated by semicolons (D74). |
 | `Cors__AllowedOrigins__0` | The frontend's origin, for example `https://app.talentbridge.example`; `__1` and on for more (D69). |
 | `FileStorage__RootPath` | The private folder for student ID images (D11): outside the web root and the app folder, on its own persistent volume, included in backups (D79). Outside Development, an empty value or a folder the app cannot write to stops the startup (D85). |
@@ -77,7 +78,7 @@ Depending on the setup:
 
 At startup outside Development, the log warns if `AllowedHosts` is still `*` or no CORS origin is listed (D85): both are allowed, but usually forgotten.
 
-Every other value in `appsettings.json` can be changed the same way, for example `RateLimits__LoginPerIp` or `Jwt__AccessTokenMinutes`. Keep `Verification__RetentionDays` at 30 or less (D53).
+Every other setting can be changed the same way, for example `RateLimits__LoginPerIp` or `Jwt__AccessTokenMinutes`; "All settings" below lists them. Keep `Verification__RetentionDays` at 30 or less (D53).
 
 Keep the variables in a file only the service account can read (for example `chmod 600`), used as a systemd `EnvironmentFile` or a Compose `env_file`, and never in git or in an image:
 
@@ -92,6 +93,54 @@ ForwardedHeaders__KnownProxies__0=127.0.0.1
 Hsts__MaxAgeDays=7
 ASPNETCORE_HTTP_PORTS=8080
 ```
+
+### All settings
+
+Every setting the backend reads, with its default. "Code" in the last column means the default is in the code only, not in `appsettings.json`.
+
+| Setting | Default | What it does | Note |
+|---|---|---|---|
+| `ConnectionStrings:Default` | none | The PostgreSQL connection string | Required, secret |
+| `Jwt:SigningKey` | none | Signs access tokens and two-factor tokens | Required, secret, at least 32 bytes |
+| `Jwt:Issuer`, `Jwt:Audience` | `TalentBridge` | Written into the tokens and checked in them. Two-factor tokens use `<Audience>.two-factor` | |
+| `Jwt:AccessTokenMinutes` | 15 | How long an access token works | Must be above 0 |
+| `Jwt:RefreshTokenDays` | 14 | How long an unused session lasts (D29) | Must be above 0 |
+| `Seed:AdminEmail`, `AdminPassword`, `AdminName`, `AdminJobTitle` | none; job title `Administrator` | The first Admin (D31) | First start only |
+| `TwoFactor:RequiredRoles` | `Admin,Representative` | Roles that must use two-factor authentication (D86) | An unknown role stops the startup |
+| `TwoFactor:PendingTokenMinutes` | 5 | Time to give the code after the password | |
+| `TwoFactor:SetupTokenMinutes` | 15 | Time to finish a required setup | |
+| `TwoFactor:Issuer` | `TalentBridge` | The name authenticator apps show | |
+| `DataProtection:KeysPath` | empty | Folder of the keys that encrypt two-factor secrets | Required outside Development |
+| `FileStorage:RootPath` | empty (`App_Data/private`) | Folder of the student ID images (D11) | Required outside Development |
+| `Verification:RetentionDays` | 30 | Days after the decision until the ID image is deleted (D53) | 30 or less |
+| `Verification:RetentionCheckInterval` | `1.00:00:00` (a day) | How often the deletion job runs; it also runs at startup | |
+| `Verification:ApplyPerEmailLimit`, `ApplyPerIpLimit`, `ApplyWindowMinutes` | 5, 30, 15 | ID applications per email and per address in the window (D53) | |
+| `Ai:BaseUrl`, `Ai:TimeoutSeconds` | empty, 10 | The text AI service (D38); empty means not used | |
+| `Ai:IndexSyncInterval`, `Ai:IndexSyncStartupDelay` | `06:00:00`, `00:00:30` | How often missing challenges are sent to the text AI again, and the wait before the first time (D58) | Code |
+| `IdVerificationAi:BaseUrl`, `IdVerificationAi:TimeoutSeconds` | empty, 30 | The ID verification AI service (D59) | |
+| `Cors:AllowedOrigins` | none | Browser origins that may call the API (D69) | A wrong entry stops the startup |
+| `ForwardedHeaders:KnownProxies`, `KnownNetworks`, `ForwardLimit` | none, none, 1 | Proxies and frontend servers whose `X-Forwarded-For` is believed (D71, D88) | A wrong entry stops the startup |
+| `AllowedHosts` | `*` | Host names the API answers to (D74) | Set it in production |
+| `Hsts:MaxAgeDays` | 365 | HSTS max-age (D74) | Below 1 stops the startup |
+| `Health:DatabaseTimeoutSeconds`, `Health:AiTimeoutSeconds` | 5, 3 | How long `/health` waits for each check (D77) | Below 1 stops the startup |
+| `Logging:LogLevel:…` | `Information` | Log levels; logs are redacted at every level (D73) | |
+
+Limits, all under `RateLimits` (D70, D77, D82, D86, D92). Over a limit the answer is 429 with `Retry-After`:
+
+| Setting | Default | What it limits |
+|---|---|---|
+| `LoginPerIp`, `LoginPerIpWindowMinutes` | 60, 1 | Sign-in attempts per address |
+| `LoginFailuresPerEmailAndIp`, `LoginFailureWindowMinutes` | 10, 15 | Failed sign-ins per email and address; a success resets them |
+| `LoginFailuresPerEmail`, `LoginFailuresPerEmailWindowMinutes` | 50, 60 | Failed sign-ins per email from all addresses; above it attempts are slowed, not refused |
+| `LoginSlowdownMinMilliseconds`, `LoginSlowdownStepMilliseconds`, `LoginSlowdownMaxMilliseconds` | 2000, 250, 5000 | That slowdown: the first wait, what each further failure adds, and the longest wait |
+| `RegisterPerIp`, `RegisterPerEmail`, `RegisterWindowMinutes` | 100, 5, 15 | Registrations per address and per email |
+| `TrustedNetworks`, `RegisterPerTrustedIp` | none, 1000 | Networks (CIDR) with a higher registration limit per address. A wrong entry stops the startup |
+| `RefreshPerIp`, `RefreshWindowMinutes` | 120, 1 | Token refreshes per address |
+| `TwoFactorFailuresPerAccount`, `TwoFactorFailureWindowMinutes` | 5, 15 | Wrong two-factor codes per account, together with wrong passwords at the password change and at two-factor setup |
+| `TwoFactorAttemptsPerIp`, `TwoFactorAddressWindowMinutes` | 30, 15 | Two-factor code attempts per address |
+| `PasswordPerIp`, `PasswordWindowMinutes` | 10, 15 | Password changes per address |
+| `HealthPerIp`, `HealthWindowMinutes` | 60, 1 | `/health` calls per address |
+| `MaxTrackedKeys` | 100000 | Entries each in-memory counter store keeps at most |
 
 ## Run
 
@@ -394,7 +443,7 @@ The API tests in `backend.Tests` run the real HTTP pipeline against a separate d
 dotnet test backend.Tests
 ```
 
-Run it from the repository root. A full run takes about three minutes.
+Run it from the repository root. A full run takes four to five minutes (188 tests on 26 December 2026).
 
 The rate-limit and forwarded-header tests are marked `Category=Limits` (D83), and the migrations bundle test, which builds a real bundle (about a minute) and needs `dotnet tool restore` to work, is marked `Category=Slow` (D76). While working on something else, run the rest only:
 

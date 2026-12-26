@@ -30,11 +30,15 @@ flowchart TB
         direction TB
         F11["Register student with partner university email (verified at once)"]
         F12["Log in and log out (one account per email; access and refresh tokens); change the password"]
-        F13["Profile setup walkthrough after registration"]
-        F14["Manage student profile and skills"]
+        F13["Profile setup walkthrough after registration (not built yet, after release)"]
+        F14["Manage student profile and skills (not built yet, after release)"]
         F15["Role-based authorization (Student, Representative, Evaluator, Admin)"]
         F16["Disable or re-enable an account (Admin; takes effect at once)"]
-        F17["Manage admin staff profiles (Admin; first Admin seeded from configuration)"]
+        F17["Add and list admin staff profiles (Admin; first Admin seeded from configuration)"]
+        F18["Two-factor authentication: set up with a QR code, sign in with a code or a recovery code, new recovery codes, turn off (required for Admins and Representatives)"]
+        F19["Reset a user's two-factor authentication (Admin); server command for a locked-out last Admin"]
+        F1A["Limit sign-ins, registrations, refreshes, codes and password changes per address, email or account"]
+        F1B["Health check of the database and the AI services (hosts and monitoring)"]
     end
 
     subgraph M2["2. Organization Management"]
@@ -45,10 +49,10 @@ flowchart TB
         F24["Representative console: staff, ongoing and evaluated challenges"]
         F25["Read-only list of students with their activity (the lead: whole university; a college representative: their college)"]
         F27["Appoint and replace a university's lead representative; the old lead moves to a college or is removed and disabled (Admin)"]
-        F28["Manage a university's colleges (the lead) and each college's majors (its representatives)"]
+        F28["Manage a university's colleges (the lead and Admins) and each college's majors (its representatives)"]
         F29["Pick a major from the university's list once, which sets the student's college (not for students verified by ID card)"]
         F20["Change a student's major: within a college by its representatives, anywhere by the lead and Admins; between colleges by a transfer the receiving college accepts"]
-        F26["Merge duplicate universities"]
+        F26["Merge duplicate universities (future work; approval links a listed university instead)"]
     end
 
     subgraph M3["3. Challenge Management"]
@@ -69,7 +73,7 @@ flowchart TB
         F43["View team and its members"]
         F44["Solo team for individual work"]
         F45["Members change only while forming; fixed from submission to result, then closed"]
-        F46["Ask to represent the university; a university representative approves or declines"]
+        F46["Ask to represent the university; its lead or the college of the leader's major approves or declines"]
     end
 
     subgraph M5["5. Submission Management"]
@@ -103,6 +107,7 @@ flowchart TB
         F81["Recommend challenges by the categories a student contributes to"]
         F82["Classify challenges into one or more categories"]
         F83["Detect and block low-effort challenges (copies only within the organization's open challenges)"]
+        F85["Re-send challenges missing from the text AI's index (at startup, every 6 hours, or when an Admin asks)"]
         F84["Flag student ID images that may be AI-generated (separate ID verification AI)"]
     end
 
@@ -151,14 +156,14 @@ flowchart TB
 
 | Module | Main entities | Functions |
 | :--- | :--- | :--- |
-| 1. Accounts and Access | `Account`, `RefreshToken`, `Admin`, `Student`, `Skill`, `StudentSkill` | Register, log in, refresh and log out, change the password (D92), profile setup, manage profile and skills, authorize by `AccountRole`, disable accounts, manage staff profiles |
-| 2. Organization Management | `Organization`, `Representative`, `Evaluator`, `Student`, `College`, `Major`, `MajorTransfer` | Register organizations and set partner status, appoint a university's lead (moving or removing the old one), manage representatives, colleges, majors and evaluators, representative console, college-scoped read-only student list, students pick their major once, representatives change majors and transfer students between colleges, merge duplicate universities |
+| 1. Accounts and Access | `Account`, `RefreshToken`, `TwoFactorRecoveryCode`, `TwoFactorEvent`, `Admin`, `Student`, `Skill`, `StudentSkill` | Register, log in, refresh and log out, change the password (D92), two-factor authentication with recovery codes and resets (D86, D87), limits on attempts (D70, D82), authorize by `AccountRole`, disable accounts, add and list staff profiles, health check (D77). Not built yet: profile setup, managing profile and skills (D12) |
+| 2. Organization Management | `Organization`, `Representative`, `Evaluator`, `Student`, `College`, `Major`, `MajorTransfer` | Register organizations and set partner status, appoint a university's lead (moving or removing the old one), manage representatives, colleges, majors and evaluators, representative console, college-scoped read-only student list, students pick their major once, representatives change majors and transfer students between colleges. Future work: merge duplicate universities (D53) |
 | 3. Challenge Management | `Challenge`, `ChallengeCategory`, `ChallengeSkill` | Create from the template, edit with re-check, publish, close, search, mark completed, unblock, manual check by Admins when the AI service fails |
-| 4. Team Management | `Team`, `TeamMember`, `TeamInvitation` | Create a team per challenge, invite members (leader only) who accept or decline, remove members or leave while forming, view teams, ask to represent the university and have a university representative decide |
+| 4. Team Management | `Team`, `TeamMember`, `TeamInvitation` | Create a team per challenge, invite members (leader only) who accept or decline, remove members or leave while forming, view teams, ask to represent the university and have the university's lead or the college of the leader's major decide (D66) |
 | 5. Submission Management | `Submission`, `SubmissionMember` | Submit solutions (recording the team's members), edit the link until the deadline, track status and feedback on the profile, list submissions per challenge |
 | 6. Evaluation | `Evaluation`, `Submission` | Start review after the deadline, score with two feedback texts, reject invalid work, select the winner (others NotSelected), team feedback without scores |
 | 7. Rewards and Job Offers | `Reward`, `JobOffer`, `JobOfferRecipient` | Grant rewards; Admins change or delete them; send (to one, several or all of the winning team), answer and withdraw job offers |
-| 8. AI Services | `Challenge`, `ChallengeCategory`, `Category`, `Student`, `StudentVerification` | Recommend, classify, block low-effort challenges (text AI); flag suspicious ID images (separate ID verification AI) |
+| 8. AI Services | `Challenge`, `ChallengeCategory`, `Category`, `Student`, `StudentVerification` | Recommend, classify, block low-effort challenges, re-send missing challenges to the index (text AI); flag suspicious ID images (separate ID verification AI) |
 | 9. Student Verification | `StudentVerification`, `Account`, `Student`, `Organization`, `Major` | Apply with ID proof and an optional major, Admin review checking the image and the major, create the account on approval, show the result at login, reapply, delete old images |
 | 10. Support | `SupportThread`, `SupportMessage`, `Representative`, `Admin`, `College` | Open threads in a college or university-wide, exchange real-time messages, move threads between scopes, assign, close and reopen threads, report students |
 
@@ -171,22 +176,26 @@ flowchart TB
 | Student | 1, 4, 5, 9 (applicants from non-partner universities), picking a major in 2, plus browsing in 3, answering offers in 7, and recommendations in 8 |
 | Representative (company or university) | 1, 2 (console, evaluators, student list for universities; a university's lead also manages colleges and college representatives, college representatives their majors; changing students' majors and transfers between colleges), 3 (post and edit challenges), reading submissions in 5, sending (companies) and withdrawing offers in 7, 10 |
 | Evaluator (company or university) | 1, 3 (post and edit challenges), 6, 7 (rewards; job offers for company evaluators) |
-| Admin (`AccountRole.Admin`, TalentBridge staff with a profile) | 1 (staff, disabling accounts), 2, 9 (review), 10, unblocking, editing, closing and re-categorizing any challenge in 3 (not posting, D62), deleting rewards and withdrawing offers in 7 |
+| Admin (`AccountRole.Admin`, TalentBridge staff with a profile) | 1 (staff, disabling accounts, resetting two-factor authentication), 2, 9 (review), 10, unblocking, checking by hand, editing, closing and re-categorizing any challenge and managing the category list in 3 (not posting, D62), changing and deleting rewards and withdrawing offers in 7, re-sending challenges to the text AI in 8 |
+| Server operator (a shell on the server, no account) | The two-factor reset command for a locked-out last Admin in 1 (D86) |
 
 ---
 
 ## Key Business Rules
 
 - Every login is one `Account`, identified by its normalized email, with one `AccountRole` and one matching profile. Admins have a staff profile (name, job title). A disabled account cannot log in, and its open sessions stop working at once. A session uses a short-lived access token and a refresh token that is replaced on every use.
+- Admins and Representatives must use two-factor authentication with an authenticator app; Evaluators and Students may (D86). A code works once, 10 one-time recovery codes replace a lost app, and an Admin can reset another account. Turning it on needs the password (D87).
+- Changing the password needs the current one, and a code with two-factor authentication on. It ends every other session of the account (D92).
+- Sign-ins, registrations, refreshes, codes, password changes, ID applications and health checks are limited per address, email or account; over a limit the answer is 429 with the time to wait (D70, D82, D86, D92). Behind the frontend server the address is the user's own, which the frontend forwards (D71, D88).
 - Only verified students get an account.
 - A student of a partner university registers with an email that matches the university's `EmailDomain` and is verified at once.
 - An applicant from a non-partner university applies with a student ID image (JPEG, PNG or WebP, at most 5 MB). This route is refused if the email domain matches a partner university, or a partner university is picked or typed, and attempts are limited per applicant email (5 per 15 minutes) with a wider per-IP guard. The university list narrows as the applicant types; when nothing matches, the typed name is kept. The ID image check runs on a separate ID verification AI, not the text AI. An Admin reviews every application, and the AI check only adds a suspicious flag. A rejection needs a note for the applicant. The account, the student and (if typed in) the university are created on approval; the Admin may link a listed university instead, so no duplicate is created. The applicant sees the result by logging in with the email and password used to apply. A rejected applicant can apply again.
 - ID images are kept in private file storage on the server and deleted a set time after the decision.
 - Students of non-partner universities can use the whole site except `University` challenges.
 - A team is formed for one challenge, with its creator as the `Leader`; a student is in at most one team per challenge and forms new teams for other challenges (D46). Only the leader invites and removes members; a student joins only by accepting an invitation, and any member except the leader can leave (D42). Members change only while the team is forming: they are fixed from submission to result, and the team is closed afterwards (D46). A team of one is allowed, so solo and group work use the same functions.
-- Only a representative of a university approves a team's request to represent it; every member must come from that university (D47).
+- Only a university's lead, or a representative of the college of the team leader's major, approves a team's request to represent it; every member must come from that university (D47, D66).
 - A team submits once, to its own challenge, while it is `Open` and before the deadline, and can replace its link until then (D43). Every member must be eligible for the challenge and the team size must fit its optional limits (D44). Submitting records the members; a student's history comes from that record (D46).
-- Challenges are shown only to signed-in users. Students browse only running challenges: `Open`, deadline not passed, `Public` or targeting their own university. A challenge that is closed or past its deadline drops out of browsing and is reachable only by students recorded in a submission to it, from their profile (D40, D46). Representatives and evaluators see `Open` and `Closed` challenges for their audience and every challenge of their own organization, and Admins see all. Check results and moderation details are shown only to the posting organization and to Admins; the check's Admin notes only to Admins (D60).
+- Challenges are shown only to signed-in users. Students browse only running challenges: `Open`, deadline not passed, `Public` or targeting their own university. A challenge that is closed or past its deadline drops out of browsing and is reachable only by students recorded in a submission to it, from their profile (D40, D46). Representatives and evaluators see `Open` and `Closed` challenges for their audience and every challenge of their own organization, and Admins see all. Check results and moderation details are shown only to the posting organization (at a university, the challenge's college and the lead, D64) and to Admins; the check's Admin notes only to Admins (D60).
 - Representatives and evaluators of a company or university can post challenges using the challenge template. A university's college representatives and evaluators post for their own college; the lead chooses the college (D64). A company challenge is either `Public` or goes through one partner university (`University`). A `University` challenge is visible only to students of that partner university.
 - The AI service assigns one or more categories to every challenge, at most three, or marks it unclear so the poster chooses. Every post and every edit is checked for low effort; a failing challenge is blocked, not deleted, and an Admin can unblock it. Admins can edit, close and re-categorize any challenge, also a closed one; their edits are not checked and open the challenge (D62). If the AI service fails, the challenge waits in `PendingReview` until an Admin checks it by hand.
 - A challenge is blocked as a copy only when it nearly matches another challenge of the same organization that is open now (at a university, of the same college, D65); re-running a closed challenge and fixing a blocked one are allowed. A near match with another organization's challenge only adds a note that Admins see (D60).
@@ -198,6 +207,6 @@ flowchart TB
 - Selecting a winner requires at least one reward and every other submission already `Evaluated` or `Rejected`. The other evaluated submissions become `NotSelected`, an open challenge is closed, and `Challenge.CompletedByTeamId` holds the winning team's `Id` (a team of that challenge).
 - A reward goes to the whole team, has a description and records the evaluator who granted it. Rewards are never deleted by cascade. Only an Admin can change or delete one, through an explicit override that records who changed it; deleting a reward an offer is attached to keeps the offer as one on its own.
 - Job offers are optional and are not rewards. A company's representatives or evaluators send them, attached to a win or on their own, to one or more students; an attached offer goes only to the winning submission's recorded members, and the company chooses which: one, several or the whole team. Each recipient answers separately and sees only their own status. Representatives and Admins can withdraw an offer, which affects only pending recipients.
-- A university has one lead representative, appointed by an Admin, and colleges with their own representatives, added by the lead. A student's major places them in a college. The lead sees all of the university's students and a college representative their college's, but neither can change them. They report problems to Admins through a support thread (D55).
+- A university has one lead representative, appointed by an Admin, and colleges with their own representatives, added by the lead. A student's major places them in a college. The lead sees all of the university's students and a college representative their college's, but neither can change them, apart from their major (D56). They report problems to Admins through a support thread (D55).
 - Students pick their own major only once, and students verified by ID card not at all: the Admin checks the major against the ID card at review. Afterwards a college representative changes majors within the college, a move to another college needs the receiving college to accept a transfer, and the lead and Admins change majors directly. A lead who leaves the university is removed and disabled, keeping their history (D56).
 - Support threads are real-time: messages are stored, then pushed to everyone who joined the thread. Every Admin can read and reply. A company's threads are open to all its representatives. A university's thread belongs to a college (its representatives and the lead) or is university-wide (the lead only); a thread about a student goes to the student's college. College representatives can move their thread to the lead, and the lead and Admins move threads to any college. Only Admins assign, close and reopen; a closed thread is read-only until reopened (D54, D55).

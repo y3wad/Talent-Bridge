@@ -31,21 +31,23 @@ gantt
     Student verification API              :done, be9, 2026-12-16, 1d
     Support threads API                   :done, be11, 2026-12-16, 1d
     AI services (text and ID)             :done, be12, 2026-12-16, 2d
-    API tests and Swagger documentation   :be10, 2026-12-27, 5d
+    API tests and Swagger documentation   :done, be10, 2026-12-17, 1d
+    Completion pass for production (Step 6) :done, be13, 2026-12-17, 2026-12-24
+    Change password                       :done, be14, 2026-12-26, 1d
+    Refresh token grace window            :active, be15, 2026-12-26, 2d
 
     section Frontend
-    Blazor PWA project setup              :fe1, 2026-11-02, 7d
-    Layout and shared CSS                 :fe2, 2026-11-04, 10d
-    Login and registration pages          :fe3, 2026-11-11, 10d
-    Challenge pages                       :fe4, 2026-11-18, 12d
-    Team and submission pages             :fe5, 2026-11-30, 12d
-    Evaluation and dashboard pages        :fe6, 2026-12-14, 10d
-    PWA install and offline shell         :fe7, 2026-12-14, 7d
+    Design prototype with mock data       :done, fe1, 2026-11-11, 2026-12-17
+    Clean-up and gap list by role         :done, fe2, 2026-12-26, 1d
+    Foundation (API client, sessions, sign-in with 2FA, roles) :done, fe3, 2026-12-26, 1d
+    Duplicated tab without Remember me    :fe4, 2026-12-27, 1d
+    Core loop pages (students, companies, Admin ID review) :fe5, 2026-12-28, 3d
+    Other pages marked 1 January          :fe6, 2026-12-29, 3d
 
     section Integration and release
-    Integration testing and bug fixing    :i1, 2026-12-14, 14d
-    Deployment with hosted database       :i2, 2026-12-21, 7d
-    Final documentation                   :i3, 2026-12-24, 8d
+    Each page tested against the real backend :i1, 2026-12-28, 4d
+    Deployment with hosted database       :i2, 2026-12-30, 2d
+    Final documentation                   :i3, 2026-12-26, 6d
     First release                         :milestone, m1, 2027-01-01, 0d
 ```
 
@@ -66,34 +68,39 @@ gantt
 | Student verification API | 16 Dec | Done | Applications with student ID proof (no account until approved), private server file storage for ID images with retention, university list that narrows while typing (typed name kept when nothing matches), image check by a separate ID verification AI, Admin review with a required rejection note and linking a listed university at approval, result shown at login, reapplying, limits per email and per IP |
 | Support threads API | 16 Dec | Done | Real-time threads between representatives and staff (SignalR hub with staff, organization and thread groups; messages stored, then pushed; REST fallback), any Admin replies, assigning, closing and reopening, reporting a student; university colleges with a lead representative, college representatives and majors, college-scoped threads (university-wide ones for the lead) and student list, Admin organization management; major changes and transfers between colleges, the Admin-checked major of ID applicants, removing a replaced lead (D56), clear errors for oversize ID uploads (D57) |
 | AI services (text and ID) | 16 Dec to 17 Dec | Done | Two Python FastAPI services in `ai/`. The text AI (multilingual-e5-base) classifies challenges into at most three categories, flags copies within an organization's open challenges, filler and vagueness, and ranks recommendations; its vectors are re-synced by the backend. The ID AI scores face, text and full-card crops with Community Forensics and adds MRZ, barcode, name, metadata and screen-photo checks. Calibrated on sample data, tested with the real models and end to end with the backend (D58–D60) |
-| API tests and Swagger documentation | 27 Dec to 31 Dec | Done 17 Dec | 89 xUnit integration tests over the real HTTP pipeline against a separate local test database, covering every module (D61). Swagger UI with JWT Authorize and example bodies, in Development only. Run instructions in `backend/Readme.md` |
+| API tests and Swagger documentation | 17 Dec | Done | 89 xUnit integration tests (188 on 26 Dec) over the real HTTP pipeline against a separate local test database, covering every module (D61). Swagger UI with JWT Authorize and example bodies, in Development only. Run instructions in `backend/Readme.md` |
+| Completion pass for production (Step 6) | 17 Dec to 24 Dec | Done | CORS, rate limits, forwarded headers, one error format, log redaction, HSTS, configuration by environment variables, startup checks, two-factor authentication, migrations as a deploy step, `/health`, Docker images and Compose, encrypted backups with a tested restore, CI on GitHub Actions (D69 to D87) |
+| Change password | 26 Dec | Done | `POST /api/auth/password`, which ends the account's other sessions (D92) |
+| Refresh token grace window | 26 Dec to 27 Dec | In progress | Tabs that renew the same session at once stay signed in (D94) |
 
 ### Frontend
 
-| Task | Dates | Deliverable |
-|---|---|---|
-| Blazor PWA project setup | 2 Nov to 9 Nov | `/frontend` project, `HttpClient` wired to the API, CORS enabled |
-| Layout and shared CSS | 4 Nov to 14 Nov | Responsive, mobile-first layout and navigation |
-| Login and registration pages | 11 Nov to 21 Nov | Working sign-in against the authentication API |
-| Challenge pages | 18 Nov to 30 Nov | Browse, view and post challenges |
-| Team and submission pages | 30 Nov to 12 Dec | Create teams, submit solutions |
-| Evaluation and dashboard pages | 14 Dec to 24 Dec | Role-based dashboards for students, companies, universities, evaluators |
-| PWA install and offline shell | 14 Dec to 21 Dec | Moved to future work: the first release is Blazor Server (D88) |
+The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was replaced on 26 December: the pages that existed were a Blazor Server design prototype with mock data, so the first release builds on it (D88) with the scope agreed in [FRONTEND_GAPS.md](FRONTEND_GAPS.md) (D93). Steps and details: `CHANGE_PLAN.md`, "Frontend phase".
+
+| Task | Dates | Status | Deliverable |
+|---|---|---|---|
+| Design prototype | 11 Nov to 17 Dec | Done | Arabic pages and styles for students, companies, universities and Admins, with mock data |
+| Clean-up and gap list | 26 Dec | Done | Duplicate files removed so the project builds (D81); what each role needs, with its scope |
+| Foundation | 26 Dec | Done | .NET 10; one API client that forwards the user's address; sessions; error display; sign-in with two-factor authentication; navigation by role; `frontend.Tests` and a CI job (D88 to D91); browser smoke test against the real backend |
+| Duplicated tab without "Remember me" | after the grace window | Next | A duplicated tab no longer ends the user's sessions; needed before the release |
+| Core loop pages | after that | To do | Student registration or ID application, team, submission and result; a company posting a challenge and evaluating it; the Admin's ID review |
+| Other pages marked 1 January | after that | To do | The rest of the agreed scope |
+| Installable PWA, offline shell | after release | Future work | Moved out of the first release (D88) |
 
 ### Integration and release
 
 | Task | Dates | Deliverable |
 |---|---|---|
-| Integration testing and bug fixing | 14 Dec to 28 Dec | Full workflow tested end to end |
-| Deployment with hosted database | 21 Dec to 28 Dec | Backend and frontend online over HTTPS, hosted PostgreSQL |
-| Final documentation | 24 Dec to 1 Jan | README, database docs, API docs, setup guide |
+| Each page tested against the real backend | with the pages | Full workflow tested end to end |
+| Deployment with hosted database | 30 Dec to 31 Dec | Backend and frontend online over HTTPS, hosted PostgreSQL |
+| Final documentation | 26 Dec to 1 Jan | README, database docs, API docs, setup guide |
 | First release | 1 Jan 2027 | Milestone |
 
 ## Dependencies and assumptions
 
-- The frontend starts in November, after the first backend endpoints exist. Early pages can use placeholder data until the real API is ready.
-- Login pages depend on the authentication API being finished (11 Nov).
-- Installable PWA features require the site to be served over HTTPS.
+- The pages depend on the backend API, which is finished; they start after the session fixes (the grace window and the duplicated tab).
+- If time runs short, the core loop comes first (D93).
+- Only an HTTPS site keeps passwords and tokens safe on the way, so the deployment includes certificates.
 - The plan assumes part-time work and includes some overlap between backend and frontend tasks.
 
 ## Risks
@@ -102,7 +109,8 @@ gantt
 |---|---|
 | Authentication takes longer than planned | Start it early and keep the first version simple (email and password with roles) |
 | The replanned backend schedule is tight (17 days to release) | Tasks overlap because the deadline cannot move. Build the rules from the V2 docs first; keep AI calls behind a client with a fallback, so the API works while the AI service is unfinished |
-| Blazor WebAssembly first load is slow on weak connections | Test on a real Android phone early, rely on PWA caching |
+| Blazor Server needs a steady connection, and every open page uses server memory | Test on a real phone on mobile data; the WebAssembly PWA stays future work (D88) |
+| Little time is left for the frontend pages | The core loop first, the cut list agreed (D93) |
 | Schema changes during development | Keep `DATABASE_V2.md` and migrations in sync, commit each change separately |
 | Late deployment problems | Deploy a first test version to a hosted environment before December |
 | The AI services need memory | The text AI uses about 2.2 GB and the ID AI about 2.0 GB of RAM; on the 8 GB development PC they could not run at the same time as the rest. Host them on a server with at least 8 GB free, or on separate machines; the backend works without them (fallbacks, D38, D53) |
