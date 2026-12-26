@@ -91,6 +91,7 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 1.9; flex-shrink: 0; }
 .btn:hover { transform: translateY(-2px); }
 .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 8px 20px rgba(47, 107, 255, .25); }
 .btn-primary:hover { background: var(--primary-dark); }
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
 .btn-outline { background: var(--surface); color: var(--navy); border-color: var(--border-strong); }
 .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
 .btn-lg { height: 50px; padding: 0 28px; font-size: 15px; }
@@ -448,10 +449,10 @@ html[dir="ltr"] .switch input:checked + span::after { transform: translateX(20px
 .qr-box img { width: 200px; height: 200px; border-radius: 12px; background: #fff; padding: 8px; border: 1px solid var(--border); image-rendering: pixelated; }
 .manual-key { padding: 8px 12px; border-radius: 10px; background: var(--surface-2); font-size: 14px; letter-spacing: .06em; word-break: break-all; text-align: center; }
 .recovery-codes {
-  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 18px; margin: 0 0 16px; padding: 14px 18px 14px 34px;
+  display: grid; gap: 6px; justify-items: center; margin: 0 0 16px; padding: 14px 18px;
   border-radius: 12px; background: var(--surface-2); font-size: 15px;
 }
-.recovery-codes code { letter-spacing: .04em; }
+.recovery-codes code { letter-spacing: .04em; white-space: nowrap; }
 .saved-check { margin-bottom: 14px; }
 .login-note { margin-top: 6px; font-size: 13px; }
 

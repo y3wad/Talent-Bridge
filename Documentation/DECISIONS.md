@@ -104,6 +104,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted |
 | D92 | Change-password endpoint | 26 Dec 2026 | Accepted |
 | D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted |
+| D94 | A short grace window for a refresh token that was just swapped | 26 Dec 2026 | Proposed |
 
 ## Decisions
 
@@ -1059,3 +1060,9 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** six days are left; the core loop is what the release must show working.
 - **Source:** frontend phase; the user accepted the marks and the cut list and set the core loop.
 - **Affects:** `FRONTEND_GAPS.md`, PROJECT_PLAN (future work), CHANGE_PLAN.
+
+### D94. A short grace window for a refresh token that was just swapped
+- **Decision (proposed, not built):** a refresh token presented again within a short window after it was swapped (default 10 s) gets the same successor instead of ending every session of the account; after the window, reuse still ends them all (D29). See the design in CHANGE_PLAN, "Frontend phase", to be approved before coding.
+- **Why:** tabs of one browser share a refresh token. Seen on 26 December 2026 in Edge against the real backend: restarting the browser with three TalentBridge tabs and "Remember me" on signed the user out in 2 of 3 tries.
+- **Source:** the user, after the foundation of the frontend phase.
+- **Affects:** to be filled in when approved. Will change D29.
