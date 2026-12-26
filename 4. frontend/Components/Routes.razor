@@ -1,16 +1,29 @@
 @* Finds the page that matches the address (@page "...") and shows it inside its layout.
-   Pages without @layout use AppLayout (sidebar + top bar). *@
-<Router AppAssembly="typeof(Program).Assembly">
-    <Found Context="routeData">
-        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.AppLayout)" />
-        <FocusOnNavigate RouteData="routeData" Selector="h1" />
-    </Found>
-    <NotFound>
-        <LayoutView Layout="typeof(Layout.PublicLayout)">
-            <main class="container not-found">
-                <h1>الصفحة غير موجودة</h1>
-                <a href="" class="btn btn-primary">العودة للرئيسية</a>
-            </main>
-        </LayoutView>
-    </NotFound>
-</Router>
+   Pages without @layout use AppLayout (sidebar + top bar).
+   SessionGate first signs back in from the browser's storage (D90). *@
+@using TalentBridge.Auth
+@inject ClientAddress Address
+
+<SessionGate>
+    <Router AppAssembly="typeof(Program).Assembly">
+        <Found Context="routeData">
+            <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.AppLayout)" />
+            <FocusOnNavigate RouteData="routeData" Selector="h1" />
+        </Found>
+        <NotFound>
+            <LayoutView Layout="typeof(Layout.PublicLayout)">
+                <main class="container not-found">
+                    <h1>الصفحة غير موجودة</h1>
+                    <a href="" class="btn btn-primary">العودة للرئيسية</a>
+                </main>
+            </LayoutView>
+        </NotFound>
+    </Router>
+</SessionGate>
+
+@code {
+    /// <summary>The user's IP address from the page request (App.razor), kept for the API client (D88).</summary>
+    [Parameter] public string? ClientAddress { get; set; }
+
+    protected override void OnInitialized() => Address.Set(ClientAddress);
+}

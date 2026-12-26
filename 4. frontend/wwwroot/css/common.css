@@ -418,3 +418,47 @@ html[dir="ltr"] .switch input:checked + span::after { transform: translateX(20px
 .uni-avatar { color: #0f766e; font-family: "Poppins", var(--font); font-size: 13px; }
 .account-type.admin { background: var(--navy); color: var(--bg); }
 .admin-avatar { background: var(--navy); color: var(--bg); }
+
+/* ---------- API errors, notices and the sign-in steps (frontend foundation, D91) ---------- */
+.api-problem {
+  display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 12px;
+  background: var(--danger-soft); border: 1px solid #f4c7c7; color: var(--text); font-size: 14px;
+}
+.api-problem > svg.lucide { flex: none; width: 20px; height: 20px; color: #d93a3a; margin-top: 2px; }
+.api-problem.warn { background: var(--orange-soft); border-color: #f5d6a8; }
+.api-problem.warn > svg.lucide { color: var(--orange); }
+.api-problem-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.api-problem-body strong { color: var(--navy); }
+.api-problem-wait { color: var(--text-light); }
+.api-problem-title { color: var(--text-light); font-size: 13px; text-align: start; }
+.api-problem-fields { margin: 2px 0 0; padding-inline-start: 18px; font-size: 13px; color: var(--text-light); }
+.api-problem-trace { font-size: 12px; color: var(--muted); }
+.api-problem-trace code { font-size: 12px; word-break: break-all; }
+
+.notice {
+  display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin-bottom: 18px; border-radius: 12px;
+  background: var(--primary-soft); color: var(--navy); font-size: 14px;
+}
+.notice > svg.lucide { flex: none; width: 18px; height: 18px; color: var(--primary); margin-top: 2px; }
+.notice.error { background: var(--danger-soft); }
+.notice.error > svg.lucide { color: #d93a3a; }
+.review-note { padding: 12px 14px; border-radius: 12px; background: var(--surface-2); color: var(--text); font-size: 14px; white-space: pre-wrap; }
+
+.qr-box { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 18px; }
+.qr-box img { width: 200px; height: 200px; border-radius: 12px; background: #fff; padding: 8px; border: 1px solid var(--border); image-rendering: pixelated; }
+.manual-key { padding: 8px 12px; border-radius: 10px; background: var(--surface-2); font-size: 14px; letter-spacing: .06em; word-break: break-all; text-align: center; }
+.recovery-codes {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 18px; margin: 0 0 16px; padding: 14px 18px 14px 34px;
+  border-radius: 12px; background: var(--surface-2); font-size: 15px;
+}
+.recovery-codes code { letter-spacing: .04em; }
+.saved-check { margin-bottom: 14px; }
+.login-note { margin-top: 6px; font-size: 13px; }
+
+.session-loading { min-height: 60vh; display: grid; place-items: center; color: var(--primary); }
+.session-loading svg.lucide { width: 34px; height: 34px; }
+.spin { animation: tb-spin 1s linear infinite; }
+@keyframes tb-spin { to { transform: rotate(360deg); } }
+
+.signout-btn { color: var(--text-light); }
+.signout-btn:hover { color: #d93a3a; }

@@ -4,6 +4,7 @@
 *@
 @inherits LayoutComponentBase
 @inject IJSRuntime JS
+@inject TalentBridge.Auth.AuthSession Session
 
 <!-- ================= Header ================= -->
 <header class="header">
@@ -14,11 +15,21 @@
         </a>
 
         <div class="header-actions">
-            <a href="register" class="btn btn-primary">إنشاء حساب</a>
-            <a href="login" class="login-link">
-                تسجيل الدخول
-                <span class="login-icon"><Icon Name="user" /></span>
-            </a>
+            @if (Session.Account is { } account)
+            {
+                <a href="@account.HomePath" class="login-link">
+                    حسابي
+                    <span class="login-icon"><Icon Name="user" /></span>
+                </a>
+            }
+            else
+            {
+                <a href="register" class="btn btn-primary">إنشاء حساب</a>
+                <a href="login" class="login-link">
+                    تسجيل الدخول
+                    <span class="login-icon"><Icon Name="user" /></span>
+                </a>
+            }
         </div>
     </div>
 </header>

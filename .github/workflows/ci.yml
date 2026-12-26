@@ -1,6 +1,7 @@
 # Continuous integration (D80). On every push and pull request: the backend tests, all of them, against a
-# PostgreSQL 18 service, and the backend's two Docker images. The AI images are built by ai-images.yml, only when
-# ai/ changes. No secrets: the tests use their own dummy keys, and the database below exists only for this job.
+# PostgreSQL 18 service; the frontend and its tests; and the backend's two Docker images. The AI images are built
+# by ai-images.yml, only when ai/ changes. No secrets: the tests use their own dummy keys, and the database below
+# exists only for this job.
 name: CI
 
 on:
@@ -60,6 +61,35 @@ jobs:
         if: always()
         with:
           name: test-results
+          path: TestResults
+          retention-days: 14
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      # The Blazor app (D88) and its tests (the API client: the user's address, tokens, refresh, errors).
+      - run: dotnet test frontend.Tests --logger trx --results-directory TestResults
+      - name: Test totals
+        if: always()
+        run: |
+          counters=$(grep -oh '<Counters [^>]*' TestResults/*.trx | head -1)
+          get() { echo "$counters" | grep -o " $1=\"[0-9]*\"" | grep -o '[0-9]*'; }
+          line="Tests: $(get total) total, $(get passed) passed, $(get failed) failed, $(get notExecuted) not run"
+          echo "::notice title=frontend.Tests::$line"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: frontend-test-results
           path: TestResults
           retention-days: 14
 

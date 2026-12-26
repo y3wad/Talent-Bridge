@@ -1,0 +1,101 @@
+using System.Net;
+using System.Text;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using TalentBridge.Api;
+using TalentBridge.Auth;
+
+namespace frontend.Tests.Infrastructure;
+
+/// <summary>A clock the tests move by hand.</summary>
+public sealed class ManualTime(DateTimeOffset start) : TimeProvider
+{
+    public DateTimeOffset Now { get; private set; } = start;
+    public override DateTimeOffset GetUtcNow() => Now;
+    public void Advance(TimeSpan by) => Now += by;
+}
+
+/// <summary>The browser's storage, in memory.</summary>
+public sealed class MemorySessionStore : ISessionStore
+{
+    public StoredSession? Stored { get; set; }
+    public Task<StoredSession?> LoadAsync() => Task.FromResult(Stored);
+    public Task SaveAsync(StoredSession session) { Stored = session; return Task.CompletedTask; }
+    public Task ClearAsync() { Stored = null; return Task.CompletedTask; }
+}
+
+/// <summary>One request as the fake API saw it.</summary>
+public sealed record SeenRequest(HttpMethod Method, string Path, string? ForwardedFor, string? Host, string? Bearer, string Body);
+
+/// <summary>
+/// The backend API, faked: answers each request with the function given for its path, and records what it saw
+/// (path, X-Forwarded-For, Host, bearer token, body).
+/// </summary>
+public sealed class FakeApi : HttpMessageHandler
+{
+    private readonly Dictionary<string, Func<SeenRequest, HttpResponseMessage>> routes = new(StringComparer.OrdinalIgnoreCase);
+    public List<SeenRequest> Seen { get; } = [];
+    public bool Unreachable { get; set; }
+
+    public FakeApi On(string path, Func<SeenRequest, HttpResponseMessage> answer)
+    {
+        routes[path] = answer;
+        return this;
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        if (Unreachable)
+            throw new HttpRequestException("Connection refused");
+        var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(ct);
+        var seen = new SeenRequest(
+            request.Method,
+            request.RequestUri!.AbsolutePath.TrimStart('/'),
+            request.Headers.TryGetValues("X-Forwarded-For", out var forwarded) ? string.Join(",", forwarded) : null,
+            request.Headers.Host,
+            request.Headers.Authorization?.Parameter,
+            body);
+        lock (Seen)
+            Seen.Add(seen);
+        return routes.TryGetValue(seen.Path, out var answer)
+            ? answer(seen)
+            : new HttpResponseMessage(HttpStatusCode.NotFound);
+    }
+
+    public static HttpResponseMessage Json(HttpStatusCode status, string json) =>
+        new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+    public static HttpResponseMessage Problem(HttpStatusCode status, string title, string traceId = "00-trace-01") =>
+        Json(status, $$"""{"type":"about:blank","title":"{{title}}","status":{{(int)status}},"traceId":"{{traceId}}"}""");
+
+    public static string Tokens(string access, string refresh, DateTimeOffset accessExpires) =>
+        $$"""{"accessToken":"{{access}}","accessTokenExpiresAt":"{{accessExpires.UtcDateTime:O}}","refreshToken":"{{refresh}}","refreshTokenExpiresAt":"{{accessExpires.AddDays(14).UtcDateTime:O}}","email":"s@uni.example","role":"Student"}""";
+}
+
+/// <summary>An API client wired to the fake API, with the session, the store, the clock and the user's address.</summary>
+public sealed class ClientRig
+{
+    public ManualTime Time { get; } = new(new DateTimeOffset(2026, 12, 26, 10, 0, 0, TimeSpan.Zero));
+    public FakeApi Api { get; } = new();
+    public MemorySessionStore Store { get; } = new();
+    public ClientAddress Address { get; } = new();
+    public AuthSession Session { get; }
+    public ApiClient Client { get; }
+
+    public ClientRig(string? userAddress = "203.0.113.7", string? host = "api.talentbridge.example")
+    {
+        Address.Set(userAddress);
+        Session = new AuthSession(Store, Time);
+        var http = new HttpClient(Api) { BaseAddress = new Uri("http://127.0.0.1:8080/") };
+        Client = new ApiClient(http, Session, Address, Options.Create(new ApiOptions { BaseUrl = "http://127.0.0.1:8080", Host = host }),
+            Time, NullLogger<ApiClient>.Instance);
+    }
+
+    /// <summary>A signed-in session whose access token runs out at <paramref name="expiresIn"/> from now.</summary>
+    public async Task SignInAsync(string access = "access-1", string refresh = "refresh-1", TimeSpan? expiresIn = null)
+    {
+        var expires = Time.Now + (expiresIn ?? TimeSpan.FromMinutes(15));
+        await Session.StoreTokensAsync(new TokenResponse(access, expires.UtcDateTime, refresh, expires.AddDays(14).UtcDateTime, "s@uni.example", "Student"), rememberChoice: true);
+        Session.SetAccount(new AccountInfo("s@uni.example", "Student", "Student One", 1, null, null, false, null, null));
+    }
+}

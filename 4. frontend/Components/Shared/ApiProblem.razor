@@ -1,0 +1,93 @@
+@*
+    Shows a failed API call (D91): a short Arabic message by status, the API's English title, the field errors and
+    the trace id to quote to support. For 429 it counts down the wait from Retry-After and calls OnRetryAllowed when
+    the form may be sent again.
+    Use:  <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+          and disable the submit button while ApiProblem.Blocks(error) is true.
+*@
+@using TalentBridge.Api
+@implements IDisposable
+@inject TimeProvider Time
+
+@if (Error is not null)
+{
+    <div class="api-problem @(Error.IsRateLimited ? "warn" : "")" role="alert">
+        <Icon Name="@(Error.IsRateLimited ? "hourglass" : "circle-alert")" />
+        <div class="api-problem-body">
+            <strong>@Error.ArabicMessage</strong>
+            @if (Error.IsRateLimited && Remaining > TimeSpan.Zero)
+            {
+                <span class="api-problem-wait">يمكنك المحاولة بعد @WaitText.</span>
+            }
+            @if (!string.IsNullOrWhiteSpace(Error.Title))
+            {
+                <p class="api-problem-title" dir="ltr">@Error.Title</p>
+            }
+            @if (Error.Errors.Count > 0)
+            {
+                <ul class="api-problem-fields" dir="ltr">
+                    @foreach (var field in Error.Errors)
+                    {
+                        @foreach (var message in field.Value)
+                        {
+                            <li><b>@field.Key</b>: @message</li>
+                        }
+                    }
+                </ul>
+            }
+            @if (!string.IsNullOrWhiteSpace(Error.TraceId))
+            {
+                <p class="api-problem-trace">رمز المتابعة للدعم: <code dir="ltr">@Error.TraceId</code></p>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public ApiError? Error { get; set; }
+
+    /// <summary>Called once the 429 wait is over.</summary>
+    [Parameter] public EventCallback OnRetryAllowed { get; set; }
+
+    private ITimer? timer;
+    private ApiError? timedFor;
+
+    /// <summary>True while a form should stay disabled because of a 429.</summary>
+    public static bool Blocks(ApiError? error, TimeProvider time) =>
+        error?.RetryAt is { } at && at > time.GetUtcNow().UtcDateTime;
+
+    private TimeSpan Remaining => Error?.RetryAt is { } at ? at - Time.GetUtcNow().UtcDateTime : TimeSpan.Zero;
+
+    private string WaitText
+    {
+        get
+        {
+            var seconds = (int)Math.Ceiling(Remaining.TotalSeconds);
+            return seconds <= 60 ? $"{seconds} ثانية" : $"{(int)Math.Ceiling(seconds / 60.0)} دقيقة";
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(Error, timedFor))
+            return;
+        timer?.Dispose();
+        timer = null;
+        timedFor = Error;
+        if (Error?.IsRateLimited == true)
+            timer = Time.CreateTimer(_ => InvokeAsync(Tick), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private async Task Tick()
+    {
+        if (Remaining <= TimeSpan.Zero)
+        {
+            timer?.Dispose();
+            timer = null;
+            await OnRetryAllowed.InvokeAsync();
+        }
+        StateHasChanged();
+    }
+
+    public void Dispose() => timer?.Dispose();
+}

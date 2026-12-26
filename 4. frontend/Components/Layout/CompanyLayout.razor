@@ -4,6 +4,7 @@
     A company page uses it with:  @layout CompanyLayout
 *@
 @inherits LayoutComponentBase
+@using TalentBridge.Api
 @implements IDisposable
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -28,13 +29,6 @@
             <NavLink href="company/new-challenge"><Icon Name="circle-plus" /><span>نشر تحدٍ جديد</span></NavLink>
             <NavLink href="company/solutions"><Icon Name="inbox" /><span>الحلول المقدّمة</span> <span class="nav-count">9</span></NavLink>
             <NavLink href="company/profile"><Icon Name="building" /><span>ملف الشركة</span></NavLink>
-            <NavLink href="company/notifications">
-                <Icon Name="bell" /><span>الإشعارات</span>
-                @if (Notes.UnreadCount > 0)
-                {
-                    <span class="nav-dot"></span>
-                }
-            </NavLink>
             <NavLink href="company/settings"><Icon Name="settings" /><span>الإعدادات</span></NavLink>
         </nav>
 
@@ -60,22 +54,11 @@
             </form>
 
             <div class="topbar-actions">
-                <a href="company/notifications" class="icon-btn" aria-label="الإشعارات">
-                    <Icon Name="bell" />
-                    @if (Notes.UnreadCount > 0)
-                    {
-                        <span class="bell-dot"></span>
-                    }
-                </a>
-                <a href="company/profile" class="user-chip">
-                    <span class="user-avatar company-avatar">أفق</span>
-                    <span class="user-name"><strong>شركة أفق للاتصالات</strong><small>حساب شركة</small></span>
-                    <Icon Name="chevron-down" />
-                </a>
+                <UserChip Href="company/profile" AvatarClass="company-avatar" />
             </div>
         </header>
 
-        @Body
+        <RoleGuard Roles="@Roles.Representative" When="@((a => a.AtCompany))">@Body</RoleGuard>
     </div>
 </div>
 

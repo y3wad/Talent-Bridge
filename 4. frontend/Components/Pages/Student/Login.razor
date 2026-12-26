@@ -1,6 +1,11 @@
 @page "/login"
 @layout PublicLayout
+@using TalentBridge.Api
+@using TalentBridge.Auth
 @inject NavigationManager Nav
+@inject SignInService SignIn
+@inject AuthSession Session
+@inject TimeProvider Time
 
 <PageTitle>تسجيل الدخول | TalentBridge</PageTitle>
 <main class="container login-page">
@@ -11,47 +16,127 @@
       <img src="assets/logo.svg" alt="" class="logo-mark">
       <span>TalentBridge</span>
     </a>
-    <h1>مرحباً بعودتك!</h1>
-    <p class="login-sub">سجّل الدخول إلى حسابك للمتابعة</p>
 
-    <form class="login-form" @onsubmit="LogIn">
-      <div class="field">
-        <label for="email">البريد الإلكتروني</label>
-        <div class="input-box"><Icon Name="mail" /><input id="email" type="email" placeholder="أدخل بريدك الإلكتروني"></div>
-      </div>
+    @switch (step)
+    {
+        case Step.Credentials:
+            <h1>مرحباً بعودتك!</h1>
+            <p class="login-sub">سجّل الدخول إلى حسابك للمتابعة</p>
+            @if (Expired)
+            {
+                <p class="notice"><Icon Name="info" />انتهت الجلسة. سجّل الدخول من جديد.</p>
+            }
+            <form class="login-form" @onsubmit="SubmitPassword">
+              <div class="field">
+                <label for="email">البريد الإلكتروني</label>
+                <div class="input-box"><Icon Name="mail" /><input id="email" type="email" placeholder="أدخل بريدك الإلكتروني"
+                     @bind="email" autocomplete="username" required dir="ltr"></div>
+              </div>
 
-      <div class="field">
-        <label for="password">كلمة المرور</label>
-        <PasswordInput Id="password" Icon="lock" Placeholder="أدخل كلمة المرور" />
-      </div>
+              <div class="field">
+                <label for="password">كلمة المرور</label>
+                <PasswordInput Id="password" Icon="lock" Placeholder="أدخل كلمة المرور" @bind-Value="password" Required="true" />
+              </div>
 
-      <div class="login-row">
-        <label class="remember"><input type="checkbox"> تذكرني</label>
-        <a href="#" @onclick:preventDefault class="forgot">نسيت كلمة المرور؟</a>
-      </div>
+              <div class="login-row">
+                <label class="remember"><input type="checkbox" @bind="remember"> تذكرني</label>
+              </div>
 
-      <button type="submit" class="btn btn-primary btn-block btn-lg">تسجيل الدخول <Icon Name="arrow-left" /></button>
-    </form>
+              <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+              <button type="submit" class="btn btn-primary btn-block btn-lg" disabled="@Busy">تسجيل الدخول <Icon Name="arrow-left" /></button>
+            </form>
 
-    <div class="divider"><span>أو</span></div>
+            <p class="login-switch">ليس لديك حساب؟ <a href="register">إنشاء حساب طالب</a></p>
+            <p class="login-switch login-note">الشركات والجامعات تُضاف من قِبل إدارة المنصة.</p>
+            break;
 
-    <p class="login-as-title">تسجيل الدخول كـ</p>
-    <div class="login-as">
-      <label class="as-card">
-        <input type="radio" name="as" checked="@(role == "student")" @onchange='() => role = "student"'>
-        <span><Icon Name="user" />طالب</span>
-      </label>
-      <label class="as-card">
-        <input type="radio" name="as" checked="@(role == "company")" @onchange='() => role = "company"'>
-        <span><Icon Name="building-2" />شركة</span>
-      </label>
-      <label class="as-card">
-        <input type="radio" name="as" checked="@(role == "university")" @onchange='() => role = "university"'>
-        <span><Icon Name="graduation-cap" />جامعة</span>
-      </label>
-    </div>
+        case Step.Code:
+            <h1>رمز التحقق</h1>
+            <p class="login-sub">
+              @(useRecoveryCode ? "أدخل أحد رموز الاسترداد التي حفظتها عند تفعيل التحقق بخطوتين." : "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.")
+            </p>
+            <form class="login-form" @onsubmit="SubmitCode">
+              <div class="field">
+                @if (useRecoveryCode)
+                {
+                    <label for="recovery">رمز الاسترداد</label>
+                    <div class="input-box"><Icon Name="key-round" /><input id="recovery" @bind="recoveryCode" autocomplete="off" required dir="ltr"></div>
+                }
+                else
+                {
+                    <label for="code">الرمز</label>
+                    <div class="input-box"><Icon Name="shield-check" /><input id="code" @bind="code" inputmode="numeric" autocomplete="one-time-code"
+                         maxlength="8" required dir="ltr"></div>
+                }
+              </div>
+              <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+              <button type="submit" class="btn btn-primary btn-block btn-lg" disabled="@Busy">تحقّق <Icon Name="arrow-left" /></button>
+            </form>
+            <p class="login-switch">
+              <a href="" @onclick="ToggleRecovery" @onclick:preventDefault>@(useRecoveryCode ? "استخدم رمز التطبيق" : "لا يمكنك الوصول إلى التطبيق؟ استخدم رمز استرداد")</a>
+            </p>
+            <p class="login-switch"><a href="" @onclick="Restart" @onclick:preventDefault>العودة لتسجيل الدخول</a></p>
+            break;
 
-    <p class="login-switch">ليس لديك حساب؟ <a href="register">إنشاء حساب جديد</a></p>
+        case Step.Setup:
+            <h1>تفعيل التحقق بخطوتين</h1>
+            <p class="login-sub">حسابك يتطلب التحقق بخطوتين. امسح الرمز بتطبيق مصادقة (مثل Google Authenticator أو Microsoft Authenticator)، ثم أدخل الرمز الذي يظهر فيه.</p>
+            @if (setup is not null)
+            {
+                <div class="qr-box">
+                  <img src="data:image/png;base64,@setup.QrCodePng" alt="رمز QR لتطبيق المصادقة" width="200" height="200" />
+                  <p class="hint">أو أدخل هذا المفتاح يدوياً:</p>
+                  <code class="manual-key" dir="ltr">@setup.ManualKey</code>
+                </div>
+                <form class="login-form" @onsubmit="SubmitSetupCode">
+                  <div class="field">
+                    <label for="setup-code">الرمز من التطبيق</label>
+                    <div class="input-box"><Icon Name="shield-check" /><input id="setup-code" @bind="code" inputmode="numeric" autocomplete="one-time-code"
+                         maxlength="8" required dir="ltr"></div>
+                  </div>
+                  <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+                  <button type="submit" class="btn btn-primary btn-block btn-lg" disabled="@Busy">تفعيل <Icon Name="arrow-left" /></button>
+                </form>
+            }
+            else
+            {
+                <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+            }
+            <p class="login-switch"><a href="" @onclick="Restart" @onclick:preventDefault>العودة لتسجيل الدخول</a></p>
+            break;
+
+        case Step.RecoveryCodes:
+            <h1>رموز الاسترداد</h1>
+            <p class="login-sub">احفظ هذه الرموز في مكان آمن. كل رمز يُستخدم مرة واحدة إذا فقدت الوصول إلى تطبيق المصادقة. لن تظهر مرة أخرى.</p>
+            <ol class="recovery-codes" dir="ltr">
+              @foreach (var recovery in recoveryCodes)
+              {
+                  <li><code>@recovery</code></li>
+              }
+            </ol>
+            <label class="remember saved-check"><input type="checkbox" @bind="savedCodes"> حفظت الرموز في مكان آمن</label>
+            <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+            <button type="button" class="btn btn-primary btn-block btn-lg" disabled="@(!savedCodes || Busy)" @onclick="FinishSetup">متابعة <Icon Name="arrow-left" /></button>
+            break;
+
+        case Step.Application:
+            <h1>طلب التحقق</h1>
+            @if (application?.Status == "Rejected")
+            {
+                <p class="notice error"><Icon Name="circle-x" />رُفض طلب التحقق من بطاقتك الجامعية.</p>
+                @if (!string.IsNullOrWhiteSpace(application.ReviewNote))
+                {
+                    <p class="review-note" dir="auto">@application.ReviewNote</p>
+                }
+                <p class="login-switch"><a href="apply">تقديم طلب جديد</a></p>
+            }
+            else
+            {
+                <p class="notice"><Icon Name="hourglass" />طلبك قيد المراجعة منذ @application?.SubmittedAt.ToLocalTime().ToString("yyyy-MM-dd"). ستظهر النتيجة هنا عند تسجيل الدخول.</p>
+            }
+            <p class="login-switch"><a href="" @onclick="Restart" @onclick:preventDefault>العودة لتسجيل الدخول</a></p>
+            break;
+    }
   </section>
 
   <!-- ================= Side visual ================= -->
@@ -74,13 +159,150 @@
 </main>
 
 @code {
-    // which account the login button opens (design only: no real login yet)
-    private string role = "student";
+    // The sign-in steps (flow 2, D86): password, then a code or the first-time 2FA setup, or an ID application's status.
+    private enum Step { Credentials, Code, Setup, RecoveryCodes, Application }
 
-    private void LogIn()
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery(Name = "expired")] public string? ExpiredFlag { get; set; }
+
+    private Step step = Step.Credentials;
+    private string? email, password, code, recoveryCode;
+    private bool remember, useRecoveryCode, savedCodes, working;
+    private ApiError? error;
+    private TwoFactorChallengeResponse? challenge;
+    private TwoFactorSetupResponse? setup;
+    private ApplicationStatusResponse? application;
+    private IReadOnlyList<string> recoveryCodes = [];
+    private TokenResponse? pendingTokens;
+
+    private bool Expired => ExpiredFlag == "1";
+    private bool Busy => working || ApiProblem.Blocks(error, Time);
+
+    protected override void OnInitialized()
     {
-        if (role == "company") Nav.NavigateTo("company");
-        else if (role == "university") Nav.NavigateTo("university");
-        else Nav.NavigateTo("dashboard");
+        // Already signed in (for example a reload of /login): straight to the account's page.
+        if (Session.Account is { } account)
+            Nav.NavigateTo(LoginPaths.SafeReturn(ReturnUrl) ?? account.HomePath);
+    }
+
+    private async Task SubmitPassword()
+    {
+        await Run(async () =>
+        {
+            var result = await SignIn.SignInAsync(email?.Trim() ?? string.Empty, password ?? string.Empty, remember);
+            password = null; // never kept longer than needed
+            await Handle(result);
+        });
+    }
+
+    private async Task SubmitCode()
+    {
+        await Run(async () =>
+        {
+            var result = await SignIn.VerifyAsync(challenge!, useRecoveryCode ? null : code, useRecoveryCode ? recoveryCode : null, remember);
+            code = recoveryCode = null;
+            await Handle(result);
+        });
+    }
+
+    private async Task SubmitSetupCode()
+    {
+        await Run(async () =>
+        {
+            var result = await SignIn.ConfirmSetupAsync(challenge!, code ?? string.Empty);
+            code = null;
+            if (!result.Succeeded)
+            {
+                error = TwoFactorStepError(result.Error!);
+                return;
+            }
+            recoveryCodes = result.Value!.RecoveryCodes;
+            pendingTokens = result.Value.Tokens;
+            step = Step.RecoveryCodes;
+        });
+    }
+
+    private async Task FinishSetup()
+    {
+        await Run(async () =>
+        {
+            if (pendingTokens is null)
+            {
+                Restart(); // the setup was finished but no tokens came back: sign in with the new code
+                return;
+            }
+            await Handle(await SignIn.CompleteAsync(pendingTokens, remember));
+        });
+    }
+
+    private async Task Handle(SignInResult result)
+    {
+        switch (result.Step)
+        {
+            case SignInStep.SignedIn:
+                recoveryCodes = [];
+                Nav.NavigateTo(LoginPaths.SafeReturn(ReturnUrl) ?? Session.Account!.HomePath);
+                break;
+            case SignInStep.CodeRequired:
+                challenge = result.Challenge;
+                step = Step.Code;
+                break;
+            case SignInStep.SetupRequired:
+                challenge = result.Challenge;
+                step = Step.Setup;
+                var started = await SignIn.BeginSetupAsync(challenge!);
+                setup = started.Value;
+                error = started.Succeeded ? null : TwoFactorStepError(started.Error!);
+                break;
+            case SignInStep.ApplicationPending:
+                application = result.Application;
+                step = Step.Application;
+                break;
+            default:
+                error = step == Step.Credentials ? result.Error : TwoFactorStepError(result.Error!);
+                break;
+        }
+    }
+
+    /// <summary>A refused two-factor token means the 5-minute step ran out: back to the password.</summary>
+    private ApiError TwoFactorStepError(ApiError problem)
+    {
+        if (problem.Status == 401 && step is Step.Setup or Step.Code && problem.Title?.Contains("code", StringComparison.OrdinalIgnoreCase) != true)
+        {
+            Restart();
+            return problem with { Title = "The sign-in step expired. Sign in again." };
+        }
+        return problem;
+    }
+
+    private async Task Run(Func<Task> action)
+    {
+        working = true;
+        error = null;
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            working = false;
+        }
+    }
+
+    private void ToggleRecovery()
+    {
+        useRecoveryCode = !useRecoveryCode;
+        error = null;
+    }
+
+    private void Restart()
+    {
+        step = Step.Credentials;
+        challenge = null;
+        setup = null;
+        application = null;
+        code = recoveryCode = null;
+        useRecoveryCode = savedCodes = false;
+        error = null;
     }
 }

@@ -34,6 +34,8 @@ The existing pages show these, but the backend has no endpoint for them. The rul
 
 ## Every role: foundation
 
+Built on 26 December 2026 (D88 to D91), except the 2FA settings section, which comes with the Settings pages. Tested with `frontend.Tests`; the sign-in against the real backend is still to be tried.
+
 | Feature | Endpoints | Page now | Gap | Scope |
 |---|---|---|---|---|
 | One typed API client: access token on every call, automatic refresh, sign-out when refresh fails | `POST /api/auth/refresh`, `POST /api/auth/logout` | None (no API calls) | New, the base of everything | 1 January |

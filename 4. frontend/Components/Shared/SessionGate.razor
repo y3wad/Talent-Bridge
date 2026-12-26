@@ -1,0 +1,50 @@
+@*
+    Wraps the router (Routes.razor). After the page loads it signs back in with the refresh token kept in the
+    browser (D90), then shows the pages. When a session ends on its own (the refresh token was refused) it sends the
+    user to sign in again, back to the same page afterwards.
+*@
+@using TalentBridge.Auth
+@implements IDisposable
+@inject AuthSession Session
+@inject SignInService SignIn
+@inject NavigationManager Nav
+
+@if (Session.Restored)
+{
+    @ChildContent
+}
+else
+{
+    <div class="session-loading" aria-busy="true"><Icon Name="loader" Class="spin" /></div>
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += Redraw;
+        Session.Expired += OnExpired;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The browser's storage can only be read once the page is interactive.
+        if (firstRender && !Session.Restored)
+            await SignIn.RestoreAsync();
+    }
+
+    private void OnExpired() => InvokeAsync(() =>
+    {
+        var back = Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.NavigateTo(LoginPaths.ForReturn(back, expired: true));
+    });
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Session.Changed -= Redraw;
+        Session.Expired -= OnExpired;
+    }
+}

@@ -1,0 +1,50 @@
+@*
+    The signed-in account in the top bar: name, role and a sign-out button.
+    Use:  <UserChip Href="company/profile" AvatarClass="company-avatar" />
+*@
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@implements IDisposable
+@inject AuthSession Session
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+@if (Session.Account is { } account)
+{
+    <a href="@Href" class="user-chip">
+        <span class="user-avatar @AvatarClass"><Icon Name="user" /></span>
+        <span class="user-name"><strong>@(account.Name ?? account.Email)</strong><small>@Subtitle(account)</small></span>
+    </a>
+    <button type="button" class="icon-btn signout-btn" aria-label="تسجيل الخروج" title="تسجيل الخروج" @onclick="SignOut" disabled="@signingOut">
+        <Icon Name="lock-keyhole" />
+    </button>
+}
+
+@code {
+    /// <summary>Where the chip links to (the account's profile page).</summary>
+    [Parameter] public string Href { get; set; } = "";
+
+    [Parameter] public string? AvatarClass { get; set; }
+
+    private bool signingOut;
+
+    private static string Subtitle(AccountInfo account) => account switch
+    {
+        { IsRepresentative: true, CollegeName: { } college } => $"{account.RoleLabel} · {college}",
+        { OrganizationName: { } organization } => $"{account.RoleLabel} · {organization}",
+        _ => account.RoleLabel,
+    };
+
+    protected override void OnInitialized() => Session.Changed += Redraw;
+
+    private async Task SignOut()
+    {
+        signingOut = true;
+        await Api.SignOutAsync();
+        Nav.NavigateTo("login");
+    }
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Session.Changed -= Redraw;
+}

@@ -1,13 +1,47 @@
+using Microsoft.AspNetCore.DataProtection;
+using TalentBridge.Api;
+using TalentBridge.Auth;
 using TalentBridge.Components;
 using TalentBridge.Services;
+using TalentBridge.Startup;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Blazor pages, made interactive with a live server connection
+// Blazor pages, made interactive with a live server connection (D88)
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-// Shared state for one visitor (one "scope" = one browser tab session)
+// ---- The backend API (D88): this server calls it for each user ----
+var apiBaseUrl = FrontendStartup.RequireApiBaseUrl(builder.Configuration);
+builder.Services.Configure<ApiOptions>(builder.Configuration.GetSection(ApiOptions.SectionName));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpClient<ApiClient>((services, http) =>
+{
+    http.BaseAddress = apiBaseUrl;
+    http.Timeout = TimeSpan.FromSeconds(Math.Max(1, builder.Configuration.GetValue<int?>("Api:TimeoutSeconds") ?? 30));
+});
+
+// ---- Sign-in state, one per browser tab's connection (D90) ----
+builder.Services.AddScoped<ClientAddress>();
+builder.Services.AddScoped<ISessionStore, BrowserSessionStore>();
+builder.Services.AddScoped<AuthSession>();
+builder.Services.AddScoped<SignInService>();
+
+// ---- Data Protection keys (D90): they encrypt the stored sessions and protect the interactive connections.
+// Outside Development they must be in a persistent folder that is backed up, or a restart signs everyone out.
+var keysPath = builder.Configuration["DataProtection:KeysPath"];
+if (!builder.Environment.IsDevelopment())
+    FrontendStartup.RequireWritableFolder(keysPath, "DataProtection:KeysPath",
+        "for the frontend's Data Protection keys, on a persistent volume and in the backups");
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("TalentBridge.Frontend");
+if (!string.IsNullOrWhiteSpace(keysPath))
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(Path.GetFullPath(keysPath)));
+
+// ---- The reverse proxy in front of this server (D71, D88) ----
+builder.Services.AddForwardedHeadersFromConfiguration(builder.Configuration);
+
+// Shared state for one visitor (one "scope" = one browser tab session). Mock data of the design prototype,
+// replaced page by page with the API.
 builder.Services.AddScoped<LanguageState>();      // Arabic / English
 builder.Services.AddScoped<NotificationState>();         // student: which notifications are read
 builder.Services.AddScoped<CompanyNotificationState>();  // company: which notifications are read
@@ -16,6 +50,8 @@ builder.Services.AddScoped<UniversityNotificationState>(); // university: which 
 builder.Services.AddScoped<AdminState>();                 // admin: account requests + challenges to review
 
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment())
 {
@@ -31,3 +67,6 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
+
+/// <summary>Visible to the tests.</summary>
+public partial class Program;

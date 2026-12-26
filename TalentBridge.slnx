@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="backend.Tests/backend.Tests.csproj" />
   <Project Path="backend/backend.csproj" />
+  <Project Path="4. frontend/TalentBridge.csproj" />
+  <Project Path="frontend.Tests/frontend.Tests.csproj" />
 </Solution>

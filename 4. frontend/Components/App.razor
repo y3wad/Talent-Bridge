@@ -15,12 +15,15 @@
     @* all the isolated page styles (Pages/*.razor.css), bundled by Blazor *@
     <link rel="stylesheet" href="TalentBridge.styles.css" />
     <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
-    <HeadOutlet @rendermode="InteractiveServer" />
+    <HeadOutlet @rendermode="Interactive" />
 </head>
 
 <body>
-    @* every page is interactive (C# reacts to clicks through a live connection) *@
-    <Routes @rendermode="InteractiveServer" />
+    @* every page is interactive (C# reacts to clicks through a live connection). Not prerendered: the sign-in is
+       read back from the browser's storage, which is only possible once the page is interactive (D90).
+       ClientAddress: the user's address, for the API's per-IP limits (D88). Blazor protects root component
+       parameters with Data Protection, so the browser cannot change it. *@
+    <Routes @rendermode="Interactive" ClientAddress="@HttpContext?.Connection.RemoteIpAddress?.ToString()" />
 
     <div id="blazor-error-ui">
         حدث خطأ غير متوقع.
@@ -32,3 +35,10 @@
 </body>
 
 </html>
+
+@code {
+    // the page request; only set while the page itself is rendered on the server (not in the interactive part)
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private static readonly IComponentRenderMode Interactive = new InteractiveServerRenderMode(prerender: false);
+}

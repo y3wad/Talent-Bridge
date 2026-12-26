@@ -4,6 +4,7 @@
     A university page uses it with:  @layout UniversityLayout
 *@
 @inherits LayoutComponentBase
+@using TalentBridge.Api
 @implements IDisposable
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -29,13 +30,6 @@
             <NavLink href="university/students"><Icon Name="graduation-cap" /><span>طلاب الجامعة</span></NavLink>
             <NavLink href="university/supervisors"><Icon Name="user-check" /><span>المشرفون</span></NavLink>
             <NavLink href="university/profile"><Icon Name="landmark" /><span>ملف الجامعة</span></NavLink>
-            <NavLink href="university/notifications">
-                <Icon Name="bell" /><span>الإشعارات</span>
-                @if (Notes.UnreadCount > 0)
-                {
-                    <span class="nav-dot"></span>
-                }
-            </NavLink>
             <NavLink href="university/settings"><Icon Name="settings" /><span>الإعدادات</span></NavLink>
         </nav>
 
@@ -61,22 +55,11 @@
             </form>
 
             <div class="topbar-actions">
-                <a href="university/notifications" class="icon-btn" aria-label="الإشعارات">
-                    <Icon Name="bell" />
-                    @if (Notes.UnreadCount > 0)
-                    {
-                        <span class="bell-dot"></span>
-                    }
-                </a>
-                <a href="university/profile" class="user-chip">
-                    <span class="user-avatar company-avatar uni-avatar">YU</span>
-                    <span class="user-name"><strong>جامعة اليرموك</strong><small>مكتب الابتكار</small></span>
-                    <Icon Name="chevron-down" />
-                </a>
+                <UserChip Href="university/profile" AvatarClass="uni-avatar" />
             </div>
         </header>
 
-        @Body
+        <RoleGuard Roles="@Roles.Representative" When="@((a => a.AtUniversity))">@Body</RoleGuard>
     </div>
 </div>
 

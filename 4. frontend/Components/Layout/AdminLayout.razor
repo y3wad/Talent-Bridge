@@ -4,6 +4,7 @@
     An admin page uses it with:  @layout AdminLayout
 *@
 @inherits LayoutComponentBase
+@using TalentBridge.Api
 @implements IDisposable
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -52,22 +53,11 @@
             </form>
 
             <div class="topbar-actions">
-                <a href="admin" class="icon-btn" aria-label="ما ينتظر المراجعة">
-                    <Icon Name="bell" />
-                    @if (Admin.PendingAccounts + Admin.PendingChallenges > 0)
-                    {
-                        <span class="bell-dot"></span>
-                    }
-                </a>
-                <a href="admin" class="user-chip">
-                    <span class="user-avatar admin-avatar"><Icon Name="shield-check" /></span>
-                    <span class="user-name"><strong>فريق TalentBridge</strong><small>مدير المنصة</small></span>
-                    <Icon Name="chevron-down" />
-                </a>
+                <UserChip Href="admin" AvatarClass="admin-avatar" />
             </div>
         </header>
 
-        @Body
+        <RoleGuard Roles="@Roles.Admin">@Body</RoleGuard>
     </div>
 </div>
 

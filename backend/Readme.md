@@ -196,11 +196,13 @@ The backend believes `X-Forwarded-For` and `X-Forwarded-Proto` only from the pro
 | **Docker Compose**, nginx on the host forwarding to `127.0.0.1:8080` | Requests from the Compose network's gateway (in `DOCKER_SUBNET`) | Nothing more: the compose file already sets `ForwardedHeaders__KnownNetworks__0` to the subnet. A proxy container on the same network is trusted the same way. |
 | **nginx on the same host, backend without Docker** | Requests from `127.0.0.1` | `ForwardedHeaders__KnownProxies__0=127.0.0.1` |
 | **Cloudflare in front of nginx** | Requests from nginx, with `X-Forwarded-For: <client>, <Cloudflare edge>` | `ForwardedHeaders__ForwardLimit=2`, nginx as above (`KnownProxies` or the Compose subnet), and every Cloudflare range in `KnownNetworks` |
+| **The frontend server** (Blazor Server, D88) calling the API for its users | Requests from the frontend server, with `X-Forwarded-For: <user>` that it sets itself | The frontend server's address in `KnownProxies` (for example `127.0.0.1` on the same host), or its network in `KnownNetworks` (in the same Compose network it is already in `DOCKER_SUBNET`). `ForwardLimit` stays 1: the frontend calls the API at its internal address (`Api__BaseUrl`), not through nginx. **Without this every per-IP limit is shared by all users**, because every call comes from the frontend's address. |
 
 - **Why the Compose port is on `127.0.0.1` only:** everything that arrives through the published port looks like it comes from the trusted subnet. Published on every address, any client could reach the backend directly and choose its own `X-Forwarded-For`. Keep `127.0.0.1:` in the port mapping and let only the proxy listen publicly.
 - **Cloudflare ranges:** take them from https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6 (they change now and then; check them with each update) and list each one, for example `ForwardedHeaders__KnownNetworks__1=173.245.48.0/20`, `__2=…`, after the Compose subnet in `__0`. With Docker, put them in a `docker-compose.override.yml` under `backend.environment`. With `ForwardLimit` 2 the backend reads two hops back: nginx vouches for the Cloudflare edge address, and the Cloudflare range vouches for the client address. A request that reaches nginx without Cloudflare is counted under its own address, because that address is not in a Cloudflare range.
 - **Do not** use nginx's `real_ip` module to rewrite the address as well: the backend already does it, and doing it twice loses the hop it checks.
 - The frontend's domain needs its own HSTS header from the proxy (see Settings).
+- **The frontend server forwards each user's address (D88).** It sets `X-Forwarded-For` to the user's address on every call and sends the API's public host name as `Host` (`Api__Host`), so `AllowedHosts` still holds. It learns the address from its own proxy, which it must trust in turn (`4. frontend/README.md`). Check it after deploying with wrong sign-ins from two networks: each must get its own 429.
 
 ## Two-factor authentication
 
@@ -232,13 +234,14 @@ It resets that account's 2FA, revokes its refresh tokens, writes a `ResetByServe
 
 ## Backups
 
-The platform keeps its state in three places (D79). Back them up together, every night:
+The platform keeps its state in four places (D79, D90). Back them up together, every night:
 
 | What | Where | Why it matters |
 |---|---|---|
 | The database | PostgreSQL (`db-data` volume with Docker) | Everything except the files below. |
 | The ID images | `FileStorage:RootPath` (`id-files` volume, `/data/files`) | Pending applications need their image; decided ones are deleted 30 days after the decision (D53). |
-| The Data Protection keys | `DataProtection:KeysPath` (`dataprotection-keys` volume, `/data/keys`) | They decrypt the two-factor secrets (D86). **Losing them locks every user out of two-factor authentication**: every code is refused and every account needs an Admin reset (the last Admin the break-glass command). A database restored without the matching keys has the same effect. ASP.NET adds a new key every 90 days and keeps the old ones, so always back up the whole folder. |
+| The backend's Data Protection keys | `DataProtection:KeysPath` (`dataprotection-keys` volume, `/data/keys`) | They decrypt the two-factor secrets (D86). **Losing them locks every user out of two-factor authentication**: every code is refused and every account needs an Admin reset (the last Admin the break-glass command). A database restored without the matching keys has the same effect. ASP.NET adds a new key every 90 days and keeps the old ones, so always back up the whole folder. |
+| The frontend's Data Protection keys | The frontend's `DataProtection:KeysPath` (D90) | They encrypt the sessions kept in browsers and protect the live connections. Losing them signs everyone out (no data is lost); back up the whole folder with the rest. With Docker, add the frontend's keys volume to the `tar` step of the nightly script, and restore it with the backend's keys. |
 
 Rules:
 
@@ -328,6 +331,22 @@ Then remove the private key from the server, and check `/health` and an Admin si
 
 Everything after the backup's time is lost, including security changes. Tell the Admins the backup's date and time so they can redo what happened since: accounts disabled, two-factor resets, staff changes, ID decisions. Users who used a recovery code since then can use it once more; they can generate new codes.
 
+## Deployment checklist
+
+Before the first release, and after every change to the servers:
+
+1. **Secrets** in environment variables or `.env` (chmod 600), never in files in the repository: database password, `Jwt__SigningKey`, the seed Admin only for the first start (see "Production settings").
+2. **Host names:** `AllowedHosts` set to the API's public host name (D74); `Cors__AllowedOrigins__0` only if a browser calls the API directly (the Blazor Server frontend does not).
+3. **Reverse proxy:** TLS at nginx; the backend's `ForwardedHeaders` lists nginx (or the Compose subnet) **and the frontend server** (D71, D88; "Reverse proxy"); the backend's port published on `127.0.0.1` only.
+4. **Frontend:** `Api__BaseUrl` (the backend's internal address), `Api__Host` (the API's public host name), `DataProtection__KeysPath` on a persistent volume, its own `ForwardedHeaders` for nginx, `AllowedHosts` (`4. frontend/README.md`).
+5. **Per-IP limits work per user:** wrong sign-ins from two different networks each get their own 429.
+6. **Persistent folders:** the ID images, the backend's keys and the frontend's keys on persistent volumes, writable only by the apps' accounts (D85, D90).
+7. **Migrations** with the bundle before the backend starts (D76).
+8. **Backups:** the nightly script running, with the frontend's keys included, and a restore tried on another machine (D79, "Backups").
+9. **Health:** `/health` answers 200 with the public `Host` header (D77); the AI services Healthy if they are deployed.
+10. **First Admin:** signed in with two-factor authentication set up and the recovery codes stored offline; `SEED_ADMIN_*` removed afterwards (D86).
+11. **HSTS:** 7 days for the first weeks, then 365 (D74).
+
 ## Health
 
 `GET /health` needs no token and tells a load balancer, Docker or a monitor whether to send traffic to this instance (D77):
@@ -385,9 +404,10 @@ Run the full suite before committing changes to the limits, the proxy settings, 
 GitHub Actions runs on every push and pull request, on any branch (D80):
 
 - **`.github/workflows/ci.yml`**, job *Backend tests*: every test, `Limits` and `Slow` included, against a PostgreSQL 18 service container, through `TALENTBRIDGE_TEST_CONNECTION` (a database named `talentbridge_test` on a throwaway server). It runs `dotnet tool restore` first for the bundle test. The totals (for example "181 total, 181 passed") appear as a notice on the run and in the job summary; the test results (`.trx`) are kept as an artifact for 14 days, also when a test fails.
+- **`ci.yml`**, job *Frontend*: builds the Blazor app and runs `frontend.Tests` (the API client: the user's address on every request, tokens, refresh, errors), with the totals as for the backend.
 - **`ci.yml`**, job *Backend images*: checks that `docker-compose.yml` parses (with dummy values), then builds the `runtime` and `migrate` images without pushing them.
 - **`.github/workflows/ai-images.yml`**: builds the two AI images, only when something under `ai/` changes, because they are large.
 
-No secrets are needed. The workflows can also be started by hand from the Actions tab (*Run workflow*). The frontend is not built by CI yet (after CHANGE_PLAN item 13).
+No secrets are needed. The workflows can also be started by hand from the Actions tab (*Run workflow*). The frontend is built and tested by the *Frontend* job since the duplicate files were removed (item 13).
 
 Every action is pinned to a full commit SHA, with its version as a comment (`actions/checkout@<sha> # v7.0.1`), so a moved tag cannot change what runs. `.github/dependabot.yml` opens a pull request each week when an action has a new release; check its release notes before merging.
