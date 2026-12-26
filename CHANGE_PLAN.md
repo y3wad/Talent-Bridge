@@ -156,3 +156,19 @@ Apply with `git apply step1-entities.patch` from the repo root, then build. The 
 3. Update the V2 docs to this plan (show the user the doc changes first), and record the decisions in `Documentation/DECISIONS.md`.
 4. Update entities and `AppDbContext` to match, then create the migration.
 5. Continue with `PROJECT_PLAN.md`: authentication and roles (JWT), then the challenges, teams/submissions, evaluations/rewards/job offers, verification and support APIs, then the two AI services (`ai/`), then tests and Swagger.
+
+## Frontend phase (from 26 Dec 2026)
+
+On branch `frontend`. Every backend feature gets a page, role by role, as listed in `Documentation/FRONTEND_GAPS.md` with its agreed scope (D93). Show each step before moving on.
+
+1. **Done 26 Dec 2026:** the duplicate copy of the app in `4. frontend/Components/Pages/Company/` removed (D81); the frontend builds.
+2. **Done 26 Dec 2026:** `Documentation/FRONTEND_GAPS.md`; the user answered its questions (D88 to D91) and agreed the scope (D93).
+3. **Foundation:** .NET 10 (D89); one typed API client (access token, automatic refresh, sign-out when refresh fails, `X-Forwarded-For` with the user's address on every request, D88); the shared error display (D91) and 429 handling; the full sign-in with two-factor authentication (Required, SetupRequired with the QR code and the recovery codes); sessions kept as D90; navigation by role; startup checks for the API address and the Data Protection keys folder; a `frontend.Tests` project and a frontend job in CI; READMEs and the deployment checklist.
+4. **Pages,** one role flow at a time, each tested against the real backend running locally. The core loop first if time runs short (D93).
+5. **The only backend addition: change password (D92), waiting for the user's approval of this design:**
+   - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
+   - Refused with 400 when the current password is wrong, the code is wrong or missing with 2FA on, or the new password breaks the password rules or equals the current one. 400, not 401, so the frontend does not take a wrong password for an expired session. A disabled account gets 403.
+   - On success: the new password hash, **every refresh token of the account revoked**, and a new token pair returned (200), so this tab stays signed in and every other device is signed out when its access token runs out (at most 15 minutes).
+   - Limits: a per-address policy (`RateLimits:PasswordPerIp`, 10 per 15 minutes) and the failures per account (5 in 15 minutes, as for two-factor codes, D86), both answered with 429 and `Retry-After`. Logged as "Password changed" with the account (redacted as D73), never the passwords.
+   - Tests: wrong current password, wrong or missing code with 2FA, a too-short or unchanged new password (nothing changes in each case); success (the old password and the old refresh tokens stop working, the new password and the returned tokens work); the limits; the two-factor token refused.
+   - Frontend: a "Security" section in Settings.

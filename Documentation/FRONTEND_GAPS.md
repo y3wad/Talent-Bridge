@@ -6,6 +6,8 @@ The existing pages are a design prototype: Arabic, with mock data from in-memory
 
 ## Decisions needed first
 
+Answered on 26 December 2026: Q1 Blazor Server, with the user's address forwarded to the API (D88); Q2 .NET 10 (D89); Q3 as proposed, with persistent Data Protection keys that are backed up (D90); Q4 the English title plus a short Arabic message by status (D91). The marks below and the cut list are agreed (D93). Of the features with no endpoint, only change password is added to the backend for 1 January (D92); company and university self-registration is removed from the pages.
+
 | # | Question | Why it matters | Proposal |
 |---|---|---|---|
 | Q1 | **Blazor Server or WebAssembly?** `PROJECT_PLAN.md` says "Blazor WebAssembly PWA, installable on Android". The existing project is **Blazor Server** (`AddInteractiveServerComponents`): every page runs on the server over a live connection, so it is not an installable offline PWA. | It decides how the API client works. Server: tokens are kept in the server's memory for the browser tab, the browser never sees them, and no CORS is needed. WebAssembly: tokens are kept in the browser, calls go straight to the API, and CORS applies (D69). Converting costs about a day before any feature work. | Keep **Blazor Server** for 1 January, and record a decision changing the plan. The PWA is marked after release. |

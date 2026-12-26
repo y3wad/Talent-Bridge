@@ -3,7 +3,7 @@
 Development timeline from **18 October 2026** to the first release on **1 January 2027**. The backend schedule was replanned on **15 December 2026** after the design changes in `CHANGE_PLAN.md` (shared accounts with admin profiles, student applications, challenge categories and moderation, job offer recipients, support threads); each decision is recorded in [DECISIONS.md](DECISIONS.md). The release date did not change.
 
 - **Backend:** ASP.NET Core Web API (C#), Entity Framework Core, PostgreSQL
-- **Frontend:** Blazor WebAssembly PWA (C#, Razor `.razor` files, HTML and CSS), installable on Android
+- **Frontend:** Blazor Server (C#, Razor `.razor` files, HTML and CSS) for the first release; the installable Blazor WebAssembly PWA is future work (D88). The pages and their scope: [FRONTEND_GAPS.md](FRONTEND_GAPS.md)
 - **Database design:** see [DATABASE_V2.md](Architecture/DataBase_Archeticture/DATABASE_V2.md)
 
 > Update this chart as work progresses: change a task's status (`done`, `active`) and adjust dates if the plan changes.
@@ -78,7 +78,7 @@ gantt
 | Challenge pages | 18 Nov to 30 Nov | Browse, view and post challenges |
 | Team and submission pages | 30 Nov to 12 Dec | Create teams, submit solutions |
 | Evaluation and dashboard pages | 14 Dec to 24 Dec | Role-based dashboards for students, companies, universities, evaluators |
-| PWA install and offline shell | 14 Dec to 21 Dec | Installable on Android, app shell cached |
+| PWA install and offline shell | 14 Dec to 21 Dec | Moved to future work: the first release is Blazor Server (D88) |
 
 ### Integration and release
 
@@ -112,7 +112,8 @@ gantt
 
 Out of budget for the first release (see D27 in [DECISIONS.md](DECISIONS.md)):
 
-- **Email notifications**, starting with application results for students of non-partner universities (shown at login until then).
+- **Email notifications**, starting with application results for students of non-partner universities (shown at login until then). In-app notifications, forgot password (needs email) and the extra student profile fields (skills, links, student number, year) are future work too (D93).
+- **Installable PWA:** the frontend as a Blazor WebAssembly PWA, installable on Android with an offline shell (D88).
 - **Cloud object storage** for uploaded files, replacing the private server file storage behind `IFileStorage`.
 - **Email self-reset of two-factor authentication** for Students and Evaluators only: password plus an emailed link, taking effect after 48 to 72 hours, with a "cancel if this wasn't you" email. Never for Admins or Representatives, who are reset by an Admin (D86).
 - **AI calibration with real data:** the trained challenge classifier from the AI model design once labelled challenges exist, and the ID AI thresholds checked against real, consented student ID images and known AI-made or edited ones (D58, D59).

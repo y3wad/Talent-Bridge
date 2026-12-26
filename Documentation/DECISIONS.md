@@ -98,6 +98,12 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D85 | Startup checks outside Development: a writable ID image folder is required; open settings are warned about | 17 Dec 2026 | Accepted |
 | D86 | Two-factor authentication with TOTP: required for Admins and Representatives, optional for the others | 17 Dec 2026 | Accepted; changed by D87 |
 | D87 | Starting 2FA setup with a normal access token requires the password | 17 Dec 2026 | Accepted |
+| D88 | The frontend stays Blazor Server for the first release; it forwards each user's address to the API | 26 Dec 2026 | Accepted |
+| D89 | The frontend moves to .NET 10 | 26 Dec 2026 | Accepted |
+| D90 | Frontend sessions: refresh token in protected browser storage, access token in memory; persistent Data Protection keys | 26 Dec 2026 | Accepted |
+| D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted |
+| D92 | Change-password endpoint | 26 Dec 2026 | Proposed |
+| D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1001,3 +1007,43 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 6, after item 7a. Suggested when D86 was finished; the user asked for it.
 - **Changes:** D86 (setup with a normal access token).
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`, SEQUENCE_DIAGRAMS (flow 14). No database change. Tested: no password and a wrong password refused without starting setup, wrong passwords reaching the limit, the right password accepted, and the setup token still working without a body.
+
+### D88. The frontend stays Blazor Server for the first release; it forwards each user's address to the API
+- **Decision:** the frontend in `4. frontend/` stays a **Blazor Server** app (interactive server rendering) for the 1 January release, instead of the Blazor WebAssembly PWA in `PROJECT_PLAN.md`. The installable PWA is future work. The browser never calls the API: the frontend server does, for each user, so the API would see the frontend server's address on every request. Therefore:
+  - The frontend reads the user's address from the page request (`HttpContext.Connection.RemoteIpAddress`, after its own forwarded-headers step trusts only its own reverse proxy) and passes it into the interactive part as a root component parameter, which Blazor protects with Data Protection, so a browser cannot change it.
+  - Its API client sets `X-Forwarded-For` to that address on every request, replacing any value, including sign-in, refresh and sign-out.
+  - The backend lists the frontend server in `ForwardedHeaders:KnownProxies` (or its network in `KnownNetworks`), so it believes the header from the frontend and from nobody else (D71). The frontend calls the API at an internal address (`Api:BaseUrl`, for example `http://127.0.0.1:8080`) with the API's public host name in the `Host` header (`Api:Host`), so `AllowedHosts` (D74) still holds and `ForwardLimit` stays 1.
+- **Why:** the existing pages are Blazor Server, and rewriting them for WebAssembly would cost a day before any feature work, with six days left. Without the forwarded address every per-IP limit (sign-in, registration, applications, two-factor codes, D70, D82, D86) would be one bucket shared by all users, so a handful of users would lock everyone out.
+- **Source:** frontend phase, question Q1 in `FRONTEND_GAPS.md`. The user chose Blazor Server and asked for the address forwarding, documented in both READMEs and the deployment checklist, with a test or a check.
+- **Changes:** PROJECT_PLAN (the frontend stack and the PWA task).
+- **Affects:** PROJECT_PLAN, CHANGE_PLAN, `FRONTEND_GAPS.md`, `backend/Readme.md` (reverse proxy, deployment checklist), the frontend README. The backend's side, a known proxy's clients counted separately, is already tested (`ForwardedHeadersTests`); the frontend's side gets tests of its API client.
+
+### D89. The frontend moves to .NET 10
+- **Decision:** the frontend targets `net10.0`, like the backend, the tests and CI.
+- **Why:** only the .NET 10 runtime is installed on the development machine and in CI; a .NET 8 Blazor app does not run on it (`_framework/blazor.web.js` is missing).
+- **Source:** frontend phase, question Q2.
+- **Affects:** `4. frontend/TalentBridge.csproj`, the frontend README.
+
+### D90. Frontend sessions: refresh token in protected browser storage, access token in memory; persistent Data Protection keys
+- **Decision:** after sign-in the access token is kept only in the frontend server's memory for that browser tab's connection. The refresh token is kept in the browser, encrypted by the frontend server: in `ProtectedLocalStorage` with "Remember me" (it survives closing the browser, until it expires), otherwise in `ProtectedSessionStorage` (it ends with the tab). A page reload reads it back and refreshes. The frontend's Data Protection keys go to a persistent folder outside Development (`DataProtection:KeysPath`), checked at startup like the backend's (D85), and are backed up with the rest (D79).
+- **Why:** a Blazor Server reload starts a new connection and loses what was in memory; keeping the refresh token in protected storage avoids signing in again on every reload without exposing a readable token to scripts. Without persistent keys a frontend restart would make every stored session unreadable (everyone signed out) and break open connections.
+- **Source:** frontend phase, question Q3; the user added the keys folder and backups.
+- **Affects:** the frontend, `backend/Readme.md` (Backups, deployment checklist), the frontend README.
+
+### D91. API errors in the frontend: the English title plus a short Arabic message by status
+- **Decision:** a shared error component shows a short Arabic message chosen by the status code (validation 400, 401, 403, 404, 429, 500, and a general one for the rest and for an unreachable API), then the API's English `title` and any field errors, and the `traceId` to quote to support. A 429 shows the wait from `Retry-After` and blocks the form until then.
+- **Why:** the pages are Arabic and the API's messages are English; translating every title would take longer than the release allows, and the short Arabic message already tells the user what happened.
+- **Source:** frontend phase, question Q4.
+- **Affects:** the frontend.
+
+### D92. Change-password endpoint
+- **Decision (proposed, not built):** the only backend addition for the first release, to be shown to the user before coding. See the design in CHANGE_PLAN, "Frontend phase".
+- **Why:** the pages offer a password change and the backend has none; forgot-password needs email and stays future work (D27).
+- **Source:** frontend phase, backend gaps in `FRONTEND_GAPS.md`.
+- **Affects:** to be filled in when approved.
+
+### D93. Frontend scope for the first release
+- **Decision:** the "1 January" and "after release" marks in `FRONTEND_GAPS.md` are agreed, with its cut list. If time runs short, the core loop comes first: student registration or ID application, team, submission and result; a company posting a challenge and its evaluation; the Admin's ID review. Company and university self-registration is removed from the pages (Admins add organizations). Forgot password, notifications and the extra student profile fields are future work.
+- **Why:** six days are left; the core loop is what the release must show working.
+- **Source:** frontend phase; the user accepted the marks and the cut list and set the core loop.
+- **Affects:** `FRONTEND_GAPS.md`, PROJECT_PLAN (future work), CHANGE_PLAN.
