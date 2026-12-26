@@ -181,3 +181,40 @@ On branch `frontend`. Every backend feature gets a page, role by role, as listed
    - **Backend tests:** reuse inside the window gives the same refresh token and ends nothing; after the window everything is revoked; inside the window with the successor already swapped, logged out or replaced by a password change; two refreshes at the same instant give one successor; a disabled account inside the window; 0 turns it off; a wrong setting stops the startup; a refresh racing a password change leaves only the new session.
    - **Frontend:** a test with two tabs (two sessions on one browser storage) renewing at once, both staying signed in with the same token; and the browser check with three tabs over a restart again, 10 rounds.
    - **Not solved by this:** a tab duplicated without "Remember me" copies the token and renews minutes later, outside any short window, so it still ends the sessions.
+
+## After the frontend phase: the Word documents
+
+Once the frontend work is done, update `Documentation/TalentBridge Backend Chapter.docx` and `Documentation/TalentBridge AI Model.docx` from the Markdown docs. Until then they are not edited (`CLAUDE.md`): every backend change adds the sections it affects to this running list.
+
+**TalentBridge Backend Chapter.docx** (last updated 17 Dec 2026, covers D1 to D68):
+
+| Section | What to change | Source |
+|---|---|---|
+| 1, 1.2, 1.3 | The date of the state described; the client is Blazor Server in `4. frontend/`, not Blazor WebAssembly in `FrontEnd/`; the number of decisions | D88, DECISIONS |
+| 2.1, 2.3 | Two-factor authentication for Admins and Representatives; non-functional requirements for deployment, health, backups and CI | D69–D87 |
+| 3 (Table 3) | New rows: Otp.NET and QRCoder, Data Protection, Docker, GitHub Actions, `age` for backups; the test project's row | D78–D80, D86 |
+| 4.1 (Table 4) | The client is Blazor Server: the frontend server calls the API and forwards each user's address; `/health` | D71, D77, D88 |
+| 4.3 | Errors as ProblemDetails with a trace id; log redaction; configuration through environment variables; startup checks; forwarded headers; CORS | D69, D71–D75, D85 |
+| 5.2, 5.5 | `TwoFactorRecoveryCodes`, `TwoFactorEvents`, the two-factor columns of `Accounts`; the `TwoFactorAuthentication` migration; migrations as a deploy step from a bundle | D76, D86 |
+| 6.1 | Two-factor sign-in, setup and recovery codes; changing the password | D86, D87, D92 |
+| 6.3 | Admin reset of two-factor authentication and the server command | D86 |
+| 6.4 | Limits on login, registration, refresh, two-factor codes, password changes and `/health`; HSTS | D70, D74, D77, D82, D86, D92 |
+| 6.5 | What never reaches the logs; the 30-day limit on ID images in the backups | D73, D79 |
+| 7.1 | Two-factor endpoints, password change, Admin reset | D86, D87, D92 |
+| 9.1, 9.2, Appendix A | Error format, 429 with `Retry-After`; the new endpoints: `/api/auth/2fa` (6), `/api/auth/password`, `/api/admin/accounts/{email}/2fa/reset`, `/health` | D72, D77, D86, D92 |
+| New section after 9 | Deployment: Docker Compose, reverse proxy, health, migrations bundle, backups and restore, deployment checklist | D71, D74–D79, D85, D88 |
+| 10 (Table 14) | The suites and totals (89 then), the faster test setup, CI | D61, D80, D83, D84 |
+| 11 (Table 15) | Step 6 (completion pass) and the frontend phase | CHANGE_PLAN |
+| 12 (Table 16) | Forgot password, installable PWA, in-app notifications, two-factor self-reset, AI models without internet at startup | D27, D86, D88, D93 |
+| Appendix B | Decisions from D69 on | DECISIONS |
+
+**TalentBridge AI Model.docx** (notes added 15 and 16 Dec 2026):
+
+| Section | What to change | Source |
+|---|---|---|
+| 1, 3, 4, 7 | The built service classifies into the platform's categories (seeded with majors, edited by Admins), judged by z-score, at most three; the recommendation bonuses for the student's major and past categories | D34, D58 |
+| 2 | CPU, not CUDA; the challenge is compared as "query", and stored as "passage" for recommendations | D58 |
+| 5.1 | The template rules run in the backend and are stricter | D37, D41 |
+| 5.2, 5.3 | The calibrated thresholds; copies are blocked only within the same organization (the same college at a university), other matches become an Admin note; a low-effort challenge is blocked, not only warned about | D16, D58, D60, D65 |
+| 8 | Vectors are kept by the service in SQLite and re-synced by the backend, not saved in the main database; `/index/missing` and `/index` | D58 |
+| New section | The ID verification AI is a separate service | D53, D59 |
