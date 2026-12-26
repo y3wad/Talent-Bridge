@@ -77,13 +77,15 @@ public sealed class ClientRig
 {
     public ManualTime Time { get; } = new(new DateTimeOffset(2026, 12, 26, 10, 0, 0, TimeSpan.Zero));
     public FakeApi Api { get; } = new();
-    public MemorySessionStore Store { get; } = new();
+    public MemorySessionStore Store { get; }
     public ClientAddress Address { get; } = new();
     public AuthSession Session { get; }
     public ApiClient Client { get; }
 
-    public ClientRig(string? userAddress = "203.0.113.7", string? host = "api.talentbridge.example")
+    /// <param name="store">Another rig's store, for two tabs of one browser ("Remember me").</param>
+    public ClientRig(string? userAddress = "203.0.113.7", string? host = "api.talentbridge.example", MemorySessionStore? store = null)
     {
+        Store = store ?? new MemorySessionStore();
         Address.Set(userAddress);
         Session = new AuthSession(Store, Time);
         var http = new HttpClient(Api) { BaseAddress = new Uri("http://127.0.0.1:8080/") };

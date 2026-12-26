@@ -59,7 +59,11 @@ public class AuthController(AuthService auth, AuthAttemptLimiter limits, Passwor
         return ToResponse(result);
     }
 
-    /// <summary>Swaps a refresh token for a new pair; the old one stops working (flow 12). Limited per address (D70).</summary>
+    /// <summary>
+    /// Swaps a refresh token for a new pair; the old one stops working (flow 12). Sent again within a few seconds of
+    /// the swap (two tabs, a repeated request), the old token gets the same new refresh token with a new access token;
+    /// later it ends every session of the account (D94). Limited per address (D70).
+    /// </summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
     [EnableRateLimiting(AuthRateLimitPolicies.Refresh)]

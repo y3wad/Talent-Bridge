@@ -2,7 +2,8 @@ namespace backend.Models;
 
 /// <summary>
 /// A refresh token issued at login. Only its SHA-256 hash is stored. Each refresh replaces the
-/// token with a new one (rotation); using a revoked token again revokes every token of the account.
+/// token with a new one (rotation). Using a swapped token again revokes every token of the account, except within a
+/// few seconds of the swap, when it gets the same successor (D94).
 /// </summary>
 public class RefreshToken
 {

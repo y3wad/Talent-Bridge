@@ -55,19 +55,27 @@ public class StaffService(AppDbContext db, PasswordService passwords, AuthServic
         if (normalized == EmailNormalizer.Normalize(currentAdminEmail))
             return (AccountChange.SelfChange, null);
 
-        var account = await db.Accounts.FirstOrDefaultAsync(a => a.Email == normalized, ct);
-        if (account is null)
-            return (AccountChange.NotFound, null);
-
-        if (account.IsActive != isActive)
+        Account account;
+        bool changed;
+        // The account's row is held, so no sign-in or refresh passes the change (D94).
+        await using (var locked = await AccountLock.TakeAsync(db, normalized, ct))
         {
-            account.IsActive = isActive;
-            if (!isActive)
-                await auth.RevokeAllAsync(normalized, ct);
-            await db.SaveChangesAsync(ct);
-            // Live support connections leave or rejoin their groups at once (D55).
-            await support.RefreshAccessAsync(normalized, ct);
+            if (locked is null)
+                return (AccountChange.NotFound, null);
+            account = locked.Account;
+            changed = account.IsActive != isActive;
+            if (changed)
+            {
+                account.IsActive = isActive;
+                if (!isActive)
+                    await auth.RevokeAllAsync(locked, ct);
+                await db.SaveChangesAsync(ct);
+                await locked.CommitAsync(ct);
+            }
         }
+        // Live support connections leave or rejoin their groups at once (D55).
+        if (changed)
+            await support.RefreshAccessAsync(normalized, ct);
         return (AccountChange.Success, new AccountStatusResponse(account.Email, account.Role.ToString(), account.IsActive));
     }
 }

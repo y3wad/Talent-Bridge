@@ -66,7 +66,8 @@ sequenceDiagram
 
 All roles log in the same way, through `Accounts`. A disabled account cannot log in. A successful login returns a short-lived access token and a refresh token (flow 12). An applicant from a non-partner university has no account yet, so login also looks for their latest application and, if the password matches, shows whether it is pending or rejected (with the Admin's note).
 
-- **Two-factor authentication (D86):** with 2FA on, a correct password returns only a 2FA token (5 minutes) for `/api/auth/2fa/verify`; a role that must use 2FA and has not set it up gets a setup token (15 minutes) instead (flow 14). Neither opens any other endpoint.
+- **Two-factor authentication (D86):** with 2FA on, a correct password returns only a 2FA token (5 minutes) for `/api/auth/2fa/verify`; a role that must use 2FA and has not set it up gets a setup token (15 minutes) instead (flow 14). Neither opens any other endpoint, and both stop working when the password changes (D94).
+- **One change at a time (D94):** after the password check, the account's row is held and read again before any token is issued. If the password changed in that moment, the sign-in is refused.
 - **Limits (D70, D82):** at most 60 attempts per IP address per minute. Failed attempts are counted per email and address: after 10 in 15 minutes that pair answers 429 with a Retry-After header, and a successful login resets it. Across addresses, past 50 failures for one email in an hour every attempt for it waits 2 to 5 seconds first, but is never refused, so the owner can still sign in.
 
 ```mermaid
@@ -93,7 +94,10 @@ sequenceDiagram
             A-->>C: 403 Forbidden with the application status
         end
     end
-    alt Account not found or password hash does not match
+    opt Account found and password matches its hash
+        SV->>DB: Hold the account's row (FOR UPDATE) and read it again (D94)
+    end
+    alt Account not found, wrong password, or password changed since the check
         SV-->>A: Invalid credentials
         A-->>C: 401 Unauthorized
     else Account is disabled (IsActive false)
@@ -1027,9 +1031,11 @@ sequenceDiagram
 
 ## 12. Refreshing a Session, Logging Out, Changing the Password and Disabled Accounts
 
-The access token lasts a few minutes (`Jwt:AccessTokenMinutes`). The client then swaps its refresh token for a new pair. Each refresh token works once: the used token is revoked and linked to the one that replaced it. If a replaced token is presented again, it may have been stolen, so every token of the account is revoked and the user must log in again. Every authenticated request also checks `Accounts.IsActive`, so an account disabled by an Admin is locked out at once.
+The access token lasts a few minutes (`Jwt:AccessTokenMinutes`). The client then swaps its refresh token for a new pair. Each refresh token works once: the used token is revoked and linked to the one that replaced it. If a replaced token is presented again, it may have been stolen, so every token of the account is revoked and the user must log in again. The one exception is the grace window below. Every authenticated request also checks `Accounts.IsActive`, so an account disabled by an Admin is locked out at once.
 
 - **Limits (D70):** at most 120 refreshes per IP address per minute; more answer 429 with a Retry-After header. A refresh carries no email, so there is no per-email limit.
+- **Grace window (D94):** a token presented again less than 10 seconds after its swap (`Jwt:RefreshReuseGraceSeconds`) gets the same new refresh token and its own access token, as long as that new token is still active. Tabs of one browser that renew together stay signed in this way. The new token is computed from the used one with a key only the server has, because the database keeps only hashes.
+- **One change at a time (D94):** refresh, logout, password change, disabling and a two-factor reset hold the account's row first, so none of them works with sessions another one is changing.
 - **Changing the password (D92):** needs the current password, and a code when 2FA is on. It revokes every refresh token of the account and returns a new pair, so only the session that made the change goes on. At most 10 per IP address in 15 minutes; wrong passwords and codes share the account's limit of 5 in 15 minutes with the 2FA codes (flow 14).
 
 ```mermaid
@@ -1057,11 +1063,12 @@ sequenceDiagram
     Note over C,A: Over the per-IP limit: 429 Too Many Requests (D70)
     A->>SV: Refresh(token)
     SV->>SV: Hash the token (SHA-256)
-    SV->>DB: Find RefreshToken by TokenHash, with its Account
+    SV->>DB: Find the account by TokenHash and hold its row (FOR UPDATE, D94)
+    SV->>DB: Read the RefreshToken and the token that replaced it
     DB-->>SV: Token or null
     alt Not found, expired, or revoked without a replacement (logged out, password changed)
         A-->>C: 401 Unauthorized
-    else Already revoked and replaced (reuse)
+    else Already replaced, more than 10 s ago or by a token no longer active (reuse)
         SV->>DB: Revoke every active token of the account and SaveChanges
         A-->>C: 401 Unauthorized
     else Account is disabled
@@ -1070,8 +1077,11 @@ sequenceDiagram
     else Role requires 2FA but it is not set up (D86)
         SV->>DB: Revoke every active token of the account and SaveChanges
         A-->>C: 401 Unauthorized: sign in again and set up 2FA
+    else Replaced less than 10 s ago by a token still active (D94)
+        SV->>SV: Compute the same new refresh token again, create a new access token
+        A-->>C: 200 OK with the same new refresh token and its own access token
     else Active token, active account
-        SV->>SV: Create new access token and refresh token
+        SV->>SV: Create a new access token, compute the new refresh token from the used one
         SV->>SV: Revoke the used token, linked to the new one
         SV->>DB: Add new RefreshToken and SaveChanges
         A-->>C: 200 OK with both tokens
@@ -1081,7 +1091,7 @@ sequenceDiagram
     U->>C: Log out
     C->>A: POST /api/auth/logout with refresh token
     A->>SV: Logout(token)
-    SV->>DB: Revoke the token if found and SaveChanges
+    SV->>DB: Hold the account's row, revoke the token if found and SaveChanges
     A-->>C: 204 No Content
     C->>C: Forget both tokens
 
@@ -1091,10 +1101,10 @@ sequenceDiagram
     A->>SV: Change password (PasswordChangeService)
     alt New password equal to the current one or against the rules, or code missing with 2FA on
         A-->>C: 400 Bad Request
-    else Current password or code wrong
+    else Current password or code wrong, or another change was faster
         A-->>C: 400 Bad Request, counts against the account's limit
     else All right
-        SV->>DB: Save the new hash, revoke every active token of the account, add a new RefreshToken, SaveChanges
+        SV->>DB: Hold the account's row, save the new hash, revoke every active token of the account, add a new RefreshToken, SaveChanges
         A-->>C: 200 OK with new access and refresh tokens
     end
 
@@ -1106,7 +1116,7 @@ sequenceDiagram
     else Account not found
         A-->>AD: 404 Not Found
     else Account found
-        ST->>DB: Set IsActive false, revoke all its refresh tokens, SaveChanges
+        ST->>DB: Hold the account's row, set IsActive false, revoke all its refresh tokens, SaveChanges
         A-->>AD: 200 OK
     end
     Note over AD,A: POST /api/admin/accounts/{email}/enable turns the account on again, the user signs in anew.<br/>GET and POST /api/admin/staff list and add Admins.
@@ -1293,10 +1303,11 @@ sequenceDiagram
 
 ## 14. Two-Factor Authentication: Setup, Codes, Recovery and Resets
 
-Admins and Representatives must use two-factor authentication (the roles in `TwoFactor:RequiredRoles`); Evaluators and Students may turn it on (D86). Codes are TOTP (RFC 6238: 6 digits, 30-second steps, one step of tolerance), as in Google Authenticator. The secret is generated by the server and kept encrypted with ASP.NET Core Data Protection. Two short-lived tokens with their own audience carry a user between the password and the code: a **setup token** (15 minutes) for a required role without 2FA, and a **2FA token** (5 minutes) when 2FA is on. The rest of the API refuses both.
+Admins and Representatives must use two-factor authentication (the roles in `TwoFactor:RequiredRoles`); Evaluators and Students may turn it on (D86). Codes are TOTP (RFC 6238: 6 digits, 30-second steps, one step of tolerance), as in Google Authenticator. The secret is generated by the server and kept encrypted with ASP.NET Core Data Protection. Two short-lived tokens with their own audience carry a user between the password and the code: a **setup token** (15 minutes) for a required role without 2FA, and a **2FA token** (5 minutes) when 2FA is on. The rest of the API refuses both, and both stop working when the password changes (D94).
 
 - **Limits (D86):** code attempts are limited per account (5 wrong codes in 15 minutes; a success resets them) and per IP address (30 attempts in 15 minutes); over either, 429 with a Retry-After header.
 - **Replay:** the last accepted time step is stored per account; a code of the same or an earlier step is refused, in one database statement.
+- **Used stays used (D94):** a code or recovery code is used up and saved before the account's row is held for the sign-in. If the sign-in is then refused, because the password changed or 2FA was reset in that moment, the code cannot be used again.
 - **Lost authenticator and recovery codes:** an Admin resets the account (for a Representative, after confirming with the organization's lead representative). For a locked-out last Admin, `dotnet backend.dll reset-2fa <email>` runs in a shell on the server.
 
 ```mermaid
@@ -1330,12 +1341,17 @@ sequenceDiagram
     alt Code not valid or step already used
         A-->>C: 400 Bad Request
     else Code accepted
-        TF->>TF: 10 recovery codes
-        TF->>DB: Set TwoFactorEnabledAt, add the hashed codes, add TwoFactorEvent Enabled, SaveChanges
-        opt Came from a setup token
-            TF->>SV: Sign in (access and refresh tokens)
+        TF->>DB: Hold the account's row (FOR UPDATE) and read it again (D94)
+        alt Came from a setup token, and the password changed since
+            A-->>C: 401 Unauthorized, sign in again (the code stays used)
+        else
+            TF->>TF: 10 recovery codes
+            TF->>DB: Set TwoFactorEnabledAt, add the hashed codes, add TwoFactorEvent Enabled
+            opt Came from a setup token
+                TF->>SV: Sign in (access and refresh tokens), in the same transaction
+            end
+            A-->>C: 200 OK with the recovery codes (shown once) and the tokens
         end
-        A-->>C: 200 OK with the recovery codes (shown once) and the tokens
     end
 
     Note over U,A: Sign-in with 2FA on (after login answered Required)
@@ -1347,8 +1363,15 @@ sequenceDiagram
         TF->>DB: Set UsedAt on the matching unused code hash
         TF->>DB: Add TwoFactorEvent RecoveryCodeUsed (also logged, without the code)
     end
+    opt Accepted
+        TF->>DB: Hold the account's row (FOR UPDATE) and read it again (D94)
+    end
     alt Not valid, or already used
         A-->>C: 401 Unauthorized
+    else Password changed since the first step (D94)
+        A-->>C: 401 Unauthorized, sign in again (the code stays used)
+    else 2FA reset or turned off in that moment (D94)
+        A-->>C: 409 Conflict, sign in again (the code stays used)
     else Accepted
         TF->>SV: Sign in
         A-->>C: 200 OK with access and refresh tokens
@@ -1374,14 +1397,14 @@ sequenceDiagram
     else Account not found
         A-->>AD: 404 Not Found
     else
-        TF->>DB: Clear the secret and recovery codes, revoke every refresh token, add TwoFactorEvent ResetByAdmin (Admin and time)
+        TF->>DB: Hold the account's row, clear the secret and recovery codes, revoke every refresh token, add TwoFactorEvent ResetByAdmin (Admin and time)
         A-->>AD: 204 No Content
     end
 
     Note over OP,DB: Break-glass, last Admin locked out
     OP->>OP: dotnet backend.dll reset-2fa <email> (shell on the server, server environment)
     OP->>TF: ResetByServerCommand(email), no web server started
-    TF->>DB: Clear the secret and recovery codes, revoke every refresh token, add TwoFactorEvent ResetByServerCommand
+    TF->>DB: Hold the account's row, clear the secret and recovery codes, revoke every refresh token, add TwoFactorEvent ResetByServerCommand
 ```
 
 ---
@@ -1417,7 +1440,7 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | :--- | :--- | :--- | :--- |
 | `POST /api/auth/register` | Anyone | 1 | Register a student of a partner university |
 | `POST /api/auth/login` | Anyone | 2 | Sign in; answers with tokens, a two-factor step, or the state of an ID application |
-| `POST /api/auth/refresh` | Anyone with a refresh token | 12 | Swap a refresh token for a new pair |
+| `POST /api/auth/refresh` | Anyone with a refresh token | 12 | Swap a refresh token for a new pair; within 10 seconds of the swap, the same new one again |
 | `POST /api/auth/logout` | Anyone with a refresh token | 12 | End one session |
 | `POST /api/auth/password` | Any signed-in user | 12 | Change the password; ends the other sessions |
 | `GET /api/auth/me` | Any signed-in user | 2 | The account and its profile |

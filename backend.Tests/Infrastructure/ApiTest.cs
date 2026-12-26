@@ -97,6 +97,17 @@ public abstract class ApiTest(ApiFactory api) : IAsyncLifetime
         return new Session(email, password, answer["accessToken"].GetString()!, answer["refreshToken"].GetString()!, answer["role"].GetString()!);
     }
 
+    /// <summary>
+    /// Moves a swapped refresh token's swap into the past, so that its grace window (D94, 10 seconds) runs out without waiting.
+    /// </summary>
+    protected async Task MoveSwapBack(string refreshToken, TimeSpan by)
+    {
+        var hash = backend.Auth.TokenService.HashRefreshToken(refreshToken);
+        await using var db = Api.CreateDb();
+        Assert.Equal(1, await db.RefreshTokens.Where(t => t.TokenHash == hash && t.ReplacedByTokenId != null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, t => t.RevokedAt - by)));
+    }
+
     protected Task<Session> Admin() => Login(ApiFactory.AdminEmail, ApiFactory.AdminPassword);
 
     protected const string Password = "Test-Passw0rd!";

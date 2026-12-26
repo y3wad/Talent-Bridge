@@ -34,7 +34,7 @@ gantt
     API tests and Swagger documentation   :done, be10, 2026-12-17, 1d
     Completion pass for production (Step 6) :done, be13, 2026-12-17, 2026-12-24
     Change password                       :done, be14, 2026-12-26, 1d
-    Refresh token grace window            :active, be15, 2026-12-26, 2d
+    Refresh token grace window            :done, be15, 2026-12-26, 1d
 
     section Frontend
     Design prototype with mock data       :done, fe1, 2026-11-11, 2026-12-17
@@ -68,10 +68,10 @@ gantt
 | Student verification API | 16 Dec | Done | Applications with student ID proof (no account until approved), private server file storage for ID images with retention, university list that narrows while typing (typed name kept when nothing matches), image check by a separate ID verification AI, Admin review with a required rejection note and linking a listed university at approval, result shown at login, reapplying, limits per email and per IP |
 | Support threads API | 16 Dec | Done | Real-time threads between representatives and staff (SignalR hub with staff, organization and thread groups; messages stored, then pushed; REST fallback), any Admin replies, assigning, closing and reopening, reporting a student; university colleges with a lead representative, college representatives and majors, college-scoped threads (university-wide ones for the lead) and student list, Admin organization management; major changes and transfers between colleges, the Admin-checked major of ID applicants, removing a replaced lead (D56), clear errors for oversize ID uploads (D57) |
 | AI services (text and ID) | 16 Dec to 17 Dec | Done | Two Python FastAPI services in `ai/`. The text AI (multilingual-e5-base) classifies challenges into at most three categories, flags copies within an organization's open challenges, filler and vagueness, and ranks recommendations; its vectors are re-synced by the backend. The ID AI scores face, text and full-card crops with Community Forensics and adds MRZ, barcode, name, metadata and screen-photo checks. Calibrated on sample data, tested with the real models and end to end with the backend (D58–D60) |
-| API tests and Swagger documentation | 17 Dec | Done | 89 xUnit integration tests (188 on 26 Dec) over the real HTTP pipeline against a separate local test database, covering every module (D61). Swagger UI with JWT Authorize and example bodies, in Development only. Run instructions in `backend/Readme.md` |
+| API tests and Swagger documentation | 17 Dec | Done | 89 xUnit integration tests (215 on 26 Dec) over the real HTTP pipeline against a separate local test database, covering every module (D61). Swagger UI with JWT Authorize and example bodies, in Development only. Run instructions in `backend/Readme.md` |
 | Completion pass for production (Step 6) | 17 Dec to 24 Dec | Done | CORS, rate limits, forwarded headers, one error format, log redaction, HSTS, configuration by environment variables, startup checks, two-factor authentication, migrations as a deploy step, `/health`, Docker images and Compose, encrypted backups with a tested restore, CI on GitHub Actions (D69 to D87) |
 | Change password | 26 Dec | Done | `POST /api/auth/password`, which ends the account's other sessions (D92) |
-| Refresh token grace window | 26 Dec to 27 Dec | In progress | Tabs that renew the same session at once stay signed in (D94) |
+| Refresh token grace window | 26 Dec | Done | Tabs that renew the same session at once stay signed in; changes to one account's sessions run one after another, and a password change also stops sign-ins in progress (D94) |
 
 ### Frontend
 
@@ -98,7 +98,7 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 
 ## Dependencies and assumptions
 
-- The pages depend on the backend API, which is finished; they start after the session fixes (the grace window and the duplicated tab).
+- The pages depend on the backend API, which is finished; they start after the last session fix (the duplicated tab).
 - If time runs short, the core loop comes first (D93).
 - Only an HTTPS site keeps passwords and tokens safe on the way, so the deployment includes certificates.
 - The plan assumes part-time work and includes some overlap between backend and frontend tasks.

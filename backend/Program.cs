@@ -46,6 +46,9 @@ if (Encoding.UTF8.GetByteCount(jwt.SigningKey) < 32)
         "In production: set the Jwt__SigningKey environment variable.");
 if (jwt.AccessTokenMinutes <= 0 || jwt.RefreshTokenDays <= 0)
     throw new InvalidOperationException("Jwt:AccessTokenMinutes and Jwt:RefreshTokenDays must be positive.");
+if (jwt.RefreshReuseGraceSeconds is < 0 or > JwtOptions.MaxRefreshReuseGraceSeconds)
+    throw new InvalidOperationException(
+        $"Jwt:RefreshReuseGraceSeconds must be from 0 (off) to {JwtOptions.MaxRefreshReuseGraceSeconds}; a longer window would hide the use of a stolen refresh token.");
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 builder.Services.AddSingleton<PasswordService>();
@@ -117,7 +120,8 @@ builder.Services
             }
         };
     })
-    // The 2FA step tokens (D86): their own audience, accepted only where an endpoint names this scheme.
+    // The 2FA step tokens (D86): their own audience, accepted only where an endpoint names this scheme, and only
+    // while the password they were given for is still the account's password (D94).
     .AddJwtBearer(TwoFactorTokens.Scheme, options =>
     {
         options.MapInboundClaims = false;
@@ -136,8 +140,15 @@ builder.Services
             {
                 var email = context.Principal?.FindFirst(AuthClaims.Email)?.Value;
                 var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-                if (email is null || !await db.Accounts.AsNoTracking().AnyAsync(a => a.Email == email && a.IsActive, context.HttpContext.RequestAborted))
+                var account = email is null ? null : await db.Accounts.AsNoTracking()
+                    .Where(a => a.Email == email)
+                    .Select(a => new { a.IsActive, a.PasswordHash })
+                    .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
+                var stamps = context.HttpContext.RequestServices.GetRequiredService<TwoFactorTokens>();
+                if (account is null || !account.IsActive)
                     context.Fail("Account is disabled or no longer exists.");
+                else if (context.Principal!.FindFirst(TwoFactorTokens.PasswordClaim)?.Value != stamps.PasswordStamp(account.PasswordHash))
+                    context.Fail("The password changed since this token was issued.");
             }
         };
     });

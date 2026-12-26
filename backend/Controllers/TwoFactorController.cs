@@ -14,10 +14,12 @@ namespace backend.Controllers;
 [Route("api/auth/2fa")]
 public class TwoFactorController(TwoFactorService twoFactor, TwoFactorAttemptLimiter limits) : ControllerBase
 {
+    private const string PasswordChangedTitle = "Your password was changed. Sign in again.";
     private const string NormalOrTwoFactor = JwtBearerDefaults.AuthenticationScheme + "," + TwoFactorTokens.Scheme;
 
     private string Email => User.FindFirstValue(AuthClaims.Email)!;
     private string? Purpose => User.FindFirstValue(TwoFactorTokens.PurposeClaim);
+    private string? PasswordStamp => User.FindFirstValue(TwoFactorTokens.PasswordClaim);
     private string Address => AuthRateLimitPolicies.ClientAddress(HttpContext)?.ToString() ?? "unknown";
 
     /// <summary>Whether 2FA is on, whether the role requires it, and how many recovery codes are left.</summary>
@@ -63,7 +65,7 @@ public class TwoFactorController(TwoFactorService twoFactor, TwoFactorAttemptLim
 
     /// <summary>
     /// The first valid code turns 2FA on. Returns the 10 recovery codes, shown only this once, and, after a setup
-    /// token from login, the normal tokens.
+    /// token from login, the normal tokens. A setup token stops working when the password changes (401, D94).
     /// </summary>
     [HttpPost("confirm")]
     [Authorize(AuthenticationSchemes = NormalOrTwoFactor)]
@@ -74,15 +76,12 @@ public class TwoFactorController(TwoFactorService twoFactor, TwoFactorAttemptLim
         if (limits.Blocked(Email, Address) is { } blocked)
             return TooMany(blocked);
         limits.Attempt(Address);
-        var result = await twoFactor.ConfirmAsync(Email, request.Code, ct);
+        var result = await twoFactor.ConfirmAsync(Email, request.Code, PasswordStamp, ct);
         switch (result.Outcome)
         {
             case TwoFactorOutcome.Success:
                 limits.Succeeded(Email);
-                var tokens = Purpose == TwoFactorTokens.Setup
-                    ? (await twoFactor.VerifiedSignInAsync(Email, ct))
-                    : null;
-                return Ok(new TwoFactorEnabledResponse(result.Value!, tokens));
+                return Ok(result.Value);
             case TwoFactorOutcome.InvalidCode:
                 limits.Failed(Email);
                 return Problem(statusCode: 400, title: "The code is not valid or was already used.");
@@ -90,12 +89,17 @@ public class TwoFactorController(TwoFactorService twoFactor, TwoFactorAttemptLim
                 return Problem(statusCode: 409, title: "Two-factor authentication is already on.");
             case TwoFactorOutcome.NotStarted:
                 return Problem(statusCode: 409, title: "Start the setup first.");
+            case TwoFactorOutcome.PasswordChanged:
+                return Problem(statusCode: 401, title: PasswordChangedTitle);
             default:
                 return Problem(statusCode: 403, title: "This account is disabled.");
         }
     }
 
-    /// <summary>After a correct password: a code from the app, or one recovery code, for the normal tokens.</summary>
+    /// <summary>
+    /// After a correct password: a code from the app, or one recovery code, for the normal tokens. Answers 401 when the
+    /// password changed since it was checked; the code stays used (D94).
+    /// </summary>
     [HttpPost("verify")]
     [Authorize(AuthenticationSchemes = TwoFactorTokens.Scheme)]
     public async Task<IActionResult> Verify(TwoFactorVerifyRequest request, CancellationToken ct)
@@ -107,7 +111,7 @@ public class TwoFactorController(TwoFactorService twoFactor, TwoFactorAttemptLim
         if (limits.Blocked(Email, Address) is { } blocked)
             return TooMany(blocked);
         limits.Attempt(Address);
-        var result = await twoFactor.VerifyAsync(Email, request.Code, string.IsNullOrWhiteSpace(request.RecoveryCode) ? null : request.RecoveryCode, ct);
+        var result = await twoFactor.VerifyAsync(Email, PasswordStamp, request.Code, string.IsNullOrWhiteSpace(request.RecoveryCode) ? null : request.RecoveryCode, ct);
         switch (result.Outcome)
         {
             case TwoFactorOutcome.Success:
@@ -118,6 +122,8 @@ public class TwoFactorController(TwoFactorService twoFactor, TwoFactorAttemptLim
                 return Problem(statusCode: 401, title: "The code is not valid or was already used.");
             case TwoFactorOutcome.NotEnabled:
                 return Problem(statusCode: 409, title: "Two-factor authentication is not on for this account. Sign in again.");
+            case TwoFactorOutcome.PasswordChanged:
+                return Problem(statusCode: 401, title: PasswordChangedTitle);
             default:
                 return Problem(statusCode: 403, title: "This account is disabled.");
         }

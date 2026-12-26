@@ -105,7 +105,8 @@ public class AuthTests(ApiFactory api) : ApiTest(api)
         var rotated = await Post("/api/auth/refresh", new { refreshToken = first.RefreshToken });
         Expect(rotated, 200);
 
-        // The rotated token is used again: it may have been stolen, so every session of the account ends.
+        // The rotated token is used again after the grace window (D94): it may have been stolen, so every session ends.
+        await MoveSwapBack(first.RefreshToken, TimeSpan.FromSeconds(10));
         Expect(await Post("/api/auth/refresh", new { refreshToken = first.RefreshToken }), 401);
         Expect(await Post("/api/auth/refresh", new { refreshToken = rotated["refreshToken"].GetString() }), 401);
         Expect(await Post("/api/auth/refresh", new { refreshToken = second.RefreshToken }), 401);

@@ -183,9 +183,9 @@ flowchart TB
 
 ## Key Business Rules
 
-- Every login is one `Account`, identified by its normalized email, with one `AccountRole` and one matching profile. Admins have a staff profile (name, job title). A disabled account cannot log in, and its open sessions stop working at once. A session uses a short-lived access token and a refresh token that is replaced on every use.
+- Every login is one `Account`, identified by its normalized email, with one `AccountRole` and one matching profile. Admins have a staff profile (name, job title). A disabled account cannot log in, and its open sessions stop working at once. A session uses a short-lived access token and a refresh token that is replaced on every use. A replaced token used again ends every session of the account, except within 10 seconds, when several tabs renewing together get the same new one (D94).
 - Admins and Representatives must use two-factor authentication with an authenticator app; Evaluators and Students may (D86). A code works once, 10 one-time recovery codes replace a lost app, and an Admin can reset another account. Turning it on needs the password (D87).
-- Changing the password needs the current one, and a code with two-factor authentication on. It ends every other session of the account (D92).
+- Changing the password needs the current one, and a code with two-factor authentication on. It ends every other session of the account (D92) and every sign-in still in progress with the old password (D94).
 - Sign-ins, registrations, refreshes, codes, password changes, ID applications and health checks are limited per address, email or account; over a limit the answer is 429 with the time to wait (D70, D82, D86, D92). Behind the frontend server the address is the user's own, which the frontend forwards (D71, D88).
 - Only verified students get an account.
 - A student of a partner university registers with an email that matches the university's `EmailDomain` and is verified at once.

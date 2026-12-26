@@ -18,6 +18,7 @@ public record PasswordChangeResult(PasswordChangeOutcome Outcome, TokenResponse?
 /// <summary>
 /// Changes the password of a signed-in account (D92): the current password, and a code when two-factor authentication
 /// is on. Every refresh token of the account is revoked and the caller gets a new pair, so only this session goes on.
+/// The account's row is held for the change (D94): no refresh or sign-in with the old password can pass it.
 /// </summary>
 public class PasswordChangeService(
     AppDbContext db, PasswordService passwords, AuthService auth, TwoFactorService twoFactor, ILogger<PasswordChangeService> logger)
@@ -27,7 +28,7 @@ public class PasswordChangeService(
         // These two say nothing about the account's password, so they are answered before it is checked.
         if (string.Equals(request.CurrentPassword, request.NewPassword, StringComparison.Ordinal))
             return new(PasswordChangeOutcome.SamePassword);
-        var account = await db.Accounts.FirstOrDefaultAsync(a => a.Email == email, ct);
+        var account = await db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.Email == email, ct);
         if (account is null || !account.IsActive)
             return new(PasswordChangeOutcome.AccountDisabled);
         if (account.TwoFactorEnabled && string.IsNullOrWhiteSpace(request.Code))
@@ -44,9 +45,17 @@ public class PasswordChangeService(
         else if (!passwordOk)
             return new(PasswordChangeOutcome.InvalidPassword);
 
-        account.PasswordHash = passwords.Hash(request.NewPassword);
-        await auth.RevokeAllAsync(account.Email, ct);
-        var tokens = await auth.SignInAsync(account, ct); // one save: the hash, the revocations and the new token
+        var newHash = passwords.Hash(request.NewPassword);
+        await using var locked = await AccountLock.TakeAsync(db, account.Email, ct);
+        if (locked is null || !locked.Account.IsActive)
+            return new(PasswordChangeOutcome.AccountDisabled);
+        // Another change was faster: the current password sent here is now an old one.
+        if (!auth.IsStillThePassword(locked.Account, account.PasswordHash, request.CurrentPassword))
+            return new(account.TwoFactorEnabled ? PasswordChangeOutcome.InvalidPasswordOrCode : PasswordChangeOutcome.InvalidPassword);
+
+        locked.Account.PasswordHash = newHash;
+        await auth.RevokeAllAsync(locked, ct);
+        var tokens = await auth.SignInAsync(locked, ct); // one save: the hash, the revocations and the new token
         logger.LogInformation("Password changed for account {AccountRef}; its other sessions were ended.", AuthAttemptLimiter.AccountRef(account.Email));
         return new(PasswordChangeOutcome.Success, tokens);
     }

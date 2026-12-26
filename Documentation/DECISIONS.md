@@ -39,7 +39,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D26 | Schedule: release stays 1 January 2027 | 15 Dec 2026 | Accepted |
 | D27 | Future work: email notifications and cloud object storage | 15 Dec 2026 | Accepted |
 | D28 | Local development database: PostgreSQL 18.7 | 16 Dec 2026 | Accepted |
-| D29 | Sessions: access tokens and rotated refresh tokens | 16 Dec 2026 | Accepted; changed by D86, D92 |
+| D29 | Sessions: access tokens and rotated refresh tokens | 16 Dec 2026 | Accepted; changed by D86, D92, D94 |
 | D30 | Disabling an account takes effect at once | 16 Dec 2026 | Accepted |
 | D31 | First Admin seeded from configuration | 16 Dec 2026 | Accepted; changed by D86 |
 | D32 | Password hashing and password rules | 16 Dec 2026 | Accepted |
@@ -96,7 +96,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D83 | Faster tests: shared instances per limit configuration, slow limit tests marked, a fast local run | 17 Dec 2026 | Accepted; changed by D84 |
 | D84 | Faster tests from measurements: a delete-based reset and a smaller counter test instead of shared instances | 17 Dec 2026 | Accepted |
 | D85 | Startup checks outside Development: a writable ID image folder is required; open settings are warned about | 17 Dec 2026 | Accepted |
-| D86 | Two-factor authentication with TOTP: required for Admins and Representatives, optional for the others | 17 Dec 2026 | Accepted; changed by D87 |
+| D86 | Two-factor authentication with TOTP: required for Admins and Representatives, optional for the others | 17 Dec 2026 | Accepted; changed by D87, D94 |
 | D87 | Starting 2FA setup with a normal access token requires the password | 17 Dec 2026 | Accepted |
 | D88 | The frontend stays Blazor Server for the first release; it forwards each user's address to the API | 26 Dec 2026 | Accepted |
 | D89 | The frontend moves to .NET 10 | 26 Dec 2026 | Accepted |
@@ -104,7 +104,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted |
 | D92 | Change-password endpoint | 26 Dec 2026 | Accepted |
 | D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted |
-| D94 | A short grace window for a refresh token that was just swapped | 26 Dec 2026 | Proposed |
+| D94 | A short grace window for a refresh token that was just swapped | 26 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -324,7 +324,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Short access tokens limit the damage of a leaked token, and refresh tokens keep users signed in without long-lived access tokens. Rotation with reuse detection makes a stolen refresh token usable at most once.
 - **Source:** Step 5 (user chose access + refresh tokens).
 - **Affects:** DATABASE_V2 (`RefreshTokens`, now 13 email foreign keys with `ON UPDATE CASCADE`), DOMAIN_MODEL_V2, sequences 2 and 12, FUNCTION_DIAGRAM module 1, `AddRefreshTokens` migration.
-- **Changed by:** D86 (with two-factor authentication a password alone returns no tokens, and a role that must use it cannot refresh without it), D92 (a password change revokes every refresh token of the account).
+- **Changed by:** D86 (with two-factor authentication a password alone returns no tokens, and a role that must use it cannot refresh without it), D92 (a password change revokes every refresh token of the account), D94 (a token used again within 10 seconds of its swap gets the same successor instead of ending every session; the successor is computed from the used token instead of random; changes to one account's sessions run one after another).
 - **Details (as built):** `Auth/AuthService.cs`, `Auth/TokenService.cs`; `Jwt:AccessTokenMinutes` (15) and `Jwt:RefreshTokenDays` (14); `/refresh` is limited per address (D70) (`AuthTests`).
 
 ### D30. Disabling an account takes effect at once
@@ -1061,7 +1061,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 6, item 4a. The user chose the measured fixes over sharing instances.
 - **Changes:** D83 (shared instances per limit configuration).
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`. No database change.
-- **Details (as built):** `backend.Tests/Infrastructure/TestDatabase.cs`. The suite has grown since: 188 tests in 4 min 32 s on the development machine on 26 Dec 2026.
+- **Details (as built):** `backend.Tests/Infrastructure/TestDatabase.cs`. The suite has grown since: 188 tests in 4 min 32 s on the development machine on 26 Dec 2026, 215 after D94. Running it in two halves at the same time, each with its own database, was tried that day and dropped: it took longer (6 min 12 s), probably for lack of memory.
 
 ### D85. Startup checks outside Development: a writable ID image folder is required; open settings are warned about
 - **Decision:**
@@ -1098,7 +1098,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - The break-glass command takes its arguments before the web host is built, so the host never sees them, and returns before the seeders, the startup warnings and the web server.
   - Tests (`TwoFactorTests`, 14): setup of the first Admin through the setup token; the setup token and the 2FA token refused elsewhere; the short token after a password; replay of the same and an earlier step; six parallel requests with one code (exactly one passes); recovery codes once each, recorded and logged, and replaced only with a current code; old sessions of a required role ending; an optional role turning it on and off; a required role refused turning it off; the Admin reset (sessions ended, recorded with the Admin and the time, own account refused); the break-glass command run as a separate `dotnet backend.dll` process; the limits per account and per address; wrong settings stopping the startup; the warning without Admin; and a log scan at Trace level for secrets, keys, URIs, codes, recovery codes and 2FA tokens. The redaction rule tests cover the new patterns.
   - The test API runs without required roles (`TwoFactor:RequiredRoles` empty) with its own keys folder; the 2FA tests use the default roles and a manual clock.
-- **Changed by:** D87 (starting setup with a normal access token needs the password).
+- **Changed by:** D87 (starting setup with a normal access token needs the password), D94 (the 2FA and setup tokens stop working when the password changes; turning 2FA on after a setup token and signing in are one transaction).
 - **Why:** an Admin or Representative account controls other people's data and organizations; a password alone is too weak for them. TOTP needs no SMS provider or email delivery and works offline with common apps.
 - **Source:** Step 6, item 7a, asked for by the user after item 7.
 - **Affects:** CHANGE_PLAN, `backend/Readme.md`, SEQUENCE_DIAGRAMS (flows 2 and 12, and a new flow for setup), database (new columns on `Accounts` and two new tables, one migration), the frontend later (new login steps).
@@ -1134,7 +1134,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** a Blazor Server reload starts a new connection and loses what was in memory; keeping the refresh token in protected storage avoids signing in again on every reload without exposing a readable token to scripts. Without persistent keys a frontend restart would make every stored session unreadable (everyone signed out) and break open connections.
 - **Source:** frontend phase, question Q3; the user added the keys folder and backups.
 - **Affects:** the frontend, `backend/Readme.md` (Backups, deployment checklist), the frontend README.
-- **Details (as built, 26 Dec 2026):** `Auth/AuthSession.cs` (tokens, account, one refresh at a time), `Auth/SessionStore.cs` (`ProtectedLocalStorage` or `ProtectedSessionStorage`, key `tb-session`; a value under other keys is removed), `Components/Shared/SessionGate.razor` (signs back in after a reload, sends an ended session to `/login?expired=1&returnUrl=…`). The access token is renewed when it has under 30 seconds left, and once more after a 401; a refused refresh token (400, 401, 403) ends the session, while a 429, a server error or an unreachable API keep it. Before renewing, the browser's copy of the refresh token wins if another tab swapped it already, because sending a swapped token would trigger the backend's reuse protection and end every session of the account; two tabs renewing in the same instant, or a duplicated tab without "Remember me", can still trigger it (documented in the frontend README). The keys: `DataProtection:KeysPath` with application name `TalentBridge.Frontend`, required and checked writable outside Development (tested: the startup stops without it and without `Api:BaseUrl`); added to the backups table.
+- **Details (as built, 26 Dec 2026):** `Auth/AuthSession.cs` (tokens, account, one refresh at a time), `Auth/SessionStore.cs` (`ProtectedLocalStorage` or `ProtectedSessionStorage`, key `tb-session`; a value under other keys is removed), `Components/Shared/SessionGate.razor` (signs back in after a reload, sends an ended session to `/login?expired=1&returnUrl=…`). The access token is renewed when it has under 30 seconds left, and once more after a 401; a refused refresh token (400, 401, 403) ends the session, while a 429, a server error or an unreachable API keep it. Before renewing, the browser's copy of the refresh token wins if another tab swapped it already, because sending a swapped token would trigger the backend's reuse protection and end every session of the account; two tabs renewing in the same instant, or a duplicated tab without "Remember me", could still trigger it. The first case is solved by D94; the duplicated tab is the next step, before the release (CHANGE_PLAN, "Frontend phase", step 8). The keys: `DataProtection:KeysPath` with application name `TalentBridge.Frontend`, required and checked writable outside Development (tested: the startup stops without it and without `Api:BaseUrl`); added to the backups table.
 
 ### D91. API errors in the frontend: the English title plus a short Arabic message by status
 - **Decision:** a shared error component shows a short Arabic message chosen by the status code (validation 400, 401, 403, 404, 429, 500, and a general one for the rest and for an unreachable API), then the API's English `title` and any field errors, and the `traceId` to quote to support. A 429 shows the wait from `Retry-After` and blocks the form until then.
@@ -1165,7 +1165,23 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Details (as built):** The foundation is built (D88 to D91); the pages follow one role at a time (CHANGE_PLAN, "Frontend phase"). Students' skills and profile setup (D12) are among the fields after the release.
 
 ### D94. A short grace window for a refresh token that was just swapped
-- **Decision (proposed, not built):** a refresh token presented again within a short window after it was swapped (default 10 s) gets the same successor instead of ending every session of the account; after the window, reuse still ends them all (D29). See the design in CHANGE_PLAN, "Frontend phase", to be approved before coding.
-- **Why:** tabs of one browser share a refresh token. Seen on 26 December 2026 in Edge against the real backend: restarting the browser with three TalentBridge tabs and "Remember me" on signed the user out in 2 of 3 tries.
-- **Source:** the user, after the foundation of the frontend phase.
-- **Affects:** to be filled in when approved. Will change D29.
+- **Decision:**
+  - **Grace window:** a refresh token presented again less than `Jwt:RefreshReuseGraceSeconds` after its swap (default 10; 0 turns it off; a negative value or more than 60 stops the startup) gets the same successor and a new access token, as long as that successor is still active. After the window, or when the successor was itself swapped, signed out or revoked, it counts as reuse and ends every session of the account, as in D29. The window counts from the swap and is never extended. The disabled-account and two-factor checks apply inside it too.
+  - **The same successor without storing it:** the database keeps only hashes, so the successor is computed: HMAC-SHA256 of the used token, with a key derived from `Jwt:SigningKey` for this use only. No new column and no migration, nothing readable in the database or in memory, and it works after a restart and with several servers. If the signing key changed in between, the second use counts as reuse.
+  - **One change at a time per account:** everything that starts, renews or ends a session (sign-in, refresh, logout, password change, disabling, two-factor reset) first holds the account's row (`SELECT … FOR UPDATE`) and only then reads the sessions.
+  - **A sign-in checks the password again:** login, two-factor verify and the setup confirm hold the same row before they issue tokens, and refuse if the password changed since it was checked. The two-factor and setup tokens carry a value computed from the password hash, so they stop working as soon as the password changes.
+  - **A used code stays used:** the two-factor code or recovery code is used up before the row is held and saved on its own, so a sign-in refused at that last step does not make it usable again.
+  - **If `Jwt:SigningKey` leaks:** change it and then revoke every refresh token; the commands are in `backend/Readme.md`.
+- **Why:** tabs of one browser share a refresh token. Seen on 26 December 2026 in Edge against the real backend: restarting the browser with three TalentBridge tabs and "Remember me" on signed the user out in 2 of 3 tries. Two refreshes in the same instant also both succeeded with different tokens (10 of 10 tries), so two sessions went on from one token without the reuse alarm, and a refresh or a sign-in running during a password change could leave a session alive after it.
+- **Accepted cost:** someone who presents a stolen token within 10 seconds of its swap gets a working token instead of setting off the alarm. Both sides then hold the same successor, so the alarm goes off when the second of them renews, normally within 15 minutes.
+- **Known limitation, solved next:** a tab duplicated without "Remember me" renews minutes later, outside any short window, and still ends the sessions. It is fixed before the release (CHANGE_PLAN, "Frontend phase", step 8).
+- **Source:** the user, after the foundation of the frontend phase; the user approved the design and added the sign-in checks, the used codes and the key-leak steps.
+- **Affects:** D29, D86; `AuthService`, `TokenService`, `TwoFactorService`, `PasswordChangeService`, `StaffService`, `AccountLock` (new), `JwtOptions`, `appsettings.json`, the startup checks; sequences 2, 12 and 14, DOMAIN_MODEL_V2, DATABASE_V2 (no migration), FUNCTION_DIAGRAM, USE_CASE_DIAGRAM, backend README, frontend README, CHANGE_PLAN, PROJECT_PLAN.
+- **Details (as built, 26 Dec 2026):**
+  - `Auth/AccountLock.cs` holds the row in a transaction, or joins the caller's own (appointing a new lead disables the old one inside a transaction). `AuthService.SignInAsync` and `RevokeAllAsync` take the lock as a parameter, so neither can be called without it.
+  - Slow work (checking and hashing passwords) is done before the row is held. When the hash differs afterwards, login and the password change check the password once more, because another sign-in may only have hashed the same password again. A login refused here answers 401 like any wrong password; verify and confirm answer 401 "Your password was changed. Sign in again."
+  - The value in the two-factor tokens is the claim `pws`: an HMAC of the password hash with its own derived key, checked on every request with such a token and again inside the lock.
+  - Confirming the setup after a setup token now turns two-factor authentication on, stores the recovery codes and signs in within one transaction.
+  - With the window at 0, successors are random, as before.
+  - Of two password changes at the same time, the second answers 400: the current password it sent is no longer the current one.
+  - Tests: `RefreshGraceTests` (20) and `TwoFactorPasswordChangeTests` (5) hold the account's row from outside, so each race runs in a chosen order; `ConfigurationTests` for the setting; `frontend.Tests` renews two tabs of one browser at once. In Edge against the real backend, restarting the browser with three tabs kept all of them signed in in 10 of 10 rounds, against 0 of 5 with the window turned off, and two refreshes in the same instant gave the same token 10 of 10 times.

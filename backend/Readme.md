@@ -52,7 +52,7 @@ Required:
 | Variable | What it is for |
 |---|---|
 | `ConnectionStrings__Default` | The PostgreSQL connection string. Use a database user that owns only the TalentBridge database. Missing or empty stops the startup. |
-| `Jwt__SigningKey` | Signs the access tokens: at least 32 random bytes (for example `openssl rand -base64 48`). Shorter or missing stops the startup. Changing it ends every access token (15 minutes at most) and every half-finished two-factor sign-in at once, but not the sessions: refresh tokens are not signed with it. |
+| `Jwt__SigningKey` | Signs the access tokens: at least 32 random bytes (for example `openssl rand -base64 48`). Shorter or missing stops the startup. Changing it ends every access token (15 minutes at most) and every half-finished two-factor sign-in at once, but not the sessions: refresh tokens are looked up by their hash and go on. If the key leaked, follow "If the signing key leaks" below. |
 | `AllowedHosts` | The API's public host names, separated by semicolons (D74). |
 | `Cors__AllowedOrigins__0` | The frontend's origin, for example `https://app.talentbridge.example`; `__1` and on for more (D69). |
 | `FileStorage__RootPath` | The private folder for student ID images (D11): outside the web root and the app folder, on its own persistent volume, included in backups (D79). Outside Development, an empty value or a folder the app cannot write to stops the startup (D85). |
@@ -101,10 +101,11 @@ Every setting the backend reads, with its default. "Code" in the last column mea
 | Setting | Default | What it does | Note |
 |---|---|---|---|
 | `ConnectionStrings:Default` | none | The PostgreSQL connection string | Required, secret |
-| `Jwt:SigningKey` | none | Signs access tokens and two-factor tokens | Required, secret, at least 32 bytes |
+| `Jwt:SigningKey` | none | Signs access tokens and two-factor tokens; the keys for the next refresh token and for the password check of the two-factor tokens are derived from it (D94) | Required, secret, at least 32 bytes |
 | `Jwt:Issuer`, `Jwt:Audience` | `TalentBridge` | Written into the tokens and checked in them. Two-factor tokens use `<Audience>.two-factor` | |
 | `Jwt:AccessTokenMinutes` | 15 | How long an access token works | Must be above 0 |
 | `Jwt:RefreshTokenDays` | 14 | How long an unused session lasts (D29) | Must be above 0 |
+| `Jwt:RefreshReuseGraceSeconds` | 10 | How long a refresh token that was just swapped still gets the same new one, so tabs that renew together stay signed in (D94). Later, a second use ends every session of the account | 0 to 60; 0 turns it off; anything else stops the startup |
 | `Seed:AdminEmail`, `AdminPassword`, `AdminName`, `AdminJobTitle` | none; job title `Administrator` | The first Admin (D31) | First start only |
 | `TwoFactor:RequiredRoles` | `Admin,Representative` | Roles that must use two-factor authentication (D86) | An unknown role stops the startup |
 | `TwoFactor:PendingTokenMinutes` | 5 | Time to give the code after the password | |
@@ -256,13 +257,41 @@ The backend believes `X-Forwarded-For` and `X-Forwarded-Proto` only from the pro
 
 ## Changing the password
 
-`POST /api/auth/password` with the access token and `{ "currentPassword": "…", "newPassword": "…" }`, plus `"code": "123456"` from the authenticator app when two-factor authentication is on (D92). It answers 200 with a new token pair and revokes every refresh token of the account, so every other session ends within 15 minutes (the access token's lifetime). Anything wrong answers 400 and changes nothing. There is no forgot-password yet, because no email is sent (D27).
+`POST /api/auth/password` with the access token and `{ "currentPassword": "…", "newPassword": "…" }`, plus `"code": "123456"` from the authenticator app when two-factor authentication is on (D92). It answers 200 with a new token pair and revokes every refresh token of the account, so every other session ends within 15 minutes (the access token's lifetime). Anything wrong answers 400 and changes nothing. A sign-in still in progress with the old password is refused, also one that waits for its two-factor code (D94). There is no forgot-password yet, because no email is sent (D27).
+
+## If the signing key leaks
+
+Whoever has `Jwt:SigningKey` can make access tokens for any account. With a refresh token they once saw, they can also work out the ones that followed it (D94). A new key stops the first at once, but not the second, because sessions go on with their refresh tokens. So do both, in this order:
+
+1. **Change the key and restart the API.** With Docker, put a new value (`openssl rand -base64 48`) in `JWT_SIGNING_KEY` in `.env`, then:
+
+   ```bash
+   docker compose up -d backend
+   ```
+
+   Without Docker, set `Jwt__SigningKey` and restart the API, on every server that runs it.
+
+2. **Then revoke every refresh token:**
+
+   ```bash
+   docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE \"RefreshTokens\" SET \"RevokedAt\" = now() WHERE \"RevokedAt\" IS NULL"'
+   ```
+
+   Without Docker:
+
+   ```bash
+   psql -h <host> -U <user> -d <database> -c 'UPDATE "RefreshTokens" SET "RevokedAt" = now() WHERE "RevokedAt" IS NULL'
+   ```
+
+   It prints `UPDATE` and the number of tokens it revoked. Everyone signs in again, at the latest when their access token runs out (15 minutes). Doing this before the new key is in use would leave tokens made in between with the old one.
+
+3. **Look for what was done with it:** Admins you did not add (`GET /api/admin/staff`), and resets of two-factor authentication in the `TwoFactorEvents` table.
 
 ## Two-factor authentication
 
 Admins and Representatives must use two-factor authentication with an authenticator app (TOTP, as in Google Authenticator); Evaluators and Students may turn it on (D86). The roles come from `TwoFactor:RequiredRoles`.
 
-- **Sign-in:** with 2FA on, `POST /api/auth/login` answers `{ "twoFactor": "Required", "twoFactorToken": … }` instead of the tokens. Send the code to `POST /api/auth/2fa/verify` with that token as the bearer token, as `{ "code": "123456" }` or `{ "recoveryCode": "XXXX-XXXX-XXXX-XXXX" }`, within 5 minutes.
+- **Sign-in:** with 2FA on, `POST /api/auth/login` answers `{ "twoFactor": "Required", "twoFactorToken": … }` instead of the tokens. Send the code to `POST /api/auth/2fa/verify` with that token as the bearer token, as `{ "code": "123456" }` or `{ "recoveryCode": "XXXX-XXXX-XXXX-XXXX" }`, within 5 minutes. If the password changes in the meantime, the token stops working (401) and the user signs in again; a code that was already accepted stays used (D94).
 - **Setup:** a role that must use 2FA and has not set it up gets `"twoFactor": "SetupRequired"` and a setup token (15 minutes) that works only for `POST /api/auth/2fa/setup` (the QR code, the `otpauth://` URI and the key to type in) and `POST /api/auth/2fa/confirm` (the first code; answers with the 10 recovery codes, shown once, and the tokens). Its old sessions stop working until setup is done. The first Admin, seeded from configuration, sets it up at the first sign-in. Other roles start setup with their normal access token and their password, `{ "password": "…" }` (D87), so a stolen access token alone cannot turn 2FA on; a wrong password counts against the code limit.
 - **Recovery codes:** each works once. `POST /api/auth/2fa/recovery-codes` with a current code makes a new set and cancels the old one. `GET /api/auth/2fa` shows how many are left.
 - **Turning it off:** `POST /api/auth/2fa/disable` with the password and a current code; not allowed for a role that requires it.
@@ -443,7 +472,7 @@ The API tests in `backend.Tests` run the real HTTP pipeline against a separate d
 dotnet test backend.Tests
 ```
 
-Run it from the repository root. A full run takes four to five minutes (188 tests on 26 December 2026).
+Run it from the repository root. A full run takes about five minutes (215 tests on 26 December 2026).
 
 The rate-limit and forwarded-header tests are marked `Category=Limits` (D83), and the migrations bundle test, which builds a real bundle (about a minute) and needs `dotnet tool restore` to work, is marked `Category=Slow` (D76). While working on something else, run the rest only:
 

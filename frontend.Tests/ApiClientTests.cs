@@ -173,6 +173,43 @@ public class ApiClientTests
     }
 
     [Fact]
+    public async Task Two_tabs_that_renew_at_once_both_stay_signed_in_with_the_same_refresh_token()
+    {
+        var tab1 = new ClientRig();
+        var tab2 = new ClientRig(store: tab1.Store);
+        await tab1.SignInAsync(access: "old-1", refresh: "refresh-1", expiresIn: TimeSpan.FromSeconds(5));
+        await tab2.SignInAsync(access: "old-2", refresh: "refresh-1", expiresIn: TimeSpan.FromSeconds(5));
+
+        // The API as it is since D94: the same successor for both, each with its own access token. Neither refresh is
+        // answered before both were sent, so both tabs have read refresh-1 from the browser.
+        using var bothSent = new Barrier(2);
+        var ended = 0;
+        foreach (var (tab, access) in new[] { (tab1, "new-1"), (tab2, "new-2") })
+        {
+            tab.Session.Expired += () => Interlocked.Increment(ref ended);
+            tab.Api.On("api/auth/refresh", _ =>
+                   {
+                       Assert.True(bothSent.SignalAndWait(TimeSpan.FromSeconds(10)));
+                       return FakeApi.Json(HttpStatusCode.OK, FakeApi.Tokens(access, "refresh-2", tab.Time.Now.AddMinutes(15)));
+                   })
+                   .On("api/auth/me", _ => FakeApi.Json(HttpStatusCode.OK, MeJson));
+        }
+
+        var answers = await Task.WhenAll(new[] { tab1, tab2 }.Select(t => Task.Run(() => t.Client.GetAsync<MeResponse>("api/auth/me"))));
+
+        Assert.All(answers, a => Assert.True(a.Succeeded));
+        Assert.Equal(0, ended);
+        Assert.Equal("refresh-2", tab1.Store.Stored!.RefreshToken);
+        foreach (var (tab, access) in new[] { (tab1, "new-1"), (tab2, "new-2") })
+        {
+            Assert.True(tab.Session.IsSignedIn);
+            Assert.Contains("refresh-1", tab.Api.Seen.Single(s => s.Path == "api/auth/refresh").Body);
+            Assert.Equal(access, tab.Api.Seen.Single(s => s.Path == "api/auth/me").Bearer);
+            Assert.Equal("refresh-2", await tab.Session.CurrentRefreshTokenAsync()); // both renew with it next time
+        }
+    }
+
+    [Fact]
     public async Task Problem_details_give_the_title_the_trace_id_the_field_errors_and_the_wait()
     {
         var rig = new ClientRig();
