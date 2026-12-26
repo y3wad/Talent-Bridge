@@ -63,6 +63,7 @@ builder.Services.AddSingleton<TwoFactorTokens>();
 builder.Services.AddSingleton<TotpService>();
 builder.Services.AddSingleton<TwoFactorAttemptLimiter>();
 builder.Services.AddScoped<TwoFactorService>();
+builder.Services.AddScoped<PasswordChangeService>(); // D92
 
 // The keys that encrypt the 2FA secrets. Outside Development they must be in a writable, persistent folder that is
 // backed up: losing it makes every stored secret unreadable and locks every user out of 2FA.
@@ -217,6 +218,7 @@ builder.Services.AddRateLimiter(options =>
             ? PerAddress(context, authLimits.RegisterPerTrustedIp, authLimits.RegisterWindowMinutes)
             : PerAddress(context, authLimits.RegisterPerIp, authLimits.RegisterWindowMinutes));
     options.AddPolicy(AuthRateLimitPolicies.Refresh, context => PerAddress(context, authLimits.RefreshPerIp, authLimits.RefreshWindowMinutes));
+    options.AddPolicy(AuthRateLimitPolicies.Password, context => PerAddress(context, authLimits.PasswordPerIp, authLimits.PasswordWindowMinutes));
     options.AddPolicy(HealthEndpoint.RateLimitPolicy, context => PerAddress(context, authLimits.HealthPerIp, authLimits.HealthWindowMinutes));
     // Anonymous uploads: a wide per-IP guard (campus networks share addresses); the per-email limit is in VerificationService.
     options.AddPolicy(backend.Controllers.VerificationsController.ApplyRateLimitPolicy, context =>

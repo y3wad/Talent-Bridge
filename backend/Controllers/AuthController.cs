@@ -8,7 +8,7 @@ namespace backend.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(AuthService auth, AuthAttemptLimiter limits) : ControllerBase
+public class AuthController(AuthService auth, AuthAttemptLimiter limits, PasswordChangeService passwordChange, TwoFactorAttemptLimiter twoFactorLimits) : ControllerBase
 {
     /// <summary>
     /// Registers a student of a partner university (flow 1). Others apply with an ID proof (flow 9).
@@ -73,6 +73,41 @@ public class AuthController(AuthService auth, AuthAttemptLimiter limits) : Contr
     {
         await auth.LogoutAsync(request.RefreshToken, ct);
         return NoContent();
+    }
+
+    /// <summary>
+    /// Changes the password (D92): the current one, a new one, and a code from the authenticator app when two-factor
+    /// authentication is on. Every refresh token of the account is revoked; the answer is a new token pair for the
+    /// caller. A wrong password or code is 400, not 401, so a client does not take it for an ended session. Limited per
+    /// address; failures are limited per account, together with the two-factor codes.
+    /// </summary>
+    [HttpPost("password")]
+    [Authorize]
+    [EnableRateLimiting(AuthRateLimitPolicies.Password)]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken ct)
+    {
+        var email = User.FindFirstValue(AuthClaims.Email)!;
+        if (twoFactorLimits.AccountBlocked(email) is { } wait)
+            return TooMany("Too many wrong passwords or codes for this account. ", wait);
+        var result = await passwordChange.ChangeAsync(email, request, ct);
+        switch (result.Outcome)
+        {
+            case PasswordChangeOutcome.Success:
+                twoFactorLimits.Succeeded(email);
+                return Ok(result.Tokens);
+            case PasswordChangeOutcome.SamePassword:
+                return Problem(statusCode: 400, title: "The new password must be different from the current one.");
+            case PasswordChangeOutcome.CodeMissing:
+                return Problem(statusCode: 400, title: "Enter the code from your authenticator app.");
+            case PasswordChangeOutcome.InvalidPassword:
+                twoFactorLimits.Failed(email);
+                return Problem(statusCode: 400, title: "The current password is not correct.");
+            case PasswordChangeOutcome.InvalidPasswordOrCode:
+                twoFactorLimits.Failed(email);
+                return Problem(statusCode: 400, title: "The current password or the code is not valid.");
+            default:
+                return Problem(statusCode: 403, title: "This account is disabled.");
+        }
     }
 
     /// <summary>The logged-in account and its profile summary.</summary>

@@ -28,6 +28,7 @@ Login, registration, refresh and `/health` are rate limited (D70, D82, D77); eve
 - Login: 60 per IP address per minute; 10 failed attempts per email and address in 15 minutes (a success resets them); past 50 failures for one email in an hour, every attempt for it waits 2 to 5 seconds but is not refused.
 - Registration: 100 per IP address and 5 per email in 15 minutes. `RateLimits:TrustedNetworks` can list IP ranges in CIDR notation (for example a partner campus, `10.20.0.0/16`) whose addresses get `RegisterPerTrustedIp` instead.
 - Refresh: 120 per IP address per minute.
+- Password change (D92): 10 per IP address in 15 minutes; wrong passwords count with the two-factor codes, 5 per account in 15 minutes.
 - The counters are kept in memory with at most `MaxTrackedKeys` entries per store. They belong to one server instance and start empty after a restart; running more than one instance needs a shared store such as Redis.
 
 Behind a reverse proxy (D71), list the proxy in `ForwardedHeaders:KnownProxies` (addresses) or `ForwardedHeaders:KnownNetworks` (CIDR ranges). Only requests that come straight from those get their client address and scheme from `X-Forwarded-For` and `X-Forwarded-Proto`; from anyone else, and with nothing listed, the headers are ignored, so a client cannot choose its own address to escape the rate limits. `ForwardedHeaders:ForwardLimit` (default 1) is the number of proxy hops to read; raise it only for a chain of known proxies.
@@ -204,6 +205,10 @@ The backend believes `X-Forwarded-For` and `X-Forwarded-Proto` only from the pro
 - The frontend's domain needs its own HSTS header from the proxy (see Settings).
 - **The frontend server forwards each user's address (D88).** It sets `X-Forwarded-For` to the user's address on every call and sends the API's public host name as `Host` (`Api__Host`), so `AllowedHosts` still holds. It learns the address from its own proxy, which it must trust in turn (`4. frontend/README.md`). Check it after deploying with wrong sign-ins from two networks: each must get its own 429.
 
+## Changing the password
+
+`POST /api/auth/password` with the access token and `{ "currentPassword": "…", "newPassword": "…" }`, plus `"code": "123456"` from the authenticator app when two-factor authentication is on (D92). It answers 200 with a new token pair and revokes every refresh token of the account, so every other session ends within 15 minutes (the access token's lifetime). Anything wrong answers 400 and changes nothing. There is no forgot-password yet, because no email is sent (D27).
+
 ## Two-factor authentication
 
 Admins and Representatives must use two-factor authentication with an authenticator app (TOTP, as in Google Authenticator); Evaluators and Students may turn it on (D86). The roles come from `TwoFactor:RequiredRoles`.
@@ -212,7 +217,7 @@ Admins and Representatives must use two-factor authentication with an authentica
 - **Setup:** a role that must use 2FA and has not set it up gets `"twoFactor": "SetupRequired"` and a setup token (15 minutes) that works only for `POST /api/auth/2fa/setup` (the QR code, the `otpauth://` URI and the key to type in) and `POST /api/auth/2fa/confirm` (the first code; answers with the 10 recovery codes, shown once, and the tokens). Its old sessions stop working until setup is done. The first Admin, seeded from configuration, sets it up at the first sign-in. Other roles start setup with their normal access token and their password, `{ "password": "…" }` (D87), so a stolen access token alone cannot turn 2FA on; a wrong password counts against the code limit.
 - **Recovery codes:** each works once. `POST /api/auth/2fa/recovery-codes` with a current code makes a new set and cancels the old one. `GET /api/auth/2fa` shows how many are left.
 - **Turning it off:** `POST /api/auth/2fa/disable` with the password and a current code; not allowed for a role that requires it.
-- **Limits:** 5 wrong codes per account and 30 code attempts per IP address in 15 minutes (`RateLimits:TwoFactor…`), then 429 with `Retry-After`.
+- **Limits:** 5 wrong codes per account (wrong passwords at the password change count too, D92) and 30 code attempts per IP address in 15 minutes (`RateLimits:TwoFactor…`), then 429 with `Retry-After`.
 
 ### Lost authenticator and recovery codes
 

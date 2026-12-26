@@ -102,7 +102,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D89 | The frontend moves to .NET 10 | 26 Dec 2026 | Accepted |
 | D90 | Frontend sessions: refresh token in protected browser storage, access token in memory; persistent Data Protection keys | 26 Dec 2026 | Accepted |
 | D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted |
-| D92 | Change-password endpoint | 26 Dec 2026 | Proposed |
+| D92 | Change-password endpoint | 26 Dec 2026 | Accepted |
 | D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted |
 
 ## Decisions
@@ -1041,10 +1041,18 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Details (as built, 26 Dec 2026):** `Api/ApiError.cs` (status, title, trace id, field errors, `Retry-After` in seconds or as a date; status 0 for an unreachable API; the Arabic message) and `Components/Shared/ApiProblem.razor` (the countdown and `ApiProblem.Blocks` for the submit buttons). 409 and 413 have their own Arabic messages as well.
 
 ### D92. Change-password endpoint
-- **Decision (proposed, not built):** the only backend addition for the first release, to be shown to the user before coding. See the design in CHANGE_PLAN, "Frontend phase".
+- **Decision:** `POST /api/auth/password`, with a normal access token, changes the password of the signed-in account. The body has `currentPassword`, `newPassword` and, when two-factor authentication is on, `code` (from the authenticator app; a recovery code is not accepted). On success every refresh token of the account is revoked and the answer (200) is a new token pair, so this session goes on and every other one ends when its access token runs out (at most 15 minutes).
+  - **Refused with 400, not 401,** so a client does not take a wrong password for an ended session: a wrong current password, a wrong or missing code, a new password that breaks the rules (8 to 128 characters) or equals the current one. Nothing changes then.
+  - **Limits:** 10 changes per IP address in 15 minutes (`RateLimits:PasswordPerIp`, `PasswordWindowMinutes`), and 5 wrong passwords or codes per account in 15 minutes; both 429 with `Retry-After`.
 - **Why:** the pages offer a password change and the backend has none; forgot-password needs email and stays future work (D27).
-- **Source:** frontend phase, backend gaps in `FRONTEND_GAPS.md`.
-- **Affects:** to be filled in when approved.
+- **Source:** frontend phase, backend gaps in `FRONTEND_GAPS.md`; the user approved the design before it was coded.
+- **Affects:** `AuthController`, `PasswordChangeService` (new), `TwoFactorAttemptLimiter`, `AuthRateLimits`, sequence 12, FUNCTION_DIAGRAM module 1, DOMAIN_MODEL_V2, DATABASE_V2 (when a token is revoked; no migration), backend README, `FRONTEND_GAPS.md`. The page itself comes with Settings.
+- **Details (as built):**
+  - The failures per account are the same counter as the two-factor codes (D86, `RateLimits:TwoFactorFailuresPerAccount`), so a stolen access token gets no extra guesses here. A success resets it. A missing code or an unchanged password is not counted: neither answer says anything about the account's password.
+  - With two-factor authentication on, the password and the code are both checked every time and one message covers both, as for turning it off. The code is used up even when the password was wrong.
+  - A disabled account gets 401, like on every other endpoint, because its access token is refused first (D30); the 403 of the design remains only for an account disabled during the request.
+  - Logged as "Password changed" with the short account reference (D73), never the passwords.
+  - Tests: `PasswordChangeTests` (7).
 
 ### D93. Frontend scope for the first release
 - **Decision:** the "1 January" and "after release" marks in `FRONTEND_GAPS.md` are agreed, with its cut list. If time runs short, the core loop comes first: student registration or ID application, team, submission and result; a company posting a challenge and its evaluation; the Admin's ID review. Company and university self-registration is removed from the pages (Admins add organizations). Forgot password, notifications and the extra student profile fields are future work.

@@ -385,7 +385,7 @@ One row for every refresh token issued at login or refresh. Only a hash of the t
 | TokenHash | string | text | Unique | SHA-256 of the token sent to the client, hex encoded |
 | CreatedAt | DateTime | timestamptz | | When it was issued (UTC) |
 | ExpiresAt | DateTime | timestamptz | | When it stops working (UTC). Set from `Jwt:RefreshTokenDays` |
-| RevokedAt | DateTime? | timestamptz | | When it was revoked (UTC): used, logged out, or account disabled |
+| RevokedAt | DateTime? | timestamptz | | When it was revoked (UTC): used, logged out, password changed (D92), 2FA reset, or account disabled |
 | ReplacedByTokenId | int? | integer | FK → RefreshTokens.Id | The token that replaced it on refresh. Set to null if that token is deleted |
 
 ### TwoFactorRecoveryCodes

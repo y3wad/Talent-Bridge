@@ -170,13 +170,22 @@ public sealed class TwoFactorAttemptLimiter(IOptions<AuthRateLimitOptions> optio
     /// <summary>The 429 title and wait when the account or the address is over its limit; otherwise null.</summary>
     public (string Title, TimeSpan Wait)? Blocked(string email, string address)
     {
-        var (failures, accountWait) = _accountFailures.Peek(EmailNormalizer.Normalize(email));
-        if (failures >= Math.Max(1, _o.TwoFactorFailuresPerAccount))
+        if (AccountBlocked(email) is { } accountWait)
             return ("Too many two-factor attempts for this account. ", accountWait);
         var (attempts, addressWait) = _addressAttempts.Peek(address);
         if (attempts >= Math.Max(1, _o.TwoFactorAttemptsPerIp))
             return ("Too many two-factor attempts from this network. ", addressWait);
         return null;
+    }
+
+    /// <summary>
+    /// How long the account must wait, when its failures reached the limit; otherwise null. The password change (D92)
+    /// counts its failures here too, so it gives no extra guesses at a code; its addresses have their own policy.
+    /// </summary>
+    public TimeSpan? AccountBlocked(string email)
+    {
+        var (failures, wait) = _accountFailures.Peek(EmailNormalizer.Normalize(email));
+        return failures >= Math.Max(1, _o.TwoFactorFailuresPerAccount) ? wait : null;
     }
 
     public void Attempt(string address) => _addressAttempts.Increment(address);
@@ -382,7 +391,7 @@ public class TwoFactorService(
     /// Accepts a code only for a time step later than the last one used (replay protection). The check and the
     /// update are one statement, so two requests with the same code cannot both pass.
     /// </summary>
-    private async Task<bool> UseCodeAsync(Account account, string? code, CancellationToken ct)
+    public async Task<bool> UseCodeAsync(Account account, string? code, CancellationToken ct)
     {
         if (account.TwoFactorSecret is null)
             return false;

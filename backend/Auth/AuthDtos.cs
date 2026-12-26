@@ -53,6 +53,12 @@ public record TwoFactorDisableRequest(
     [Required, MaxLength(PasswordRules.MaxLength)] string Password,
     [Required, MaxLength(16)] string Code);
 
+/// <summary>The code from the authenticator app is needed only when the account has two-factor authentication on (D92).</summary>
+public record ChangePasswordRequest(
+    [Required, MaxLength(PasswordRules.MaxLength)] string CurrentPassword,
+    [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string NewPassword,
+    [MaxLength(16)] string? Code = null);
+
 public record MeResponse(string Email, string Role, string? Name, int? OrganizationId, bool? ProfileSetupCompleted);
 
 public static class PasswordRules

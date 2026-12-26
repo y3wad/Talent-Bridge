@@ -50,6 +50,10 @@ public class AuthRateLimitOptions
     public int TwoFactorAttemptsPerIp { get; set; } = 30;
     public int TwoFactorAddressWindowMinutes { get; set; } = 15;
 
+    /// <summary>Password changes per IP address (any outcome, D92). Failures per account share TwoFactorFailuresPerAccount.</summary>
+    public int PasswordPerIp { get; set; } = 10;
+    public int PasswordWindowMinutes { get; set; } = 15;
+
     /// <summary>GET /health calls per IP address (D77). The Docker probe calls from 127.0.0.1 inside the container,
     /// a counter of its own, about twice a minute.</summary>
     public int HealthPerIp { get; set; } = 60;
@@ -73,6 +77,7 @@ public static class AuthRateLimitPolicies
     public const string Login = "auth-login";
     public const string Register = "auth-register";
     public const string Refresh = "auth-refresh";
+    public const string Password = "auth-password";
 
     /// <summary>The address a client is counted under; IPv4 addresses written as IPv6 are read as IPv4.</summary>
     public static IPAddress? ClientAddress(HttpContext context)
@@ -174,6 +179,7 @@ public static class RateLimitAnswers
         AuthRateLimitPolicies.Login => "Too many sign-in attempts from this network. " + TryAgainIn(retryAfter),
         AuthRateLimitPolicies.Register => "Too many registrations from this network. " + TryAgainIn(retryAfter),
         AuthRateLimitPolicies.Refresh => "Too many session refreshes from this network. " + TryAgainIn(retryAfter),
+        AuthRateLimitPolicies.Password => "Too many password changes from this network. " + TryAgainIn(retryAfter),
         HealthEndpoint.RateLimitPolicy => "Too many health checks from this address. " + TryAgainIn(retryAfter),
         _ => "Too many applications from this address. Try again later."
     };

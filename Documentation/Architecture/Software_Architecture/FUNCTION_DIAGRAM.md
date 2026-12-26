@@ -29,7 +29,7 @@ flowchart TB
     subgraph M1["1. Accounts and Access"]
         direction TB
         F11["Register student with partner university email (verified at once)"]
-        F12["Log in and log out (one account per email; access and refresh tokens)"]
+        F12["Log in and log out (one account per email; access and refresh tokens); change the password"]
         F13["Profile setup walkthrough after registration"]
         F14["Manage student profile and skills"]
         F15["Role-based authorization (Student, Representative, Evaluator, Admin)"]
@@ -151,7 +151,7 @@ flowchart TB
 
 | Module | Main entities | Functions |
 | :--- | :--- | :--- |
-| 1. Accounts and Access | `Account`, `RefreshToken`, `Admin`, `Student`, `Skill`, `StudentSkill` | Register, log in, refresh and log out, profile setup, manage profile and skills, authorize by `AccountRole`, disable accounts, manage staff profiles |
+| 1. Accounts and Access | `Account`, `RefreshToken`, `Admin`, `Student`, `Skill`, `StudentSkill` | Register, log in, refresh and log out, change the password (D92), profile setup, manage profile and skills, authorize by `AccountRole`, disable accounts, manage staff profiles |
 | 2. Organization Management | `Organization`, `Representative`, `Evaluator`, `Student`, `College`, `Major`, `MajorTransfer` | Register organizations and set partner status, appoint a university's lead (moving or removing the old one), manage representatives, colleges, majors and evaluators, representative console, college-scoped read-only student list, students pick their major once, representatives change majors and transfer students between colleges, merge duplicate universities |
 | 3. Challenge Management | `Challenge`, `ChallengeCategory`, `ChallengeSkill` | Create from the template, edit with re-check, publish, close, search, mark completed, unblock, manual check by Admins when the AI service fails |
 | 4. Team Management | `Team`, `TeamMember`, `TeamInvitation` | Create a team per challenge, invite members (leader only) who accept or decline, remove members or leave while forming, view teams, ask to represent the university and have a university representative decide |

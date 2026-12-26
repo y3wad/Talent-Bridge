@@ -1021,11 +1021,12 @@ sequenceDiagram
 
 ---
 
-## 12. Refreshing a Session, Logging Out and Disabled Accounts
+## 12. Refreshing a Session, Logging Out, Changing the Password and Disabled Accounts
 
 The access token lasts a few minutes (`Jwt:AccessTokenMinutes`). The client then swaps its refresh token for a new pair. Each refresh token works once: the used token is revoked and linked to the one that replaced it. If a replaced token is presented again, it may have been stolen, so every token of the account is revoked and the user must log in again. Every authenticated request also checks `Accounts.IsActive`, so an account disabled by an Admin is locked out at once.
 
 - **Limits (D70):** at most 120 refreshes per IP address per minute; more answer 429 with a Retry-After header. A refresh carries no email, so there is no per-email limit.
+- **Changing the password (D92):** needs the current password, and a code when 2FA is on. It revokes every refresh token of the account and returns a new pair, so only the session that made the change goes on. At most 10 per IP address in 15 minutes; wrong passwords and codes share the account's limit of 5 in 15 minutes with the 2FA codes (flow 14).
 
 ```mermaid
 sequenceDiagram
@@ -1079,6 +1080,19 @@ sequenceDiagram
     SV->>DB: Revoke the token if found and SaveChanges
     A-->>C: 204 No Content
     C->>C: Forget both tokens
+
+    Note over U,A: Changing the password (D92)
+    C->>A: POST /api/auth/password with the current and new password (and a code when 2FA is on)
+    Note over C,A: Over the per-IP or per-account limit: 429 Too Many Requests
+    A->>SV: Change password (PasswordChangeService)
+    alt New password equal to the current one or against the rules, or code missing with 2FA on
+        A-->>C: 400 Bad Request
+    else Current password or code wrong
+        A-->>C: 400 Bad Request; counts against the account's limit
+    else All right
+        SV->>DB: Save the new hash, revoke every active token of the account, add a new RefreshToken, SaveChanges
+        A-->>C: 200 OK with new access and refresh tokens
+    end
 
     Note over AD,A: Admin disables an account
     AD->>A: POST /api/admin/accounts/{email}/disable
@@ -1379,6 +1393,6 @@ sequenceDiagram
 | 9 | Student application with ID proof (image checks, rate limit, AI flag, optional major), Admin review with the image and a required rejection note, checking and correcting the major, approval linking or creating the university, retention job | Applicant, Admin, AI service | `StudentVerification`, `Account`, `Student`, `Organization`, `Major` |
 | 10 | Edit or close a challenge, with re-check, Admin edit, unblock and manual check | Representative or evaluator, Admin, AI service | `Challenge`, `ChallengeCategory` |
 | 11 | Real-time support thread: open in a college or university-wide (optionally reporting a student), college-scoped access with the lead and shared staff, hub groups and events, move between scopes, assign, close and reopen | Representative (college or lead), Admin | `SupportThread`, `SupportMessage`, `Student`, `College` |
-| 12 | Refresh a session, log out, disable an account | All roles, Admin | `RefreshToken`, `Account` |
+| 12 | Refresh a session, log out, change the password, disable an account | All roles, Admin | `RefreshToken`, `Account` |
 | 13 | Set up a university: organization, lead, colleges, college representatives, majors, students' first pick, changing majors and transfers between colleges, the student list, moving representatives, replacing the lead (moving or removing the old one) | Admin, university lead, college representatives, student | `Organization`, `Representative`, `Account`, `College`, `Major`, `Student`, `MajorTransfer` |
 | 14 | Two-factor authentication: setup with a QR code, sign-in with a code or a recovery code, replay protection, new recovery codes, turning it off, Admin reset, break-glass server command | All roles (required for Admins and Representatives), Admin, server operator | `Account`, `TwoFactorRecoveryCode`, `TwoFactorEvent`, `RefreshToken` |
