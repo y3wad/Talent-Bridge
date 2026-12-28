@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.HttpOverrides;
 using TalentBridge.Api;
+using TalentBridge.Auth;
 
 namespace TalentBridge.Startup;
 
@@ -42,6 +43,18 @@ public static class FrontendStartup
             throw new InvalidOperationException(
                 $"{setting} is not a folder the app can write to ({ex.GetType().Name}). Set the {variable} environment variable to a private folder {reason} that the app's account can write to.");
         }
+    }
+
+    /// <summary>The sign-ins without "Remember me" that this server keeps in memory (D97).</summary>
+    public static IServiceCollection AddTabSessionsFromConfiguration(this IServiceCollection services, IConfiguration configuration)
+    {
+        var options = configuration.GetSection(TabSessionOptions.SectionName).Get<TabSessionOptions>() ?? new TabSessionOptions();
+        if (options.MaxTabSessions < 1)
+            throw new InvalidOperationException(
+                "Sessions:MaxTabSessions must be 1 or more. Set the Sessions__MaxTabSessions environment variable.");
+        return services
+            .Configure<TabSessionOptions>(configuration.GetSection(TabSessionOptions.SectionName))
+            .AddSingleton<TabSessions>();
     }
 
     /// <summary>

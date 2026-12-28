@@ -84,3 +84,42 @@ window.tb = {
     if (button && button.form && button.type === "submit") Array.prototype.forEach.call(button.form.elements, clear);
   }, true);
 })();
+
+// ---- the box shown when the connection to the server is lost (Components/ReconnectBox.razor) ----
+// Blazor tells the box its state; the listener is on the document because this file runs before the page is there.
+(function () {
+  function box() { return document.getElementById("components-reconnect-modal"); }
+
+  function whenVisible() { if (document.visibilityState === "visible") retry(); }
+
+  // reconnect() answers false when the server is there but no longer knows this page: then it is loaded again
+  async function retry() {
+    document.removeEventListener("visibilitychange", whenVisible);
+    try {
+      if (await Blazor.reconnect()) return;
+      if (await Blazor.resumeCircuit()) box().close();
+      else location.reload();
+    } catch (e) {
+      document.addEventListener("visibilitychange", whenVisible); // the server cannot be reached yet
+    }
+  }
+
+  async function resume() {
+    try { if (!await Blazor.resumeCircuit()) location.reload(); }
+    catch (e) { location.reload(); }
+  }
+
+  document.addEventListener("components-reconnect-state-changed", function (e) {
+    var state = e.detail.state;
+    if ((state === "show" || state === "paused") && !box().open) box().showModal();
+    else if (state === "hide") box().close();
+    else if (state === "failed") document.addEventListener("visibilitychange", whenVisible);
+    else if (state === "rejected") location.reload();
+  }, true);
+
+  document.addEventListener("cancel", function (e) { if (e.target === box()) e.preventDefault(); }, true); // Esc would hide it
+  document.addEventListener("click", function (e) {
+    var button = e.target.closest && e.target.closest("[data-reconnect]");
+    if (button) (button.dataset.reconnect === "resume" ? resume : retry)();
+  });
+})();

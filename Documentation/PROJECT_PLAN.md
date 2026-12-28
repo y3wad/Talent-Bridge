@@ -41,7 +41,7 @@ gantt
     Clean-up and gap list by role         :done, fe2, 2026-12-26, 1d
     Foundation (API client, sessions, sign-in with 2FA, roles) :done, fe3, 2026-12-26, 1d
     Arabic and English on the whole site  :done, fe7, 2026-12-28, 1d
-    Duplicated tab without Remember me    :fe4, 2026-12-28, 1d
+    Duplicated tab without Remember me    :done, fe4, 2026-12-28, 1d
     Core loop pages (students, companies, Admin ID review) :fe5, 2026-12-28, 3d
     Other pages marked 1 January          :fe6, 2026-12-29, 3d
 
@@ -84,7 +84,7 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 | Clean-up and gap list | 26 Dec | Done | Duplicate files removed so the project builds (D81); what each role needs, with its scope |
 | Foundation | 26 Dec | Done | .NET 10; one API client that forwards the user's address; sessions; error display; sign-in with two-factor authentication; navigation by role; `frontend.Tests` and a CI job (D88 to D91); browser smoke test against the real backend |
 | Arabic and English | 28 Dec | Done | A language switch on every page; layouts, home, sign-in, registration and Settings in both languages; the other pages follow as they are built (D95) |
-| Duplicated tab without "Remember me" | after the grace window | Next | A duplicated tab no longer ends the user's sessions; needed before the release |
+| Duplicated tab without "Remember me" | 28 Dec | Done | Duplicated tabs share one session and no longer end the user's other sessions (D97) |
 | Core loop pages | after that | To do | Student registration or ID application, team, submission and result; a company posting a challenge and evaluating it; the Admin's ID review |
 | Other pages marked 1 January | after that | To do | The rest of the agreed scope |
 | Unfinished pages taken out | before the release | To do | No page with sample data or only one language can be opened (D96) |
@@ -101,7 +101,7 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 
 ## Dependencies and assumptions
 
-- The pages depend on the backend API, which is finished; they start after the last session fix (the duplicated tab).
+- The pages depend on the backend API, which is finished. They started after the last session fix, the duplicated tab (D97).
 - If time runs short, the core loop comes first (D93).
 - Only an HTTPS site keeps passwords and tokens safe on the way, so the deployment includes certificates.
 - The plan assumes part-time work and includes some overlap between backend and frontend tasks.

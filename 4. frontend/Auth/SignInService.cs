@@ -70,11 +70,12 @@ public sealed class SignInService(ApiClient api, AuthSession session)
     /// <summary>Keeps the tokens and loads the account; used after a password, a code or a finished setup.</summary>
     public async Task<SignInResult> CompleteAsync(TokenResponse tokens, bool remember, CancellationToken ct = default)
     {
-        await session.StoreTokensAsync(tokens, remember);
+        await session.SignInAsync(tokens, remember);
         var account = await LoadAccountAsync(ct);
         if (!account.Succeeded)
         {
-            await session.ClearAsync(expired: false);
+            using var held = await session.LockTokensAsync(default);
+            await session.EndAsync(held, expired: false);
             return SignInResult.Fail(account.Error!);
         }
         session.SetAccount(account.Value!);
@@ -86,7 +87,7 @@ public sealed class SignInService(ApiClient api, AuthSession session)
     {
         try
         {
-            if (session.IsSignedIn || !await api.RefreshSessionAsync(ct))
+            if (session.IsSignedIn || !await session.ResumeAsync() || !await api.RefreshSessionAsync(ct))
                 return;
             var account = await LoadAccountAsync(ct);
             if (account.Succeeded)

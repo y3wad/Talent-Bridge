@@ -5,6 +5,7 @@
 @using TalentBridge.Auth
 @inherits TranslatedComponent
 @inject ClientAddress Address
+@inject BrowserKey Browser
 
 <SessionGate>
     <Router AppAssembly="typeof(Program).Assembly">
@@ -32,5 +33,12 @@
     /// <summary>The user's IP address from the page request (App.razor), kept for the API client (D88).</summary>
     [Parameter] public string? ClientAddress { get; set; }
 
-    protected override void OnInitialized() => Address.Set(ClientAddress);
+    /// <summary>The browser's cookie from the page request (App.razor), kept for the sessions of duplicated tabs (D97).</summary>
+    [Parameter] public string? BrowserKey { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Address.Set(ClientAddress);
+        Browser.Set(BrowserKey);
+    }
 }

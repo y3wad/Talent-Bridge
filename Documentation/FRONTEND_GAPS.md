@@ -38,10 +38,10 @@ The rule for the release (D96): a page that still shows sample data, or has only
 
 | Page | Address | Languages | Data |
 |---|---|---|---|
-| Home | `/` | Both | Sample challenges, zeros |
+| Home | `/` | Both | None needed: the sample challenges and counters were removed on 28 December |
 | Sign-in | `/login` | Both | **Real** |
 | Registration | `/register` | Both | Sample lists; sends nothing |
-| Settings (student) | `/settings` | Both | Name and email are real; the rest is sample |
+| Settings (student) | `/settings` | Both | **Real**: the account, the appearance and the language. The other sections were removed on 28 December and come back when they work. |
 | Student: dashboard, challenges, challenge details, projects, submit a solution, team, profile, notifications | `/dashboard`, `/challenges`, `/challenge-details`, `/projects`, `/submit-solution`, `/team`, `/profile`, `/notifications` | Arabic | Sample |
 | Company: dashboard, challenges, new challenge, solutions, profile, settings, notifications | `/company` and below | Arabic | Sample |
 | University: dashboard, requests, students, supervisors, profile, settings, notifications | `/university` and below | Arabic | Sample |
@@ -63,7 +63,7 @@ Built on 26 December 2026 (D88 to D91), except the 2FA settings section, which c
 | Sign out | `POST /api/auth/logout` | Links only | Real sign-out | 1 January |
 | 2FA settings: status, turn it on (password needed, D87), new recovery codes, turn it off (not for Admins and Representatives) | `GET /api/auth/2fa`, `/2fa/setup` (with password), `/2fa/confirm`, `/2fa/recovery-codes`, `/2fa/disable` | `Settings` (language and mock options) | Add a security section | 1 January: status and new recovery codes. Optional 2FA for Students and Evaluators: **after release** |
 | Language switch: Arabic and English on every page, in the header of every layout (D95) | none | Built on 28 December 2026, with home, sign-in, registration and Settings in both languages | The other pages are written in both languages when they are built (list below) | 1 January |
-| The box Blazor shows when the connection to the server is lost | none | Blazor's own, in English only | Our own box in both languages | 1 January |
+| The box shown when the connection to the server is lost | none | Our own, in both languages, since 28 December 2026 (`ReconnectBox`) | None | 1 January |
 | Installable PWA, offline shell | none | none | Depends on Q1 | after release |
 
 ## Anonymous visitor and ID applicant

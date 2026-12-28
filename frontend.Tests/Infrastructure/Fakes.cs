@@ -20,8 +20,8 @@ public sealed class MemorySessionStore : ISessionStore
 {
     public StoredSession? Stored { get; set; }
     public Task<StoredSession?> LoadAsync() => Task.FromResult(Stored);
-    public Task SaveAsync(StoredSession session) { Stored = session; return Task.CompletedTask; }
-    public Task ClearAsync() { Stored = null; return Task.CompletedTask; }
+    public Task SaveAsync(StoredSession session, bool signIn = false) { Stored = session; return Task.CompletedTask; }
+    public Task ClearAsync(bool remembered = true) { Stored = null; return Task.CompletedTask; }
 }
 
 /// <summary>One request as the fake API saw it.</summary>
@@ -87,7 +87,7 @@ public sealed class ClientRig
     {
         Store = store ?? new MemorySessionStore();
         Address.Set(userAddress);
-        Session = new AuthSession(Store, Time);
+        Session = new AuthSession(Store, Time, new TabSessions(Options.Create(new TabSessionOptions()), Time), new BrowserKey(), NullLogger<AuthSession>.Instance);
         var http = new HttpClient(Api) { BaseAddress = new Uri("http://127.0.0.1:8080/") };
         Client = new ApiClient(http, Session, Address, Options.Create(new ApiOptions { BaseUrl = "http://127.0.0.1:8080", Host = host }),
             Time, NullLogger<ApiClient>.Instance);
@@ -97,7 +97,7 @@ public sealed class ClientRig
     public async Task SignInAsync(string access = "access-1", string refresh = "refresh-1", TimeSpan? expiresIn = null, string name = "Student One")
     {
         var expires = Time.Now + (expiresIn ?? TimeSpan.FromMinutes(15));
-        await Session.StoreTokensAsync(new TokenResponse(access, expires.UtcDateTime, refresh, expires.AddDays(14).UtcDateTime, "s@uni.example", "Student"), rememberChoice: true);
+        await Session.SignInAsync(new TokenResponse(access, expires.UtcDateTime, refresh, expires.AddDays(14).UtcDateTime, "s@uni.example", "Student"), remember: true);
         Session.SetAccount(new AccountInfo("s@uni.example", "Student", name, 1, null, null, false, null, null));
     }
 }

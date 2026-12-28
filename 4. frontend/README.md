@@ -22,6 +22,7 @@ Set them as environment variables (a double underscore for each `:`):
 | `Api__Host` | When `Api__BaseUrl` is not the API's public host name | The API's public host name (for example `api.talentbridge.example`), sent as the `Host` header so the backend's `AllowedHosts` accepts the call (D74). |
 | `Api__TimeoutSeconds` | No (30) | How long one API call may take. |
 | `DataProtection__KeysPath` | Outside Development | A private, persistent folder for this server's Data Protection keys (D90). The startup stops when it is missing or not writable. See "Sessions". |
+| `Sessions__MaxTabSessions` | No (10000) | How many sign-ins without "Remember me" this server keeps in memory at most (D97). An entry is about 1 to 2 KB. When it is full, the oldest one with no open tab is dropped first. |
 | `ForwardedHeaders__KnownProxies__0`, `ForwardedHeaders__KnownNetworks__0`, `ForwardedHeaders__ForwardLimit` | Behind a reverse proxy | The proxy in front of **this** server, as for the backend (D71). Only its `X-Forwarded-For` is believed. |
 | `AllowedHosts` | Outside Development | The frontend's public host name. |
 
@@ -38,13 +39,19 @@ The backend limits sign-in, registration, ID applications, two-factor codes and 
 
 **Check after deploying:** sign in with a wrong password from two different networks (for example a phone without Wi-Fi and a computer). Each gets its own 429 after the limit; if the second is blocked by the first's attempts, the backend does not trust this server yet.
 
-## Sessions (D90)
+## Sessions (D90, D97)
 
 - After sign-in the **access token** stays in this server's memory for that tab's connection and is renewed shortly before it runs out (15 minutes).
 - The **refresh token** is also kept in the browser, encrypted with this server's Data Protection keys: with "Remember me" in local storage (kept until it expires, 14 days), otherwise in session storage (it ends with the tab). A page reload reads it back and signs in again.
 - When the API refuses the refresh token (expired, revoked, account disabled), the session ends and the user is sent to sign in, then back to the same page.
 - **The Data Protection keys must persist and be backed up.** They encrypt the stored sessions and protect the interactive connections. Lost keys sign everyone out (stored sessions can no longer be read) but lose no data. Keep `DataProtection__KeysPath` on a persistent volume, readable only by this server's account, and include it in the nightly backup (`backend/Readme.md`, "Backups").
-- **Tabs:** with "Remember me", tabs of the same browser share one refresh token; before renewing, a tab reads the browser's copy and uses the newer one if another tab renewed it already. Tabs that renew at the same moment (for example when the browser restarts and reopens them) all send the same token, and the backend gives them the same new one within 10 seconds (D94). Still open: a tab duplicated without "Remember me" has its own copy of the token and renews later, which the backend takes as a stolen token, so it ends every session of the account and the user signs in again. That is fixed next, before the release (`CHANGE_PLAN.md`, "Frontend phase", step 8).
+- **Tabs with "Remember me"** share one refresh token through the browser's local storage. Before renewing, a tab reads the browser's copy and uses the newer one if another tab renewed it already. Tabs that renew at the same moment (for example when the browser restarts and reopens them) all send the same token, and the backend gives them the same new one within 10 seconds (D94).
+- **Duplicated tabs without "Remember me"** share one session on this server (D97). "Duplicate tab" copies the session storage, which holds a random session ID next to the refresh token. By that ID `Auth/TabSessions.cs` keeps the newest tokens in memory: the tabs renew once, every open tab gets the new tokens, and a tab that slept or reloaded takes them from there. Signing out in one of them ends all of them. Signing in again in one of them starts a session of its own.
+  - The entry belongs to the browser that signed in, by the cookie `tb-browser` (random, HttpOnly, SameSite=Lax, ends with the browser). Outside Development it is `Secure`, so the site must be opened over HTTPS. A copy in a browser with another cookie never gets newer tokens.
+  - **Known limitation:** a tab that slept through a renewal, followed by a restart of this server, must sign in again, and this ends the account's other sessions.
+  - Closing the tab ends the sign-in for new tabs, but the browser's "Reopen closed tab" (Ctrl+Shift+T) restores the tab with its storage, and with it the sign-in. On a shared computer, sign out or close the browser.
+  - The list is in this server's memory. With more than one frontend server, a browser must always reach the same one (Blazor Server needs that anyway).
+- Tokens, session IDs and the cookie are never logged.
 
 ## Errors (D91)
 
@@ -63,6 +70,8 @@ Every header has the switch (`Components/Shared/LanguageSwitch.razor`). It works
 5. Show a category with `L.Category(name)`. Send and compare the stored English name: the AI service matches on it. Arabic names of the 27 default categories are in `Data/CategoryNames.cs`.
 6. In the CSS use `inline-start` and `inline-end`, not left and right. For the rest use `html[dir="ltr"]`. The icons `arrow-left` and `chevron-left` mean "forward" and are turned round in English.
 7. Clean up in `OnDispose()`, not in a `Dispose()` of your own.
+
+The box shown when the connection to the server is lost (`Components/ReconnectBox.razor`) and the error bar (`Components/App.razor`) work without that connection, so they hold both languages in the HTML and `common.css` shows one.
 
 Form messages such as "This field is required" are in `wwwroot/js/app.js`, because the browser would write them in its own language.
 

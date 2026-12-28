@@ -100,13 +100,14 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D87 | Starting 2FA setup with a normal access token requires the password | 17 Dec 2026 | Accepted |
 | D88 | The frontend stays Blazor Server for the first release; it forwards each user's address to the API | 26 Dec 2026 | Accepted |
 | D89 | The frontend moves to .NET 10 | 26 Dec 2026 | Accepted |
-| D90 | Frontend sessions: refresh token in protected browser storage, access token in memory; persistent Data Protection keys | 26 Dec 2026 | Accepted |
+| D90 | Frontend sessions: refresh token in protected browser storage, access token in memory; persistent Data Protection keys | 26 Dec 2026 | Accepted; changed by D97 |
 | D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted; changed by D95 |
 | D92 | Change-password endpoint | 26 Dec 2026 | Accepted |
 | D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted; changed by D96 |
-| D94 | A short grace window for a refresh token that was just swapped | 26 Dec 2026 | Accepted |
+| D94 | A short grace window for a refresh token that was just swapped | 26 Dec 2026 | Accepted; its known limitation solved by D97 |
 | D95 | The whole site in Arabic and English, with a switch in every header | 28 Dec 2026 | Accepted |
-| D96 | No page with sample data or only one language in the release | 28 Dec 2026 | Accepted; to be applied before the release |
+| D96 | No page with sample data or only one language in the release | 28 Dec 2026 | Accepted; applied to home and Settings, the rest before the release |
+| D97 | Duplicated tabs share one session on the frontend's server | 28 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1136,7 +1137,8 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** a Blazor Server reload starts a new connection and loses what was in memory; keeping the refresh token in protected storage avoids signing in again on every reload without exposing a readable token to scripts. Without persistent keys a frontend restart would make every stored session unreadable (everyone signed out) and break open connections.
 - **Source:** frontend phase, question Q3; the user added the keys folder and backups.
 - **Affects:** the frontend, `backend/Readme.md` (Backups, deployment checklist), the frontend README.
-- **Details (as built, 26 Dec 2026):** `Auth/AuthSession.cs` (tokens, account, one refresh at a time), `Auth/SessionStore.cs` (`ProtectedLocalStorage` or `ProtectedSessionStorage`, key `tb-session`; a value under other keys is removed), `Components/Shared/SessionGate.razor` (signs back in after a reload, sends an ended session to `/login?expired=1&returnUrl=…`). The access token is renewed when it has under 30 seconds left, and once more after a 401; a refused refresh token (400, 401, 403) ends the session, while a 429, a server error or an unreachable API keep it. Before renewing, the browser's copy of the refresh token wins if another tab swapped it already, because sending a swapped token would trigger the backend's reuse protection and end every session of the account; two tabs renewing in the same instant, or a duplicated tab without "Remember me", could still trigger it. The first case is solved by D94; the duplicated tab is the next step, before the release (CHANGE_PLAN, "Frontend phase", step 8). The keys: `DataProtection:KeysPath` with application name `TalentBridge.Frontend`, required and checked writable outside Development (tested: the startup stops without it and without `Api:BaseUrl`); added to the backups table.
+- **Details (as built, 26 Dec 2026):** `Auth/AuthSession.cs` (tokens, account, one refresh at a time), `Auth/SessionStore.cs` (`ProtectedLocalStorage` or `ProtectedSessionStorage`, key `tb-session`; a value under other keys is removed), `Components/Shared/SessionGate.razor` (signs back in after a reload, sends an ended session to `/login?expired=1&returnUrl=…`). The access token is renewed when it has under 30 seconds left, and once more after a 401; a refused refresh token (400, 401, 403) ends the session, while a 429, a server error or an unreachable API keep it. Before renewing, the browser's copy of the refresh token wins if another tab swapped it already, because sending a swapped token would trigger the backend's reuse protection and end every session of the account; two tabs renewing in the same instant, or a duplicated tab without "Remember me", could still trigger it. The first case is solved by D94, the duplicated tab by D97. The keys: `DataProtection:KeysPath` with application name `TalentBridge.Frontend`, required and checked writable outside Development (tested: the startup stops without it and without `Api:BaseUrl`); added to the backups table.
+- **Changed by D97 (28 Dec 2026):** without "Remember me", the session storage also holds a random session ID and the token's expiry, and the frontend's server keeps the newest token pair of each such session in memory, for the tabs duplicated from it. The sign-in still ends with the tab. "Remember me" is unchanged. A tab reads its own session storage before the local storage, so a session that another tab remembers no longer replaces its own.
 
 ### D91. API errors in the frontend: the English title plus a short Arabic message by status
 - **Decision:** a shared error component shows a short Arabic message chosen by the status code (validation 400, 401, 403, 404, 429, 500, and a general one for the rest and for an unreachable API), then the API's English `title` and any field errors, and the `traceId` to quote to support. A 429 shows the wait from `Retry-After` and blocks the form until then.
@@ -1178,7 +1180,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **If `Jwt:SigningKey` leaks:** change it and then revoke every refresh token; the commands are in `backend/Readme.md`.
 - **Why:** tabs of one browser share a refresh token. Seen on 26 December 2026 in Edge against the real backend: restarting the browser with three TalentBridge tabs and "Remember me" on signed the user out in 2 of 3 tries. Two refreshes in the same instant also both succeeded with different tokens (10 of 10 tries), so two sessions went on from one token without the reuse alarm, and a refresh or a sign-in running during a password change could leave a session alive after it.
 - **Accepted cost:** someone who presents a stolen token within 10 seconds of its swap gets a working token instead of setting off the alarm. Both sides then hold the same successor, so the alarm goes off when the second of them renews, normally within 15 minutes.
-- **Known limitation, solved next:** a tab duplicated without "Remember me" renews minutes later, outside any short window, and still ends the sessions. It is fixed before the release (CHANGE_PLAN, "Frontend phase", step 8).
+- **Known limitation, solved by D97 (28 Dec 2026):** a tab duplicated without "Remember me" renews minutes later, outside any short window, and still ended the sessions.
 - **Source:** the user, after the foundation of the frontend phase; the user approved the design and added the sign-in checks, the used codes and the key-leak steps.
 - **Affects:** D29, D86; `AuthService`, `TokenService`, `TwoFactorService`, `PasswordChangeService`, `StaffService`, `AccountLock` (new), `JwtOptions`, `appsettings.json`, the startup checks; sequences 2, 12 and 14, DOMAIN_MODEL_V2, DATABASE_V2 (no migration), FUNCTION_DIAGRAM, USE_CASE_DIAGRAM, backend README, frontend README, CHANGE_PLAN, PROJECT_PLAN.
 - **Details (as built, 26 Dec 2026):**
@@ -1210,7 +1212,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - The browser writes its own form messages ("Please fill out this field") in the browser's language, so `js/app.js` replaces them with texts in the page's language.
   - The photo on home, sign-in and registration has Arabic handwriting in it; the English pages use a copy without it (`hero-reference-en.jpg`).
   - The design prototype's university and major lists got English names; a search finds both. They are replaced with the API's lists, whose names are shown as stored.
-  - Not translated: the box that Blazor shows when the connection to the server is lost (English only). It is in `FRONTEND_GAPS.md`.
+  - The box shown when the connection to the server is lost is our own (`Components/ReconnectBox.razor`), in both languages, since 28 Dec 2026. There is no C# without the connection, so it holds both texts and the CSS shows the one of the page.
   - Tests in `frontend.Tests`: `TranslationTests` reads the source of every marked page, layout and shared component and fails on Arabic text outside `T(...)`; it also draws the marked pages and all the layouts in both languages and fails on a word of the other one. `LanguageTests` checks the choice, dates, numbers and that the 27 names match the backend's list. In Edge against the real backend: 29 checks, among them typed text and the current step kept in every sign-in step and in registration.
 
 ### D96. No page with sample data or only one language in the release
@@ -1219,4 +1221,30 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** the user, 28 Dec 2026.
 - **Changes:** D93 (what happens to a page that is not finished in time).
 - **Affects:** `FRONTEND_GAPS.md` (the list of pages with their state), CHANGE_PLAN, PROJECT_PLAN.
-- **Details:** not applied yet. It includes home and Settings: they are translated, but home shows sample challenges and zeros, and Settings shows sample details and buttons that do nothing.
+- **Details (as built, 28 Dec 2026):** applied to the two translated pages that had sample data. The home page cannot be removed, so its sample challenges and its zero counters are gone and the rest stays. Settings shows only what works: the account (name, email, account type), the appearance and the language. The other pages: before the release.
+
+### D97. Duplicated tabs share one session on the frontend's server
+- **Decision:** only for sign-ins without "Remember me". "Remember me" stays as it is (D90, D94).
+  - Each sign-in gets a random session ID, stored with the refresh token in the protected session storage. Duplicating a tab copies both.
+  - The frontend's server keeps, for each session ID, the newest token pair, one renewal lock and the open tabs. Tabs with the same ID renew once, and every open tab gets the new pair and saves it in its own storage. A tab that slept or reloaded takes the newest pair from there before it calls the API.
+  - An entry belongs to one browser, by a random cookie: `tb-browser`, HttpOnly, SameSite=Lax, Secure outside Development. If the cookie does not match, the newer token is never handed out: the tab uses its own, so the backend's reuse protection still works.
+  - Signing out, or a refused token, ends every tab with that ID. A new sign-in in a duplicated tab gets a new ID and leaves the other tab alone. A password change passes the new pair to the tabs with the same ID.
+  - Entries end at sign-out or when the refresh token expires, with a configurable maximum (`Sessions:MaxTabSessions`, default 10,000). The oldest with no open tab goes first.
+  - Tokens, session IDs and the cookie are never logged.
+- **Why:** a duplicated tab has a copy of the refresh token. The first renewal in one tab makes the other's copy old, and when that one renews, the backend takes it for theft and ends every session of the account (seen in every try on 26 December 2026).
+- **Not chosen:** one sign-in for all tabs that ends when the browser closes. On shared university computers, closing the tab must still end the sign-in.
+- **Known limitation:** a tab that slept through a renewal and then a restart of the frontend must sign in again, and this ends the account's other sessions.
+- **Found while testing, open:** closing the tab ends the sign-in for every new tab, but "Reopen closed tab" (Ctrl+Shift+T, tried in Edge) brings the tab back with its session storage, and it is signed in again. This comes from keeping the session in the browser's session storage (D90). On a shared computer the user has to sign out or close the browser.
+- **Source:** the user, 28 Dec 2026.
+- **Changes:** D90 (what is stored, and where the newest pair is), D94 (its known limitation).
+- **Affects:** the frontend, its README, CHANGE_PLAN, PROJECT_PLAN. No change in `backend/`.
+- **Details (as built, 28 Dec 2026):**
+  - `Auth/TabSessions.cs` is the list on the server, `Auth/BrowserKey.cs` the cookie. `App.razor` reads or sets the cookie and passes it to the interactive part like the user's address (D88), encrypted by Blazor. `AuthSession` and `ApiClient` use the list, and `SessionGate.razor` runs news from another tab on this tab's own connection.
+  - After a sign-out the ID stays in the list, without tokens, until the last refresh token would have expired. A tab that slept is then told that the session ended. Otherwise it would send its old token to the API, and that would end the account's sessions on other devices.
+  - A tab with another cookie goes on alone under a new ID, and takes a place in the list only once the API has accepted its token, so opening a copy again and again cannot push out other sessions.
+  - A session pushed out of a full list while its tabs are open keeps working: before each renewal the tabs look it up again.
+  - Leaving the page or closing the tab does not cancel a renewal that was already sent, so its answer reaches the other tabs. This holds with "Remember me" too.
+  - A renewal without "Remember me" no longer deletes a session that another tab of the browser remembers.
+  - `ApiClient.ChangePasswordAsync` holds the renewal lock, because the API ends every older token when the password changes. Its form comes with the Settings pages.
+  - The list is in one server's memory. With several frontend servers, a browser must always reach the same one, which Blazor Server needs anyway.
+  - Tests: `TabSessionTests` (36) against a backend that counts every second use of a token, checked with ten faults planted in the code, all noticed. In Edge against the real backend with 1-minute access tokens: duplicating the tab and letting both renew kept both signed in in 10 of 10 rounds, with exactly one new token per renewal; two tabs at once, a tab that slept, the stored session copied to another browser, signing out, a password change and closing the tab behaved as above, and the browser's own "Duplicate tab" command copies the session as expected.

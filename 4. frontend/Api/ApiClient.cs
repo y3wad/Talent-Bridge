@@ -23,8 +23,8 @@ public sealed record ApiResponse(int Status, string Body, ApiError? Error);
 /// <summary>
 /// The one way pages call the backend API. On every request it sets the user's address in X-Forwarded-For (D88),
 /// the API's public host name in Host, and, for signed-in calls, the access token, which it renews shortly before it
-/// runs out and once more after a 401. When the refresh token is refused the session ends (the user is sent to sign
-/// in). Errors come back as <see cref="ApiError"/> from the ProblemDetails body (D72), with Retry-After for 429.
+/// runs out and once more after a 401. Tabs that share a session renew it once (D97). When the refresh token is refused
+/// the session ends (the user is sent to sign in). Errors come back as <see cref="ApiError"/> from the ProblemDetails body (D72), with Retry-After for 429.
 /// </summary>
 public sealed class ApiClient(
     HttpClient http,
@@ -88,17 +88,46 @@ public sealed class ApiClient(
     public Task<ApiResponse> SendRawAsync(HttpMethod method, string path, object? body, ApiAuth auth, string? bearerToken = null, CancellationToken ct = default) =>
         SendAsync(method, path, body is null ? null : () => JsonContent.Create(body, options: Json), auth, bearerToken, ct);
 
-    /// <summary>Renews the session with its refresh token (also used to sign back in after a page reload).</summary>
+    /// <summary>Signs back in after a page load. No call is made when a tab that shares the session has a fresh token.</summary>
     public async Task<bool> RefreshSessionAsync(CancellationToken ct = default) =>
-        await RefreshAsync(session.TokenVersion, ct) == RefreshResult.Refreshed;
+        await RefreshAsync(null, ct) == RefreshResult.Refreshed;
 
-    /// <summary>Signs out: the refresh token is revoked by the API and forgotten here and in the browser.</summary>
+    /// <summary>
+    /// Signs out: the refresh token is revoked by the API and forgotten here, in the browser and in the tabs that share
+    /// the session. It waits for a renewal in progress, so the newest token is the one revoked.
+    /// </summary>
     public async Task SignOutAsync(CancellationToken ct = default)
     {
+        using var held = await session.LockTokensAsync(ct);
         var token = await session.CurrentRefreshTokenAsync();
         if (token is not null)
             await SendRawAsync(HttpMethod.Post, "api/auth/logout", new { refreshToken = token }, ApiAuth.None, ct: ct);
-        await session.ClearAsync(expired: false);
+        await session.EndAsync(held, expired: false);
+    }
+
+    /// <summary>
+    /// Changes the password (D92). The API then ends every session of the account and answers with a new pair for this
+    /// one, so no tab may renew in the meantime; afterwards the tabs that share the session get the new pair.
+    /// </summary>
+    public async Task<ApiResult<NoContent>> ChangePasswordAsync(string currentPassword, string newPassword, string? code = null, CancellationToken ct = default)
+    {
+        using var held = await session.LockTokensAsync(ct);
+        for (var retried = false; ; retried = true)
+        {
+            var tokens = session.Tokens;
+            if (retried || !session.IsFresh(tokens))
+                await RefreshHeldAsync(held, tokens?.AccessToken);
+            if (session.Tokens?.AccessToken is not { } accessToken)
+                return ApiResult<NoContent>.Fail(SessionEnded());
+
+            var response = await SendRawAsync(HttpMethod.Post, "api/auth/password", new { currentPassword, newPassword, code }, ApiAuth.None, accessToken);
+            if (response.Status == 401 && !retried)
+                continue;
+            if (response.Error is not null)
+                return ApiResult<NoContent>.Fail(response.Error);
+            await session.RenewAsync(held, JsonSerializer.Deserialize<TokenResponse>(response.Body, Json)!);
+            return ApiResult<NoContent>.Ok(default);
+        }
     }
 
     private async Task<ApiResult<T>> SendJsonAsync<T>(HttpMethod method, string path, object? body, ApiAuth auth, string? bearerToken, CancellationToken ct)
@@ -130,7 +159,7 @@ public sealed class ApiClient(
         {
             using var message = await SendMessageAsync(method, path, content, auth, bearerToken, ct);
             if (message is null)
-                return new ApiResponse(401, string.Empty, new ApiError(401, "Your session has ended. Sign in again.", null, NoErrors, null, Now));
+                return new ApiResponse(401, string.Empty, SessionEnded());
             var body = await message.Content.ReadAsStringAsync(ct);
             return new ApiResponse((int)message.StatusCode, body, message.IsSuccessStatusCode ? null : ToError(message, body));
         }
@@ -152,58 +181,56 @@ public sealed class ApiClient(
         if (auth == ApiAuth.None)
             return await http.SendAsync(Build(method, path, content, bearerToken), ct);
 
-        if (!session.AccessTokenIsFresh && await RefreshAsync(session.TokenVersion, ct) == RefreshResult.Refused)
+        var tokens = session.Tokens;
+        if (!session.IsFresh(tokens) && await RefreshAsync(tokens?.AccessToken, ct) == RefreshResult.Refused)
             return null;
-        if (session.AccessToken is null)
+        if (session.Tokens?.AccessToken is not { } accessToken)
             return null;
 
-        var version = session.TokenVersion;
-        var response = await http.SendAsync(Build(method, path, content, session.AccessToken), ct);
+        var response = await http.SendAsync(Build(method, path, content, accessToken), ct);
         if (response.StatusCode != HttpStatusCode.Unauthorized)
             return response;
 
         // The access token was refused (for example the signing key changed): renew once and try again.
         response.Dispose();
-        return await RefreshAsync(version, ct) == RefreshResult.Refreshed && session.AccessToken is not null
-            ? await http.SendAsync(Build(method, path, content, session.AccessToken), ct)
+        return await RefreshAsync(accessToken, ct) == RefreshResult.Refreshed && session.Tokens?.AccessToken is { } renewed
+            ? await http.SendAsync(Build(method, path, content, renewed), ct)
             : null;
     }
 
-    /// <summary>
-    /// One refresh at a time per connection: a caller that waited while another refreshed uses that new token
-    /// (<paramref name="seenVersion"/> changed). A refused refresh token ends the session; a 429, a server error or an
-    /// unreachable API keep it, so a short outage does not sign anyone out.
-    /// </summary>
-    private async Task<RefreshResult> RefreshAsync(int seenVersion, CancellationToken ct)
+    private async Task<RefreshResult> RefreshAsync(string? seenAccessToken, CancellationToken ct)
     {
-        await session.RefreshLock.WaitAsync(ct);
-        try
-        {
-            if (session.TokenVersion != seenVersion && session.AccessTokenIsFresh)
-                return RefreshResult.Refreshed;
-            var refreshToken = await session.CurrentRefreshTokenAsync();
-            if (refreshToken is null)
-                return RefreshResult.Refused;
+        using var held = await session.LockTokensAsync(ct);
+        return await RefreshHeldAsync(held, seenAccessToken);
+    }
 
-            var response = await SendRawAsync(HttpMethod.Post, "api/auth/refresh", new { refreshToken }, ApiAuth.None, ct: ct);
-            if (response.Error is null)
-            {
-                var tokens = JsonSerializer.Deserialize<TokenResponse>(response.Body, Json)!;
-                await session.StoreTokensAsync(tokens);
-                return RefreshResult.Refreshed;
-            }
-            if (response.Status is 400 or 401 or 403)
-            {
-                logger.LogInformation("The refresh token was refused ({Status}); the session ended.", response.Status);
-                await session.ClearAsync(expired: true);
-                return RefreshResult.Refused;
-            }
-            return RefreshResult.Unavailable;
-        }
-        finally
+    /// <summary>
+    /// One refresh at a time, with <see cref="AuthSession.LockTokensAsync"/> held: a caller that waited while another
+    /// call or tab refreshed uses that new token (it differs from <paramref name="seenAccessToken"/>). A refused refresh
+    /// token ends the session; a 429, a server error or an unreachable API keep it, so a short outage does not sign
+    /// anyone out. Leaving the page does not cancel it: once the API has swapped the token, its answer must be kept.
+    /// </summary>
+    private async Task<RefreshResult> RefreshHeldAsync(HeldTokens held, string? seenAccessToken)
+    {
+        if (session.Tokens is { } tokens && session.IsFresh(tokens) && tokens.AccessToken != seenAccessToken)
+            return RefreshResult.Refreshed;
+        var refreshToken = await session.CurrentRefreshTokenAsync();
+        if (refreshToken is null)
+            return RefreshResult.Refused;
+
+        var response = await SendRawAsync(HttpMethod.Post, "api/auth/refresh", new { refreshToken }, ApiAuth.None);
+        if (response.Error is null)
         {
-            session.RefreshLock.Release();
+            await session.RenewAsync(held, JsonSerializer.Deserialize<TokenResponse>(response.Body, Json)!);
+            return RefreshResult.Refreshed;
         }
+        if (response.Status is 400 or 401 or 403)
+        {
+            logger.LogInformation("The refresh token was refused ({Status}); the session ended.", response.Status);
+            await session.EndAsync(held, expired: true);
+            return RefreshResult.Refused;
+        }
+        return RefreshResult.Unavailable;
     }
 
     private HttpRequestMessage Build(HttpMethod method, string path, Func<HttpContent>? content, string? bearerToken)
@@ -261,6 +288,8 @@ public sealed class ApiClient(
             return date - time.GetUtcNow() is var wait && wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
         return null;
     }
+
+    private ApiError SessionEnded() => new(401, "Your session has ended. Sign in again.", null, NoErrors, null, Now);
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 

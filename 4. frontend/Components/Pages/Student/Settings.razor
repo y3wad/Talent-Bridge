@@ -11,7 +11,7 @@
   <!-- ================= Page title ================= -->
   <div class="page-title">
     <h1><Icon Name="settings" /><span>@L.T("الإعدادات", "Settings")</span></h1>
-    <p>@L.T("قم بتخصيص إعدادات حسابك وتجربتك في المنصة", "Customize your account settings and your experience on the platform")</p>
+    <p>@L.T("حسابك، وشكل المنصة ولغتها", "Your account, and the look and language of the platform")</p>
   </div>
 
   <div class="settings-layout">
@@ -19,107 +19,23 @@
     <!-- ================= Settings content ================= -->
     <div class="settings-content">
 
-      <!-- Account information -->
+      <!-- Account -->
       <section class="s-card" id="account">
         <div class="s-head">
           <span class="s-icon"><Icon Name="user" /></span>
-          <div>
-            <h2>@L.T("معلومات الحساب", "Account information")</h2>
-            <p>@L.T("قم بتحديث معلوماتك الشخصية", "Update your personal information")</p>
-          </div>
+          <div><h2>@L.T("الحساب", "Account")</h2></div>
         </div>
-
-        <div class="account-grid">
-          <div class="avatar-col">
-            <div class="big-avatar">
-              <Icon Name="user" />
-              <span class="camera"><Icon Name="camera" /></span>
-            </div>
-            <label class="btn btn-outline photo-btn">
-              <input type="file" accept="image/*" hidden>
-              <span>@L.T("تغيير الصورة", "Change photo")</span>
-            </label>
-          </div>
-
-          <form class="account-form" @onsubmit:preventDefault>
-            <div class="field full">
-              <label for="s-name">@L.T("الاسم الكامل", "Full name")</label>
-              <div class="input-box"><Icon Name="user" /><input id="s-name" type="text" dir="auto" value="@Session.Account?.Name"></div>
-            </div>
-            <div class="field">
-              <label for="s-email">@L.T("البريد الإلكتروني", "Email")</label>
-              <div class="input-box"><Icon Name="mail" /><input id="s-email" type="email" dir="ltr" value="@Session.Account?.Email"></div>
-            </div>
-            <div class="field">
-              <label for="s-phone">@L.T("رقم الهاتف", "Phone number")</label>
-              <div class="input-box"><Icon Name="phone" /><input id="s-phone" type="tel" dir="ltr" value="+962 7 1234 5678"></div>
-            </div>
-            <div class="field">
-              <label for="s-uni">@L.T("الجامعة", "University")</label>
-              <!-- search box with a drop-down list (Data/Lists.cs) -->
-              <SearchSelect List="universities" Id="s-uni" Icon="graduation-cap" Placeholder='@L.T("ابحث عن جامعتك...", "Search universities...")' Value="@Lists.Universities[1].Arabic" />
-            </div>
-            <div class="field">
-              <label for="s-id">@L.T("الرقم الجامعي", "Student ID")</label>
-              <div class="input-box"><Icon Name="id-card" /><input id="s-id" type="text" inputmode="numeric" dir="ltr" value="2021901234"></div>
-            </div>
-            <div class="field full">
-              <label for="s-major">@L.T("التخصص", "Major")</label>
-              <SearchSelect List="majors" Id="s-major" Icon="book-open" Placeholder='@L.T("ابحث عن تخصصك...", "Search majors...")' Value="@Lists.Majors[0].Arabic" />
-            </div>
-            <div class="field full">
-              <label><span>@L.T("المهارات", "Skills")</span> <span class="optional">@L.T("(x للحذف، + للإضافة)", "(x to remove, + to add)")</span></label>
-              <!-- x removes a skill, + lets you type a new one -->
-              <SkillsBox Skills="@(new[] { "Python", "Java", "Web Development", "AI", "Problem Solving", "Teamwork" })" Placeholder='@L.T("اكتب المهارة ثم Enter", "Type a skill, then press Enter")' />
-            </div>
-            <button type="button" class="btn btn-primary full"><Icon Name="save" /><span>@L.T("حفظ التغييرات", "Save changes")</span></button>
-          </form>
-        </div>
+        @if (Session.Account is { } account)
+        {
+          <ul class="details">
+            <li><span><Icon Name="user" /><span>@L.T("الاسم", "Name")</span></span><b dir="auto">@account.Name</b></li>
+            <li><span><Icon Name="mail" /><span>@L.T("البريد الإلكتروني", "Email")</span></span><b dir="ltr">@account.Email</b></li>
+            <li><span><Icon Name="graduation-cap" /><span>@L.T("نوع الحساب", "Account type")</span></span><b>@account.RoleLabel(L)</b></li>
+          </ul>
+        }
       </section>
 
       <div class="s-row">
-        <!-- Account details -->
-        <section class="s-card">
-          <div class="s-head">
-            <span class="s-icon"><Icon Name="info" /></span>
-            <div><h2>@L.T("تفاصيل الحساب", "Account details")</h2></div>
-          </div>
-          <ul class="details">
-            <li><span><Icon Name="graduation-cap" /><span>@L.T("نوع الحساب", "Account type")</span></span><b>@L.T("طالب", "Student")</b></li>
-            <li><span><Icon Name="calendar" /><span>@L.T("تاريخ الانضمام", "Joined on")</span></span><b>@L.Date(new DateOnly(2025, 3, 15))</b></li>
-            <li><span><Icon Name="clock" /><span>@L.T("آخر تسجيل دخول", "Last sign-in")</span></span><b>@L.T("اليوم،", "Today,") @L.Time(new TimeOnly(10, 24))</b></li>
-            <li><span><Icon Name="shield-check" /><span>@L.T("حالة الحساب", "Account status")</span></span><b class="status-badge">@L.T("نشط", "Active")</b></li>
-          </ul>
-        </section>
-
-        <!-- Change password -->
-        <section class="s-card" id="security">
-          <div class="s-head">
-            <span class="s-icon"><Icon Name="lock" /></span>
-            <div>
-              <h2>@L.T("تغيير كلمة المرور", "Change password")</h2>
-              <p>@L.T("احرص على استخدام كلمة مرور قوية وآمنة", "Make sure you use a strong and safe password")</p>
-            </div>
-          </div>
-          <form class="password-form" @onsubmit:preventDefault>
-            <div class="field">
-              <label for="p-old">@L.T("كلمة المرور الحالية", "Current password")</label>
-              <PasswordInput Id="p-old" Icon="lock" Placeholder='@L.T("أدخل كلمة المرور الحالية", "Enter your current password")' />
-            </div>
-            <div class="field">
-              <label for="p-new">@L.T("كلمة المرور الجديدة", "New password")</label>
-              <PasswordInput Id="p-new" Icon="lock" Placeholder='@L.T("أدخل كلمة المرور الجديدة", "Enter a new password")' />
-            </div>
-            <div class="field">
-              <label for="p-confirm">@L.T("تأكيد كلمة المرور", "Confirm password")</label>
-              <PasswordInput Id="p-confirm" Icon="lock" Placeholder='@L.T("أعد إدخال كلمة المرور الجديدة", "Re-enter the new password")' />
-            </div>
-            <button type="button" class="btn btn-primary btn-block"><Icon Name="refresh-cw" /><span>@L.T("تحديث كلمة المرور", "Update password")</span></button>
-          </form>
-        </section>
-      </div>
-
-      <div class="s-row even">
         <!-- Appearance (dark mode) -->
         <section class="s-card" id="appearance">
           <div class="s-head">
@@ -174,50 +90,6 @@
           </div>
         </section>
       </div>
-
-      <div class="s-row even">
-        <!-- Notifications -->
-        <section class="s-card" id="notifications">
-          <div class="s-head">
-            <span class="s-icon"><Icon Name="bell" /></span>
-            <div>
-              <h2>@L.T("الإشعارات", "Notifications")</h2>
-              <p>@L.T("اختر ما تريد أن يصلك إشعار عنه", "Choose what you want to be notified about")</p>
-            </div>
-          </div>
-          <ul class="switches">
-            <li><span>@L.T("إشعارات البريد الإلكتروني", "Email notifications")</span><label class="switch"><input type="checkbox" checked><span></span></label></li>
-            <li><span>@L.T("تحديات جديدة تطابق مهاراتي", "New challenges that match my skills")</span><label class="switch"><input type="checkbox" checked><span></span></label></li>
-            <li><span>@L.T("تحديثات الفريق والمشاريع", "Team and project updates")</span><label class="switch"><input type="checkbox"><span></span></label></li>
-          </ul>
-        </section>
-
-        <!-- Privacy -->
-        <section class="s-card" id="privacy">
-          <div class="s-head">
-            <span class="s-icon"><Icon Name="lock-keyhole" /></span>
-            <div>
-              <h2>@L.T("الخصوصية", "Privacy")</h2>
-              <p>@L.T("تحكم بمن يستطيع رؤية معلوماتك", "Control who can see your information")</p>
-            </div>
-          </div>
-          <ul class="switches">
-            <li><span>@L.T("إظهار ملفي الشخصي للشركات", "Show my profile to companies")</span><label class="switch"><input type="checkbox" checked><span></span></label></li>
-            <li><span>@L.T("إظهار بريدي الإلكتروني في الملف", "Show my email on my profile")</span><label class="switch"><input type="checkbox"><span></span></label></li>
-            <li><span>@L.T("إظهار مشاريعي للجميع", "Show my projects to everyone")</span><label class="switch"><input type="checkbox" checked><span></span></label></li>
-          </ul>
-        </section>
-      </div>
-
-      <!-- Delete account -->
-      <section class="s-card danger-card">
-        <span class="danger-icon"><Icon Name="trash-2" /></span>
-        <div class="danger-text">
-          <h2>@L.T("حذف الحساب", "Delete account")</h2>
-          <p>@L.T("سيتم حذف جميع بياناتك بشكل نهائي ولا يمكن استرجاعها.", "All your data will be deleted permanently and cannot be restored.")</p>
-        </div>
-        <button type="button" class="btn btn-danger"><Icon Name="trash-2" /><span>@L.T("حذف الحساب", "Delete account")</span></button>
-      </section>
     </div>
 
     <!-- ================= Settings menu ================= -->
@@ -236,12 +108,9 @@
     // the settings menu: section id, icon, name
     private (string Id, string Icon, string Name)[] Menu =>
     [
-        ("account", "user", L.T("معلومات الحساب", "Account information")),
-        ("security", "shield", L.T("الأمان", "Security")),
-        ("notifications", "bell", L.T("الإشعارات", "Notifications")),
+        ("account", "user", L.T("الحساب", "Account")),
         ("appearance", "palette", L.T("المظهر", "Appearance")),
         ("language", "globe", L.T("اللغة", "Language")),
-        ("privacy", "lock-keyhole", L.T("الخصوصية", "Privacy")),
     ];
 
     private string activeSection = "account"; // the highlighted menu link

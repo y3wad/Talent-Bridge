@@ -1,4 +1,6 @@
 @using Microsoft.AspNetCore.Components.Endpoints
+@using TalentBridge.Auth
+@inject IHostEnvironment Host
 <!DOCTYPE html>
 @* Arabic by default. data-translated: the page also has English, so js/app.js may switch to it before drawing (D95) *@
 <html lang="ar" dir="rtl" data-translated="@Translated">
@@ -23,9 +25,10 @@
 <body>
     @* every page is interactive (C# reacts to clicks through a live connection). Not prerendered: the sign-in is
        read back from the browser's storage, which is only possible once the page is interactive (D90).
-       ClientAddress: the user's address, for the API's per-IP limits (D88). Blazor protects root component
-       parameters with Data Protection, so the browser cannot change it. *@
-    <Routes @rendermode="Interactive" ClientAddress="@HttpContext?.Connection.RemoteIpAddress?.ToString()" />
+       ClientAddress: the user's address, for the API's per-IP limits (D88). BrowserKey: this browser's cookie, for the
+       sessions of duplicated tabs (D97). Blazor protects root component parameters with Data Protection, so the
+       browser can neither read nor change them. *@
+    <Routes @rendermode="Interactive" ClientAddress="@HttpContext?.Connection.RemoteIpAddress?.ToString()" BrowserKey="@browserKey" />
 
     <div id="blazor-error-ui">
         @* shown by Blazor when the page's code stops on an error, so both languages are here and the CSS shows one *@
@@ -33,6 +36,8 @@
         <span lang="en">Something went wrong. <a href="" class="reload">Reload</a></span>
         <a class="dismiss">🗙</a>
     </div>
+
+    <ReconnectBox />
 
     <script src="_framework/blazor.web.js"></script>
 </body>
@@ -42,6 +47,11 @@
 @code {
     // the page request; only set while the page itself is rendered on the server (not in the interactive part)
     [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private string? browserKey;
+
+    protected override void OnInitialized() =>
+        browserKey = HttpContext is null ? null : BrowserKey.ReadOrCreate(HttpContext, secure: !Host.IsDevelopment());
 
     private bool Translated => TranslatedAttribute.IsOn(HttpContext?.GetEndpoint()?.Metadata.GetMetadata<ComponentTypeMetadata>()?.Type);
 

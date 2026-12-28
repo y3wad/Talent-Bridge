@@ -1,7 +1,7 @@
 @*
     Wraps the router (Routes.razor). After the page loads it signs back in with the refresh token kept in the
-    browser (D90), then shows the pages, in the language saved in the browser (D95). When a session ends on its own (the refresh token was refused) it sends the
-    user to sign in again, back to the same page afterwards.
+    browser (D90), then shows the pages, in the language saved in the browser (D95). When a session ends on its own (the refresh token was refused, or the user
+    signed out in a duplicate of the tab) it sends the user to sign in again, back to the same page afterwards.
 *@
 @using TalentBridge.Auth
 @implements IDisposable
@@ -25,6 +25,7 @@ else
 
     protected override void OnInitialized()
     {
+        Session.RunOnTab = InvokeAsync; // for news from a duplicate of this tab (D97)
         Session.Changed += Redraw;
         Session.Expired += OnExpired;
     }

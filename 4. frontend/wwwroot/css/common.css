@@ -443,8 +443,29 @@ html[dir="ltr"] .switch input:checked + span::after { transform: translateX(20px
 #blazor-error-ui .reload { color: var(--primary); font-weight: 600; margin-inline-start: 8px; }
 #blazor-error-ui .dismiss { cursor: pointer; position: absolute; inset-inline-end: 16px; top: 10px; }
 
-/* it is outside the interactive part, so it holds both languages */
-html[lang="ar"] #blazor-error-ui [lang="en"], html[lang="en"] #blazor-error-ui [lang="ar"] { display: none; }
+/* =================== Connection lost (Components/ReconnectBox.razor) =================== */
+/* Blazor sets components-reconnect-show, -retrying, -failed, -paused or -resume-failed on the box */
+.reconnect {
+  width: min(360px, calc(100vw - 32px)); margin: 20vh auto auto; padding: 28px 24px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 18px;
+  box-shadow: 0 20px 60px rgba(16, 36, 94, .25); text-align: center;
+}
+.reconnect:focus { outline: none; }
+.reconnect::backdrop { background: rgba(11, 18, 34, .45); }
+.reconnect > * { display: none; }
+.reconnect > * + * { margin-top: 12px; }
+.reconnect svg { width: 30px; height: 30px; margin-inline: auto; color: var(--primary); }
+.reconnect b { font-variant-numeric: tabular-nums; }
+.reconnect.components-reconnect-show .reconnect-working, .reconnect.components-reconnect-retrying .reconnect-working,
+.reconnect.components-reconnect-show .reconnect-lost, .reconnect.components-reconnect-retrying .reconnect-lost,
+.reconnect.components-reconnect-retrying .reconnect-again,
+.reconnect.components-reconnect-failed p.reconnect-failed,
+.reconnect.components-reconnect-paused p.reconnect-paused, .reconnect.components-reconnect-resume-failed p.reconnect-failed { display: block; }
+.reconnect.components-reconnect-failed .btn.reconnect-failed,
+.reconnect.components-reconnect-paused .btn.reconnect-paused, .reconnect.components-reconnect-resume-failed .btn.reconnect-paused { display: inline-flex; }
+
+/* these two are outside the interactive part, so they hold both languages */
+html[lang="ar"] :is(#blazor-error-ui, .reconnect) [lang="en"], html[lang="en"] :is(#blazor-error-ui, .reconnect) [lang="ar"] { display: none; }
 
 /* =================== Page not found (Components/Routes.razor) =================== */
 .not-found { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 90px 0; text-align: center; }

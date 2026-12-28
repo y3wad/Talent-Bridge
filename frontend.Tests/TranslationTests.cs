@@ -131,6 +131,28 @@ public partial class TranslationTests
         Assert.DoesNotContain("Challenges", html);
     }
 
+    /// <summary>There is no C# without the connection, so this box holds both languages and the CSS shows one.</summary>
+    [Fact]
+    public async Task The_connection_lost_box_has_every_text_in_both_languages()
+    {
+        await using var rig = new PageRig();
+        var html = await rig.DrawAsync(builder => { builder.OpenComponent<TalentBridge.Components.ReconnectBox>(0); builder.CloseComponent(); });
+
+        var parts = ReconnectPart().Matches(html).Select(m => m.Value).ToList();
+        Assert.Equal(6, parts.Count);
+        Assert.All(parts, part =>
+        {
+            Assert.True(RazorText.HasArabic(LanguagePart("ar").Match(part).Groups[1].Value), part);
+            Assert.Matches(LatinLetters(), LanguagePart("en").Match(part).Groups[1].Value);
+            Assert.False(RazorText.HasArabic(LanguagePart("en").Match(part).Groups[1].Value), part);
+        });
+
+        static Regex LanguagePart(string language) => new($"<span lang=\"{language}\">([^<]+)</span>");
+    }
+
+    [GeneratedRegex("<(p|button)[ >].*?</\\1>", RegexOptions.Singleline)]
+    private static partial Regex ReconnectPart();
+
     // The sample name on the account comes from the test, not from the page.
     private static async Task<PageRig> RigFor(Type page, string language)
     {

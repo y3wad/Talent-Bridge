@@ -23,9 +23,12 @@ builder.Services.AddHttpClient<ApiClient>((services, http) =>
 
 // ---- Sign-in state, one per browser tab's connection (D90) ----
 builder.Services.AddScoped<ClientAddress>();
+builder.Services.AddScoped<BrowserKey>();
 builder.Services.AddScoped<ISessionStore, BrowserSessionStore>();
 builder.Services.AddScoped<AuthSession>();
 builder.Services.AddScoped<SignInService>();
+// ... and one list for the whole server, by which duplicated tabs share a sign-in without "Remember me" (D97)
+builder.Services.AddTabSessionsFromConfiguration(builder.Configuration);
 
 // ---- Data Protection keys (D90): they encrypt the stored sessions and protect the interactive connections.
 // Outside Development they must be in a persistent folder that is backed up, or a restart signs everyone out.
