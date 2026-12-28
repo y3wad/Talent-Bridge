@@ -34,6 +34,9 @@ public sealed record SignInResult(
 /// </summary>
 public sealed class SignInService(ApiClient api, AuthSession session)
 {
+    /// <summary>The email that has just been registered in this tab. The sign-in page fills it in once.</summary>
+    public string? NewEmail { get; set; }
+
     public async Task<SignInResult> SignInAsync(string email, string password, bool remember, CancellationToken ct = default)
     {
         var response = await api.SendRawAsync(HttpMethod.Post, "api/auth/login", new { email, password }, ApiAuth.None, ct: ct);

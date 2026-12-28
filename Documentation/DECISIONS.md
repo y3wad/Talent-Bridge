@@ -101,13 +101,14 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D88 | The frontend stays Blazor Server for the first release; it forwards each user's address to the API | 26 Dec 2026 | Accepted |
 | D89 | The frontend moves to .NET 10 | 26 Dec 2026 | Accepted |
 | D90 | Frontend sessions: refresh token in protected browser storage, access token in memory; persistent Data Protection keys | 26 Dec 2026 | Accepted; changed by D97 |
-| D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted; changed by D95 |
+| D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted; changed by D95 and D98 |
 | D92 | Change-password endpoint | 26 Dec 2026 | Accepted |
 | D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted; changed by D96 |
 | D94 | A short grace window for a refresh token that was just swapped | 26 Dec 2026 | Accepted; its known limitation solved by D97 |
 | D95 | The whole site in Arabic and English, with a switch in every header | 28 Dec 2026 | Accepted |
 | D96 | No page with sample data or only one language in the release | 28 Dec 2026 | Accepted; applied to home and Settings, the rest before the release |
 | D97 | Duplicated tabs share one session on the frontend's server | 28 Dec 2026 | Accepted |
+| D98 | Student registration: one form, the chosen university decides the way | 28 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -703,7 +704,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** with the old hard limit, a normal phone photo (8 MB or more) was cut off in the middle of the upload, and the client often saw only a dropped connection. The applicant got no message and did not know what to fix. 25 MB covers photos from current phones, including 48 MP cameras.
 - **Source:** Step 5, D56 review. The user said: "it should not crash recheck it should return the error to the user to act and reupload not crash". The user then chose a 25 MB ceiling.
 - **Affects:** sequence 9, FUNCTION_DIAGRAM module 9 (F91), USE_CASE_DIAGRAM UC30, CHANGE_PLAN, D53. No database change.
-- **Details (as built):** `VerificationLimits.MaxRequestBytes`, `Common/TooLargeRequests.cs` (`VerificationTests`).
+- **Details (as built):** `VerificationLimits.MaxRequestBytes`, `Common/TooLargeRequests.cs` (`VerificationTests`). Since 28 Dec 2026 the registration page checks the size and the type of the picture before it sends it (D98).
 
 ### D58. The text AI service: multilingual-e5-base behind FastAPI, vectors kept by the service and re-synced
 - **Decision:**
@@ -1147,6 +1148,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** the frontend.
 - **Details (as built, 26 Dec 2026):** `Api/ApiError.cs` (status, title, trace id, field errors, `Retry-After` in seconds or as a date; status 0 for an unreachable API; the Arabic message) and `Components/Shared/ApiProblem.razor` (the countdown and `ApiProblem.Blocks` for the submit buttons). 409 and 413 have their own Arabic messages as well.
 - **Changed by D95 (28 Dec 2026):** the short message follows the language of the page. In English: an English message by status, then the API's title. In Arabic: as before. `ApiError.Message(L)` replaces `ArabicMessage`. An open error changes language with the page.
+- **Changed by D98 (28 Dec 2026):** on an Arabic page, the API's titles for sign-in, registration and the ID application are in Arabic too (`Api/ApiTitles.cs`). A title that is not in that list is still shown in English.
 
 ### D92. Change-password endpoint
 - **Decision:** `POST /api/auth/password`, with a normal access token, changes the password of the signed-in account. The body has `currentPassword`, `newPassword` and, when two-factor authentication is on, `code` (from the authenticator app; a recovery code is not accepted). On success every refresh token of the account is revoked and the answer (200) is a new token pair, so this session goes on and every other one ends when its access token runs out (at most 15 minutes).
@@ -1167,7 +1169,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** six days are left; the core loop is what the release must show working.
 - **Source:** frontend phase; the user accepted the marks and the cut list and set the core loop.
 - **Affects:** `FRONTEND_GAPS.md`, PROJECT_PLAN (future work), CHANGE_PLAN.
-- **Details (as built):** The foundation is built (D88 to D91); the pages follow one role at a time (CHANGE_PLAN, "Frontend phase"). Students' skills and profile setup (D12) are among the fields after the release.
+- **Details (as built):** The foundation is built (D88 to D91); the pages follow one role at a time (CHANGE_PLAN, "Frontend phase"). Student registration and the ID application are built (D98). Students' skills and profile setup (D12) are among the fields after the release.
 - **Changed by D96 (28 Dec 2026):** a page that is not finished in time, or has only one language, is left out of the release instead of being shown with sample data.
 
 ### D94. A short grace window for a refresh token that was just swapped
@@ -1248,3 +1250,23 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - `ApiClient.ChangePasswordAsync` holds the renewal lock, because the API ends every older token when the password changes. Its form comes with the Settings pages.
   - The list is in one server's memory. With several frontend servers, a browser must always reach the same one, which Blazor Server needs anyway.
   - Tests: `TabSessionTests` (36) against a backend that counts every second use of a token, checked with ten faults planted in the code, all noticed. In Edge against the real backend with 1-minute access tokens: duplicating the tab and letting both renew kept both signed in in 10 of 10 rounds, with exactly one new token per renewal; two tabs at once, a tab that slept, the stored session copied to another browser, signing out, a password change and closing the tab behaved as above, and the browser's own "Duplicate tab" command copies the session as expected.
+
+### D98. Student registration: one form, the chosen university decides the way
+- **Decision:** `/register` and `/apply` are one page, for students only, with only the fields the backend has.
+  - The student picks the university first. At a partner university they register with the university email, and the account opens at once (sequence 1). At any other one, also one they type because it is not in the list, they attach a picture of their university ID, and an Admin decides (sequence 9). `/apply` starts with the picture.
+  - The major is optional.
+  - Afterwards the page shows the result and leads to sign-in, with the email filled in. Registering does not sign in by itself.
+  - What the backend would refuse, the page says before it sends: another email domain, two different passwords, the size and type of the picture (D57). The backend still checks everything.
+- **Why:** a student cannot know whether the university is a partner, so the page finds out and asks for the right thing.
+- **Source:** step 4 of the frontend phase, and sequences 1 and 9. The details were chosen while building the page, for the user to review.
+- **Changes:** D91 (the API's titles in Arabic).
+- **Affects:** the frontend, its README, `FRONTEND_GAPS.md`, CHANGE_PLAN, PROJECT_PLAN. No change in `backend/`.
+- **Details (as built, 28 Dec 2026):**
+  - **Lists:** `Shared/SearchField.razor` narrows a list while the student types. It works with the mouse, by touch and with the keyboard, and it can keep a name that is not in the list. With fewer than 50 universities the whole list is loaded once and searched in the frontend, so "الاردنيه" finds "الجامعة الأردنية". From 50 on the API searches, and it does not take these letters for the same.
+  - **Picture:** its type is read from the first bytes, and the file's own name is not sent. It reaches the frontend's server in pieces of 64 KB while the button shows the percentage. A 4 MB picture took 20 seconds instead of 30 over a connection with 100 ms each way. The call to the API may take 90 seconds (`Api:UploadTimeoutSeconds`), because the API waits up to 30 seconds for the check of the ID (D59).
+  - **Errors:** `Api/ApiTitles.cs` holds the Arabic of the API's titles. A test fails when one of them is no longer in the backend's code.
+  - **Nothing typed gets lost on a slow connection.** Two faults were found and fixed; sign-in had them too. Fields that got their value back on every key lost letters: with 100 ms each way, a password typed at normal speed was wrong 5 times out of 5. And Blazor's `FocusOnNavigate` took the focus out of a field in use a moment after the page appeared; `Shared/FocusTitle.razor` replaces it.
+  - The header, which stays at the top, no longer covers the result or a field that gets the focus. `js/app.js` and the styles are served with `Cache-Control: no-cache`, so a new release does not run with an old script from the browser's cache.
+  - In dark mode the browser's focus ring was almost black on dark blue (about 1.1 to 1), so a keyboard user could not see which button or link was active. It is white there now, on the whole site.
+  - **Tests:** 127 new ones in `frontend.Tests`. bUnit (MIT, only in the test project) fills in and sends the pages' forms without a browser. 49 faults planted in the code were all noticed. In Edge against the real backend, 77 checks: both ways up to the Admin's decision, the keyboard alone, refused pictures, a slow connection, an ID check that does not answer, three widths, both languages.
+  - **Open, for the user:** a university's name is stored in one language, so a student who types it in the other language does not find it. Names in both languages would solve it, for example "الجامعة الأردنية - University of Jordan".

@@ -200,6 +200,7 @@
         // Already signed in (for example a reload of /login): straight to the account's page.
         if (Session.Account is { } account)
             Nav.NavigateTo(LoginPaths.SafeReturn(ReturnUrl) ?? account.HomePath);
+        (email, SignIn.NewEmail) = (SignIn.NewEmail, null); // coming from the registration page
     }
 
     private async Task SubmitPassword()
@@ -287,7 +288,7 @@
         if (problem.Status == 401 && step is Step.Setup or Step.Code && problem.Title?.Contains("code", StringComparison.OrdinalIgnoreCase) != true)
         {
             Restart();
-            return problem with { Title = "The sign-in step expired. Sign in again." };
+            return problem with { Title = ApiTitles.StepExpired };
         }
         return problem;
     }

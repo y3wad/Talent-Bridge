@@ -25,7 +25,19 @@ public sealed class MemorySessionStore : ISessionStore
 }
 
 /// <summary>One request as the fake API saw it.</summary>
-public sealed record SeenRequest(HttpMethod Method, string Path, string? ForwardedFor, string? Host, string? Bearer, string Body);
+public sealed record SeenRequest(HttpMethod Method, string Path, string? ForwardedFor, string? Host, string? Bearer, string Body)
+{
+    public string Query { get; init; } = "";
+
+    /// <summary>The parts of a multipart form, by name.</summary>
+    public IReadOnlyDictionary<string, SeenPart> Form { get; init; } = new Dictionary<string, SeenPart>();
+}
+
+/// <summary>One part of a multipart form.</summary>
+public sealed record SeenPart(byte[] Bytes, string? Type, string? FileName)
+{
+    public string Text => Encoding.UTF8.GetString(Bytes);
+}
 
 /// <summary>
 /// The backend API, faked: answers each request with the function given for its path, and records what it saw
@@ -33,15 +45,20 @@ public sealed record SeenRequest(HttpMethod Method, string Path, string? Forward
 /// </summary>
 public sealed class FakeApi : HttpMessageHandler
 {
-    private readonly Dictionary<string, Func<SeenRequest, HttpResponseMessage>> routes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Func<SeenRequest, CancellationToken, Task<HttpResponseMessage>>> routes = new(StringComparer.OrdinalIgnoreCase);
     public List<SeenRequest> Seen { get; } = [];
     public bool Unreachable { get; set; }
 
-    public FakeApi On(string path, Func<SeenRequest, HttpResponseMessage> answer)
+    public FakeApi On(string path, Func<SeenRequest, HttpResponseMessage> answer) => OnAsync(path, (request, _) => Task.FromResult(answer(request)));
+
+    /// <summary>An answer that takes its time.</summary>
+    public FakeApi OnAsync(string path, Func<SeenRequest, CancellationToken, Task<HttpResponseMessage>> answer)
     {
         routes[path] = answer;
         return this;
     }
+
+    public List<SeenRequest> Calls(string path) { lock (Seen) return Seen.Where(s => s.Path == path).ToList(); }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -54,12 +71,27 @@ public sealed class FakeApi : HttpMessageHandler
             request.Headers.TryGetValues("X-Forwarded-For", out var forwarded) ? string.Join(",", forwarded) : null,
             request.Headers.Host,
             request.Headers.Authorization?.Parameter,
-            body);
+            body)
+        {
+            Query = Uri.UnescapeDataString(request.RequestUri.Query),
+            Form = await PartsAsync(request.Content as MultipartFormDataContent, ct),
+        };
         lock (Seen)
             Seen.Add(seen);
         return routes.TryGetValue(seen.Path, out var answer)
-            ? answer(seen)
+            ? await answer(seen, ct)
             : new HttpResponseMessage(HttpStatusCode.NotFound);
+    }
+
+    private static async Task<IReadOnlyDictionary<string, SeenPart>> PartsAsync(MultipartFormDataContent? form, CancellationToken ct)
+    {
+        var parts = new Dictionary<string, SeenPart>();
+        foreach (var part in form ?? [])
+        {
+            var about = part.Headers.ContentDisposition!;
+            parts[about.Name!.Trim('"')] = new SeenPart(await part.ReadAsByteArrayAsync(ct), part.Headers.ContentType?.MediaType, about.FileName?.Trim('"'));
+        }
+        return parts;
     }
 
     public static HttpResponseMessage Json(HttpStatusCode status, string json) =>
@@ -81,6 +113,7 @@ public sealed class ClientRig
     public ClientAddress Address { get; } = new();
     public AuthSession Session { get; }
     public ApiClient Client { get; }
+    public ApiOptions Settings { get; }
 
     /// <param name="store">Another rig's store, for two tabs of one browser ("Remember me").</param>
     public ClientRig(string? userAddress = "203.0.113.7", string? host = "api.talentbridge.example", MemorySessionStore? store = null)
@@ -88,9 +121,9 @@ public sealed class ClientRig
         Store = store ?? new MemorySessionStore();
         Address.Set(userAddress);
         Session = new AuthSession(Store, Time, new TabSessions(Options.Create(new TabSessionOptions()), Time), new BrowserKey(), NullLogger<AuthSession>.Instance);
-        var http = new HttpClient(Api) { BaseAddress = new Uri("http://127.0.0.1:8080/") };
-        Client = new ApiClient(http, Session, Address, Options.Create(new ApiOptions { BaseUrl = "http://127.0.0.1:8080", Host = host }),
-            Time, NullLogger<ApiClient>.Instance);
+        var http = new HttpClient(Api) { BaseAddress = new Uri("http://127.0.0.1:8080/"), Timeout = Timeout.InfiniteTimeSpan };
+        Settings = new ApiOptions { BaseUrl = "http://127.0.0.1:8080", Host = host };
+        Client = new ApiClient(http, Session, Address, Options.Create(Settings), Time, NullLogger<ApiClient>.Instance);
     }
 
     /// <summary>A signed-in session whose access token runs out at <paramref name="expiresIn"/> from now.</summary>

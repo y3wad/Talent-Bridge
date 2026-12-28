@@ -9,7 +9,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Blazor pages, made interactive with a live server connection (D88)
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
+    .AddInteractiveServerComponents()
+    // A picture comes over this connection in pieces of at most this size, and the browser waits for replies in between.
+    // With the default of 32 KB a 4 MB picture takes half as long again on a slow connection (D98).
+    .AddHubOptions(options => options.MaximumReceiveMessageSize = 64 * 1024);
 
 // ---- The backend API (D88): this server calls it for each user ----
 var apiBaseUrl = FrontendStartup.RequireApiBaseUrl(builder.Configuration);
@@ -18,7 +21,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpClient<ApiClient>((services, http) =>
 {
     http.BaseAddress = apiBaseUrl;
-    http.Timeout = TimeSpan.FromSeconds(Math.Max(1, builder.Configuration.GetValue<int?>("Api:TimeoutSeconds") ?? 30));
+    http.Timeout = Timeout.InfiniteTimeSpan; // the client limits each call itself (Api:TimeoutSeconds, Api:UploadTimeoutSeconds)
 });
 
 // ---- Sign-in state, one per browser tab's connection (D90) ----
@@ -64,7 +67,9 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseStaticFiles();      // files in wwwroot (css, images, icons.svg, js/app.js)
+// Files in wwwroot (css, images, icons.svg, js/app.js). Their addresses stay the same with every release, so the browser
+// asks each time whether its copy is still the newest: a new page must not meet an old js/app.js (D98).
+app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = file => file.Context.Response.Headers.CacheControl = "no-cache" });
 app.UseAntiforgery();
 
 app.MapRazorComponents<App>()

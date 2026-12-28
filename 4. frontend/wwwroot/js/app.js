@@ -45,8 +45,45 @@ window.tb = {
   // ---- copy text (team invite code) ----
   copy: function (text) {
     if (navigator.clipboard) return navigator.clipboard.writeText(text).catch(function () {});
+  },
+
+  // ---- after a move to another page: the focus goes to its title (Components/Shared/FocusTitle.razor), unless the
+  // visitor is already inside the page ----
+  focusTitle: function () {
+    var title = document.querySelector("h1");
+    if (!title || (title.closest("main") || title).contains(document.activeElement)) return;
+    if (!title.hasAttribute("tabindex")) title.tabIndex = -1;
+    title.focus();
+  },
+
+  // ---- forms: the cursor goes to the first field with a problem, or to the one with this id, with its label and
+  // message in sight ----
+  focusProblem: function (id) {
+    var field = id ? document.getElementById(id) : document.querySelector('[aria-invalid="true"]');
+    if (!field) return;
+    field.focus({ preventScroll: true }); // the browser would leave a field that is under the header there
+    (field.closest(".field") || field).scrollIntoView({ block: "nearest" });
+  },
+
+  // ---- forms: a result took the form's place: from the top of the page, with the focus on its title ----
+  showResult: function (title) {
+    title.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  },
+
+  // ---- lists: the line marked with the arrow keys stays in sight ----
+  show: function (id) {
+    var line = document.getElementById(id);
+    if (line) line.scrollIntoView({ block: "nearest" });
   }
 };
+
+// ---- a field with an open list (Components/Shared/SearchField.razor) ----
+// Enter picks the marked line and the arrows move it; without this Enter would also send the form
+document.addEventListener("keydown", function (e) {
+  if ((e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp") && e.target.matches &&
+      e.target.matches('[role="combobox"][aria-expanded="true"]')) e.preventDefault();
+});
 
 // ---- form messages in the page's language ----
 // The browser writes "Please fill out this field" in its own language, so the same checks get our own texts here.
@@ -55,12 +92,12 @@ window.tb = {
     ar: {
       required: "هذا الحقل مطلوب.", choose: "اختر من القائمة.", tick: "ضع علامة هنا للمتابعة.",
       email: "أدخل بريداً إلكترونياً صحيحاً، مثل name@example.com.", url: "أدخل رابطاً كاملاً يبدأ بـ https://.",
-      short: "النص أقصر من المطلوب.", long: "النص أطول من المسموح.", other: "القيمة المدخلة غير صحيحة."
+      short: "الحد الأدنى لعدد الأحرف: {0}.", long: "النص أطول من المسموح.", other: "القيمة المدخلة غير صحيحة."
     },
     en: {
       required: "This field is required.", choose: "Choose from the list.", tick: "Tick this box to continue.",
       email: "Enter a valid email address, such as name@example.com.", url: "Enter a full link that starts with https://.",
-      short: "The text is too short.", long: "The text is too long.", other: "This value is not valid."
+      short: "Enter at least {0} characters.", long: "The text is too long.", other: "This value is not valid."
     }
   };
 
@@ -68,7 +105,7 @@ window.tb = {
     var t = texts[document.documentElement.lang === "en" ? "en" : "ar"], v = field.validity;
     if (v.valueMissing) return field.type === "checkbox" ? t.tick : field.tagName === "SELECT" ? t.choose : t.required;
     if (v.typeMismatch) return field.type === "email" ? t.email : field.type === "url" ? t.url : t.other;
-    if (v.tooShort) return t.short;
+    if (v.tooShort) return t.short.replace("{0}", field.minLength);
     if (v.tooLong) return t.long;
     return v.valid ? "" : t.other;
   }

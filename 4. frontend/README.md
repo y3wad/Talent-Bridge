@@ -21,6 +21,7 @@ Set them as environment variables (a double underscore for each `:`):
 | `Api__BaseUrl` | Always (Development has it in `appsettings.Development.json`) | The backend's address **as this server reaches it**, for example `http://127.0.0.1:8080`, or `http://backend:8080` inside Docker Compose. The startup stops without it. |
 | `Api__Host` | When `Api__BaseUrl` is not the API's public host name | The API's public host name (for example `api.talentbridge.example`), sent as the `Host` header so the backend's `AllowedHosts` accepts the call (D74). |
 | `Api__TimeoutSeconds` | No (30) | How long one API call may take. |
+| `Api__UploadTimeoutSeconds` | No (90) | How long a call with a file may take. Keep it longer than the API's wait for the check of an ID (`IdVerificationAi__TimeoutSeconds`, 30), or a slow check looks like a failed application (D98). |
 | `DataProtection__KeysPath` | Outside Development | A private, persistent folder for this server's Data Protection keys (D90). The startup stops when it is missing or not writable. See "Sessions". |
 | `Sessions__MaxTabSessions` | No (10000) | How many sign-ins without "Remember me" this server keeps in memory at most (D97). An entry is about 1 to 2 KB. When it is full, the oldest one with no open tab is dropped first. |
 | `ForwardedHeaders__KnownProxies__0`, `ForwardedHeaders__KnownNetworks__0`, `ForwardedHeaders__ForwardLimit` | Behind a reverse proxy | The proxy in front of **this** server, as for the backend (D71). Only its `X-Forwarded-For` is believed. |
@@ -55,7 +56,20 @@ The backend limits sign-in, registration, ID applications, two-factor codes and 
 
 ## Errors (D91)
 
-`Components/Shared/ApiProblem.razor` shows a failed call: a short message by status in the language of the page (validation 400, 401, 403, 404, 429, 500 and an unreachable API), the API's English title, the field errors and the trace id to quote to support. For 429 it counts down `Retry-After` and the form stays disabled until then (`ApiProblem.Blocks`).
+`Components/Shared/ApiProblem.razor` shows a failed call: a short message by status in the language of the page (validation 400, 401, 403, 404, 429, 500 and an unreachable API), the API's title, the field errors and the trace id to quote to support. For 429 it counts down `Retry-After` and the form stays disabled until then (`ApiProblem.Blocks`).
+
+The API's titles are in English. `Api/ApiTitles.cs` has the Arabic of those that sign-in, registration and the ID application can get; any other title is shown in English on the Arabic page too. When a page uses new endpoints, add their titles there. `ApiTitlesTests` fails when a title in the list is no longer in the backend's code.
+
+## Forms (D98)
+
+- **Text fields use `@bind`**, or `@bind` with `@bind:event="oninput"` where the page must react to every key. Never `value="@text"` with `@oninput`: over a real network the server's answer is older than what the field holds by then, and letters get lost. On localhost it looks fine. `InputTests` fails on such a field.
+- The browser checks `required`, `type="email"` and `minlength` before the form is sent. What it cannot check goes under the field as `<p class="field-problem">`, with `aria-invalid="true"` on the field. After sending, `tb.focusProblem` puts the cursor in the first such field.
+- Keep the button disabled while the form is sent, and also return at once when the form is already being sent: two quick presses arrive before the button is drawn as disabled.
+- Picking from a list: `Components/Shared/SearchField.razor`. It finds the names through a function of the page, in the API or in a list the page already has.
+- A file: check its size and type before sending, show how much has arrived, and call the API with `PostFormAsync`, which has the longer time limit.
+- After a form is sent, show the result in its place with `tb.showResult`.
+
+Student registration (`/register`, `/apply`) is the example for all of this. To try such a page as on a real connection, add 50 to 100 ms each way; most faults of this kind do not show on localhost.
 
 ## Arabic and English (D95)
 
@@ -97,7 +111,7 @@ From the repository root:
 dotnet test frontend.Tests
 ```
 
-CI runs them on every push (`.github/workflows/ci.yml`, job *Frontend*).
+Pages with a form are tested with [bUnit](https://bunit.dev): `Infrastructure/FormRig.cs` gives the page its services with a faked API, and the test types, picks and sends. CI runs them on every push (`.github/workflows/ci.yml`, job *Frontend*).
 
 ## Pages and scope
 

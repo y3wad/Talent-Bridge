@@ -42,7 +42,7 @@ gantt
     Foundation (API client, sessions, sign-in with 2FA, roles) :done, fe3, 2026-12-26, 1d
     Arabic and English on the whole site  :done, fe7, 2026-12-28, 1d
     Duplicated tab without Remember me    :done, fe4, 2026-12-28, 1d
-    Core loop pages (students, companies, Admin ID review) :fe5, 2026-12-28, 3d
+    Core loop pages (students, companies, Admin ID review) :active, fe5, 2026-12-28, 3d
     Other pages marked 1 January          :fe6, 2026-12-29, 3d
 
     section Integration and release
@@ -85,7 +85,7 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 | Foundation | 26 Dec | Done | .NET 10; one API client that forwards the user's address; sessions; error display; sign-in with two-factor authentication; navigation by role; `frontend.Tests` and a CI job (D88 to D91); browser smoke test against the real backend |
 | Arabic and English | 28 Dec | Done | A language switch on every page; layouts, home, sign-in, registration and Settings in both languages; the other pages follow as they are built (D95) |
 | Duplicated tab without "Remember me" | 28 Dec | Done | Duplicated tabs share one session and no longer end the user's other sessions (D97) |
-| Core loop pages | after that | To do | Student registration or ID application, team, submission and result; a company posting a challenge and evaluating it; the Admin's ID review |
+| Core loop pages | from 28 Dec | In progress | Done: student registration and the ID application (D98). To do: team, submission and result; a company posting a challenge and evaluating it; the Admin's ID review |
 | Other pages marked 1 January | after that | To do | The rest of the agreed scope |
 | Unfinished pages taken out | before the release | To do | No page with sample data or only one language can be opened (D96) |
 | Installable PWA, offline shell | after release | Future work | Moved out of the first release (D88) |

@@ -1,7 +1,7 @@
 @*
-    Shows a failed API call (D91): a short message by status in the page's language, the API's English title, the field errors and
-    the trace id to quote to support. For 429 it counts down the wait from Retry-After and calls OnRetryAllowed when
-    the form may be sent again.
+    Shows a failed API call (D91): a short message by status in the page's language, the API's title (in Arabic when
+    Api/ApiTitles.cs has it, otherwise in English), the field errors and the trace id to quote to support. For 429 it
+    counts down the wait from Retry-After and calls OnRetryAllowed when the form may be sent again.
     Use:  <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
           and disable the submit button while ApiProblem.Blocks(error) is true.
 *@
@@ -19,7 +19,11 @@
             {
                 <span class="api-problem-wait">@L.T($"يمكنك المحاولة بعد {WaitText}.", $"You can try again in {WaitText}.")</span>
             }
-            @if (!string.IsNullOrWhiteSpace(Error.Title))
+            @if (!L.IsEnglish && ApiTitles.InArabic(Error.Title) is { } arabic)
+            {
+                <p class="api-problem-title">@arabic</p>
+            }
+            else if (!string.IsNullOrWhiteSpace(Error.Title))
             {
                 <p class="api-problem-title" dir="ltr">@Error.Title</p>
             }

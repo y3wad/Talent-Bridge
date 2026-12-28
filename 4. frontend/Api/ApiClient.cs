@@ -57,10 +57,10 @@ public sealed class ApiClient(
     public Task<ApiResult<T>> PostWithTokenAsync<T>(string path, string bearerToken, object? body = null, CancellationToken ct = default) =>
         SendJsonAsync<T>(HttpMethod.Post, path, body, ApiAuth.None, bearerToken, ct);
 
-    /// <summary>A multipart form (the ID application with its image).</summary>
+    /// <summary>A multipart form (the ID application with its image), with the longer time limit for files.</summary>
     public async Task<ApiResult<T>> PostFormAsync<T>(string path, MultipartFormDataContent form, ApiAuth auth = ApiAuth.None, CancellationToken ct = default)
     {
-        var response = await SendAsync(HttpMethod.Post, path, () => form, auth, null, ct);
+        var response = await SendAsync(HttpMethod.Post, path, () => form, auth, null, ct, options.Value.UploadTimeoutSeconds);
         return Read<T>(response);
     }
 
@@ -80,6 +80,11 @@ public sealed class ApiClient(
         catch (HttpRequestException ex)
         {
             logger.LogWarning("The API could not be reached: {Error}", ex.Message);
+            return ApiResult<(byte[], string)>.Fail(ApiError.NotReachable(Now));
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("The API did not answer in time.");
             return ApiResult<(byte[], string)>.Fail(ApiError.NotReachable(Now));
         }
     }
@@ -153,11 +158,11 @@ public sealed class ApiClient(
         }
     }
 
-    private async Task<ApiResponse> SendAsync(HttpMethod method, string path, Func<HttpContent>? content, ApiAuth auth, string? bearerToken, CancellationToken ct)
+    private async Task<ApiResponse> SendAsync(HttpMethod method, string path, Func<HttpContent>? content, ApiAuth auth, string? bearerToken, CancellationToken ct, int? seconds = null)
     {
         try
         {
-            using var message = await SendMessageAsync(method, path, content, auth, bearerToken, ct);
+            using var message = await SendMessageAsync(method, path, content, auth, bearerToken, ct, seconds);
             if (message is null)
                 return new ApiResponse(401, string.Empty, SessionEnded());
             var body = await message.Content.ReadAsStringAsync(ct);
@@ -168,18 +173,18 @@ public sealed class ApiClient(
             logger.LogWarning("The API could not be reached: {Error}", ex.Message);
             return new ApiResponse(ApiError.Unreachable, string.Empty, ApiError.NotReachable(Now));
         }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            logger.LogWarning("The API did not answer within {Seconds} seconds.", options.Value.TimeoutSeconds);
+            logger.LogWarning("The API did not answer within {Seconds} seconds.", seconds ?? options.Value.TimeoutSeconds);
             return new ApiResponse(ApiError.Unreachable, string.Empty, ApiError.NotReachable(Now));
         }
     }
 
     /// <summary>Sends with the session's token, renewing it first when needed and once more after a 401. Null: no session.</summary>
-    private async Task<HttpResponseMessage?> SendMessageAsync(HttpMethod method, string path, Func<HttpContent>? content, ApiAuth auth, string? bearerToken, CancellationToken ct)
+    private async Task<HttpResponseMessage?> SendMessageAsync(HttpMethod method, string path, Func<HttpContent>? content, ApiAuth auth, string? bearerToken, CancellationToken ct, int? seconds = null)
     {
         if (auth == ApiAuth.None)
-            return await http.SendAsync(Build(method, path, content, bearerToken), ct);
+            return await CallAsync(Build(method, path, content, bearerToken), seconds, ct);
 
         var tokens = session.Tokens;
         if (!session.IsFresh(tokens) && await RefreshAsync(tokens?.AccessToken, ct) == RefreshResult.Refused)
@@ -187,15 +192,23 @@ public sealed class ApiClient(
         if (session.Tokens?.AccessToken is not { } accessToken)
             return null;
 
-        var response = await http.SendAsync(Build(method, path, content, accessToken), ct);
+        var response = await CallAsync(Build(method, path, content, accessToken), seconds, ct);
         if (response.StatusCode != HttpStatusCode.Unauthorized)
             return response;
 
         // The access token was refused (for example the signing key changed): renew once and try again.
         response.Dispose();
         return await RefreshAsync(accessToken, ct) == RefreshResult.Refreshed && session.Tokens?.AccessToken is { } renewed
-            ? await http.SendAsync(Build(method, path, content, renewed), ct)
+            ? await CallAsync(Build(method, path, content, renewed), seconds, ct)
             : null;
+    }
+
+    /// <summary>One request, with its own time limit. The answer's body is read within it too.</summary>
+    private async Task<HttpResponseMessage> CallAsync(HttpRequestMessage request, int? seconds, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, seconds ?? options.Value.TimeoutSeconds)));
+        return await http.SendAsync(request, limit.Token);
     }
 
     private async Task<RefreshResult> RefreshAsync(string? seenAccessToken, CancellationToken ct)
@@ -289,7 +302,7 @@ public sealed class ApiClient(
         return null;
     }
 
-    private ApiError SessionEnded() => new(401, "Your session has ended. Sign in again.", null, NoErrors, null, Now);
+    private ApiError SessionEnded() => new(401, ApiTitles.SessionEnded, null, NoErrors, null, Now);
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 

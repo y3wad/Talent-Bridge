@@ -247,4 +247,43 @@ public class ApiClientTests
         Assert.Equal(ApiError.Unreachable, result.Error!.Status);
         Assert.Contains("تعذّر الاتصال", result.Error.Message(new TalentBridge.Services.LanguageState()));
     }
+
+    /// <summary>The API waits up to 30 seconds for the check of an ID image before it answers (D59, D98).</summary>
+    [Fact]
+    public async Task A_form_with_a_file_may_take_longer_than_other_calls()
+    {
+        var rig = new ClientRig();
+        await rig.SignInAsync();
+        (rig.Settings.TimeoutSeconds, rig.Settings.UploadTimeoutSeconds) = (1, 30);
+        foreach (var path in new[] { "api/verifications", "api/universities", "api/verifications/7/proof" })
+            rig.Api.OnAsync(path, async (_, ct) =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1.6), ct);
+                return FakeApi.Json(HttpStatusCode.OK, "{}");
+            });
+
+        var upload = rig.Client.PostFormAsync<object>("api/verifications", new MultipartFormDataContent { { new StringContent("x"), "Email" } });
+        var list = rig.Client.GetAsync<object>("api/universities", ApiAuth.None);
+        var file = rig.Client.GetFileAsync("api/verifications/7/proof");
+
+        Assert.True((await upload).Succeeded);
+        Assert.Equal((ApiError.Unreachable, ApiError.Unreachable), ((await list).Error!.Status, (await file).Error!.Status));
+    }
+
+    [Fact]
+    public void The_upload_limit_is_longer_than_the_apis_wait_for_the_image_check() =>
+        Assert.InRange(new ApiOptions().UploadTimeoutSeconds, 60, 120);
+
+    [Fact]
+    public async Task Leaving_the_page_is_not_reported_as_an_unreachable_api()
+    {
+        var rig = new ClientRig();
+        rig.Api.OnAsync("api/universities", async (_, ct) => { await Task.Delay(Timeout.Infinite, ct); return null!; });
+        using var leaving = new CancellationTokenSource();
+
+        var call = rig.Client.GetAsync<object>("api/universities", ApiAuth.None, leaving.Token);
+        leaving.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
+    }
 }

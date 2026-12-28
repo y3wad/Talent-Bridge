@@ -77,6 +77,7 @@ a { color: inherit; text-decoration: none; }
 img { max-width: 100%; display: block; }
 ol, ul { list-style: none; }
 h1:focus { outline: none; }   /* Routes.razor moves the focus to the title of each page, for screen readers */
+:where([data-theme="dark"]) :focus-visible { outline-color: #fff; }   /* the browser's own focus ring is almost black */
 svg.lucide { width: 18px; height: 18px; stroke-width: 1.9; flex-shrink: 0; }
 
 .container { width: min(1180px, 100% - 32px); margin-inline: auto; }
@@ -127,7 +128,6 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 1.9; flex-shrink: 0; }
 }
 .lang-switch button:hover { color: var(--primary); }
 .lang-switch button[aria-pressed="true"] { background: var(--surface); color: var(--primary); box-shadow: 0 1px 4px rgba(16, 36, 94, .14); }
-.lang-switch button:focus-visible { outline: 3px solid rgba(47, 107, 255, .35); }
 .lang-short { display: none; }
 .language-note { padding: 8px 16px; text-align: center; font-size: 13.5px; background: var(--orange-soft); color: var(--text); }
 
@@ -138,10 +138,16 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 1.9; flex-shrink: 0; }
 
 /* =================== Form fields (used by register, login ...) =================== */
 .field { display: flex; flex-direction: column; gap: 6px; }
+.field, .field :is(input, select, textarea) { scroll-margin-block: 120px 20px; } /* so the header does not cover a field that gets the focus */
 .field > label { font-size: 13.5px; font-weight: 600; color: var(--navy); }
 .req { color: #e5484d; }
 .optional { color: var(--muted); font-weight: 400; }
 .hint { font-size: 12.5px; color: var(--muted); margin-top: -2px; }
+/* what is wrong with a field, under it */
+.field-problem { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; color: #d13438; }
+.field-problem svg { flex: none; width: 15px; height: 15px; margin-top: 3px; }
+html[data-theme="dark"] .field-problem { color: #ff8f8f; }
+.input-box input[aria-invalid="true"] { border-color: #e5484d; }
 
 .input-box { position: relative; }
 .input-box > svg { /* icon at the start of the field */
@@ -343,7 +349,8 @@ html[dir="ltr"] :is(.lucide-arrow-left, .lucide-chevron-left) { scale: -1 1; }
 html[dir="ltr"] .input-box select { background-position: right 14px center; }
 
 /* =================== Search field with a drop-down list (universities, majors ...) ===================
-   Components/Shared/SearchSelect.razor fills the list from Data/Lists.cs and filters it while typing */
+   Components/Shared/SearchField.razor gets its names from the page (the API's lists); SearchSelect.razor, on the
+   pages that are not built yet, from Data/Lists.cs */
 .search-select { position: relative; }
 .search-select .input-box input { padding-inline-end: 38px; }
 html[dir="rtl"] .search-select .input-box input[dir] { padding-left: 38px; }
@@ -373,6 +380,10 @@ html[dir="ltr"] .search-select .input-box input[dir] { padding-right: 38px; }
 .search-list li.active svg, .search-list li:hover svg { color: var(--primary); }
 .search-list li.selected { font-weight: 600; }
 .search-list mark { background: none; color: var(--primary); font-weight: 700; }
+.search-list li small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.search-list li svg { flex: none; }
+.search-list .search-other { border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; margin-top: 4px; font-weight: 600; }
+.search-select .field-problem { margin-top: 6px; }
 .search-list .search-empty { justify-content: center; color: var(--muted); cursor: default; background: none !important; }
 .search-list .search-all { font-weight: 600; border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; margin-bottom: 4px; }
 

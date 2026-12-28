@@ -10,8 +10,7 @@
     <div class="input-box">
         <Icon Name="@FieldIcon" />
         <input id="@Id" type="text" placeholder="@Placeholder" autocomplete="off" dir="auto"
-               value="@Text"
-               @oninput="OnTyping" @onfocus="Open" @onclick="Open" @onblur="Close" @onkeydown="OnKey" />
+               @bind:get="Text" @bind:set="OnTyping" @bind:event="oninput" @onfocus="Open" @onclick="Open" @onblur="Close" @onkeydown="OnKey" />
     </div>
 
     @if (isOpen)
@@ -96,10 +95,10 @@
     private void Close() => isOpen = false;
 
     // typing filters the list
-    private void OnTyping(ChangeEventArgs e)
+    private void OnTyping(string? text)
     {
         chosen = null;
-        typed = e.Value?.ToString();
+        typed = text;
         filter = typed ?? "";
         active = -1;
         isOpen = true;
