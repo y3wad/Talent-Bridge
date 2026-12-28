@@ -1,4 +1,5 @@
 using TalentBridge.Api;
+using TalentBridge.Services;
 
 namespace TalentBridge.Auth;
 
@@ -35,15 +36,15 @@ public sealed record AccountInfo(
         _ => "",
     };
 
-    /// <summary>The role as the pages name it, in Arabic.</summary>
-    public string RoleLabel => Role switch
+    /// <summary>The role as the pages name it, in the language of the page.</summary>
+    public string RoleLabel(LanguageState l) => Role switch
     {
-        Roles.Student => "طالب",
-        Roles.Representative when AtUniversity && IsLead => "ممثل الجامعة الرئيسي",
-        Roles.Representative when AtUniversity => "ممثل كلية",
-        Roles.Representative => "ممثل شركة",
-        Roles.Evaluator => "مقيّم",
-        Roles.Admin => "مسؤول المنصة",
+        Roles.Student => l.T("طالب", "Student"),
+        Roles.Representative when AtUniversity && IsLead => l.T("ممثل الجامعة الرئيسي", "Lead university representative"),
+        Roles.Representative when AtUniversity => l.T("ممثل كلية", "College representative"),
+        Roles.Representative => l.T("ممثل شركة", "Company representative"),
+        Roles.Evaluator => l.T("مقيّم", "Evaluator"),
+        Roles.Admin => l.T("مسؤول المنصة", "Platform admin"),
         _ => Role,
     };
 }

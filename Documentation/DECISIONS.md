@@ -101,10 +101,12 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D88 | The frontend stays Blazor Server for the first release; it forwards each user's address to the API | 26 Dec 2026 | Accepted |
 | D89 | The frontend moves to .NET 10 | 26 Dec 2026 | Accepted |
 | D90 | Frontend sessions: refresh token in protected browser storage, access token in memory; persistent Data Protection keys | 26 Dec 2026 | Accepted |
-| D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted |
+| D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted; changed by D95 |
 | D92 | Change-password endpoint | 26 Dec 2026 | Accepted |
-| D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted |
+| D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted; changed by D96 |
 | D94 | A short grace window for a refresh token that was just swapped | 26 Dec 2026 | Accepted |
+| D95 | The whole site in Arabic and English, with a switch in every header | 28 Dec 2026 | Accepted |
+| D96 | No page with sample data or only one language in the release | 28 Dec 2026 | Accepted; to be applied before the release |
 
 ## Decisions
 
@@ -1142,6 +1144,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** frontend phase, question Q4.
 - **Affects:** the frontend.
 - **Details (as built, 26 Dec 2026):** `Api/ApiError.cs` (status, title, trace id, field errors, `Retry-After` in seconds or as a date; status 0 for an unreachable API; the Arabic message) and `Components/Shared/ApiProblem.razor` (the countdown and `ApiProblem.Blocks` for the submit buttons). 409 and 413 have their own Arabic messages as well.
+- **Changed by D95 (28 Dec 2026):** the short message follows the language of the page. In English: an English message by status, then the API's title. In Arabic: as before. `ApiError.Message(L)` replaces `ArabicMessage`. An open error changes language with the page.
 
 ### D92. Change-password endpoint
 - **Decision:** `POST /api/auth/password`, with a normal access token, changes the password of the signed-in account. The body has `currentPassword`, `newPassword` and, when two-factor authentication is on, `code` (from the authenticator app; a recovery code is not accepted). On success every refresh token of the account is revoked and the answer (200) is a new token pair, so this session goes on and every other one ends when its access token runs out (at most 15 minutes).
@@ -1163,6 +1166,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** frontend phase; the user accepted the marks and the cut list and set the core loop.
 - **Affects:** `FRONTEND_GAPS.md`, PROJECT_PLAN (future work), CHANGE_PLAN.
 - **Details (as built):** The foundation is built (D88 to D91); the pages follow one role at a time (CHANGE_PLAN, "Frontend phase"). Students' skills and profile setup (D12) are among the fields after the release.
+- **Changed by D96 (28 Dec 2026):** a page that is not finished in time, or has only one language, is left out of the release instead of being shown with sample data.
 
 ### D94. A short grace window for a refresh token that was just swapped
 - **Decision:**
@@ -1185,3 +1189,34 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - With the window at 0, successors are random, as before.
   - Of two password changes at the same time, the second answers 400: the current password it sent is no longer the current one.
   - Tests: `RefreshGraceTests` (20) and `TwoFactorPasswordChangeTests` (5) hold the account's row from outside, so each race runs in a chosen order; `ConfigurationTests` for the setting; `frontend.Tests` renews two tabs of one browser at once. In Edge against the real backend, restarting the browser with three tabs kept all of them signed in in 10 of 10 rounds, against 0 of 5 with the window turned off, and two refreshes in the same instant gave the same token 10 of 10 times.
+
+### D95. The whole site in Arabic and English, with a switch in every header
+- **Decision:** every layout, public and signed-in, has a switch (العربية / English) in its header. It works at any time without a reload and keeps the typed text, open menus and the current step.
+  - The choice is kept in the browser (`tb-language` in local storage) and applied before the page is drawn. It survives a reload, sign-in and sign-out. The default is Arabic.
+  - Text is written as `L.T("عربي", "English")`: page titles, placeholders, buttons, validation messages and alt text included. The direction, the alignment, the arrows, and the dates and numbers follow the language.
+  - A page that is not translated yet stays fully Arabic and right to left, with its layout, whatever was chosen. A page is never mixed.
+  - Text that people write (challenges, feedback, names) stays as typed, with `dir="auto"`.
+  - The 27 default categories (D34) keep their English names in the database, because the AI service matches on them. The frontend shows Arabic names through a lookup. A category an Admin adds is shown as typed.
+  - Errors: D91, as changed above.
+- **Why:** until now only Settings had English, and every other layout forced Arabic, so the site could not be used in English.
+- **Source:** the user, 28 Dec 2026.
+- **Affects:** the frontend, D91, `FRONTEND_GAPS.md`, the frontend README, CHANGE_PLAN, PROJECT_PLAN. No change in `backend/`.
+- **Details (as built, 28 Dec 2026):**
+  - Translated: the six layouts and their menus, the shared components, home, sign-in (every step), registration and the students' Settings. 27 pages are still only in Arabic, and the framework's error page only in English; the list is in `FRONTEND_GAPS.md`.
+  - `Services/LanguageState.cs` holds the choice, the texts, the dates and numbers and the category names. A page is marked with `@attribute [Translated]`, and everything with text inherits `TranslatedComponent` or `TranslatedLayout`, which redraw it when the language changes. `Shared/PageLanguage.razor` (in `Routes.razor`) decides the language of each page before it is drawn, saves the choice and sets `lang` and `dir` on `<html>`.
+  - Before the page is drawn, `js/app.js` sets the saved language, but only on pages that the server marked with `data-translated`, so an Arabic page never starts from the left.
+  - When English is chosen, a page that is only in Arabic shows a short Arabic note above it. Without it the switch would seem broken there.
+  - Dates use the Jordanian month names (28 كانون الأول 2026) and British order in English (28 December 2026). Digits are 0 to 9 in both languages, as the pages already had them.
+  - The browser writes its own form messages ("Please fill out this field") in the browser's language, so `js/app.js` replaces them with texts in the page's language.
+  - The photo on home, sign-in and registration has Arabic handwriting in it; the English pages use a copy without it (`hero-reference-en.jpg`).
+  - The design prototype's university and major lists got English names; a search finds both. They are replaced with the API's lists, whose names are shown as stored.
+  - Not translated: the box that Blazor shows when the connection to the server is lost (English only). It is in `FRONTEND_GAPS.md`.
+  - Tests in `frontend.Tests`: `TranslationTests` reads the source of every marked page, layout and shared component and fails on Arabic text outside `T(...)`; it also draws the marked pages and all the layouts in both languages and fails on a word of the other one. `LanguageTests` checks the choice, dates, numbers and that the 27 names match the backend's list. In Edge against the real backend: 29 checks, among them typed text and the current step kept in every sign-in step and in registration.
+
+### D96. No page with sample data or only one language in the release
+- **Decision:** before the release, every page that still shows sample data, or has only one language, is removed from the menus and cannot be opened by its address.
+- **Why:** a visitor cannot tell sample data from real data, and a page in one language breaks D95.
+- **Source:** the user, 28 Dec 2026.
+- **Changes:** D93 (what happens to a page that is not finished in time).
+- **Affects:** `FRONTEND_GAPS.md` (the list of pages with their state), CHANGE_PLAN, PROJECT_PLAN.
+- **Details:** not applied yet. It includes home and Settings: they are translated, but home shows sample challenges and zeros, and Settings shows sample details and buttons that do nothing.

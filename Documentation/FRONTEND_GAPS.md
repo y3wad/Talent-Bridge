@@ -13,7 +13,7 @@ Answered on 26 December 2026: Q1 Blazor Server, with the user's address forwarde
 | Q1 | **Blazor Server or WebAssembly?** `PROJECT_PLAN.md` says "Blazor WebAssembly PWA, installable on Android". The existing project is **Blazor Server** (`AddInteractiveServerComponents`): every page runs on the server over a live connection, so it is not an installable offline PWA. | It decides how the API client works. Server: tokens are kept in the server's memory for the browser tab, the browser never sees them, and no CORS is needed. WebAssembly: tokens are kept in the browser, calls go straight to the API, and CORS applies (D69). Converting costs about a day before any feature work. | Keep **Blazor Server** for 1 January, and record a decision changing the plan. The PWA is marked after release. |
 | Q2 | **.NET 8 or .NET 10?** The project targets `net8.0`; the backend, CI and this machine use .NET 10 (only the .NET 10 runtime is installed). | A .NET 8 app does not run on the .NET 10 runtime: `blazor.web.js` is missing. | Move the frontend to `net10.0`. |
 | Q3 | **Sign-in after a page reload.** With Blazor Server, a reload starts a new connection and loses the tokens kept in memory. | Users would sign in again on every reload. | Keep the refresh token in `ProtectedLocalStorage` (encrypted by the frontend server's Data Protection keys), and the access token in memory only. "Remember me" off: `ProtectedSessionStorage`, which ends with the tab. |
-| Q4 | **Language.** The pages are Arabic, with an Arabic/English switch (`LanguageState`). The API's error titles are English. | Error messages appear in English inside an Arabic page. | Show the API's title as it is for 1 January. Translations of the known titles after release. |
+| Q4 | **Language.** The pages are Arabic, with an Arabic/English switch (`LanguageState`). The API's error titles are English. | Error messages appear in English inside an Arabic page. | Show the API's title as it is for 1 January. Translations of the known titles after release. **Changed on 28 December 2026 (D95):** the whole site gets both languages; the API's titles stay English. |
 
 ## Backend features with no endpoint
 
@@ -32,6 +32,23 @@ The existing pages show these, but the backend has no endpoint for them. The rul
 | "Account requests" with organization documents | `AdminAccounts` | What Admins review are **student ID applications** (`/api/verifications`, with the ID image). | **Outdated.** Replaced by an ID applications page. |
 | Dashboard statistics | Every dashboard | No statistics endpoint. | **1 January:** dashboards show counts and short lists taken from the list endpoints. Real statistics are **after release**. |
 
+## Language and data of each page (28 December 2026)
+
+The rule for the release (D96): a page that still shows sample data, or has only one language, is removed from the menus and cannot be opened by its address. A page is built in both languages from the start (D95), so both columns change together.
+
+| Page | Address | Languages | Data |
+|---|---|---|---|
+| Home | `/` | Both | Sample challenges, zeros |
+| Sign-in | `/login` | Both | **Real** |
+| Registration | `/register` | Both | Sample lists; sends nothing |
+| Settings (student) | `/settings` | Both | Name and email are real; the rest is sample |
+| Student: dashboard, challenges, challenge details, projects, submit a solution, team, profile, notifications | `/dashboard`, `/challenges`, `/challenge-details`, `/projects`, `/submit-solution`, `/team`, `/profile`, `/notifications` | Arabic | Sample |
+| Company: dashboard, challenges, new challenge, solutions, profile, settings, notifications | `/company` and below | Arabic | Sample |
+| University: dashboard, requests, students, supervisors, profile, settings, notifications | `/university` and below | Arabic | Sample |
+| Evaluator: dashboard | `/evaluator` | Arabic | A placeholder text |
+| Admin: dashboard, accounts, challenges, users | `/admin` and below | Arabic | Sample |
+| Error page | `/Error` | English | The framework's default text |
+
 ## Every role: foundation
 
 Built on 26 December 2026 (D88 to D91), except the 2FA settings section, which comes with the Settings pages. Tested with `frontend.Tests`, and in the browser against the real backend (CHANGE_PLAN, "Frontend phase", step 6).
@@ -45,7 +62,8 @@ Built on 26 December 2026 (D88 to D91), except the 2FA settings section, which c
 | Who am I, and navigation by role | `GET /api/auth/me` | Separate layouts by URL (`/`, `/company`, `/university`, `/admin`) | One sign-in, then the menu for the role: Student, Representative (company or university; lead or college), Evaluator, Admin | 1 January |
 | Sign out | `POST /api/auth/logout` | Links only | Real sign-out | 1 January |
 | 2FA settings: status, turn it on (password needed, D87), new recovery codes, turn it off (not for Admins and Representatives) | `GET /api/auth/2fa`, `/2fa/setup` (with password), `/2fa/confirm`, `/2fa/recovery-codes`, `/2fa/disable` | `Settings` (language and mock options) | Add a security section | 1 January: status and new recovery codes. Optional 2FA for Students and Evaluators: **after release** |
-| Language switch | none | `LanguageState` | Keep as it is | 1 January |
+| Language switch: Arabic and English on every page, in the header of every layout (D95) | none | Built on 28 December 2026, with home, sign-in, registration and Settings in both languages | The other pages are written in both languages when they are built (list below) | 1 January |
+| The box Blazor shows when the connection to the server is lost | none | Blazor's own, in English only | Our own box in both languages | 1 January |
 | Installable PWA, offline shell | none | none | Depends on Q1 | after release |
 
 ## Anonymous visitor and ID applicant

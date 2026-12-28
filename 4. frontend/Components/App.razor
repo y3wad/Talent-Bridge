@@ -1,11 +1,13 @@
+@using Microsoft.AspNetCore.Components.Endpoints
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+@* Arabic by default. data-translated: the page also has English, so js/app.js may switch to it before drawing (D95) *@
+<html lang="ar" dir="rtl" data-translated="@Translated">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
-    @* puts back the saved theme before the page is drawn (no white flash in dark mode) *@
+    @* puts back the saved theme and language before the page is drawn (no white flash in dark mode, no change of direction) *@
     <script src="js/app.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,8 +28,9 @@
     <Routes @rendermode="Interactive" ClientAddress="@HttpContext?.Connection.RemoteIpAddress?.ToString()" />
 
     <div id="blazor-error-ui">
-        حدث خطأ غير متوقع.
-        <a href="" class="reload">إعادة التحميل</a>
+        @* shown by Blazor when the page's code stops on an error, so both languages are here and the CSS shows one *@
+        <span lang="ar">حدث خطأ غير متوقع. <a href="" class="reload">إعادة التحميل</a></span>
+        <span lang="en">Something went wrong. <a href="" class="reload">Reload</a></span>
         <a class="dismiss">🗙</a>
     </div>
 
@@ -39,6 +42,8 @@
 @code {
     // the page request; only set while the page itself is rendered on the server (not in the interactive part)
     [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private bool Translated => TranslatedAttribute.IsOn(HttpContext?.GetEndpoint()?.Metadata.GetMetadata<ComponentTypeMetadata>()?.Type);
 
     private static readonly IComponentRenderMode Interactive = new InteractiveServerRenderMode(prerender: false);
 }

@@ -1,12 +1,12 @@
 @*
-    Shows a failed API call (D91): a short Arabic message by status, the API's English title, the field errors and
+    Shows a failed API call (D91): a short message by status in the page's language, the API's English title, the field errors and
     the trace id to quote to support. For 429 it counts down the wait from Retry-After and calls OnRetryAllowed when
     the form may be sent again.
     Use:  <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
           and disable the submit button while ApiProblem.Blocks(error) is true.
 *@
 @using TalentBridge.Api
-@implements IDisposable
+@inherits TranslatedComponent
 @inject TimeProvider Time
 
 @if (Error is not null)
@@ -14,10 +14,10 @@
     <div class="api-problem @(Error.IsRateLimited ? "warn" : "")" role="alert">
         <Icon Name="@(Error.IsRateLimited ? "hourglass" : "circle-alert")" />
         <div class="api-problem-body">
-            <strong>@Error.ArabicMessage</strong>
+            <strong>@Error.Message(L)</strong>
             @if (Error.IsRateLimited && Remaining > TimeSpan.Zero)
             {
-                <span class="api-problem-wait">يمكنك المحاولة بعد @WaitText.</span>
+                <span class="api-problem-wait">@L.T($"يمكنك المحاولة بعد {WaitText}.", $"You can try again in {WaitText}.")</span>
             }
             @if (!string.IsNullOrWhiteSpace(Error.Title))
             {
@@ -37,7 +37,7 @@
             }
             @if (!string.IsNullOrWhiteSpace(Error.TraceId))
             {
-                <p class="api-problem-trace">رمز المتابعة للدعم: <code dir="ltr">@Error.TraceId</code></p>
+                <p class="api-problem-trace">@L.T("رمز المتابعة للدعم:", "Reference for support:") <code dir="ltr">@Error.TraceId</code></p>
             }
         </div>
     </div>
@@ -63,7 +63,10 @@
         get
         {
             var seconds = (int)Math.Ceiling(Remaining.TotalSeconds);
-            return seconds <= 60 ? $"{seconds} ثانية" : $"{(int)Math.Ceiling(seconds / 60.0)} دقيقة";
+            var minutes = (int)Math.Ceiling(seconds / 60.0);
+            return seconds <= 60
+                ? L.T($"{L.Number(seconds)} ثانية", $"{L.Number(seconds)} {(seconds == 1 ? "second" : "seconds")}")
+                : L.T($"{L.Number(minutes)} دقيقة", $"{L.Number(minutes)} minutes");
         }
     }
 
@@ -89,5 +92,5 @@
         StateHasChanged();
     }
 
-    public void Dispose() => timer?.Dispose();
+    protected override void OnDispose() => timer?.Dispose();
 }

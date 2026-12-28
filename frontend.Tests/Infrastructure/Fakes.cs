@@ -94,10 +94,10 @@ public sealed class ClientRig
     }
 
     /// <summary>A signed-in session whose access token runs out at <paramref name="expiresIn"/> from now.</summary>
-    public async Task SignInAsync(string access = "access-1", string refresh = "refresh-1", TimeSpan? expiresIn = null)
+    public async Task SignInAsync(string access = "access-1", string refresh = "refresh-1", TimeSpan? expiresIn = null, string name = "Student One")
     {
         var expires = Time.Now + (expiresIn ?? TimeSpan.FromMinutes(15));
         await Session.StoreTokensAsync(new TokenResponse(access, expires.UtcDateTime, refresh, expires.AddDays(14).UtcDateTime, "s@uni.example", "Student"), rememberChoice: true);
-        Session.SetAccount(new AccountInfo("s@uni.example", "Student", "Student One", 1, null, null, false, null, null));
+        Session.SetAccount(new AccountInfo("s@uni.example", "Student", name, 1, null, null, false, null, null));
     }
 }

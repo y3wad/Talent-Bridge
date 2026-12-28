@@ -40,9 +40,10 @@ if (!string.IsNullOrWhiteSpace(keysPath))
 // ---- The reverse proxy in front of this server (D71, D88) ----
 builder.Services.AddForwardedHeadersFromConfiguration(builder.Configuration);
 
+builder.Services.AddScoped<LanguageState>();      // Arabic / English (D95)
+
 // Shared state for one visitor (one "scope" = one browser tab session). Mock data of the design prototype,
 // replaced page by page with the API.
-builder.Services.AddScoped<LanguageState>();      // Arabic / English
 builder.Services.AddScoped<NotificationState>();         // student: which notifications are read
 builder.Services.AddScoped<CompanyNotificationState>();  // company: which notifications are read
 builder.Services.AddScoped<UniversityRequestsState>();   // university: challenge requests from companies

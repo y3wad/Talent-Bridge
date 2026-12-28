@@ -1,0 +1,16 @@
+@*
+    The language switch in the header of every layout (D95): العربية / English, or ع / EN on phones. It works at any
+    time without a reload. PageLanguage.razor saves the choice.
+*@
+@inherits TranslatedComponent
+
+<div class="lang-switch" role="group" aria-label="@L.T("لغة الموقع", "Site language")">
+    @foreach (var choice in LanguageState.Choices)
+    {
+        <button type="button" lang="@choice.Code" aria-label="@choice.Name" aria-pressed="@(choice.Code == L.Language ? "true" : "false")"
+                @onclick="() => L.SetLanguage(choice.Code)">
+            <span class="lang-full">@choice.Name</span>
+            <span class="lang-short">@choice.Short</span>
+        </button>
+    }
+</div>

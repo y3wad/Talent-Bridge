@@ -3,13 +3,10 @@
     Written once here (in the HTML version it was copied into every page).
     Pages use it automatically (it is the default layout in Routes.razor).
 *@
-@inherits LayoutComponentBase
+@inherits TranslatedLayout
 @using TalentBridge.Api
-@implements IDisposable
 @inject NavigationManager Nav
-@inject LanguageState L
 @inject NotificationState Notes
-@inject IJSRuntime JS
 
 <div class="app">
 
@@ -45,7 +42,7 @@
     <div class="app-main">
         <!-- ================= Top bar ================= -->
         <header class="topbar">
-            <button class="icon-btn menu-toggle" aria-label="القائمة" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
+            <button class="icon-btn menu-toggle" aria-label="@L.T("القائمة", "Menu")" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
 
             <form class="topbar-search" @onsubmit:preventDefault>
                 <Icon Name="search" />
@@ -53,6 +50,7 @@
             </form>
 
             <div class="topbar-actions">
+                <LanguageSwitch />
                 <UserChip Href="profile" />
             </div>
         </header>
@@ -62,13 +60,11 @@
 </div>
 
 @code {
-    private bool sidebarOpen;      // the sidebar on small screens
-    private string? appliedLanguage;
+    private bool sidebarOpen; // the sidebar on small screens
 
     protected override void OnInitialized()
     {
-        // redraw when the language or the unread notifications change
-        L.Changed += Redraw;
+        // redraw when the unread notifications change
         Notes.Changed += Redraw;
         // close the sidebar after moving to another page
         Nav.LocationChanged += OnPageChanged;
@@ -86,27 +82,8 @@
 
     private void Redraw() => InvokeAsync(StateHasChanged);
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override void OnDispose()
     {
-        // read the language saved in the browser (only possible after the first render)
-        if (firstRender)
-        {
-            var saved = await JS.InvokeAsync<string?>("tb.load", "tb-lang");
-            if (saved is not null) L.SetLanguage(saved);
-        }
-
-        // English pages are left-to-right, Arabic pages right-to-left
-        var language = L.IsEnglish ? "en" : "ar";
-        if (language != appliedLanguage)
-        {
-            appliedLanguage = language;
-            await JS.InvokeVoidAsync("tb.setLanguage", language);
-        }
-    }
-
-    public void Dispose()
-    {
-        L.Changed -= Redraw;
         Notes.Changed -= Redraw;
         Nav.LocationChanged -= OnPageChanged;
     }

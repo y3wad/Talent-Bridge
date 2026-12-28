@@ -3,11 +3,9 @@
     Same look as the student layout (AppLayout.razor), with the company's own links.
     A company page uses it with:  @layout CompanyLayout
 *@
-@inherits LayoutComponentBase
+@inherits TranslatedLayout
 @using TalentBridge.Api
-@implements IDisposable
 @inject NavigationManager Nav
-@inject IJSRuntime JS
 @inject CompanyNotificationState Notes
 
 <div class="app">
@@ -19,24 +17,24 @@
             <span>TalentBridge</span>
         </a>
 
-        <span class="account-type"><Icon Name="building-2" />حساب شركة</span>
+        <span class="account-type"><Icon Name="building-2" />@L.T("حساب شركة", "Company account")</span>
 
         @* NavLink adds class="active" by itself when its page is open.
            Match="NavLinkMatch.All": "company" is active only on /company itself, not on /company/... *@
         <nav class="side-nav">
-            <NavLink href="company" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>لوحة التحكم</span></NavLink>
-            <NavLink href="company/challenges"><Icon Name="target" /><span>تحدياتي</span></NavLink>
-            <NavLink href="company/new-challenge"><Icon Name="circle-plus" /><span>نشر تحدٍ جديد</span></NavLink>
-            <NavLink href="company/solutions"><Icon Name="inbox" /><span>الحلول المقدّمة</span> <span class="nav-count">9</span></NavLink>
-            <NavLink href="company/profile"><Icon Name="building" /><span>ملف الشركة</span></NavLink>
-            <NavLink href="company/settings"><Icon Name="settings" /><span>الإعدادات</span></NavLink>
+            <NavLink href="company" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>@L.T("لوحة التحكم", "Dashboard")</span></NavLink>
+            <NavLink href="company/challenges"><Icon Name="target" /><span>@L.T("تحدياتي", "My challenges")</span></NavLink>
+            <NavLink href="company/new-challenge"><Icon Name="circle-plus" /><span>@L.T("نشر تحدٍ جديد", "Post a challenge")</span></NavLink>
+            <NavLink href="company/solutions"><Icon Name="inbox" /><span>@L.T("الحلول المقدّمة", "Submitted solutions")</span> <span class="nav-count">9</span></NavLink>
+            <NavLink href="company/profile"><Icon Name="building" /><span>@L.T("ملف الشركة", "Company profile")</span></NavLink>
+            <NavLink href="company/settings"><Icon Name="settings" /><span>@L.T("الإعدادات", "Settings")</span></NavLink>
         </nav>
 
         <div class="help-card">
             <span class="help-icon"><Icon Name="lightbulb" /></span>
-            <h4>نصيحة لتحدٍ ناجح</h4>
-            <p>اكتب المشكلة بوضوح، وأرفق بيانات حقيقية، وحدد معايير التقييم مسبقاً لتصلك حلول أفضل.</p>
-            <a href="company/new-challenge" class="btn btn-primary btn-block"><Icon Name="circle-plus" /><span>نشر تحدٍ جديد</span></a>
+            <h4>@L.T("نصيحة لتحدٍ ناجح", "A tip for a good challenge")</h4>
+            <p>@L.T("اكتب المشكلة بوضوح، وأرفق بيانات حقيقية، وحدد معايير التقييم مسبقاً لتصلك حلول أفضل.", "Describe the problem clearly, attach real data and set the evaluation criteria in advance to receive better solutions.")</p>
+            <a href="company/new-challenge" class="btn btn-primary btn-block"><Icon Name="circle-plus" /><span>@L.T("نشر تحدٍ جديد", "Post a challenge")</span></a>
         </div>
     </aside>
 
@@ -46,14 +44,15 @@
     <div class="app-main">
         <!-- ================= Top bar ================= -->
         <header class="topbar">
-            <button class="icon-btn menu-toggle" aria-label="القائمة" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
+            <button class="icon-btn menu-toggle" aria-label="@L.T("القائمة", "Menu")" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
 
             <form class="topbar-search" @onsubmit:preventDefault>
                 <Icon Name="search" />
-                <input type="search" placeholder="ابحث في التحديات، الحلول، الطلاب...">
+                <input type="search" placeholder="@L.T("ابحث في التحديات، الحلول، الطلاب...", "Search challenges, solutions, students...")">
             </form>
 
             <div class="topbar-actions">
+                <LanguageSwitch />
                 <UserChip Href="company/profile" AvatarClass="company-avatar" />
             </div>
         </header>
@@ -79,13 +78,7 @@
         InvokeAsync(StateHasChanged);
     }
 
-    // company pages are Arabic only: make sure the page is right-to-left
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender) await JS.InvokeVoidAsync("tb.setLanguage", "ar");
-    }
-
-    public void Dispose()
+    protected override void OnDispose()
     {
         Nav.LocationChanged -= OnPageChanged;
         Notes.Changed -= Redraw;

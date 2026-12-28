@@ -1,6 +1,6 @@
 # TalentBridge frontend
 
-Blazor Server app (.NET 10) with the TalentBridge pages, in Arabic. Every page is interactive over a live connection to this server, and this server calls the backend API for each user: browsers never call the API themselves (D88). The installable PWA is future work.
+Blazor Server app (.NET 10) with the TalentBridge pages, in Arabic and English. Every page is interactive over a live connection to this server, and this server calls the backend API for each user: browsers never call the API themselves (D88). The installable PWA is future work.
 
 ## Run
 
@@ -48,7 +48,25 @@ The backend limits sign-in, registration, ID applications, two-factor codes and 
 
 ## Errors (D91)
 
-`Components/Shared/ApiProblem.razor` shows a failed call: a short Arabic message by status (validation 400, 401, 403, 404, 429, 500 and an unreachable API), the API's English title, the field errors and the trace id to quote to support. For 429 it counts down `Retry-After` and the form stays disabled until then (`ApiProblem.Blocks`).
+`Components/Shared/ApiProblem.razor` shows a failed call: a short message by status in the language of the page (validation 400, 401, 403, 404, 429, 500 and an unreachable API), the API's English title, the field errors and the trace id to quote to support. For 429 it counts down `Retry-After` and the form stays disabled until then (`ApiProblem.Blocks`).
+
+## Arabic and English (D95)
+
+Every header has the switch (`Components/Shared/LanguageSwitch.razor`). It works without a reload and keeps what was typed. The choice is kept in the browser (`tb-language` in local storage); the default is Arabic.
+
+**To write a page in both languages:**
+
+1. Add `@attribute [Translated]` and `@inherits TranslatedComponent` (a layout: `@inherits TranslatedLayout`). Without the attribute the page, layout included, is shown in Arabic, right to left, whatever the visitor chose.
+2. Write every text as `@L.T("عربي", "English")`: the title in `<PageTitle>`, placeholders, `aria-label`, `alt` and texts in `@code` too. Read them when the page is drawn, not into a field once, or they stay in the old language.
+3. Format with `L.Date(...)`, `L.Time(...)` and `L.Number(...)`.
+4. Text that people wrote (names, challenges, feedback) is shown as typed, with `dir="auto"` on its element or field.
+5. Show a category with `L.Category(name)`. Send and compare the stored English name: the AI service matches on it. Arabic names of the 27 default categories are in `Data/CategoryNames.cs`.
+6. In the CSS use `inline-start` and `inline-end`, not left and right. For the rest use `html[dir="ltr"]`. The icons `arrow-left` and `chevron-left` mean "forward" and are turned round in English.
+7. Clean up in `OnDispose()`, not in a `Dispose()` of your own.
+
+Form messages such as "This field is required" are in `wwwroot/js/app.js`, because the browser would write them in its own language.
+
+`frontend.Tests/TranslationTests.cs` checks the marked pages, the layouts and the shared components: it fails when Arabic text is outside `T(...)`, and when a page drawn in one language shows text in the other.
 
 ## Sign-in and roles
 
@@ -74,4 +92,4 @@ CI runs them on every push (`.github/workflows/ci.yml`, job *Frontend*).
 
 ## Pages and scope
 
-What each role needs and what is done: `Documentation/FRONTEND_GAPS.md`. Pages still on the design prototype's mock data (`Data/Lists.cs`, `Services/*State.cs`) are replaced role by role.
+What each role needs and what is done: `Documentation/FRONTEND_GAPS.md`, with the languages and the data of each page. Before the release, a page that still shows sample data or has only one language is taken out of the menus and cannot be opened (D96). Pages still on the design prototype's mock data (`Data/Lists.cs`, `Services/*State.cs`) are replaced role by role.

@@ -2,18 +2,20 @@
     Skills / technologies box: x removes one, + opens a small field to type a new one (Enter adds it).
     Use:  <SkillsBox Skills="@(new[] { "Python", "UI/UX" })" Placeholder="اكتب المهارة ثم Enter" />
 *@
+@inherits TranslatedComponent
+
 <div class="skills-box @(typing ? "typing" : "")">
     @foreach (var skill in skills)
     {
         <span @key="skill" class="skill @(removing.Contains(skill) ? "removing" : "") @(skill == lastAdded ? "added" : "")">
-            @skill
-            <button type="button" class="skill-remove" aria-label="حذف" @onclick="() => Remove(skill)"><Icon Name="x" /></button>
+            <span dir="auto">@skill</span>
+            <button type="button" class="skill-remove" aria-label="@L.T("حذف", "Remove")" @onclick="() => Remove(skill)"><Icon Name="x" /></button>
         </span>
     }
     <input @ref="input" type="text" class="skill-input" placeholder="@Placeholder" dir="auto"
            @bind="newSkill" @bind:event="oninput" @onkeydown="OnKey"
            @onfocus="() => focused = true" @onblur="OnLeave" />
-    <button type="button" class="skill-add" aria-label="إضافة" @onclick="OnPlus"><Icon Name="plus" /></button>
+    <button type="button" class="skill-add" aria-label="@L.T("إضافة", "Add")" @onclick="OnPlus"><Icon Name="plus" /></button>
 </div>
 
 @code {

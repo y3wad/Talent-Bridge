@@ -1,0 +1,34 @@
+@*
+    Wraps the open page and its layout (Routes.razor). Before the page is drawn it tells LanguageState whether the
+    page has English (D95), and afterwards it saves the visitor's choice in the browser and sets the language and
+    direction of <html>.
+*@
+@inherits TranslatedComponent
+@inject IJSRuntime JS
+
+@if (L.Language == LanguageState.English && !L.IsEnglish)
+{
+    @* English was chosen, but this page is still only in Arabic: say so, or the switch would seem broken *@
+    <p class="language-note" role="status">@L.T("هذه الصفحة متاحة بالعربية فقط حالياً.", "This page is only in Arabic for now.")</p>
+}
+@ChildContent
+
+@code {
+    /// <summary>True when the page is marked [Translated].</summary>
+    [Parameter, EditorRequired] public bool Translated { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private (string Chosen, string Shown)? applied;
+
+    protected override void OnParametersSet() => L.OpenPage(Translated);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var now = (L.Language, L.Current);
+        if (now == applied)
+            return;
+        applied = now;
+        await JS.InvokeVoidAsync("tb.setLanguage", now.Language, now.Current);
+    }
+}

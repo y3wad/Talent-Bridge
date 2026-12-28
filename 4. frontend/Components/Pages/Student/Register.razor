@@ -1,14 +1,16 @@
 @page "/register"
 @layout PublicLayout
+@attribute [Translated]
+@inherits TranslatedComponent
 
-<PageTitle>إنشاء حساب | TalentBridge</PageTitle>
+<PageTitle>@L.T("إنشاء حساب", "Create an account") | TalentBridge</PageTitle>
 <main class="container auth-page">
 
   <!-- ================= Form card ================= -->
   <section class="auth-card">
     <div class="auth-title">
-      <h1>إنشاء حساب جديد</h1>
-      <p>اختر نوع الحساب الذي يناسبك للبدء</p>
+      <h1>@L.T("إنشاء حساب جديد", "Create a new account")</h1>
+      <p>@L.T("اختر نوع الحساب الذي يناسبك للبدء", "Choose the account type that suits you")</p>
     </div>
 
     <!-- Account type: choosing a card shows its form (CSS only, see Register.razor.css) -->
@@ -17,8 +19,8 @@
         <input type="radio" name="role" id="role-student" checked>
         <span class="role-box">
           <Icon Name="graduation-cap" />
-          <strong>طالب</strong>
-          <small>أكمل رحلتك التعليمية وابنِ مستقبلك المهني</small>
+          <strong>@L.T("طالب", "Student")</strong>
+          <small>@L.T("أكمل رحلتك التعليمية وابنِ مستقبلك المهني", "Continue your studies and build your career")</small>
           <span class="role-dot"></span>
         </span>
       </label>
@@ -26,8 +28,8 @@
         <input type="radio" name="role" id="role-company">
         <span class="role-box">
           <Icon Name="building-2" />
-          <strong>شركة</strong>
-          <small>اكتشف المواهب واحصل على حلول مبتكرة</small>
+          <strong>@L.T("شركة", "Company")</strong>
+          <small>@L.T("اكتشف المواهب واحصل على حلول مبتكرة", "Discover talent and get new solutions")</small>
           <span class="role-dot"></span>
         </span>
       </label>
@@ -35,8 +37,8 @@
         <input type="radio" name="role" id="role-university">
         <span class="role-box">
           <Icon Name="landmark" />
-          <strong>جامعة</strong>
-          <small>اربط طلابك بالتحديات ووفر فرصاً مميزة</small>
+          <strong>@L.T("جامعة", "University")</strong>
+          <small>@L.T("اربط طلابك بالتحديات ووفر فرصاً مميزة", "Connect your students to challenges and opportunities")</small>
           <span class="role-dot"></span>
         </span>
       </label>
@@ -44,207 +46,207 @@
 
     <!-- ============ Student form ============ -->
     <form class="role-form form-student" @onsubmit:preventDefault>
-      <h2 class="form-title"><Icon Name="user-round" />معلومات الطالب</h2>
+      <h2 class="form-title"><Icon Name="user-round" />@L.T("معلومات الطالب", "Student information")</h2>
       <div class="form-grid">
         <div class="field">
-          <label for="s-name">الاسم الكامل <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="user" /><input id="s-name" type="text" placeholder="أدخل اسمك الكامل"></div>
+          <label for="s-name">@L.T("الاسم الكامل", "Full name") <span class="req">*</span></label>
+          <div class="input-box"><Icon Name="user" /><input id="s-name" type="text" dir="auto" placeholder="@L.T("أدخل اسمك الكامل", "Enter your full name")"></div>
         </div>
         <div class="field">
-          <label for="s-email">البريد الإلكتروني <span class="req">*</span></label>
+          <label for="s-email">@L.T("البريد الإلكتروني", "Email") <span class="req">*</span></label>
           <div class="input-box"><Icon Name="mail" /><input id="s-email" type="email" placeholder="example@domain.com" dir="ltr"></div>
         </div>
         <div class="field">
-          <label for="s-pass">كلمة المرور <span class="req">*</span></label>
-          <PasswordInput Id="s-pass" Icon="lock" Placeholder="أدخل كلمة المرور" />
+          <label for="s-pass">@L.T("كلمة المرور", "Password") <span class="req">*</span></label>
+          <PasswordInput Id="s-pass" Icon="lock" Placeholder="@L.T("أدخل كلمة المرور", "Enter a password")" />
         </div>
         <div class="field">
-          <label for="s-pass2">تأكيد كلمة المرور <span class="req">*</span></label>
-          <PasswordInput Id="s-pass2" Icon="lock-keyhole" Placeholder="أعد إدخال كلمة المرور" />
+          <label for="s-pass2">@L.T("تأكيد كلمة المرور", "Confirm password") <span class="req">*</span></label>
+          <PasswordInput Id="s-pass2" Icon="lock-keyhole" Placeholder="@L.T("أعد إدخال كلمة المرور", "Enter the password again")" />
         </div>
         <div class="field">
-          <label for="s-uni">الجامعة <span class="req">*</span></label>
-          <!-- search box with a drop-down list (js/lists.js + js/main.js) -->
-          <SearchSelect List="universities" Id="s-uni" Icon="landmark" Placeholder="ابحث عن جامعتك..." />
+          <label for="s-uni">@L.T("الجامعة", "University") <span class="req">*</span></label>
+          <!-- search box with a drop-down list (Data/Lists.cs) -->
+          <SearchSelect List="universities" Id="s-uni" Icon="landmark" Placeholder="@L.T("ابحث عن جامعتك...", "Search universities...")" />
         </div>
         <div class="field">
-          <label for="s-id">الرقم الجامعي <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="id-card" /><input id="s-id" type="text" inputmode="numeric" placeholder="مثال: 2021901234" dir="ltr"></div>
+          <label for="s-id">@L.T("الرقم الجامعي", "Student ID") <span class="req">*</span></label>
+          <div class="input-box"><Icon Name="id-card" /><input id="s-id" type="text" inputmode="numeric" placeholder="@L.T("مثال: 2021901234", "Example: 2021901234")" dir="ltr"></div>
         </div>
         <div class="field">
-          <label for="s-major">التخصص <span class="req">*</span></label>
-          <SearchSelect List="majors" Id="s-major" Icon="book-open" Placeholder="ابحث عن تخصصك..." />
+          <label for="s-major">@L.T("التخصص", "Major") <span class="req">*</span></label>
+          <SearchSelect List="majors" Id="s-major" Icon="book-open" Placeholder="@L.T("ابحث عن تخصصك...", "Search majors...")" />
         </div>
         <div class="field">
-          <label for="s-year">سنة الدراسة <span class="req">*</span></label>
+          <label for="s-year">@L.T("سنة الدراسة", "Year of study") <span class="req">*</span></label>
           <div class="input-box"><Icon Name="calendar" />
             <select id="s-year">
-              <option value="">اختر سنة الدراسة</option>
-              <option>السنة الأولى</option>
-              <option>السنة الثانية</option>
-              <option>السنة الثالثة</option>
-              <option>السنة الرابعة</option>
-              <option>السنة الخامسة</option>
+              <option value="">@L.T("اختر سنة الدراسة", "Choose your year of study")</option>
+              <option>@L.T("السنة الأولى", "First year")</option>
+              <option>@L.T("السنة الثانية", "Second year")</option>
+              <option>@L.T("السنة الثالثة", "Third year")</option>
+              <option>@L.T("السنة الرابعة", "Fourth year")</option>
+              <option>@L.T("السنة الخامسة", "Fifth year")</option>
             </select>
           </div>
         </div>
         <div class="field span-2">
-          <label>المهارات <span class="optional">(اضغط + لإضافة مهارة)</span></label>
-          <!-- x removes a skill, + lets you type a new one (js/main.js) -->
-          <SkillsBox Skills="@(new[] { "Machine Learning", "UI/UX", "JavaScript", "Python" })" Placeholder="اكتب المهارة ثم Enter" />
+          <label>@L.T("المهارات", "Skills") <span class="optional">@L.T("(اضغط + لإضافة مهارة)", "(press + to add a skill)")</span></label>
+          <!-- x removes a skill, + lets you type a new one -->
+          <SkillsBox Skills="@(new[] { "Machine Learning", "UI/UX", "JavaScript", "Python" })" Placeholder="@L.T("اكتب المهارة ثم Enter", "Type a skill, then press Enter")" />
         </div>
         <div class="field span-2">
-          <label for="s-link">الرابط الشخصي <span class="optional">(اختياري)</span></label>
+          <label for="s-link">@L.T("الرابط الشخصي", "Personal link") <span class="optional">@L.T("(اختياري)", "(optional)")</span></label>
           <div class="input-box"><Icon Name="link" /><input id="s-link" type="url" placeholder="https://github.com/username" dir="ltr"></div>
         </div>
       </div>
-      <button type="submit" class="btn btn-primary btn-block">إنشاء الحساب</button>
+      <button type="submit" class="btn btn-primary btn-block">@L.T("إنشاء الحساب", "Create account")</button>
     </form>
 
     <!-- ============ Company form ============ -->
     <form class="role-form form-company" @onsubmit:preventDefault>
-      <h2 class="form-title"><Icon Name="building-2" />معلومات الشركة</h2>
+      <h2 class="form-title"><Icon Name="building-2" />@L.T("معلومات الشركة", "Company information")</h2>
       <div class="form-grid">
         <div class="field">
-          <label for="c-name">اسم الشركة <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="building" /><input id="c-name" type="text" placeholder="أدخل اسم الشركة"></div>
+          <label for="c-name">@L.T("اسم الشركة", "Company name") <span class="req">*</span></label>
+          <div class="input-box"><Icon Name="building" /><input id="c-name" type="text" dir="auto" placeholder="@L.T("أدخل اسم الشركة", "Enter the company name")"></div>
         </div>
         <div class="field">
-          <label for="c-email">البريد الإلكتروني الرسمي <span class="req">*</span></label>
+          <label for="c-email">@L.T("البريد الإلكتروني الرسمي", "Official email") <span class="req">*</span></label>
           <div class="input-box"><Icon Name="mail" /><input id="c-email" type="email" placeholder="example@company.com" dir="ltr"></div>
         </div>
         <div class="field">
-          <label for="c-pass">كلمة المرور <span class="req">*</span></label>
-          <PasswordInput Id="c-pass" Icon="lock" Placeholder="أدخل كلمة المرور" />
+          <label for="c-pass">@L.T("كلمة المرور", "Password") <span class="req">*</span></label>
+          <PasswordInput Id="c-pass" Icon="lock" Placeholder="@L.T("أدخل كلمة المرور", "Enter a password")" />
         </div>
         <div class="field">
-          <label for="c-pass2">تأكيد كلمة المرور <span class="req">*</span></label>
-          <PasswordInput Id="c-pass2" Icon="lock-keyhole" Placeholder="أعد إدخال كلمة المرور" />
+          <label for="c-pass2">@L.T("تأكيد كلمة المرور", "Confirm password") <span class="req">*</span></label>
+          <PasswordInput Id="c-pass2" Icon="lock-keyhole" Placeholder="@L.T("أعد إدخال كلمة المرور", "Enter the password again")" />
         </div>
         <div class="field">
-          <label for="c-sector">المجال / القطاع <span class="req">*</span></label>
+          <label for="c-sector">@L.T("المجال / القطاع", "Field / sector") <span class="req">*</span></label>
           <div class="input-box"><Icon Name="briefcase" />
             <select id="c-sector">
-              <option value="">اختر المجال</option>
-              <option>تكنولوجيا المعلومات</option>
-              <option>الاتصالات</option>
-              <option>الطاقة</option>
-              <option>المياه</option>
-              <option>الصحة</option>
-              <option>التعليم</option>
-              <option>الخدمات المالية</option>
-              <option>أخرى</option>
+              <option value="">@L.T("اختر المجال", "Choose a field")</option>
+              <option>@L.T("تكنولوجيا المعلومات", "Information technology")</option>
+              <option>@L.T("الاتصالات", "Telecommunications")</option>
+              <option>@L.T("الطاقة", "Energy")</option>
+              <option>@L.T("المياه", "Water")</option>
+              <option>@L.T("الصحة", "Health")</option>
+              <option>@L.T("التعليم", "Education")</option>
+              <option>@L.T("الخدمات المالية", "Financial services")</option>
+              <option>@L.T("أخرى", "Other")</option>
             </select>
           </div>
         </div>
         <div class="field">
-          <label for="c-size">حجم الشركة <span class="req">*</span></label>
+          <label for="c-size">@L.T("حجم الشركة", "Company size") <span class="req">*</span></label>
           <div class="input-box"><Icon Name="users" />
             <select id="c-size">
-              <option value="">اختر حجم الشركة</option>
-              <option>1 - 10 موظفين</option>
-              <option>11 - 50 موظف</option>
-              <option>51 - 200 موظف</option>
-              <option>أكثر من 200 موظف</option>
+              <option value="">@L.T("اختر حجم الشركة", "Choose the company size")</option>
+              <option>@L.T("1 - 10 موظفين", "1 - 10 employees")</option>
+              <option>@L.T("11 - 50 موظف", "11 - 50 employees")</option>
+              <option>@L.T("51 - 200 موظف", "51 - 200 employees")</option>
+              <option>@L.T("أكثر من 200 موظف", "More than 200 employees")</option>
             </select>
           </div>
         </div>
         <div class="field">
-          <label for="c-location">موقع الشركة <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="map-pin" /><input id="c-location" type="text" placeholder="أدخل موقع الشركة"></div>
+          <label for="c-location">@L.T("موقع الشركة", "Company location") <span class="req">*</span></label>
+          <div class="input-box"><Icon Name="map-pin" /><input id="c-location" type="text" dir="auto" placeholder="@L.T("أدخل موقع الشركة", "Enter the company location")"></div>
         </div>
         <div class="field">
-          <label for="c-about">معلومات إضافية <span class="optional">(اختياري)</span></label>
-          <div class="input-box textarea-box"><Icon Name="file-text" /><textarea id="c-about" placeholder="اكتب نبذة مختصرة عن شركتك"></textarea></div>
+          <label for="c-about">@L.T("معلومات إضافية", "More information") <span class="optional">@L.T("(اختياري)", "(optional)")</span></label>
+          <div class="input-box textarea-box"><Icon Name="file-text" /><textarea id="c-about" dir="auto" placeholder="@L.T("اكتب نبذة مختصرة عن شركتك", "Write a short description of your company")"></textarea></div>
         </div>
         <div class="field span-2">
-          <label>التحقق من هوية الشركة <span class="req">*</span></label>
-          <span class="hint">يرجى إرفاق المستندات المطلوبة للتحقق من شركتك</span>
+          <label>@L.T("التحقق من هوية الشركة", "Proof of the company's identity") <span class="req">*</span></label>
+          <span class="hint">@L.T("يرجى إرفاق المستندات المطلوبة للتحقق من شركتك", "Attach the documents needed to verify your company")</span>
           <label class="upload">
             <input type="file" multiple>
             <Icon Name="cloud-upload" />
-            <strong>اسحب الملفات هنا أو اختر الملفات</strong>
-            <span>(مثل السجل التجاري أو شهادة التأسيس)</span>
+            <strong>@L.T("اسحب الملفات هنا أو اختر الملفات", "Drop files here or choose them")</strong>
+            <span>@L.T("(مثل السجل التجاري أو شهادة التأسيس)", "(such as the commercial register or the certificate of incorporation)")</span>
           </label>
         </div>
       </div>
-      <p class="review-note"><Icon Name="info" /><span>سيتم رفع طلبك لنتمكن من مراجعته والتحقق من هوية الشركة.</span></p>
-      <button type="submit" class="btn btn-primary btn-block"><Icon Name="send" />إنشاء طلب حساب شركة</button>
+      <p class="review-note"><Icon Name="info" /><span>@L.T("سيتم رفع طلبك لنتمكن من مراجعته والتحقق من هوية الشركة.", "Your request will be sent to us so we can review it and verify the company.")</span></p>
+      <button type="submit" class="btn btn-primary btn-block"><Icon Name="send" />@L.T("إنشاء طلب حساب شركة", "Request a company account")</button>
     </form>
 
     <!-- ============ University form ============ -->
     <form class="role-form form-university" @onsubmit:preventDefault>
-      <h2 class="form-title"><Icon Name="landmark" />معلومات الجامعة</h2>
+      <h2 class="form-title"><Icon Name="landmark" />@L.T("معلومات الجامعة", "University information")</h2>
       <div class="form-grid">
         <div class="field">
-          <label for="u-name">اسم الجامعة <span class="req">*</span></label>
-          <SearchSelect List="universities" Id="u-name" Icon="landmark" Placeholder="ابحث عن اسم الجامعة..." />
+          <label for="u-name">@L.T("اسم الجامعة", "University name") <span class="req">*</span></label>
+          <SearchSelect List="universities" Id="u-name" Icon="landmark" Placeholder="@L.T("ابحث عن اسم الجامعة...", "Search universities...")" />
         </div>
         <div class="field">
-          <label for="u-email">البريد الإلكتروني الرسمي <span class="req">*</span></label>
+          <label for="u-email">@L.T("البريد الإلكتروني الرسمي", "Official email") <span class="req">*</span></label>
           <div class="input-box"><Icon Name="mail" /><input id="u-email" type="email" placeholder="innovation@university.edu.jo" dir="ltr"></div>
         </div>
         <div class="field">
-          <label for="u-pass">كلمة المرور <span class="req">*</span></label>
-          <PasswordInput Id="u-pass" Icon="lock" Placeholder="أدخل كلمة المرور" />
+          <label for="u-pass">@L.T("كلمة المرور", "Password") <span class="req">*</span></label>
+          <PasswordInput Id="u-pass" Icon="lock" Placeholder="@L.T("أدخل كلمة المرور", "Enter a password")" />
         </div>
         <div class="field">
-          <label for="u-pass2">تأكيد كلمة المرور <span class="req">*</span></label>
-          <PasswordInput Id="u-pass2" Icon="lock-keyhole" Placeholder="أعد إدخال كلمة المرور" />
+          <label for="u-pass2">@L.T("تأكيد كلمة المرور", "Confirm password") <span class="req">*</span></label>
+          <PasswordInput Id="u-pass2" Icon="lock-keyhole" Placeholder="@L.T("أعد إدخال كلمة المرور", "Enter the password again")" />
         </div>
         <div class="field">
-          <label for="u-city">المدينة <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="map-pin" /><input id="u-city" type="text" placeholder="مثال: إربد"></div>
+          <label for="u-city">@L.T("المدينة", "City") <span class="req">*</span></label>
+          <div class="input-box"><Icon Name="map-pin" /><input id="u-city" type="text" dir="auto" placeholder="@L.T("مثال: إربد", "Example: Irbid")"></div>
         </div>
         <div class="field">
-          <label for="u-phone">رقم الهاتف <span class="req">*</span></label>
+          <label for="u-phone">@L.T("رقم الهاتف", "Phone number") <span class="req">*</span></label>
           <div class="input-box"><Icon Name="phone" /><input id="u-phone" type="tel" placeholder="+962 2 XXX XXXX" dir="ltr"></div>
         </div>
         <div class="field span-2">
-          <label for="u-contact">اسم المسؤول عن التواصل <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="user-check" /><input id="u-contact" type="text" placeholder="مثال: د. سارة أحمد — مكتب الابتكار"></div>
+          <label for="u-contact">@L.T("اسم المسؤول عن التواصل", "Contact person") <span class="req">*</span></label>
+          <div class="input-box"><Icon Name="user-check" /><input id="u-contact" type="text" dir="auto" placeholder="@L.T("مثال: د. سارة أحمد — مكتب الابتكار", "Example: Dr. Sara Ahmad, Innovation Office")"></div>
         </div>
         <div class="field span-2">
-          <label>التحقق من هوية الجامعة <span class="req">*</span></label>
-          <span class="hint">يرجى إرفاق كتاب رسمي من الجامعة يفوّض الجهة المسؤولة عن الحساب</span>
+          <label>@L.T("التحقق من هوية الجامعة", "Proof of the university's identity") <span class="req">*</span></label>
+          <span class="hint">@L.T("يرجى إرفاق كتاب رسمي من الجامعة يفوّض الجهة المسؤولة عن الحساب", "Attach an official letter from the university that authorizes whoever is responsible for the account")</span>
           <label class="upload">
             <input type="file" multiple>
             <Icon Name="cloud-upload" />
-            <strong>اسحب الملفات هنا أو اختر الملفات</strong>
-            <span>(PDF أو صور)</span>
+            <strong>@L.T("اسحب الملفات هنا أو اختر الملفات", "Drop files here or choose them")</strong>
+            <span>@L.T("(PDF أو صور)", "(PDF or images)")</span>
           </label>
         </div>
       </div>
-      <p class="review-note"><Icon Name="info" /><span>سيتم رفع طلبك لنتمكن من مراجعته والتحقق من هوية الجامعة.</span></p>
-      <button type="submit" class="btn btn-primary btn-block"><Icon Name="send" />إنشاء طلب حساب جامعة</button>
+      <p class="review-note"><Icon Name="info" /><span>@L.T("سيتم رفع طلبك لنتمكن من مراجعته والتحقق من هوية الجامعة.", "Your request will be sent to us so we can review it and verify the university.")</span></p>
+      <button type="submit" class="btn btn-primary btn-block"><Icon Name="send" />@L.T("إنشاء طلب حساب جامعة", "Request a university account")</button>
     </form>
 
-    <p class="auth-switch">لديك حساب بالفعل؟ <a href="login">تسجيل الدخول</a></p>
+    <p class="auth-switch">@L.T("لديك حساب بالفعل؟", "Already have an account?") <a href="login">@L.T("تسجيل الدخول", "Sign in")</a></p>
   </section>
 
   <!-- ================= Side visual ================= -->
   <aside class="auth-side">
-    <span class="side-badge">انضم إلى منصة TalentBridge</span>
-    <h2>ابدأ رحلتك نحو<br>مستقبل أفضل</h2>
-    <p>سواء كنت طالباً أو شركة أو جامعة، يمكنك الانضمام إلى TalentBridge والاستفادة من الفرص والتحديات الحقيقية التي تربط التعليم بسوق العمل.</p>
+    <span class="side-badge">@L.T("انضم إلى منصة TalentBridge", "Join TalentBridge")</span>
+    <h2>@L.T("ابدأ رحلتك نحو", "Start your journey to")<br>@L.T("مستقبل أفضل", "a better future")</h2>
+    <p>@L.T("سواء كنت طالباً أو شركة أو جامعة، يمكنك الانضمام إلى TalentBridge والاستفادة من الفرص والتحديات الحقيقية التي تربط التعليم بسوق العمل.", "Whether you are a student, a company or a university, you can join TalentBridge and benefit from real opportunities and challenges that connect education with work.")</p>
 
-    <div class="side-image"><img src="assets/hero-reference.jpg" alt="طلاب جامعيون يعملون معاً"></div>
+    <div class="side-image"><img src="@(L.IsEnglish ? "assets/hero-reference-en.jpg" : "assets/hero-reference.jpg")" alt="@L.T("طلاب جامعيون يعملون معاً", "University students working together")"></div>
 
     <div class="side-features">
       <div>
         <span class="side-icon blue"><Icon Name="users" /></span>
-        <strong>تعاون</strong>
-        <small>بين الشركات والجامعات والطلاب</small>
+        <strong>@L.T("تعاون", "Collaboration")</strong>
+        <small>@L.T("بين الشركات والجامعات والطلاب", "between companies, universities and students")</small>
       </div>
       <div>
         <span class="side-icon green"><Icon Name="lightbulb" /></span>
-        <strong>ابتكار وحلول</strong>
-        <small>للتحديات الواقعية</small>
+        <strong>@L.T("ابتكار وحلول", "New solutions")</strong>
+        <small>@L.T("للتحديات الواقعية", "to real challenges")</small>
       </div>
       <div>
         <span class="side-icon purple"><Icon Name="briefcase" /></span>
-        <strong>توظيف وتدريب</strong>
-        <small>فرص حقيقية للمستقبل</small>
+        <strong>@L.T("توظيف وتدريب", "Jobs and training")</strong>
+        <small>@L.T("فرص حقيقية للمستقبل", "real chances for the future")</small>
       </div>
     </div>
   </aside>

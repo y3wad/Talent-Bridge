@@ -1,36 +1,90 @@
+using System.Globalization;
+
 namespace TalentBridge.Services;
 
 /// <summary>
-/// Remembers the chosen language (Arabic or English) for this visitor.
-/// Only pages that have English texts turn it on (TranslatedPage = true), for now just Settings.
-/// Components call T("عربي", "English") to get the text in the current language.
+/// The site's language for this visitor, Arabic or English (D95). Pages, layouts and shared components write every
+/// text as <c>L.T("عربي", "English")</c> and get <c>L</c> from <c>TranslatedComponent</c>, which redraws them when the
+/// language changes. The choice is kept in the browser under "tb-language" (Shared/PageLanguage.razor, js/app.js).
 /// </summary>
-public class LanguageState
+public sealed class LanguageState
 {
-    /// "ar" or "en" — the language the user chose in Settings.
-    public string Language { get; private set; } = "ar";
+    public const string Arabic = "ar";
+    public const string English = "en";
 
-    /// True while a page that has English texts is open.
-    public bool TranslatedPage { get; private set; }
+    /// <summary>The key of the choice in the browser's local storage (js/app.js reads the same one).</summary>
+    public const string StorageKey = "tb-language";
 
-    /// English is shown only when it is chosen AND the open page has English texts.
-    public bool IsEnglish => Language == "en" && TranslatedPage;
+    /// <summary>The languages of the switch, each named in its own language, with a short form for phones.</summary>
+    public static readonly (string Code, string Name, string Short)[] Choices =
+    [
+        (Arabic, "العربية", "ع"),
+        (English, "English", "EN"),
+    ];
 
-    /// Raised when something changes, so the layout can redraw itself.
+    // Jordanian month names (كانون الأول) with the digits and separators the site uses everywhere (1,234.5).
+    private static readonly CultureInfo ArabicCulture = ArabicWithLatinDigits();
+    private static readonly CultureInfo EnglishCulture = CultureInfo.GetCultureInfo("en-GB");
+
+    /// <summary>The language the visitor chose: "ar" or "en".</summary>
+    public string Language { get; private set; } = Arabic;
+
+    /// <summary>True while the open page is marked <see cref="TranslatedAttribute"/>. Other pages stay fully Arabic.</summary>
+    public bool PageTranslated { get; private set; }
+
+    /// <summary>English is shown only when it was chosen and the open page has it, so a page is never mixed.</summary>
+    public bool IsEnglish => Language == English && PageTranslated;
+
+    /// <summary>The language on the screen now; the direction of the page follows it.</summary>
+    public string Current => IsEnglish ? English : Arabic;
+
+    public CultureInfo Culture => IsEnglish ? EnglishCulture : ArabicCulture;
+
+    /// <summary>Raised when the choice or the language on the screen changes.</summary>
     public event Action? Changed;
 
     public string T(string arabic, string english) => IsEnglish ? english : arabic;
 
-    public void SetLanguage(string language)
+    /// <summary>26 كانون الأول 2026, or 26 December 2026.</summary>
+    public string Date(DateTime value) => value.ToString("d MMMM yyyy", Culture);
+    public string Date(DateOnly value) => value.ToString("d MMMM yyyy", Culture);
+
+    /// <summary>10:24 ص, or 10:24 am.</summary>
+    public string Time(TimeOnly value) => value.ToString("h:mm tt", Culture);
+
+    /// <summary>1,234 in both languages.</summary>
+    public string Number(long value) => value.ToString("N0", Culture);
+
+    /// <summary>
+    /// A category's name on the screen: Arabic for the platform's own ones. A category an Admin added or renamed is
+    /// shown as typed. Send and compare the stored name, never this one: the AI service matches on it.
+    /// </summary>
+    public string Category(string storedName) => IsEnglish ? storedName : Data.CategoryNames.InArabic(storedName);
+
+    /// <summary>The visitor's choice. Anything but "en" is Arabic, the default.</summary>
+    public void SetLanguage(string? language)
     {
-        Language = language == "en" ? "en" : "ar";
+        var chosen = language == English ? English : Arabic;
+        if (chosen == Language)
+            return;
+        Language = chosen;
         Changed?.Invoke();
     }
 
-    public void SetTranslatedPage(bool value)
+    /// <summary>Called for each page that opens, before it is drawn (Shared/PageLanguage.razor).</summary>
+    public void OpenPage(bool translated)
     {
-        if (TranslatedPage == value) return;
-        TranslatedPage = value;
-        Changed?.Invoke();
+        if (translated == PageTranslated)
+            return;
+        PageTranslated = translated;
+        if (Language == English)
+            Changed?.Invoke();
+    }
+
+    private static CultureInfo ArabicWithLatinDigits()
+    {
+        var culture = (CultureInfo)CultureInfo.GetCultureInfo("ar-JO").Clone();
+        culture.NumberFormat = (NumberFormatInfo)CultureInfo.InvariantCulture.NumberFormat.Clone();
+        return CultureInfo.ReadOnly(culture);
     }
 }

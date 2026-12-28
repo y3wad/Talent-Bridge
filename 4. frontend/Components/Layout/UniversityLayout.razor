@@ -3,11 +3,9 @@
     Same look as the student and company layouts, with the university's own links.
     A university page uses it with:  @layout UniversityLayout
 *@
-@inherits LayoutComponentBase
+@inherits TranslatedLayout
 @using TalentBridge.Api
-@implements IDisposable
 @inject NavigationManager Nav
-@inject IJSRuntime JS
 @inject UniversityRequestsState Requests
 @inject UniversityNotificationState Notes
 
@@ -20,24 +18,24 @@
             <span>TalentBridge</span>
         </a>
 
-        <span class="account-type uni"><Icon Name="landmark" />حساب جامعة</span>
+        <span class="account-type uni"><Icon Name="landmark" />@L.T("حساب جامعة", "University account")</span>
 
         @* NavLink adds class="active" by itself when its page is open.
            Match="NavLinkMatch.All": "university" is active only on /university itself, not on /university/... *@
         <nav class="side-nav">
-            <NavLink href="university" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>لوحة التحكم</span></NavLink>
-            <NavLink href="university/requests"><Icon Name="inbox" /><span>طلبات التحديات</span> @if (Requests.Pending > 0) { <span class="nav-count">@Requests.Pending</span> }</NavLink>
-            <NavLink href="university/students"><Icon Name="graduation-cap" /><span>طلاب الجامعة</span></NavLink>
-            <NavLink href="university/supervisors"><Icon Name="user-check" /><span>المشرفون</span></NavLink>
-            <NavLink href="university/profile"><Icon Name="landmark" /><span>ملف الجامعة</span></NavLink>
-            <NavLink href="university/settings"><Icon Name="settings" /><span>الإعدادات</span></NavLink>
+            <NavLink href="university" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>@L.T("لوحة التحكم", "Dashboard")</span></NavLink>
+            <NavLink href="university/requests"><Icon Name="inbox" /><span>@L.T("طلبات التحديات", "Challenge requests")</span> @if (Requests.Pending > 0) { <span class="nav-count">@L.Number(Requests.Pending)</span> }</NavLink>
+            <NavLink href="university/students"><Icon Name="graduation-cap" /><span>@L.T("طلاب الجامعة", "Students")</span></NavLink>
+            <NavLink href="university/supervisors"><Icon Name="user-check" /><span>@L.T("المشرفون", "Supervisors")</span></NavLink>
+            <NavLink href="university/profile"><Icon Name="landmark" /><span>@L.T("ملف الجامعة", "University profile")</span></NavLink>
+            <NavLink href="university/settings"><Icon Name="settings" /><span>@L.T("الإعدادات", "Settings")</span></NavLink>
         </nav>
 
         <div class="help-card">
             <span class="help-icon"><Icon Name="lightbulb" /></span>
-            <h4>اربط طلابك بالتحديات</h4>
-            <p>وافق على طلبات الشركات بسرعة، وعيّن مشرفاً لكل فريق، لتزيد فرص طلابك في الفوز والتدريب.</p>
-            <a href="university/requests" class="btn btn-primary btn-block"><Icon Name="inbox" /><span>طلبات التحديات</span></a>
+            <h4>@L.T("اربط طلابك بالتحديات", "Connect your students to challenges")</h4>
+            <p>@L.T("وافق على طلبات الشركات بسرعة، وعيّن مشرفاً لكل فريق، لتزيد فرص طلابك في الفوز والتدريب.", "Answer company requests quickly and give every team a supervisor, so your students have more chances to win and train.")</p>
+            <a href="university/requests" class="btn btn-primary btn-block"><Icon Name="inbox" /><span>@L.T("طلبات التحديات", "Challenge requests")</span></a>
         </div>
     </aside>
 
@@ -47,14 +45,15 @@
     <div class="app-main">
         <!-- ================= Top bar ================= -->
         <header class="topbar">
-            <button class="icon-btn menu-toggle" aria-label="القائمة" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
+            <button class="icon-btn menu-toggle" aria-label="@L.T("القائمة", "Menu")" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
 
             <form class="topbar-search" @onsubmit:preventDefault>
                 <Icon Name="search" />
-                <input type="search" placeholder="ابحث عن طالب، فريق، تحدٍ...">
+                <input type="search" placeholder="@L.T("ابحث عن طالب، فريق، تحدٍ...", "Search students, teams, challenges...")">
             </form>
 
             <div class="topbar-actions">
+                <LanguageSwitch />
                 <UserChip Href="university/profile" AvatarClass="uni-avatar" />
             </div>
         </header>
@@ -81,13 +80,7 @@
         InvokeAsync(StateHasChanged);
     }
 
-    // university pages are Arabic only: make sure the page is right-to-left
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender) await JS.InvokeVoidAsync("tb.setLanguage", "ar");
-    }
-
-    public void Dispose()
+    protected override void OnDispose()
     {
         Nav.LocationChanged -= OnPageChanged;
         Requests.Changed -= Redraw;

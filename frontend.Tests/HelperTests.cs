@@ -1,28 +1,49 @@
 using TalentBridge.Api;
 using TalentBridge.Auth;
+using TalentBridge.Services;
 
 namespace frontend.Tests;
 
 public class ApiErrorTests
 {
+    private static readonly LanguageState Arabic = new();
+    private static readonly LanguageState English = InEnglish();
+
+    internal static LanguageState InEnglish()
+    {
+        var state = new LanguageState();
+        state.SetLanguage(LanguageState.English);
+        state.OpenPage(translated: true);
+        return state;
+    }
+
     private static ApiError Error(int status, bool fields = false) =>
         new(status, "English title", "00-t-01",
             fields ? new Dictionary<string, string[]> { ["Email"] = ["Required."] } : new Dictionary<string, string[]>(),
             null, new DateTime(2026, 12, 26, 10, 0, 0, DateTimeKind.Utc));
 
     [Theory]
-    [InlineData(401, "لم يتم التحقق")]
-    [InlineData(403, "صلاحية")]
-    [InlineData(404, "غير موجود")]
-    [InlineData(429, "محاولات كثيرة")]
-    [InlineData(500, "خطأ في الخادم")]
-    [InlineData(503, "خطأ في الخادم")]
-    public void Each_status_has_its_arabic_message(int status, string expected) =>
-        Assert.Contains(expected, Error(status).ArabicMessage);
+    [InlineData(0, "تعذّر الاتصال", "could not be reached")]
+    [InlineData(400, "لم يُقبل الطلب", "not accepted")]
+    [InlineData(401, "لم يتم التحقق", "could not be signed in")]
+    [InlineData(403, "صلاحية", "not allowed")]
+    [InlineData(404, "غير موجود", "not found")]
+    [InlineData(409, "يتعارض", "conflicts")]
+    [InlineData(413, "أكبر من", "larger")]
+    [InlineData(429, "محاولات كثيرة", "Too many attempts")]
+    [InlineData(500, "خطأ في الخادم", "on the server")]
+    [InlineData(503, "خطأ في الخادم", "on the server")]
+    [InlineData(418, "تعذّر إكمال", "could not be completed")]
+    public void Each_status_has_its_message_in_both_languages(int status, string arabic, string english)
+    {
+        Assert.Contains(arabic, Error(status).Message(Arabic));
+        Assert.Contains(english, Error(status).Message(English));
+    }
 
     [Fact]
     public void A_validation_error_names_the_fields() =>
-        Assert.Contains("الحقول", Error(400, fields: true).ArabicMessage);
+        Assert.Equal(("بعض البيانات المدخلة غير صحيحة. راجِع الحقول المحدّدة.", "Some of the information is not correct. Check the fields listed below."),
+            (Error(400, fields: true).Message(Arabic), Error(400, fields: true).Message(English)));
 
     [Fact]
     public void A_429_without_retry_after_waits_a_minute() =>
@@ -65,7 +86,11 @@ public class AccountInfoTests
     [Fact]
     public void A_university_lead_is_named_as_such()
     {
-        Assert.Equal("ممثل الجامعة الرئيسي", Account(Roles.Representative, OrganizationTypes.University, lead: true).RoleLabel);
-        Assert.Equal("ممثل كلية", Account(Roles.Representative, OrganizationTypes.University).RoleLabel);
+        var (arabic, english) = (new LanguageState(), ApiErrorTests.InEnglish());
+        var lead = Account(Roles.Representative, OrganizationTypes.University, lead: true);
+        var college = Account(Roles.Representative, OrganizationTypes.University);
+
+        Assert.Equal(("ممثل الجامعة الرئيسي", "ممثل كلية"), (lead.RoleLabel(arabic), college.RoleLabel(arabic)));
+        Assert.Equal(("Lead university representative", "College representative"), (lead.RoleLabel(english), college.RoleLabel(english)));
     }
 }

@@ -3,11 +3,9 @@
     Same look as the other layouts, with the admin's own links.
     An admin page uses it with:  @layout AdminLayout
 *@
-@inherits LayoutComponentBase
+@inherits TranslatedLayout
 @using TalentBridge.Api
-@implements IDisposable
 @inject NavigationManager Nav
-@inject IJSRuntime JS
 @inject AdminState Admin
 
 <div class="app">
@@ -19,23 +17,23 @@
             <span>TalentBridge</span>
         </a>
 
-        <span class="account-type admin"><Icon Name="shield-check" />لوحة الإدارة</span>
+        <span class="account-type admin"><Icon Name="shield-check" />@L.T("لوحة الإدارة", "Administration")</span>
 
         @* NavLink adds class="active" by itself when its page is open.
            Match="NavLinkMatch.All": "admin" is active only on /admin itself, not on /admin/... *@
         <nav class="side-nav">
-            <NavLink href="admin" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>لوحة التحكم</span></NavLink>
-            <NavLink href="admin/accounts"><Icon Name="badge-check" /><span>طلبات الحسابات</span> @if (Admin.PendingAccounts > 0) { <span class="nav-count">@Admin.PendingAccounts</span> }</NavLink>
-            <NavLink href="admin/challenges"><Icon Name="clipboard-check" /><span>مراجعة التحديات</span> @if (Admin.PendingChallenges > 0) { <span class="nav-count">@Admin.PendingChallenges</span> }</NavLink>
-            <NavLink href="admin/users"><Icon Name="users" /><span>المستخدمون</span></NavLink>
-            <a href=""><Icon Name="globe" /><span>عرض الموقع</span></a>
+            <NavLink href="admin" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>@L.T("لوحة التحكم", "Dashboard")</span></NavLink>
+            <NavLink href="admin/accounts"><Icon Name="badge-check" /><span>@L.T("طلبات الحسابات", "Account requests")</span> @if (Admin.PendingAccounts > 0) { <span class="nav-count">@L.Number(Admin.PendingAccounts)</span> }</NavLink>
+            <NavLink href="admin/challenges"><Icon Name="clipboard-check" /><span>@L.T("مراجعة التحديات", "Challenge review")</span> @if (Admin.PendingChallenges > 0) { <span class="nav-count">@L.Number(Admin.PendingChallenges)</span> }</NavLink>
+            <NavLink href="admin/users"><Icon Name="users" /><span>@L.T("المستخدمون", "Users")</span></NavLink>
+            <a href=""><Icon Name="globe" /><span>@L.T("عرض الموقع", "View the site")</span></a>
         </nav>
 
         <div class="help-card">
             <span class="help-icon"><Icon Name="lightbulb" /></span>
-            <h4>راجع قبل النشر</h4>
-            <p>تحقق من هوية كل جهة، وتأكد أن التحديات لا تطلب بيانات شخصية من الطلاب قبل نشرها.</p>
-            <a href="admin/accounts" class="btn btn-primary btn-block"><Icon Name="badge-check" /><span>طلبات الحسابات</span></a>
+            <h4>@L.T("راجع قبل النشر", "Review before publishing")</h4>
+            <p>@L.T("تحقق من هوية كل جهة، وتأكد أن التحديات لا تطلب بيانات شخصية من الطلاب قبل نشرها.", "Check who each organization is, and make sure challenges do not ask students for personal data before they are published.")</p>
+            <a href="admin/accounts" class="btn btn-primary btn-block"><Icon Name="badge-check" /><span>@L.T("طلبات الحسابات", "Account requests")</span></a>
         </div>
     </aside>
 
@@ -45,14 +43,15 @@
     <div class="app-main">
         <!-- ================= Top bar ================= -->
         <header class="topbar">
-            <button class="icon-btn menu-toggle" aria-label="القائمة" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
+            <button class="icon-btn menu-toggle" aria-label="@L.T("القائمة", "Menu")" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
 
             <form class="topbar-search" @onsubmit:preventDefault>
                 <Icon Name="search" />
-                <input type="search" placeholder="ابحث عن مستخدم، شركة، جامعة، تحدٍ...">
+                <input type="search" placeholder="@L.T("ابحث عن مستخدم، شركة، جامعة، تحدٍ...", "Search users, companies, universities, challenges...")">
             </form>
 
             <div class="topbar-actions">
+                <LanguageSwitch />
                 <UserChip Href="admin" AvatarClass="admin-avatar" />
             </div>
         </header>
@@ -78,13 +77,7 @@
         InvokeAsync(StateHasChanged);
     }
 
-    // admin pages are Arabic only: make sure the page is right-to-left
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender) await JS.InvokeVoidAsync("tb.setLanguage", "ar");
-    }
-
-    public void Dispose()
+    protected override void OnDispose()
     {
         Nav.LocationChanged -= OnPageChanged;
         Admin.Changed -= Redraw;

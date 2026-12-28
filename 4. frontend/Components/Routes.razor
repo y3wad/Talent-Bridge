@@ -1,22 +1,29 @@
 @* Finds the page that matches the address (@page "...") and shows it inside its layout.
    Pages without @layout use AppLayout (sidebar + top bar).
-   SessionGate first signs back in from the browser's storage (D90). *@
+   SessionGate first signs back in from the browser's storage (D90).
+   PageLanguage shows the page in the chosen language, or in Arabic when it is not [Translated] (D95). *@
 @using TalentBridge.Auth
+@inherits TranslatedComponent
 @inject ClientAddress Address
 
 <SessionGate>
     <Router AppAssembly="typeof(Program).Assembly">
         <Found Context="routeData">
-            <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.AppLayout)" />
+            <PageLanguage Translated="TranslatedAttribute.IsOn(routeData.PageType)">
+                <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.AppLayout)" />
+            </PageLanguage>
             <FocusOnNavigate RouteData="routeData" Selector="h1" />
         </Found>
         <NotFound>
-            <LayoutView Layout="typeof(Layout.PublicLayout)">
-                <main class="container not-found">
-                    <h1>الصفحة غير موجودة</h1>
-                    <a href="" class="btn btn-primary">العودة للرئيسية</a>
-                </main>
-            </LayoutView>
+            <PageLanguage Translated="true">
+                <LayoutView Layout="typeof(Layout.PublicLayout)">
+                    <PageTitle>@L.T("الصفحة غير موجودة", "Page not found") | TalentBridge</PageTitle>
+                    <main class="container not-found">
+                        <h1>@L.T("الصفحة غير موجودة", "Page not found")</h1>
+                        <a href="" class="btn btn-primary">@L.T("العودة للرئيسية", "Back to the home page")</a>
+                    </main>
+                </LayoutView>
+            </PageLanguage>
         </NotFound>
     </Router>
 </SessionGate>

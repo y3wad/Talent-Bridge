@@ -245,6 +245,6 @@ public class ApiClientTests
         var result = await rig.Client.GetAsync<MeResponse>("api/universities", ApiAuth.None);
 
         Assert.Equal(ApiError.Unreachable, result.Error!.Status);
-        Assert.Contains("تعذّر الاتصال", result.Error.ArabicMessage);
+        Assert.Contains("تعذّر الاتصال", result.Error.Message(new TalentBridge.Services.LanguageState()));
     }
 }

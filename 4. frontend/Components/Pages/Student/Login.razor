@@ -1,5 +1,7 @@
 @page "/login"
 @layout PublicLayout
+@attribute [Translated]
+@inherits TranslatedComponent
 @using TalentBridge.Api
 @using TalentBridge.Auth
 @inject NavigationManager Nav
@@ -7,7 +9,7 @@
 @inject AuthSession Session
 @inject TimeProvider Time
 
-<PageTitle>تسجيل الدخول | TalentBridge</PageTitle>
+<PageTitle>@PageName | TalentBridge</PageTitle>
 <main class="container login-page">
 
   <!-- ================= Login card ================= -->
@@ -20,140 +22,145 @@
     @switch (step)
     {
         case Step.Credentials:
-            <h1>مرحباً بعودتك!</h1>
-            <p class="login-sub">سجّل الدخول إلى حسابك للمتابعة</p>
+            <h1>@L.T("مرحباً بعودتك!", "Welcome back!")</h1>
+            <p class="login-sub">@L.T("سجّل الدخول إلى حسابك للمتابعة", "Sign in to your account to continue")</p>
             @if (Expired)
             {
-                <p class="notice"><Icon Name="info" />انتهت الجلسة. سجّل الدخول من جديد.</p>
+                <p class="notice"><Icon Name="info" />@L.T("انتهت الجلسة. سجّل الدخول من جديد.", "Your session has ended. Sign in again.")</p>
             }
             <form class="login-form" @onsubmit="SubmitPassword">
               <div class="field">
-                <label for="email">البريد الإلكتروني</label>
-                <div class="input-box"><Icon Name="mail" /><input id="email" type="email" placeholder="أدخل بريدك الإلكتروني"
+                <label for="email">@L.T("البريد الإلكتروني", "Email")</label>
+                <div class="input-box"><Icon Name="mail" /><input id="email" type="email" placeholder="@L.T("أدخل بريدك الإلكتروني", "Enter your email")"
                      @bind="email" autocomplete="username" required dir="ltr"></div>
               </div>
 
               <div class="field">
-                <label for="password">كلمة المرور</label>
-                <PasswordInput Id="password" Icon="lock" Placeholder="أدخل كلمة المرور" @bind-Value="password" Required="true" />
+                <label for="password">@L.T("كلمة المرور", "Password")</label>
+                <PasswordInput Id="password" Icon="lock" Placeholder="@L.T("أدخل كلمة المرور", "Enter your password")" @bind-Value="password" Required="true" />
               </div>
 
               <div class="login-row">
-                <label class="remember"><input type="checkbox" @bind="remember"> تذكرني</label>
+                <label class="remember"><input type="checkbox" @bind="remember"> @L.T("تذكرني", "Remember me")</label>
               </div>
 
               <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
-              <button type="submit" class="btn btn-primary btn-block btn-lg" disabled="@Busy">تسجيل الدخول <Icon Name="arrow-left" /></button>
+              <button type="submit" class="btn btn-primary btn-block btn-lg" disabled="@Busy">@L.T("تسجيل الدخول", "Sign in") <Icon Name="arrow-left" /></button>
             </form>
 
-            <p class="login-switch">ليس لديك حساب؟ <a href="register">إنشاء حساب طالب</a></p>
-            <p class="login-switch login-note">الشركات والجامعات تُضاف من قِبل إدارة المنصة.</p>
+            <p class="login-switch">@L.T("ليس لديك حساب؟", "Don't have an account?") <a href="register">@L.T("إنشاء حساب طالب", "Create a student account")</a></p>
+            <p class="login-switch login-note">@L.T("الشركات والجامعات تُضاف من قِبل إدارة المنصة.", "Companies and universities are added by the platform's admins.")</p>
             break;
 
         case Step.Code:
-            <h1>رمز التحقق</h1>
+            <h1>@L.T("رمز التحقق", "Verification code")</h1>
             <p class="login-sub">
-              @(useRecoveryCode ? "أدخل أحد رموز الاسترداد التي حفظتها عند تفعيل التحقق بخطوتين." : "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.")
+              @(useRecoveryCode
+                  ? L.T("أدخل أحد رموز الاسترداد التي حفظتها عند تفعيل التحقق بخطوتين.", "Enter one of the recovery codes you saved when you turned on two-step verification.")
+                  : L.T("أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.", "Enter the 6-digit code from your authenticator app."))
             </p>
             <form class="login-form" @onsubmit="SubmitCode">
               <div class="field">
                 @if (useRecoveryCode)
                 {
-                    <label for="recovery">رمز الاسترداد</label>
+                    <label for="recovery">@L.T("رمز الاسترداد", "Recovery code")</label>
                     <div class="input-box"><Icon Name="key-round" /><input id="recovery" @bind="recoveryCode" autocomplete="off" required dir="ltr"></div>
                 }
                 else
                 {
-                    <label for="code">الرمز</label>
+                    <label for="code">@L.T("الرمز", "Code")</label>
                     <div class="input-box"><Icon Name="shield-check" /><input id="code" @bind="code" inputmode="numeric" autocomplete="one-time-code"
                          maxlength="8" required dir="ltr"></div>
                 }
               </div>
               <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
-              <button type="submit" class="btn btn-primary btn-block btn-lg" disabled="@Busy">تحقّق <Icon Name="arrow-left" /></button>
+              <button type="submit" class="btn btn-primary btn-block btn-lg" disabled="@Busy">@L.T("تحقّق", "Verify") <Icon Name="arrow-left" /></button>
             </form>
             <p class="login-switch">
-              <a href="" @onclick="ToggleRecovery" @onclick:preventDefault>@(useRecoveryCode ? "استخدم رمز التطبيق" : "لا يمكنك الوصول إلى التطبيق؟ استخدم رمز استرداد")</a>
+              <a href="" @onclick="ToggleRecovery" @onclick:preventDefault>@(useRecoveryCode
+                  ? L.T("استخدم رمز التطبيق", "Use the code from the app")
+                  : L.T("لا يمكنك الوصول إلى التطبيق؟ استخدم رمز استرداد", "Can't open the app? Use a recovery code"))</a>
             </p>
-            <p class="login-switch"><a href="" @onclick="Restart" @onclick:preventDefault>العودة لتسجيل الدخول</a></p>
+            <p class="login-switch"><a href="" @onclick="Restart" @onclick:preventDefault>@L.T("العودة لتسجيل الدخول", "Back to sign-in")</a></p>
             break;
 
         case Step.Setup:
-            <h1>تفعيل التحقق بخطوتين</h1>
-            <p class="login-sub">حسابك يتطلب التحقق بخطوتين. امسح الرمز بتطبيق مصادقة (مثل Google Authenticator أو Microsoft Authenticator)، ثم أدخل الرمز الذي يظهر فيه.</p>
+            <h1>@L.T("تفعيل التحقق بخطوتين", "Turn on two-step verification")</h1>
+            <p class="login-sub">@L.T("حسابك يتطلب التحقق بخطوتين. امسح الرمز بتطبيق مصادقة (مثل Google Authenticator أو Microsoft Authenticator)، ثم أدخل الرمز الذي يظهر فيه.", "Your account needs two-step verification. Scan this code with an authenticator app (such as Google Authenticator or Microsoft Authenticator), then enter the code it shows.")</p>
             @if (setup is not null)
             {
                 <div class="qr-box">
-                  <img src="data:image/png;base64,@setup.QrCodePng" alt="رمز QR لتطبيق المصادقة" width="200" height="200" />
-                  <p class="hint">أو أدخل هذا المفتاح يدوياً:</p>
+                  <img src="data:image/png;base64,@setup.QrCodePng" alt="@L.T("رمز QR لتطبيق المصادقة", "QR code for the authenticator app")" width="200" height="200" />
+                  <p class="hint">@L.T("أو أدخل هذا المفتاح يدوياً:", "Or type this key yourself:")</p>
                   <code class="manual-key" dir="ltr">@setup.ManualKey</code>
                 </div>
                 <form class="login-form" @onsubmit="SubmitSetupCode">
                   <div class="field">
-                    <label for="setup-code">الرمز من التطبيق</label>
+                    <label for="setup-code">@L.T("الرمز من التطبيق", "Code from the app")</label>
                     <div class="input-box"><Icon Name="shield-check" /><input id="setup-code" @bind="code" inputmode="numeric" autocomplete="one-time-code"
                          maxlength="8" required dir="ltr"></div>
                   </div>
                   <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
-                  <button type="submit" class="btn btn-primary btn-block btn-lg" disabled="@Busy">تفعيل <Icon Name="arrow-left" /></button>
+                  <button type="submit" class="btn btn-primary btn-block btn-lg" disabled="@Busy">@L.T("تفعيل", "Turn on") <Icon Name="arrow-left" /></button>
                 </form>
             }
             else
             {
                 <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
             }
-            <p class="login-switch"><a href="" @onclick="Restart" @onclick:preventDefault>العودة لتسجيل الدخول</a></p>
+            <p class="login-switch"><a href="" @onclick="Restart" @onclick:preventDefault>@L.T("العودة لتسجيل الدخول", "Back to sign-in")</a></p>
             break;
 
         case Step.RecoveryCodes:
-            <h1>رموز الاسترداد</h1>
-            <p class="login-sub">احفظ هذه الرموز في مكان آمن. كل رمز يُستخدم مرة واحدة إذا فقدت الوصول إلى تطبيق المصادقة. لن تظهر مرة أخرى.</p>
+            <h1>@L.T("رموز الاسترداد", "Recovery codes")</h1>
+            <p class="login-sub">@L.T("احفظ هذه الرموز في مكان آمن. كل رمز يُستخدم مرة واحدة إذا فقدت الوصول إلى تطبيق المصادقة. لن تظهر مرة أخرى.", "Keep these codes in a safe place. Each one works once if you lose access to your authenticator app. They will not be shown again.")</p>
             <ol class="recovery-codes" dir="ltr">
               @foreach (var recovery in recoveryCodes)
               {
                   <li><code>@recovery</code></li>
               }
             </ol>
-            <label class="remember saved-check"><input type="checkbox" @bind="savedCodes"> حفظت الرموز في مكان آمن</label>
+            <label class="remember saved-check"><input type="checkbox" @bind="savedCodes"> @L.T("حفظت الرموز في مكان آمن", "I saved the codes in a safe place")</label>
             <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
-            <button type="button" class="btn btn-primary btn-block btn-lg" disabled="@(!savedCodes || Busy)" @onclick="FinishSetup">متابعة <Icon Name="arrow-left" /></button>
+            <button type="button" class="btn btn-primary btn-block btn-lg" disabled="@(!savedCodes || Busy)" @onclick="FinishSetup">@L.T("متابعة", "Continue") <Icon Name="arrow-left" /></button>
             break;
 
         case Step.Application:
-            <h1>طلب التحقق</h1>
+            <h1>@L.T("طلب التحقق", "ID application")</h1>
             @if (application?.Status == "Rejected")
             {
-                <p class="notice error"><Icon Name="circle-x" />رُفض طلب التحقق من بطاقتك الجامعية.</p>
+                <p class="notice error"><Icon Name="circle-x" />@L.T("رُفض طلب التحقق من بطاقتك الجامعية.", "The application with your university ID was rejected.")</p>
                 @if (!string.IsNullOrWhiteSpace(application.ReviewNote))
                 {
                     <p class="review-note" dir="auto">@application.ReviewNote</p>
                 }
-                <p class="login-switch"><a href="apply">تقديم طلب جديد</a></p>
+                <p class="login-switch"><a href="apply">@L.T("تقديم طلب جديد", "Apply again")</a></p>
             }
-            else
+            else if (application is not null)
             {
-                <p class="notice"><Icon Name="hourglass" />طلبك قيد المراجعة منذ @application?.SubmittedAt.ToLocalTime().ToString("yyyy-MM-dd"). ستظهر النتيجة هنا عند تسجيل الدخول.</p>
+                var since = L.Date(application.SubmittedAt.ToLocalTime());
+                <p class="notice"><Icon Name="hourglass" />@L.T($"طلبك قيد المراجعة منذ {since}. ستظهر النتيجة هنا عند تسجيل الدخول.", $"Your application has been under review since {since}. The result will appear here when you sign in.")</p>
             }
-            <p class="login-switch"><a href="" @onclick="Restart" @onclick:preventDefault>العودة لتسجيل الدخول</a></p>
+            <p class="login-switch"><a href="" @onclick="Restart" @onclick:preventDefault>@L.T("العودة لتسجيل الدخول", "Back to sign-in")</a></p>
             break;
     }
   </section>
 
   <!-- ================= Side visual ================= -->
   <aside class="login-side">
-    <h2>معاً نصنع<br>حلول <span>الغد</span></h2>
-    <p>منصة تربط الشركات بالجامعات والطلاب، لتحويل التحديات الواقعية إلى فرص للابتكار والتطوير وبناء مستقبل أفضل.</p>
+    <h2>@L.T("معاً نصنع", "Together we build")<br>@L.T("حلول", "tomorrow's") <span>@L.T("الغد", "solutions")</span></h2>
+    <p>@L.T("منصة تربط الشركات بالجامعات والطلاب، لتحويل التحديات الواقعية إلى فرص للابتكار والتطوير وبناء مستقبل أفضل.", "A platform that connects companies with universities and students, turning real challenges into chances to innovate, grow and build a better future.")</p>
 
     <div class="login-features">
-      <div><span class="lf-icon purple"><Icon Name="trending-up" /></span>بناء مستقبل أفضل</div>
-      <div><span class="lf-icon blue"><Icon Name="graduation-cap" /></span>تطوير مهارات الطلاب</div>
-      <div><span class="lf-icon purple"><Icon Name="users" /></span>تعاون بين الشركات والجامعات</div>
-      <div><span class="lf-icon green"><Icon Name="lightbulb" /></span>حلول مبتكرة للتحديات الواقعية</div>
+      <div><span class="lf-icon purple"><Icon Name="trending-up" /></span>@L.T("بناء مستقبل أفضل", "Building a better future")</div>
+      <div><span class="lf-icon blue"><Icon Name="graduation-cap" /></span>@L.T("تطوير مهارات الطلاب", "Developing students' skills")</div>
+      <div><span class="lf-icon purple"><Icon Name="users" /></span>@L.T("تعاون بين الشركات والجامعات", "Companies and universities working together")</div>
+      <div><span class="lf-icon green"><Icon Name="lightbulb" /></span>@L.T("حلول مبتكرة للتحديات الواقعية", "New solutions to real challenges")</div>
     </div>
 
     <div class="login-image">
-      <img src="assets/hero-reference.jpg" alt="طلاب جامعيون يعملون معاً">
-      <span class="login-quote">تحديات اليوم..<br>فرص الغد</span>
+      <img src="@(L.IsEnglish ? "assets/hero-reference-en.jpg" : "assets/hero-reference.jpg")" alt="@L.T("طلاب جامعيون يعملون معاً", "University students working together")">
+      <span class="login-quote">@L.T("تحديات اليوم..", "Today's challenges..")<br>@L.T("فرص الغد", "tomorrow's opportunities")</span>
     </div>
   </aside>
 </main>
@@ -174,6 +181,16 @@
     private ApplicationStatusResponse? application;
     private IReadOnlyList<string> recoveryCodes = [];
     private TokenResponse? pendingTokens;
+
+    // the browser tab's title follows the step
+    private string PageName => step switch
+    {
+        Step.Code => L.T("رمز التحقق", "Verification code"),
+        Step.Setup => L.T("تفعيل التحقق بخطوتين", "Turn on two-step verification"),
+        Step.RecoveryCodes => L.T("رموز الاسترداد", "Recovery codes"),
+        Step.Application => L.T("طلب التحقق", "ID application"),
+        _ => L.T("تسجيل الدخول", "Sign in"),
+    };
 
     private bool Expired => ExpiredFlag == "1";
     private bool Busy => working || ApiProblem.Blocks(error, Time);

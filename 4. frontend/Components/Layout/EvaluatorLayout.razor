@@ -3,11 +3,9 @@
     reviews its challenges' submissions. Same look as the company layout.
     A page uses it with:  @layout EvaluatorLayout
 *@
-@inherits LayoutComponentBase
+@inherits TranslatedLayout
 @using TalentBridge.Api
-@implements IDisposable
 @inject NavigationManager Nav
-@inject IJSRuntime JS
 
 <div class="app">
 
@@ -18,10 +16,10 @@
             <span>TalentBridge</span>
         </a>
 
-        <span class="account-type"><Icon Name="clipboard-check" />حساب مقيّم</span>
+        <span class="account-type"><Icon Name="clipboard-check" />@L.T("حساب مقيّم", "Evaluator account")</span>
 
         <nav class="side-nav">
-            <NavLink href="evaluator" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>لوحة التحكم</span></NavLink>
+            <NavLink href="evaluator" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>@L.T("لوحة التحكم", "Dashboard")</span></NavLink>
         </nav>
     </aside>
 
@@ -31,8 +29,9 @@
     <div class="app-main">
         <!-- ================= Top bar ================= -->
         <header class="topbar">
-            <button class="icon-btn menu-toggle" aria-label="القائمة" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
+            <button class="icon-btn menu-toggle" aria-label="@L.T("القائمة", "Menu")" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
             <div class="topbar-actions">
+                <LanguageSwitch />
                 <UserChip Href="evaluator" />
             </div>
         </header>
@@ -52,11 +51,5 @@
         InvokeAsync(StateHasChanged);
     }
 
-    // evaluator pages are Arabic only: make sure the page is right-to-left
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender) await JS.InvokeVoidAsync("tb.setLanguage", "ar");
-    }
-
-    public void Dispose() => Nav.LocationChanged -= OnPageChanged;
+    protected override void OnDispose() => Nav.LocationChanged -= OnPageChanged;
 }

@@ -1,7 +1,8 @@
 @page "/settings"
-@implements IDisposable
-@inject LanguageState L
+@attribute [Translated]
+@inherits TranslatedComponent
 @inject IJSRuntime JS
+@inject TalentBridge.Auth.AuthSession Session
 
 <PageTitle>@L.T("الإعدادات", "Settings") | TalentBridge</PageTitle>
 
@@ -43,11 +44,11 @@
           <form class="account-form" @onsubmit:preventDefault>
             <div class="field full">
               <label for="s-name">@L.T("الاسم الكامل", "Full name")</label>
-              <div class="input-box"><Icon Name="user" /><input id="s-name" type="text" value="اسيد حويطات"></div>
+              <div class="input-box"><Icon Name="user" /><input id="s-name" type="text" dir="auto" value="@Session.Account?.Name"></div>
             </div>
             <div class="field">
               <label for="s-email">@L.T("البريد الإلكتروني", "Email")</label>
-              <div class="input-box"><Icon Name="mail" /><input id="s-email" type="email" dir="ltr" value="osaid@example.com"></div>
+              <div class="input-box"><Icon Name="mail" /><input id="s-email" type="email" dir="ltr" value="@Session.Account?.Email"></div>
             </div>
             <div class="field">
               <label for="s-phone">@L.T("رقم الهاتف", "Phone number")</label>
@@ -55,8 +56,8 @@
             </div>
             <div class="field">
               <label for="s-uni">@L.T("الجامعة", "University")</label>
-              <!-- search box with a drop-down list (js/lists.js + js/main.js) -->
-              <SearchSelect List="universities" Id="s-uni" Icon="graduation-cap" Placeholder='@L.T("ابحث عن جامعتك...", "Search for your university...")' Value="جامعة اليرموك" />
+              <!-- search box with a drop-down list (Data/Lists.cs) -->
+              <SearchSelect List="universities" Id="s-uni" Icon="graduation-cap" Placeholder='@L.T("ابحث عن جامعتك...", "Search universities...")' Value="@Lists.Universities[1].Arabic" />
             </div>
             <div class="field">
               <label for="s-id">@L.T("الرقم الجامعي", "Student ID")</label>
@@ -64,12 +65,12 @@
             </div>
             <div class="field full">
               <label for="s-major">@L.T("التخصص", "Major")</label>
-              <SearchSelect List="majors" Id="s-major" Icon="book-open" Placeholder='@L.T("ابحث عن تخصصك...", "Search for your major...")' Value="علم الحاسوب" />
+              <SearchSelect List="majors" Id="s-major" Icon="book-open" Placeholder='@L.T("ابحث عن تخصصك...", "Search majors...")' Value="@Lists.Majors[0].Arabic" />
             </div>
             <div class="field full">
               <label><span>@L.T("المهارات", "Skills")</span> <span class="optional">@L.T("(x للحذف، + للإضافة)", "(x to remove, + to add)")</span></label>
-              <!-- x removes a skill, + lets you type a new one (js/main.js) -->
-              <SkillsBox Skills="@(new[] { "Python", "Java", "Web Development", "AI", "Problem Solving", "Teamwork" })" Placeholder='@L.T("اكتب المهارة ثم Enter", "Type a skill, then Enter")' />
+              <!-- x removes a skill, + lets you type a new one -->
+              <SkillsBox Skills="@(new[] { "Python", "Java", "Web Development", "AI", "Problem Solving", "Teamwork" })" Placeholder='@L.T("اكتب المهارة ثم Enter", "Type a skill, then press Enter")' />
             </div>
             <button type="button" class="btn btn-primary full"><Icon Name="save" /><span>@L.T("حفظ التغييرات", "Save changes")</span></button>
           </form>
@@ -85,8 +86,8 @@
           </div>
           <ul class="details">
             <li><span><Icon Name="graduation-cap" /><span>@L.T("نوع الحساب", "Account type")</span></span><b>@L.T("طالب", "Student")</b></li>
-            <li><span><Icon Name="calendar" /><span>@L.T("تاريخ الانضمام", "Joined on")</span></span><b>@L.T("15 مارس 2025", "15 March 2025")</b></li>
-            <li><span><Icon Name="clock" /><span>@L.T("آخر تسجيل دخول", "Last login")</span></span><b>@L.T("اليوم، 10:24 صباحاً", "Today, 10:24 AM")</b></li>
+            <li><span><Icon Name="calendar" /><span>@L.T("تاريخ الانضمام", "Joined on")</span></span><b>@L.Date(new DateOnly(2025, 3, 15))</b></li>
+            <li><span><Icon Name="clock" /><span>@L.T("آخر تسجيل دخول", "Last sign-in")</span></span><b>@L.T("اليوم،", "Today,") @L.Time(new TimeOnly(10, 24))</b></li>
             <li><span><Icon Name="shield-check" /><span>@L.T("حالة الحساب", "Account status")</span></span><b class="status-badge">@L.T("نشط", "Active")</b></li>
           </ul>
         </section>
@@ -157,17 +158,17 @@
           </div>
           <div class="choice-grid">
             <label class="choice">
-              <input type="radio" name="lang" value="ar" checked="@(L.Language == "ar")" @onchange='() => SetLanguage("ar")'>
+              <input type="radio" name="lang" value="ar" checked="@(L.Language == "ar")" @onchange='() => L.SetLanguage(LanguageState.Arabic)'>
               <span class="choice-box lang-box">
-                <span class="lang-mark">ع</span>
-                <span class="lang-text"><strong>العربية</strong><small>Arabic</small></span>
+                <span class="lang-mark" lang="ar">@LanguageState.Choices[0].Short</span>
+                <span class="lang-text"><strong lang="ar">@LanguageState.Choices[0].Name</strong><small>@L.T("من اليمين إلى اليسار", "Right to left")</small></span>
               </span>
             </label>
             <label class="choice">
-              <input type="radio" name="lang" value="en" checked="@(L.Language == "en")" @onchange='() => SetLanguage("en")'>
+              <input type="radio" name="lang" value="en" checked="@(L.Language == "en")" @onchange='() => L.SetLanguage(LanguageState.English)'>
               <span class="choice-box lang-box">
-                <span class="lang-mark">EN</span>
-                <span class="lang-text"><strong>English</strong><small>الإنجليزية</small></span>
+                <span class="lang-mark" lang="en">@LanguageState.Choices[1].Short</span>
+                <span class="lang-text"><strong lang="en">@LanguageState.Choices[1].Name</strong><small>@L.T("من اليسار إلى اليمين", "Left to right")</small></span>
               </span>
             </label>
           </div>
@@ -221,10 +222,10 @@
 
     <!-- ================= Settings menu ================= -->
     <aside class="settings-menu">
-      @foreach (var item in menu)
+      @foreach (var item in Menu)
       {
         <a href="settings#@item.Id" class="@(activeSection == item.Id ? "active" : "")" @onclick="() => activeSection = item.Id">
-          <Icon Name="@item.Icon" /><span>@L.T(item.Arabic, item.English)</span>
+          <Icon Name="@item.Icon" /><span>@item.Name</span>
         </a>
       }
     </aside>
@@ -232,29 +233,19 @@
 </main>
 
 @code {
-    // the settings menu: section id, icon, Arabic text, English text
-    private readonly (string Id, string Icon, string Arabic, string English)[] menu =
-    {
-        ("account", "user", "معلومات الحساب", "Account information"),
-        ("security", "shield", "الأمان", "Security"),
-        ("notifications", "bell", "الإشعارات", "Notifications"),
-        ("appearance", "palette", "المظهر", "Appearance"),
-        ("language", "globe", "اللغة", "Language"),
-        ("privacy", "lock-keyhole", "الخصوصية", "Privacy"),
-    };
+    // the settings menu: section id, icon, name
+    private (string Id, string Icon, string Name)[] Menu =>
+    [
+        ("account", "user", L.T("معلومات الحساب", "Account information")),
+        ("security", "shield", L.T("الأمان", "Security")),
+        ("notifications", "bell", L.T("الإشعارات", "Notifications")),
+        ("appearance", "palette", L.T("المظهر", "Appearance")),
+        ("language", "globe", L.T("اللغة", "Language")),
+        ("privacy", "lock-keyhole", L.T("الخصوصية", "Privacy")),
+    ];
 
     private string activeSection = "account"; // the highlighted menu link
     private string theme = "light";           // "light" or "dark"
-
-    // this page has English texts: let the layout switch to English when it is chosen,
-    // and redraw this page too when the language changes
-    protected override void OnInitialized()
-    {
-        L.SetTranslatedPage(true);
-        L.Changed += Redraw;
-    }
-
-    private void Redraw() => InvokeAsync(StateHasChanged);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -271,19 +262,5 @@
     {
         theme = value;
         await JS.InvokeVoidAsync("tb.setTheme", value);
-    }
-
-    // language: saved in the browser, the layout redraws every text with L.T(...)
-    private async Task SetLanguage(string value)
-    {
-        L.SetLanguage(value);
-        await JS.InvokeVoidAsync("tb.save", "tb-lang", value);
-    }
-
-    // leaving the page: other pages are Arabic only
-    public void Dispose()
-    {
-        L.Changed -= Redraw;
-        L.SetTranslatedPage(false);
     }
 }

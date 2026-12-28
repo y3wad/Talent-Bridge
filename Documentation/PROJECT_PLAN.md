@@ -40,7 +40,8 @@ gantt
     Design prototype with mock data       :done, fe1, 2026-11-11, 2026-12-17
     Clean-up and gap list by role         :done, fe2, 2026-12-26, 1d
     Foundation (API client, sessions, sign-in with 2FA, roles) :done, fe3, 2026-12-26, 1d
-    Duplicated tab without Remember me    :fe4, 2026-12-27, 1d
+    Arabic and English on the whole site  :done, fe7, 2026-12-28, 1d
+    Duplicated tab without Remember me    :fe4, 2026-12-28, 1d
     Core loop pages (students, companies, Admin ID review) :fe5, 2026-12-28, 3d
     Other pages marked 1 January          :fe6, 2026-12-29, 3d
 
@@ -82,9 +83,11 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 | Design prototype | 11 Nov to 17 Dec | Done | Arabic pages and styles for students, companies, universities and Admins, with mock data |
 | Clean-up and gap list | 26 Dec | Done | Duplicate files removed so the project builds (D81); what each role needs, with its scope |
 | Foundation | 26 Dec | Done | .NET 10; one API client that forwards the user's address; sessions; error display; sign-in with two-factor authentication; navigation by role; `frontend.Tests` and a CI job (D88 to D91); browser smoke test against the real backend |
+| Arabic and English | 28 Dec | Done | A language switch on every page; layouts, home, sign-in, registration and Settings in both languages; the other pages follow as they are built (D95) |
 | Duplicated tab without "Remember me" | after the grace window | Next | A duplicated tab no longer ends the user's sessions; needed before the release |
 | Core loop pages | after that | To do | Student registration or ID application, team, submission and result; a company posting a challenge and evaluating it; the Admin's ID review |
 | Other pages marked 1 January | after that | To do | The rest of the agreed scope |
+| Unfinished pages taken out | before the release | To do | No page with sample data or only one language can be opened (D96) |
 | Installable PWA, offline shell | after release | Future work | Moved out of the first release (D88) |
 
 ### Integration and release

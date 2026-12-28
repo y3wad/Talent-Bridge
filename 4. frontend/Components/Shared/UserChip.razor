@@ -4,7 +4,7 @@
 *@
 @using TalentBridge.Api
 @using TalentBridge.Auth
-@implements IDisposable
+@inherits TranslatedComponent
 @inject AuthSession Session
 @inject ApiClient Api
 @inject NavigationManager Nav
@@ -13,9 +13,9 @@
 {
     <a href="@Href" class="user-chip">
         <span class="user-avatar @AvatarClass"><Icon Name="user" /></span>
-        <span class="user-name"><strong>@(account.Name ?? account.Email)</strong><small>@Subtitle(account)</small></span>
+        <span class="user-name"><strong dir="auto">@(account.Name ?? account.Email)</strong><small>@account.RoleLabel(L)@if (Place(account) is { } place) {<text> · </text><bdi>@place</bdi>}</small></span>
     </a>
-    <button type="button" class="icon-btn signout-btn" aria-label="تسجيل الخروج" title="تسجيل الخروج" @onclick="SignOut" disabled="@signingOut">
+    <button type="button" class="icon-btn signout-btn" aria-label="@L.T("تسجيل الخروج", "Sign out")" title="@L.T("تسجيل الخروج", "Sign out")" @onclick="SignOut" disabled="@signingOut">
         <Icon Name="lock-keyhole" />
     </button>
 }
@@ -28,12 +28,9 @@
 
     private bool signingOut;
 
-    private static string Subtitle(AccountInfo account) => account switch
-    {
-        { IsRepresentative: true, CollegeName: { } college } => $"{account.RoleLabel} · {college}",
-        { OrganizationName: { } organization } => $"{account.RoleLabel} · {organization}",
-        _ => account.RoleLabel,
-    };
+    // the college or the organization, as its name was typed
+    private static string? Place(AccountInfo account) =>
+        account.IsRepresentative && account.CollegeName is { } college ? college : account.OrganizationName;
 
     protected override void OnInitialized() => Session.Changed += Redraw;
 
@@ -46,5 +43,5 @@
 
     private void Redraw() => InvokeAsync(StateHasChanged);
 
-    public void Dispose() => Session.Changed -= Redraw;
+    protected override void OnDispose() => Session.Changed -= Redraw;
 }

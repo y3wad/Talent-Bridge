@@ -1,6 +1,6 @@
 @*
     Wraps the router (Routes.razor). After the page loads it signs back in with the refresh token kept in the
-    browser (D90), then shows the pages. When a session ends on its own (the refresh token was refused) it sends the
+    browser (D90), then shows the pages, in the language saved in the browser (D95). When a session ends on its own (the refresh token was refused) it sends the
     user to sign in again, back to the same page afterwards.
 *@
 @using TalentBridge.Auth
@@ -8,6 +8,8 @@
 @inject AuthSession Session
 @inject SignInService SignIn
 @inject NavigationManager Nav
+@inject LanguageState L
+@inject IJSRuntime JS
 
 @if (Session.Restored)
 {
@@ -30,8 +32,10 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // The browser's storage can only be read once the page is interactive.
-        if (firstRender && !Session.Restored)
-            await SignIn.RestoreAsync();
+        if (!firstRender || Session.Restored)
+            return;
+        L.SetLanguage(await JS.InvokeAsync<string?>("tb.load", LanguageState.StorageKey));
+        await SignIn.RestoreAsync();
     }
 
     private void OnExpired() => InvokeAsync(() =>
