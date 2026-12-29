@@ -776,6 +776,20 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect) [lang="en"], html[lang="en"] :
 .panel .small-note + .btn, .long-text + .btn, .panel-empty + .btn { margin-top: 14px; }
 .long-text + .decision-form { margin-top: 18px; }
 .waiting { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+/* an ID application (Pages/Admin/AdminApplication.razor) */
+.page > .api-problem { margin-bottom: 20px; }
+.panel .stage + .score, .panel p + .score, .facts + .small-note, .decision-form > .small-note + .choices, .reasons + .small-note { margin-top: 10px; }
+.id-picture { overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); }
+.id-picture img { display: block; max-width: 100%; max-height: 72vh; margin: 0 auto; }
+.id-picture.large { overflow: auto; max-height: 80vh; }
+.id-picture.large img { max-width: none; max-height: none; }
+.alike { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 12px 0 16px; font-size: 14px; }
+.alike .mini-btn { height: auto; min-height: 36px; padding-block: 6px; text-align: start; white-space: normal; }
+.alike .mini-btn[aria-pressed="true"] { background: var(--primary); color: #fff; }
+.decision .choices { margin-bottom: 14px; }
+.decision-form .hint a { color: var(--primary); font-weight: 600; }
+.decision > .decision-form + .decision-form { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--border); }
 .waiting a { display: inline-block; padding: 6px 14px; border: 1px solid var(--border-strong); border-radius: 99px; font-size: 14px; font-weight: 600; color: var(--primary); overflow-wrap: anywhere; }
 .waiting a:hover { border-color: var(--primary); background: var(--primary-soft); }
 .reward-line { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; margin-bottom: 14px; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: 14px; }

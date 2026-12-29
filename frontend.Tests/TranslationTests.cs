@@ -70,7 +70,7 @@ public partial class TranslationTests
     [Fact]
     public void The_first_translated_pages_are_marked() =>
         Assert.Superset(new HashSet<Type> { typeof(Home), typeof(Login), typeof(Register), typeof(Settings), typeof(Dashboard), typeof(Challenges), typeof(ChallengeDetails), typeof(Projects), typeof(Team), typeof(SubmitSolution),
-            typeof(AdminChallenges), typeof(AdminChallenge), typeof(AdminOrganizations), typeof(AdminOrganization), typeof(AdminUsers), typeof(CompanyPeople), typeof(UniversityPeople),
+            typeof(AdminDashboard), typeof(AdminApplications), typeof(AdminApplication), typeof(AdminChallenges), typeof(AdminChallenge), typeof(AdminOrganizations), typeof(AdminOrganization), typeof(AdminUsers), typeof(CompanyPeople), typeof(UniversityPeople),
             typeof(CompanyChallenges), typeof(CompanyNewChallenge), typeof(CompanyChallenge), typeof(CompanySolution),
             typeof(UniversityChallenges), typeof(UniversityNewChallenge), typeof(UniversityChallenge), typeof(UniversitySolution),
             typeof(EvaluatorDashboard), typeof(EvaluatorChallenges), typeof(EvaluatorNewChallenge), typeof(EvaluatorChallenge), typeof(EvaluatorSolution) }, PageRig.TranslatedPages.ToHashSet());

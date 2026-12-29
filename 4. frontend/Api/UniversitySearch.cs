@@ -29,6 +29,16 @@ public sealed class UniversitySearch(ApiClient api)
         return await GetAsync(typed, ct);
     }
 
+    /// <summary>Up to five universities whose name is like the typed one, the most alike first.</summary>
+    public async Task<IReadOnlyList<UniversityOption>> AlikeAsync(string typed, CancellationToken ct = default)
+    {
+        var found = new List<UniversityOption>();
+        foreach (var word in UniversityNames.Words(typed).Take(4))
+            found.AddRange(await FindAsync(word, ct) ?? []);
+        return found.DistinctBy(u => u.Id).Select(u => (University: u, Shared: UniversityNames.Shared(typed, u.Name)))
+            .Where(u => u.Shared > 0).OrderByDescending(u => u.Shared).Take(5).Select(u => u.University).ToList();
+    }
+
     private async Task<IReadOnlyList<UniversityOption>?> GetAsync(string typed, CancellationToken ct = default) =>
         (await api.GetAsync<List<UniversityOption>>($"api/universities?limit={Limit}&search={Uri.EscapeDataString(typed)}", ApiAuth.None, ct)).Value;
 }

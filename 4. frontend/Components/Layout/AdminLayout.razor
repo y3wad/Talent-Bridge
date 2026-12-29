@@ -9,7 +9,6 @@
 @inject NavigationManager Nav
 @inject AuthSession Session
 @inject AdminCounts Counts
-@inject AdminState Admin
 
 <div class="app">
 
@@ -26,7 +25,7 @@
            Match="NavLinkMatch.All": "admin" is active only on /admin itself, not on /admin/... *@
         <nav class="side-nav">
             <NavLink href="admin" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>@L.T("لوحة التحكم", "Dashboard")</span></NavLink>
-            <NavLink href="admin/accounts"><Icon Name="badge-check" /><span>@L.T("طلبات الحسابات", "Account requests")</span> @if (Admin.PendingAccounts > 0) { <span class="nav-count">@L.Number(Admin.PendingAccounts)</span> }</NavLink>
+            <NavLink href="admin/applications"><Icon Name="id-card" /><span>@L.T("طلبات البطاقة", "ID applications")</span> @if (Counts.Applications > 0) { <span class="nav-count">@L.Number(Counts.Applications)</span> }</NavLink>
             <NavLink href="admin/challenges"><Icon Name="clipboard-check" /><span>@L.T("مراجعة التحديات", "Challenge review")</span> @if (Counts.Challenges > 0) { <span class="nav-count">@L.Number(Counts.Challenges)</span> }</NavLink>
             <NavLink href="admin/organizations"><Icon Name="landmark" /><span>@L.T("الجهات", "Organizations")</span></NavLink>
             <NavLink href="admin/users"><Icon Name="users" /><span>@L.T("الحسابات", "Accounts")</span></NavLink>
@@ -35,9 +34,9 @@
 
         <div class="help-card">
             <span class="help-icon"><Icon Name="lightbulb" /></span>
-            <h4>@L.T("راجع قبل النشر", "Review before publishing")</h4>
-            <p>@L.T("تحقق من هوية كل جهة، وتأكد أن التحديات لا تطلب بيانات شخصية من الطلاب قبل نشرها.", "Check who each organization is, and make sure challenges do not ask students for personal data before they are published.")</p>
-            <a href="admin/accounts" class="btn btn-primary btn-block"><Icon Name="badge-check" /><span>@L.T("طلبات الحسابات", "Account requests")</span></a>
+            <h4>@L.T("القرار لك", "You decide")</h4>
+            <p>@L.T("الفحص التلقائي يعطي ملاحظات فقط. قارن البطاقة بما كتبه الطالب، وتأكد أن التحديات لا تطلب بيانات شخصية من الطلاب.", "The automatic checks only give hints. Compare the card with what the student typed, and make sure challenges do not ask students for personal data.")</p>
+            <a href="admin/applications" class="btn btn-primary btn-block"><Icon Name="id-card" /><span>@L.T("طلبات البطاقة", "ID applications")</span></a>
         </div>
     </aside>
 
@@ -71,8 +70,7 @@
     protected override void OnInitialized()
     {
         Nav.LocationChanged += OnPageChanged;   // close the sidebar after moving to another page
-        Admin.Changed += Redraw;                // the counts follow the reviews
-        Counts.Changed += Redraw;
+        Counts.Changed += Redraw;               // the counts follow the reviews
         _ = LoadCountsAsync();
     }
 
@@ -96,7 +94,6 @@
     protected override void OnDispose()
     {
         Nav.LocationChanged -= OnPageChanged;
-        Admin.Changed -= Redraw;
         Counts.Changed -= Redraw;
     }
 }

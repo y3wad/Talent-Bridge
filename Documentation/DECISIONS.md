@@ -69,7 +69,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D56 | Major changes and transfers, the Admin-checked major of ID applicants, removing a replaced lead | 16 Dec 2026 | Accepted; changed by D67 |
 | D57 | Oversize ID uploads get a clear error the applicant can act on | 16 Dec 2026 | Accepted |
 | D58 | The text AI service: multilingual-e5-base behind FastAPI, vectors kept by the service and re-synced | 16 Dec 2026 | Accepted; changed by D60 |
-| D59 | The ID verification AI service: Community Forensics multi-crop ensemble with deterministic checks | 16 Dec 2026 | Accepted |
+| D59 | The ID verification AI service: Community Forensics multi-crop ensemble with deterministic checks | 16 Dec 2026 | Accepted; changed by D116 |
 | D60 | Copy check: only the same organization's open challenges block; matches across organizations are an Admin note | 17 Dec 2026 | Accepted; changed by D65 |
 | D61 | API tests in the repository against a separate local test database; Swagger UI in development only | 17 Dec 2026 | Accepted; changed by D80 |
 | D62 | Admins edit, close and re-categorize any challenge without the checks, but do not post | 17 Dec 2026 | Accepted |
@@ -77,7 +77,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D64 | A university's challenges and evaluators belong to its colleges; college representatives manage their evaluators, who can be renamed | 17 Dec 2026 | Accepted |
 | D65 | At a university, the copy check blocks only within the same college | 17 Dec 2026 | Accepted |
 | D66 | Representation requests are decided by the lead or the college of the team leader's major | 17 Dec 2026 | Accepted |
-| D67 | On approval, a major of another university is matched by name at the linked university | 17 Dec 2026 | Accepted |
+| D67 | On approval, a major of another university is matched by name at the linked university | 17 Dec 2026 | Accepted; corrected 29 Dec 2026 |
 | D68 | Student and applicant names collapse repeated spaces | 17 Dec 2026 | Accepted |
 | D69 | CORS from configuration, explicit origins only | 17 Dec 2026 | Accepted |
 | D70 | Rate limits on login, refresh and registration | 17 Dec 2026 | Accepted; changed by D82 |
@@ -126,6 +126,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D113 | Pages for challenge checks, organizations, their people, and accounts | 29 Dec 2026 | Accepted |
 | D114 | Pages to post a challenge and follow it, and the same new skill twice | 29 Dec 2026 | Accepted |
 | D115 | Pages for evaluators: score, reject and choose the winner | 29 Dec 2026 | Accepted |
+| D116 | The Admin's review of ID applications, and university names in both languages | 29 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -187,7 +188,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** DATABASE_V2, sequence 1, UC1.
 - **Details (as built):** `AuthService.RegisterStudentAsync`: the exact domain after the `@` is compared, ignoring case; a `Verified` row with method `EmailDomain` is written as history (`AuthTests`). **Open question (audit, 26 Dec 2026):** this decision says a partner university's representatives and evaluators use university emails, but `POST /api/organizations/{id}/representatives` and `/evaluators` accept any email address. The user decides whether the API should refuse another domain.
 - **Changed by D100 (29 Dec 2026):** the email must also be confirmed with a code. Until then anybody could register with an address of a partner university that was not theirs.
-- **Decided by the user (29 Dec 2026):** the email domain of representatives and evaluators is not enforced in this release: the API accepts any address for them.
+- **Decided by the user (29 Dec 2026), which answers the open question:** the email domain of representatives and evaluators is not enforced in this release: the API accepts any address for them.
 
 ### D9. ID proof route for non-partner universities
 - **Decision:** Students of a non-partner university apply with proof (a student ID). The route is refused when the email domain matches a partner university. An Admin reviews every proof. The AI service only adds a suspicious flag (score and reasons from metadata, content-credential checks and a detector model) and never rejects on its own. A rejected applicant can apply again; every attempt is kept in `StudentVerifications`. Students of non-partner universities can use the whole site except `University` challenges.
@@ -770,7 +771,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Deterministic checks**, each adding a reason:
     - **MRZ** (ICAO 9303, TD1, TD2, TD3): every check digit is recomputed; a mismatch is hard when the OCR was confident, otherwise context.
     - **Barcodes, QR and PDF417** (zxing-cpp): a number that differs from the number printed on the card, or a name that differs from the applicant's, is hard; a QR link is reported with its host so the Admin can open it.
-    - **Name and university** (EasyOCR, English and Arabic): the applicant's name missing from a well-read card in the same script is hard; a name typed in another script than the card's is reported as not checked; a missing university name is context.
+    - **Name and university** (EasyOCR, English and Arabic): the applicant's name missing from a well-read card in the same script is hard; a name typed in another script than the card's is reported as not checked; a missing university name is context. *Changed by D116: a university's name may be in both languages.*
     - **Metadata:** editing software or an AI generator in EXIF, AI generator settings in PNG text, an IPTC "trained algorithmic media" source type, and C2PA content credentials naming AI or editing tools are hard; a photo without camera data is context.
     - **Screen replay:** a strong moire peak in the frequency spectrum together with screen glare is hard; moire alone is context; glare alone is not reported, because white card areas, paper and flash on a laminated card all look like it.
   - **Combining:** `score` is the highest crop probability. `suspicious` is true when the score reaches `ID_AI_THRESHOLD` (0.5) or any hard finding fired. Reasons list hard findings first, then crops over the threshold, then context. The applicant's name is never logged.
@@ -887,7 +888,8 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 5, verification suite review. The user said: "unis can have the asme majors so how does this work ? it shold not get 404 if there is a major the same".
 - **Changes:** D56. No database change.
 - **Affects:** sequence 9, CHANGE_PLAN.
-- **Details (as built):** `VerificationService.MatchMajorAsync` (`VerificationTests`). **Open question (audit, 26 Dec 2026):** this decision says a student whose major was dropped "picks a major later". The code follows D56 instead: a student verified by ID card gets 403 from `PUT /api/students/me/major`, and the lead or an Admin sets the major. The user decides which one stands.
+- **Details (as built):** `VerificationService.MatchMajorAsync` (`VerificationTests`).
+- **Corrected by the user (29 Dec 2026):** "the student picks a major later" above is wrong. D56 stands: a student verified by ID card cannot pick a major (403 from `PUT /api/students/me/major`); the university's lead or an Admin sets it. The code always did this, so nothing changed in it.
 
 ### D68. Student and applicant names collapse repeated spaces
 - **Decision:** a registering student's full name and an ID applicant's full name are trimmed and repeated spaces are collapsed ("  Hala   Nasser " becomes "Hala Nasser"), as organization, college, major, representative and evaluator names already are. The cleaned name is stored and sent to the ID verification AI for the comparison with the card (D59).
@@ -1319,6 +1321,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Approved by the user (29 Dec 2026):** the major stays optional, and registering does not sign in by itself.
   - **University names in both languages, approved by the user (29 Dec 2026), to be built with the Admin's ID review page:** a university's name is stored in one language, so a student who types it in the other language does not find it. A name in both languages, for example "الجامعة الأردنية - University of Jordan", would solve it without a change in `backend/`, but the ID check has to learn it first. `check_university` in `ai/id-service` compares the card with one language only, the one with more letters in the name, so an Arabic card with a little English on it would get the note "The university's name was not found on the card", which is wrong. The same function has another gap: when the name begins with "الجامعة", an Arabic card of another university gets no note. Both were tried on 28 Dec 2026. They are only notes; the Admin decides.
 - **Changed by D100 (29 Dec 2026):** the form has two steps: the university and the email address with its code, then the name, the password, the major and the picture of the ID.
+- **Changed by D116 (29 Dec 2026):** university names in both languages are built, and both gaps of `check_university` are closed.
 
 ### D99. The website as a container, and a staging site on the test VM
 - **Decision (the user's):**
@@ -1451,6 +1454,24 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Company or university:** an evaluator may not read the organization. The sign-in asks for the public list of colleges instead, which only universities have.
   - Closing a challenge, its categories and an evaluator's Settings come with part 6.
   - **Tests:** 50 new ones in `frontend.Tests`. In Edge against the real backend: 25 checks from the deadline to the winner, with two evaluators at the same time and with evaluators of two colleges, in both languages, three widths and dark mode.
+
+### D116. The Admin's review of ID applications, and university names in both languages
+- **Decision:**
+  - `/admin/applications` lists the ID applications: those that wait first, the oldest at the top, then the approved and the rejected ones. `/admin/applications/{id}` shows the picture of the card next to what the student typed, what the ID check noticed (D59) and earlier attempts of the same email. There the Admin approves, with the university and the major that are on the card, or rejects with a note.
+  - A university's name may be written in both languages, for example "الجامعة الأردنية - University of Jordan". Students find it by either name. The form for an organization asks for it. No database change.
+  - The ID check compares the card with every word of the name that is in the same script as a text on the card. One word that is found is enough. "الجامعة" with its article no longer counts as such a word.
+- **Why:** an application could only be decided through the API. An Arabic card with a little English on it got a wrong note when the name was in both languages, and a card of another university got none when the name began with "الجامعة" (D98).
+- **Source:** the user's work order of 29 Dec 2026, part 3e and "Answers to the open questions". The details of the pages were chosen while building them, for the user to review.
+- **Changes:** D59 (how the university's name is compared) and D98 (names in both languages).
+- **Affects:** the frontend and its README, `ai/id-service` and its README, `FRONTEND_GAPS.md`, CHANGE_PLAN, PROJECT_PLAN. No change in `backend/`.
+- **Details (as built, 29 Dec 2026):**
+  - **The picture** comes over the page's own connection. It gets no address that can be opened again, and the browser does not store it. It can be enlarged to its own size.
+  - **University:** a typed name is compared with the list. Names that share a word (but not "University" or "جامعة") are offered first, also partners, whose students register with their email instead. When there is a similar name, nothing is chosen for the Admin; otherwise adding it as a new university is. The API adds it with the name that the student typed, so the page says how to add it under a better name first.
+  - **Major:** the student's major is filled in, also at another university when it has one with the same name (D67). It can be corrected, but not removed, because the API keeps the student's own choice when none is sent.
+  - **Reasons:** what the check noticed is shown in Arabic too. `IdCheckReasonsTests` compares the texts with the service's source, so a new reason fails a test until its Arabic is there.
+  - After a decision the page leads to the next application that waits. When another Admin decided first, it says so and shows that decision.
+  - **The Admin's home page** shows both queues, applications and challenges, instead of invented numbers. With it the last sample data of the Admin's pages is gone. It was planned with part 6; statistics come with part 7 (D105).
+  - **Tests:** 75 new ones in `frontend.Tests` and 9 in `ai/id-service`, of which 3 fail without the fix. The real ID service was tried with made-up cards: a name in both languages with an English and an Arabic card (no note), a card of another university (the note) and another person's card (suspicious). In Edge against the real backend: 26 checks, in both languages, three widths and dark mode.
 
 ## Proposed decisions (29 Dec 2026)
 

@@ -34,6 +34,16 @@ window.tb = {
     tb.save("tb-theme", theme);
   },
 
+  // ---- a picture that the server sends over the page's own connection (an ID): it gets no address that can be opened
+  // again, and the browser does not store it. Answers false when the browser cannot show it. ----
+  showPicture: async function (image, stream, type) {
+    var address = URL.createObjectURL(new Blob([await stream.arrayBuffer()], { type: type }));
+    image.src = address;
+    try { await image.decode(); return true; }
+    catch (e) { return false; }
+    finally { URL.revokeObjectURL(address); }
+  },
+
   // ---- language: saves the choice, and sets the language on the screen and its direction on <html>
   // (they differ on a page that is only in Arabic) ----
   setLanguage: function (chosen, shown) {

@@ -1,0 +1,174 @@
+@* One ID application (UC31, UC32, D116): the picture of the card next to what the student typed, what the automatic check noticed,
+   earlier attempts, and the decision. *@
+@page "/admin/applications/{Id:int}"
+@attribute [Translated]
+@layout AdminLayout
+@inherits DataPage
+@using TalentBridge.Api
+@inject AdminCounts Counts
+
+<PageTitle>@(application?.FullName ?? L.T("طلب بطاقة جامعية", "ID application")) | TalentBridge</PageTitle>
+<main class="page">
+  <nav class="crumbs" aria-label="@L.T("مكان الصفحة", "Where this page is")">
+    <a href="admin/applications"><Icon Name="id-card" />@L.T("طلبات البطاقة الجامعية", "ID applications")</a>
+    <Icon Name="chevron-left" />
+    <bdi>@(application?.FullName ?? "…")</bdi>
+  </nav>
+
+  @if (error?.Status == 404)
+  {
+      <section class="empty-box"><Icon Name="search-x" /><h1>@L.T("لم نجد هذا الطلب", "This application was not found")</h1></section>
+  }
+  else if (application is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else
+  {
+      <section class="panel review-head">
+        <span class="tile @Initial.Color(application.FullName)" aria-hidden="true">@Initial.Of(application.FullName)</span>
+        <div>
+          <h1><bdi>@application.FullName</bdi></h1>
+          <p class="row-facts">
+            <span><Icon Name="mail" /><bdi>@application.Email</bdi></span>
+            <span><Icon Name="calendar" />@L.T("قُدّم في", "Sent on") @When(application.SubmittedAt)</span>
+          </p>
+        </div>
+        <span class="stage @application.Status.Color()">@L.Label(application.Status)</span>
+      </section>
+
+      @if (done is not null)
+      {
+          <p class="notice" role="status"><Icon Name="circle-check" /><span>@done</span></p>
+      }
+      <ApiProblem Error="problem" OnRetryAllowed="StateHasChanged" />
+
+      <div class="page-cols">
+        <div>
+          <IdPicture @key="application.Id" Application="application" />
+          <IdCheck Check="application.AiCheck" />
+          @if (others.Count > 0)
+          {
+              <section class="panel">
+                <h2><Icon Name="layers" />@L.T("محاولات أخرى بالبريد نفسه", "Other attempts with this email")</h2>
+                <ul class="row-list">
+                  @foreach (var other in others)
+                  {
+                      <li class="row-card" @key="other.Id">
+                        <div class="row-main">
+                          <h3>@if (other.Method == VerificationMethod.EmailDomain) {@L.T("تسجيل بالبريد الجامعي", "Registration with a university email")} else {<a href="@($"admin/applications/{other.Id}")">@L.T("طلب", "Application of") @Day(other.SubmittedAt)</a>}</h3>
+                          @if (other.ReviewNote is not null)
+                          {
+                              <p class="row-note"><bdi>@other.ReviewNote</bdi></p>
+                          }
+                        </div>
+                        <span class="stage @other.Status.Color()">@L.Label(other.Status)</span>
+                      </li>
+                  }
+                </ul>
+              </section>
+          }
+        </div>
+
+        <aside>
+          <section class="panel">
+            <h2><Icon Name="user-check" />@L.T("ما كتبه الطالب", "What the student typed")</h2>
+            <dl class="facts">
+              <dt>@L.T("الاسم", "Name")</dt><dd><bdi>@application.FullName</bdi></dd>
+              <dt>@L.T("الجامعة", "University")</dt><dd><bdi>@application.UniversityName</bdi>@(application.University is null ? L.T(" (ليست في القائمة)", " (not in the list)") : "")</dd>
+              <dt>@L.T("التخصص", "Major")</dt><dd>@if (application.Major is { } major) {<bdi>@major.Name</bdi>@L.T("، ", ", ")<bdi>@major.College</bdi>} else {@L.T("لم يختر", "Not chosen")}</dd>
+            </dl>
+            <p class="small-note">@L.T("قارن هذه البيانات بالبطاقة.", "Compare this with the card.")</p>
+          </section>
+
+          @if (application.Status == VerificationStatus.Pending)
+          {
+              <ApplicationDecision @key="application.Id" Application="application" Working="working" OnDecided="DecideAsync" />
+          }
+          else
+          {
+              <section class="panel">
+                <h2><Icon Name="scale" />@L.T("القرار", "The decision")</h2>
+                <dl class="facts">
+                  <dt>@L.T("النتيجة", "Result")</dt><dd>@L.Label(application.Status)</dd>
+                  @if (application.ReviewedBy is { } reviewer)
+                  {
+                      <dt>@L.T("القرار من", "Decided by")</dt><dd><bdi>@reviewer.Name</bdi></dd>
+                  }
+                  @if (application.ReviewedAt is { } reviewed)
+                  {
+                      <dt>@L.T("في", "On")</dt><dd>@When(reviewed)</dd>
+                  }
+                </dl>
+                @if (application.ReviewNote is { } reviewNote)
+                {
+                    <h3>@L.T("الملاحظة", "Note")</h3>
+                    <p class="long-text"><bdi>@reviewNote</bdi></p>
+                }
+              </section>
+          }
+          @if (next is { } waiting)
+          {
+              <a href="@($"admin/applications/{waiting}")" class="btn btn-primary btn-block"><Icon Name="hourglass" />@L.T("الطلب التالي", "Next application")</a>
+          }
+        </aside>
+      </div>
+  }
+</main>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private VerificationResponse? application;
+    private IReadOnlyList<AttemptSummary> others = [];
+    private ApiError? error, problem;
+    private bool working;
+    private string? done;
+    private int? next, shownFor; // the oldest one that still waits, after a decision
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (shownFor == Id)
+            return;
+        shownFor = Id;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        (application, error, problem, done, next) = (null, null, null, null, null);
+        var wanted = Id;
+        var result = await Api.GetAsync<VerificationDetailResponse>($"api/verifications/{wanted}", ct: Leaving);
+        if (wanted != Id)
+            return;
+        Show(result.Value);
+        error = result.Error;
+    }
+
+    private void Show(VerificationDetailResponse? answer)
+    {
+        if (answer is not null)
+            (application, others) = (answer.Application, answer.OtherAttempts);
+    }
+
+    private async Task DecideAsync(object decision)
+    {
+        if (working)
+            return;
+        working = true;
+        var result = await Api.PutAsync<VerificationDetailResponse>($"api/verifications/{Id}/review", decision);
+        (working, problem) = (false, result.Error);
+        if (result.Value is { } decided)
+        {
+            Show(decided);
+            done = decided.Application.Status == VerificationStatus.Verified
+                ? L.T("قُبل الطلب. يستطيع الطالب الدخول الآن ببريده وكلمة مروره.", "Approved. The student can sign in now with their email and password.")
+                : L.T("رُفض الطلب. يقرأ الطالب السبب عند الدخول.", "Rejected. The student reads the reason when signing in.");
+        }
+        else if (await Api.GetAsync<VerificationDetailResponse>($"api/verifications/{Id}", ct: Leaving) is { Value: { Application.Status: not VerificationStatus.Pending } now })
+            Show(now); // another Admin decided first
+        await Counts.LoadAsync();
+        if (application?.Status != VerificationStatus.Pending)
+            next = Counts.OldestApplication;
+    }
+}

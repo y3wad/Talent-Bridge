@@ -19,7 +19,8 @@ public partial class ApiShapesTests
 
     public static TheoryData<Type> Enums() => new(
         typeof(ChallengeStatus), typeof(ChallengeVisibility), typeof(ChallengeDifficulty), typeof(MemberRole), typeof(TeamStage),
-        typeof(RepresentationStatus), typeof(TeamInvitationStatus), typeof(SubmissionStatus), typeof(RewardType), typeof(OrganizationType));
+        typeof(RepresentationStatus), typeof(TeamInvitationStatus), typeof(SubmissionStatus), typeof(RewardType), typeof(OrganizationType),
+        typeof(VerificationMethod), typeof(VerificationStatus));
 
     public static TheoryData<Type> Records() => new(
         typeof(OrganizationRef), typeof(CategoryRef), typeof(CollegeRef), typeof(ChallengeResponse), typeof(RecommendationsResponse),
@@ -28,7 +29,8 @@ public partial class ApiShapesTests
         typeof(FeedbackItem), typeof(TeamFeedbackResponse), typeof(MeResponse), typeof(MajorRef), typeof(StudentMajorResponse),
         typeof(ModerationInfo), typeof(OrganizationSummaryResponse), typeof(RepresentativeResponse), typeof(EvaluatorResponse),
         typeof(CollegeSummaryResponse), typeof(OrganizationDetailResponse), typeof(AccountStatusResponse),
-        typeof(ReviewSummary), typeof(EvaluatorRef), typeof(EvaluationResponse), typeof(WinnerResponse));
+        typeof(ReviewSummary), typeof(EvaluatorRef), typeof(EvaluationResponse), typeof(WinnerResponse),
+        typeof(UniversityRef), typeof(AdminRef), typeof(AiCheckResponse), typeof(MajorChoice), typeof(VerificationResponse), typeof(AttemptSummary), typeof(VerificationDetailResponse));
 
     [Theory]
     [MemberData(nameof(Enums))]
@@ -49,6 +51,10 @@ public partial class ApiShapesTests
         Assert.Contains($"[Required, MaxLength({limits[nameof(ChallengeTemplate.MaxTitleLength)]})] string Title,", Backend);
         Assert.Contains($"[Required, MaxLength({limits[nameof(ChallengeTemplate.MaxDescriptionLength)]})] string Description,", Backend);
     }
+
+    [Fact]
+    public void The_longest_note_to_an_applicant_is_the_backends() =>
+        Assert.Contains($"public const int MaxReviewNoteLength = {VerificationResponse.MaxNoteLength};", Backend);
 
     [Theory]
     [MemberData(nameof(Records))]

@@ -96,5 +96,15 @@ public sealed class Samples(string language)
         [new CollegeSummaryResponse(11, Engineering.Name, 3, 1, 25), new CollegeSummaryResponse(12, Science.Name, 2, 0, 1)],
         [new EvaluatorResponse(32, "judge@uni.example", T("لينا سعد", "Lina Saad"), Engineering, true)]);
 
+    /// <summary>A student of a university that is not a partner, with a picture of the university ID.</summary>
+    public VerificationResponse Application => new(31, "huda@mail.example", T("هدى عمر سالم", "Huda Omar Salem"), VerificationMethod.StudentIdProof, VerificationStatus.Pending,
+        new UniversityRef(5, T("جامعة الساحل", "Coast University"), false), null, new MajorChoice(500, T("هندسة البرمجيات", "Software Engineering"), Engineering.Name),
+        new AiCheckResponse(false, 0.02, ["No camera information in the file (screenshots and messaging apps also remove it)."]), true, null, Now.AddDays(-1), null, null, null);
+
+    public VerificationResponse Suspicious => Application with { AiCheck = new(true, 0.12, ["The applicant's name does not appear on the card."]) };
+
+    /// <summary>The student typed a university that is not in the list, and the automatic check did not work.</summary>
+    public VerificationResponse TypedUniversity => Application with { University = null, NewUniversityName = T("جامعة التلال", "Hills University"), Major = null, AiCheck = null };
+
     public static string Json(object answer) => JsonSerializer.Serialize(answer, ApiClient.Json);
 }

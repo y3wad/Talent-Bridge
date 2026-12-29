@@ -12,7 +12,7 @@ This service checks the student ID photo that a student from a non-partner unive
    Each crop goes through [Community Forensics `commfor-model-384`](https://huggingface.co/OwensLab/commfor-model-384) (ViT-S/16, MIT licence, see `THIRD_PARTY_NOTICES.md`), which gives the probability that the image is generated or edited. The **score is the highest crop probability**.
 2. **Deterministic checks**:
    - **MRZ**: ICAO 9303 TD1/TD2/TD3 check digits.
-   - **Name and university**: compared with the applicant's data from the form (English and Arabic).
+   - **Name and university**: compared with the applicant's data from the form (English and Arabic). A university's name may be in both languages ("الجامعة الأردنية - University of Jordan"): the words in a script that the card also has are compared, and one that is found is enough.
    - **PDF417 and QR barcodes**: cross-checked with the printed number and name (zxing-cpp).
    - **Metadata**: EXIF and PNG editor or generator tags, the IPTC "trained algorithmic media" marker, and C2PA manifests.
    - **Screen replay**: moiré in the frequency spectrum plus screen glare.

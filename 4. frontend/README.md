@@ -123,6 +123,13 @@ The student's pages are the example (`Components/Pages/Student`).
 - `Api.SendCheckedAsync` is for calls that wait for the AI: it has the longer time limit of an upload.
 - **Evaluators (D115)** get the same parts with one more parameter: `Evaluates` on `<PostedChallenge>`, `SolutionsAddress` on `<SolutionDetails>`. The latter then shows `<ScoreSolution>`, `<RejectSolution>` and `<ChooseWinner>`. After an action it reads the solution again in place, so that what is typed elsewhere on the page stays.
 
+### The Admin's review of ID applications (D116)
+
+- `<IdPicture>` shows the picture of a card. The server reads it from the API and sends it over the page's own connection (`tb.showPicture` in `js/app.js`): it has no address, and the browser does not store it. Use the same way for any other private file.
+- `<ApplicationDecision>` collects the decision and `AdminApplication` sends it. `UniversitySearch.AlikeAsync` finds the listed universities whose names are like a typed one (`Data/UniversityNames.cs`).
+- `Data/IdCheckReasons.cs` has the Arabic of what the ID check noticed. When a text in `ai/id-service` changes, `IdCheckReasonsTests` fails until its Arabic is there.
+- `AdminCounts` holds the numbers in the sidebar and the oldest application that waits.
+
 ## Arabic and English (D95)
 
 Every header has the switch (`Components/Shared/LanguageSwitch.razor`). It works without a reload and keeps what was typed. The choice is kept in the browser (`tb-language` in local storage); the default is Arabic.

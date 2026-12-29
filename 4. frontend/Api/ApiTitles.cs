@@ -5,7 +5,7 @@ namespace TalentBridge.Api;
 /// <summary>
 /// The API's error titles in Arabic, for the pages that are built: sign-in, registration and the ID application (D91,
 /// D98, D100), a student's teams and solutions (D101), an Admin's organizations, accounts and reviews (D113), an
-/// organization's challenges (D114), and their evaluation (D115). A title that is not here is shown in English, as the API sent it.
+/// organization's challenges (D114), and their evaluation (D115), and an Admin's review of ID applications (D116). A title that is not here is shown in English, as the API sent it.
 /// The keys are the backend's own texts, with a name in braces for a part that it fills in, such as an email;
 /// ApiTitlesTests fails when one of them is no longer in the backend.
 /// </summary>
@@ -80,6 +80,17 @@ public static class ApiTitles
         ["The ID image must be a JPEG, PNG or WebP image."] = "يجب أن تكون صورة البطاقة من نوع JPEG أو PNG أو WebP.",
         ["The upload is too large. An ID image must be at most 5 MB: make it smaller and upload it again."] = "الملف كبير جداً. أقصى حجم لصورة البطاقة 5 ميغابايت: صغّرها ثم ارفعها من جديد.",
         ["Too many attempts for this email address. Try again later."] = "محاولات كثيرة بهذا البريد. حاول لاحقاً.",
+        // an Admin's review of the applications (D116)
+        ["Application not found."] = "لم نجد هذا الطلب.",
+        ["This application has already been reviewed."] = "قرر مشرف آخر في هذا الطلب قبلك.",
+        ["Rejecting an application needs a note for the applicant."] = "اكتب للطالب سبب الرفض.",
+        ["An account with this email already exists."] = "لهذا البريد حساب من قبل. ارفض الطلب واكتب ذلك لصاحبه.",
+        ["A partner university's students register with their university email; link a non-partner university or reject."] = "يسجّل طلاب الجامعة الشريكة ببريدهم الجامعي. اختر جامعة غير شريكة أو ارفض الطلب.",
+        ["The typed name matches a partner university; link a non-partner university or reject."] = "الاسم المكتوب لجامعة شريكة. اختر جامعة غير شريكة أو ارفض الطلب.",
+        ["Major not found."] = "لم نجد هذا التخصص. اختره من القائمة من جديد.",
+        ["The ID image was deleted after the retention period."] = "حُذفت صورة البطاقة بعد انتهاء مدة حفظها.",
+        ["The ID image is missing from file storage."] = "صورة البطاقة غير موجودة في التخزين.",
+
         ["Too many applications from this address. Try again later."] = "طلبات كثيرة من هذه الشبكة. حاول لاحقاً.",
 
         // challenges, teams and invitations (flows 3 and 4)

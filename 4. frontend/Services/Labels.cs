@@ -32,6 +32,21 @@ public static class Labels
         _ => "gray",
     };
 
+    /// <summary>An application with a picture of the university ID.</summary>
+    public static string Label(this LanguageState l, VerificationStatus status) => status switch
+    {
+        VerificationStatus.Pending => l.T("بانتظار المراجعة", "Waiting for review"),
+        VerificationStatus.Verified => l.T("مقبول", "Approved"),
+        _ => l.T("مرفوض", "Rejected"),
+    };
+
+    public static string Color(this VerificationStatus status) => status switch
+    {
+        VerificationStatus.Pending => "orange",
+        VerificationStatus.Verified => "green",
+        _ => "red",
+    };
+
     public static string Label(this LanguageState l, OrganizationType type) =>
         type == OrganizationType.University ? l.T("جامعة", "University") : l.T("شركة", "Company");
 

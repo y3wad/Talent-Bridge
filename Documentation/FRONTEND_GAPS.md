@@ -29,7 +29,7 @@ The first pages showed these, but the backend has no endpoint for them. Those of
 | "All users" list with search, join date and last activity | `AdminUsers` | No list of all accounts. `GET /api/admin/staff` lists Admins. Organizations list their representatives and evaluators; universities list their students. Disable and enable work by email. | **Done (D113):** disable, enable and 2FA reset by email. **Part 7:** the searchable list of all accounts (D106). |
 | Supervisors with "maximum teams" and assigning supervisors to teams | Removed (D113) | The backend has **evaluators** (D63, D64): accounts of a company, or of a university college, who evaluate submissions. There are no supervisors and no team assignment. | **Not included.** Evaluators do this work: an Evaluators page (part 3b). |
 | Companies sending challenge requests that a university approves and "publishes to students" | `UniversityRequests`, `UniversityRequestsState` | None. Universities and companies both post challenges themselves (`Visibility` `Public` or `University`). What a university approves is a **team's request to represent it** (`/api/representation-requests`). | **Outdated.** Replaced by a Representation requests page (part 3f). |
-| "Account requests" with organization documents | `AdminAccounts` | What Admins review are **student ID applications** (`/api/verifications`, with the ID image). | **Outdated.** Replaced by an ID applications page (part 3e). |
+| "Account requests" with organization documents | Removed (D116) | What Admins review are **student ID applications** (`/api/verifications`, with the ID image). | **Done (D116):** the ID applications page. |
 | Dashboard statistics | Every dashboard | No statistics endpoint. | **Part 6:** dashboards with counts and short lists taken from the list endpoints. **Part 7:** real statistics. |
 
 ## Language and data of each page (28 December 2026)
@@ -51,8 +51,9 @@ The rule for the release (D96): every page shows real data, in both languages. A
 | University: dashboard, requests, students, profile, settings, notifications | `/university` and below | Arabic | Sample |
 | Evaluator: home, challenges, posting one, one challenge, one solution | `/evaluator`, `/evaluator/challenges`, `/new-challenge`, `/challenges/{id}`, `/solutions/{id}` | Both | **Real** (D115) |
 | Admin: challenges, organizations, accounts | `/admin/challenges`, `/admin/organizations`, both with `/{id}`, `/admin/users` | Both | **Real** (D113) |
-| Admin: dashboard, account requests | `/admin`, `/admin/accounts` | Arabic | Sample |
+| Admin: home, ID applications | `/admin`, `/admin/applications`, `/admin/applications/{id}` | Both | **Real** (D116) |
 | Error page | `/Error` | English | The framework's default text |
+| An address that does not exist | any | None | The browser's own error page, because the site answers 404 without a page (found 29 Dec 2026; with part 6) |
 
 ## Every role: foundation
 
@@ -148,7 +149,7 @@ An evaluator belongs to a company, or to a university college.
 
 | Feature | Endpoints | Page now | Gap | Part |
 |---|---|---|---|---|
-| ID applications: list by status, details with the AI flag and earlier attempts, the ID image, approve (with a listed university and the major) or reject with a note | `GET /api/verifications`, `GET /api/verifications/{id}`, `/proof`, `PUT .../review`, `GET /api/universities` | `AdminAccounts` (**outdated**: organization account requests) | Rewrite as ID applications | 3e |
+| ID applications: list by status, details with the AI flag and earlier attempts, the ID image, approve (with a listed university and the major) or reject with a note | `GET /api/verifications`, `GET /api/verifications/{id}`, `/proof`, `PUT .../review`, `GET /api/universities` | `AdminApplications` (`/admin/applications`) and `AdminApplication` (`/admin/applications/{id}`) (D116) | None | Done |
 | Challenge moderation: the PendingReview queue, open or block by hand, unblock what the AI blocked, edit any challenge | `GET /api/challenges?status=PendingReview` (and Blocked), `PUT .../manual-review`, `POST .../unblock`, `PUT /api/challenges/{id}` | `AdminChallenges` (`/admin/challenges`) and `AdminChallenge` (`/admin/challenges/{id}`) (D113) | Change or close any challenge | Done; changing or closing: 6 |
 | Organizations: list, add, edit (partner flag, email domain), details | `GET/POST/PUT /api/organizations` | `AdminOrganizations` (`/admin/organizations`), `AdminOrganization` (`/admin/organizations/{id}`) | Change an organization | Done; changing: 6 |
 | Representatives: add (including a university's lead), move, disable; change the lead | `POST .../representatives`, `.../college`, `.../active`, `PUT .../lead` | `AdminOrganization` | Change the lead | Done; changing the lead: 6 |
@@ -160,7 +161,7 @@ An evaluator belongs to a company, or to a university college.
 | All job offers; withdraw | `GET /api/job-offers`, `/withdraw` | None | New | 6 |
 | Support threads: all threads, take or assign, reply live, close, reopen | `/api/support/threads...`, `/hubs/support` | None | With the support chat | 6 |
 | Re-sync the text AI's index | `POST /api/ai/index-sync` | None | One button | 6 |
-| Dashboard | the lists above | `AdminDashboard` (mock) | Counts from the lists | 6; statistics: 7 |
+| Dashboard | the lists above | `AdminDashboard` (`/admin`), with both queues (D116) | None | Done; statistics: 7 |
 
 ## Nothing is forgotten
 
