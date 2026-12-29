@@ -12,7 +12,7 @@ This document shows how the main flows of **TalentBridge** run through the ASP.N
 
 ## 1. Student Registration (Partner University)
 
-This route is for students of a **partner** university. The email must match the university's `EmailDomain`, and the account is created straight away. The email is the primary key of `Accounts` and `Students`, so it is normalized (trimmed, lowercase) before it is checked or saved. The student may name a major from the university's list (flow 13). Applicants from non-partner universities use flow 9. A profile setup walkthrough after registration is planned for after the release (D12, D93).
+This route is for students of a **partner** university. The email must match the university's `EmailDomain`, and the account is created straight away. The email is the primary key of `Accounts` and `Students`, so it is normalized (trimmed, lowercase) before it is checked or saved. The student may name a major from the university's list (flow 13). Applicants from non-partner universities use flow 9. A profile setup walkthrough after registration is planned for the release, after a design the user approves (D12, D93).
 
 - **Limits (D70, D82):** at most 100 registrations per IP address (more for addresses in a configured trusted network, such as a partner campus) and 5 attempts per email in 15 minutes; more answer 429 with a Retry-After header.
 

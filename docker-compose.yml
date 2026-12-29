@@ -1,8 +1,8 @@
 # TalentBridge on Docker (D78). Copy .env.example to .env, fill it in, then:
-#   docker compose up -d --build                     database, migrations, backend
+#   docker compose up -d --build                     database, migrations, backend, website
 #   docker compose --profile ai up -d --build        the same plus both AI services (about 2 GB of memory each)
 #   docker compose --profile text-ai up -d text-ai   one AI service only
-# See backend/Readme.md, "Docker".
+# See backend/Readme.md, "Docker". docker-compose.staging.yml adds nginx with HTTPS for the staging VM (D99).
 name: talentbridge
 
 services:
@@ -29,7 +29,7 @@ services:
     build:
       context: ./backend
       target: migrate
-    image: talentbridge-migrate
+    image: talentbridge-migrate:${IMAGE_TAG:-latest}
     environment:
       ConnectionStrings__Default: &connection Host=db;Port=5432;Database=${POSTGRES_DB:-talentbridge};Username=${POSTGRES_USER:-talentbridge};Password=${POSTGRES_PASSWORD}
     depends_on:
@@ -42,7 +42,7 @@ services:
     build:
       context: ./backend
       target: runtime
-    image: talentbridge-backend
+    image: talentbridge-backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       migrate:
@@ -77,9 +77,32 @@ services:
       retries: 3
     networks: [talentbridge]
 
+  # The website (Blazor Server, D88, D99). It calls the backend inside this network; browsers reach it only through the
+  # reverse proxy. Its health check is in the image.
+  frontend:
+    build: "./4. frontend"
+    image: talentbridge-frontend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      Api__BaseUrl: http://backend:8080
+      Api__Host: ${API_HOST}
+      AllowedHosts: ${SITE_HOST:?Set SITE_HOST in .env}
+      # The reverse proxy, on this network or on the host: only its X-Forwarded-For is believed (D71, D88).
+      ForwardedHeaders__KnownNetworks__0: ${DOCKER_SUBNET:-172.30.0.0/24}
+      Hsts__MaxAgeDays: ${HSTS_MAX_AGE_DAYS:-7}
+      # Set by the image: ASPNETCORE_HTTP_PORTS=8080, DataProtection__KeysPath=/data/keys.
+    volumes:
+      - frontend-keys:/data/keys
+    ports:
+      # Loopback only, as for the backend.
+      - "127.0.0.1:${FRONTEND_PORT:-8081}:8080"
+    networks: [talentbridge]
+
   text-ai:
     build: ./ai/text-service
-    image: talentbridge-text-ai
+    image: talentbridge-text-ai:${AI_IMAGE_TAG:-latest}
     profiles: [ai, text-ai]
     restart: unless-stopped
     volumes:
@@ -89,7 +112,7 @@ services:
 
   id-ai:
     build: ./ai/id-service
-    image: talentbridge-id-ai
+    image: talentbridge-id-ai:${AI_IMAGE_TAG:-latest}
     profiles: [ai, id-ai]
     restart: unless-stopped
     volumes:
@@ -107,6 +130,7 @@ volumes:
   db-data:
   id-files:
   dataprotection-keys:
+  frontend-keys:
   text-ai-cache:
   text-ai-data:
   id-ai-cache:

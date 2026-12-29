@@ -165,7 +165,7 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 
 | Part | Status |
 |---|---|
-| 1. The website on the staging VM | In progress: written, being tested on the VM |
+| 1. The website on the staging VM | **Done** 29 Dec 2026 (D99) |
 | 4 (first point). Two remembered accounts | Code and tests done, waits for part 1 |
 | 2. Email confirmation at registration | Next |
 | 3a. Student: challenges, team, submission, result | Pages and tests written, waits for part 2 |
@@ -313,6 +313,9 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 9. **Arabic and English on the whole site (D95), done 28 Dec 2026** (frontend only). A switch in the header of every layout; the choice is kept in the browser and applied before the page is drawn; layouts, shared components, home, sign-in, registration and Settings in both languages; the other pages stay fully Arabic until they are built. Details in D95. Checked: 112 frontend tests (80 new) and 29 checks in Edge against the real backend, desktop and phone.
 10. **Before the release (D96):** go through the page list in `FRONTEND_GAPS.md`: every page shows real data in both languages. No page is taken out instead of being finished (the user, 29 Dec 2026); an old design page goes when its replacement works. Done for home and Settings on 28 Dec 2026: home without its sample challenges and zero counters, Settings with only the sections that work.
 
+11. **Staging site on the test VM (D99), done 29 Dec 2026.** The website has a Docker image and a service in `docker-compose.yml`; `docker-compose.staging.yml` adds nginx with HTTPS. `deploy/` holds the backup and restore scripts, now with the website's keys, and `deploy/staging/` the script that installs the site, updates it to a commit and puts the old version back when a check fails, makes the test data and resets it. How to use it: `backend/Readme.md`, "Staging site". Tested on the VM with a separate copy: installing, updating, resetting, a broken version, a version that cannot be built, an update ended by force, and a restore with a wrong key (D99). The VM's processor is too old to read the text on ID cards, so the ID AI checks only the picture there.
+    - From now on: a finished part is committed, CI is green, the VM is updated, and the report says what to test there and with which account.
+
 ## Documentation audit (26 Dec 2026)
 
 The backend code was compared with every document in `CLAUDE.md`, and the gaps were fixed: as-built lines and statuses in the decision log, two-factor authentication in the domain model, function and use case documents, an endpoint index in `SEQUENCE_DIAGRAMS.md`, all settings in `backend/Readme.md`, and the frontend plan in `PROJECT_PLAN.md`. Five sequence diagrams (3, 9, 10, 12, 14) did not show at all because of a semicolon in their text; every diagram now parses. The tables, columns and constraints of `DATABASE_V2.md` already matched. Open, for the user:
@@ -343,7 +346,7 @@ Once the frontend work is done, update `Documentation/TalentBridge Backend Chapt
 | 6.5 | What never reaches the logs; the 30-day limit on ID images in the backups | D73, D79 |
 | 7.1 | Two-factor endpoints, password change, Admin reset | D86, D87, D92 |
 | 9.1, 9.2, Appendix A | Error format, 429 with `Retry-After`; the new endpoints: `/api/auth/2fa` (6), `/api/auth/password`, `/api/admin/accounts/{email}/2fa/reset`, `/health` | D72, D77, D86, D92 |
-| New section after 9 | Deployment: Docker Compose, reverse proxy, health, migrations bundle, backups and restore, deployment checklist, what to do when the signing key leaks | D71, D74–D79, D85, D88, D94 |
+| New section after 9 | Deployment: Docker Compose with the website's container, the staging site, reverse proxy, health, migrations bundle, backups and restore, deployment checklist, what to do when the signing key leaks | D71, D74–D79, D85, D88, D94, D99 |
 | 10 (Table 14) | The suites and totals (89 then), the faster test setup, CI | D61, D80, D83, D84 |
 | 11 (Table 15) | Step 6 (completion pass) and the frontend phase | CHANGE_PLAN |
 | 12 (Table 16) | Forgot password, installable PWA, in-app notifications, two-factor self-reset, AI models without internet at startup | D27, D86, D88, D93 |
@@ -358,4 +361,4 @@ Once the frontend work is done, update `Documentation/TalentBridge Backend Chapt
 | 5.1 | The template rules run in the backend and are stricter | D37, D41 |
 | 5.2, 5.3 | The calibrated thresholds; copies are blocked only within the same organization (the same college at a university), other matches become an Admin note; a low-effort challenge is blocked, not only warned about | D16, D58, D60, D65 |
 | 8 | Vectors are kept by the service in SQLite and re-synced by the backend, not saved in the main database; `/index/missing` and `/index` | D58 |
-| New section | The ID verification AI is a separate service | D53, D59 |
+| New section | The ID verification AI is a separate service; it needs a processor with AVX2 to read the text on a card | D53, D59, D99 |

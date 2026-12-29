@@ -235,7 +235,7 @@ flowchart LR
 - Review starts after the deadline, or once the challenge is closed. Students see only their own team's feedback texts once the result is out, never scores, rankings or other teams' evaluations.
 - "Report a student" always opens a support thread.
 - "Enter two-factor code" extends "Log in" for accounts with two-factor authentication on. Admins and Representatives must use it, so their first login goes to its setup (D86).
-- "Manage profile and skills" and "Complete profile setup" are planned for after the release (D12, D93), and "Merge duplicate universities" is future work (D53). No endpoint exists for them.
+- "Manage profile and skills" and "Complete profile setup" are planned for the release, after a design the user approves (D12, D93), and "Merge duplicate universities" is future work (D53). No endpoint exists for them.
 - "Search and filter challenges" is an optional extra, so it extends "Browse challenges".
 - Representatives and evaluators can belong to a company or a university. Only company representatives and evaluators send job offers.
 
@@ -261,7 +261,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- | :--- |
 | UC1 | Register account | Student | Create an account with a university email that matches a partner university's `EmailDomain`. The student is verified at once. | `Account`, `Student`, `StudentVerification`, `Organization` |
 | UC2 | Log in | Student, Representative, Evaluator, Admin | Authenticate with email and password, and a two-factor code where it is on (UC50). Disabled accounts are refused. Failed attempts are limited per email and address (D82). | `Account`, `RefreshToken` |
-| UC3 | Manage profile and skills | Student | *Not built yet (D12, after release).* Update name, phone number, major and skills. | `Student`, `StudentSkill` |
+| UC3 | Manage profile and skills | Student | *Not built yet (D12).* Update name, phone number, major and skills. | `Student`, `StudentSkill` |
 | UC4 | Register organization | Admin | Add a company or university and set whether a university is a partner. | `Organization` |
 | UC5 | Manage representatives | Admin, Representative (university lead) | Add representatives to an organization, move them between colleges, disable or enable them. There is no endpoint to rename one (open question, audit of 26 Dec 2026). Admins add any representative and appoint or replace a university's lead; the lead adds college representatives, moves them between colleges and disables or enables them (D55). When replacing the lead, the Admin moves the old lead to a college or removes them: no lead role, no college and a disabled account, with their history kept (D56). | `Representative`, `Account`, `College` |
 | UC6 | Manage evaluators | Admin, Representative | Add, rename, disable or enable evaluators. A company's representatives manage their own company's evaluators. A university's evaluators belong to a college and are managed by that college's representatives; the lead manages them only for a college without a representative (D63, D64). | `Evaluator`, `Account` |
@@ -287,7 +287,7 @@ flowchart LR
 | UC26 | Classify challenge | AI Service | Assign one or more categories to a posted or edited challenge. | `Challenge`, `ChallengeCategory`, `Category` |
 | UC27 | Block low-effort challenge | AI Service | Check a challenge and block it if it looks low-effort. A blocked challenge is hidden, not deleted. | `Challenge` |
 | UC28 | Rank challenges for a student | AI Service | Order challenges by fit for a student, based on the categories the student contributes to. | `Challenge`, `Student` |
-| UC29 | Complete profile setup | Student | *Not built yet (D12, after release).* Walk through the profile setup after registration, including skills. | `Student`, `StudentSkill` |
+| UC29 | Complete profile setup | Student | *Not built yet (D12).* Walk through the profile setup after registration, including skills. | `Student`, `StudentSkill` |
 | UC30 | Apply with student ID proof | Student (applicant) | Apply as a student of a non-partner university: pick the university from the list as it narrows while typing, or keep the typed name when nothing matches, and upload a student ID image (JPEG, PNG or WebP, at most 5 MB). A larger image is refused with a clear message to make it smaller and upload it again (D57). With a listed university the applicant may also pick a major from its list (D56). Limited per email and per IP address. Refused if the email domain matches a partner university, or a partner university is picked or typed. No account exists until approval. A rejected applicant can apply again. | `StudentVerification` |
 | UC31 | Review student application | Admin | Look at the ID image and the AI flag, then approve, or reject with a required note for the applicant. Approval creates the account, the student and, if typed in, the university, unless the Admin links a listed university instead. The Admin checks the applicant's major against the ID image and may correct it; the student gets the final major (D56). | `StudentVerification`, `Account`, `Student`, `Organization`, `Major` |
 | UC32 | Check ID image authenticity | ID Verification AI | Check whether the ID image may be AI-generated or edited, and add a suspicious flag with a score and reasons. Never rejects on its own. | `StudentVerification` |

@@ -33,6 +33,8 @@ If the image cannot be read, the service answers 400. If it is too large, it ans
 
 The service needs Python 3.12 and runs on CPU. Once loaded it uses about 2.0 GB of memory.
 
+**Use a processor with AVX2** (most since 2013 to 2015). Without it the text recognition cannot use its compressed model: one card took over 3 minutes on an old laptop processor instead of about 16 seconds. The service logs a warning then, and `ID_AI_OCR=false` turns the text recognition off.
+
 ```bash
 python -m venv .venv
 .venv/Scripts/python -m pip install -r requirements-dev.txt     # Linux/macOS: .venv/bin/python

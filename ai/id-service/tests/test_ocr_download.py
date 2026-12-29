@@ -1,8 +1,11 @@
-"""EasyOCR's first-start download runs under a socket timeout (D78): a stalled connection must fail, not hang."""
+"""How EasyOCR is loaded: under a socket timeout (D78), and compressed only where the processor can run that (D99)."""
 
 import socket
 import sys
 import types
+
+import pytest
+import torch
 
 from app import ocr
 
@@ -11,7 +14,7 @@ def test_the_model_load_runs_under_a_socket_timeout_and_restores_the_default(mon
     seen = {}
 
     class FakeReader:
-        def __init__(self, languages, gpu, verbose):
+        def __init__(self, languages, gpu, verbose, quantize):
             seen["timeout"] = socket.getdefaulttimeout()
             seen["languages"] = languages
 
@@ -40,3 +43,14 @@ def test_a_failed_model_load_still_restores_the_default(monkeypatch):
         pass
 
     assert socket.getdefaulttimeout() == before
+
+
+@pytest.mark.parametrize(("capability", "compressed"), [("AVX512", True), ("AVX2", True), ("NO AVX", False), ("DEFAULT", False)])
+def test_the_compressed_model_is_used_only_with_avx2(monkeypatch, capability, compressed):
+    seen = {}
+    monkeypatch.setitem(sys.modules, "easyocr", types.SimpleNamespace(Reader=lambda *args, **kwargs: seen.update(kwargs)))
+    monkeypatch.setattr(torch.backends.cpu, "get_cpu_capability", lambda: capability)
+
+    ocr.EasyOcrReader()
+
+    assert seen["quantize"] is compressed

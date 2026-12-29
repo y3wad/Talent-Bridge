@@ -47,6 +47,7 @@ gantt
 
     section Integration and release
     Each page tested against the real backend :i1, 2026-12-28, 4d
+    Staging site on the test VM           :done, i4, 2026-12-29, 1d
     Deployment with hosted database       :i2, 2026-12-30, 2d
     Final documentation                   :i3, 2026-12-26, 6d
     First release                         :milestone, m1, 2027-01-01, 0d
@@ -95,6 +96,7 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 | Task | Dates | Deliverable |
 |---|---|---|
 | Each page tested against the real backend | with the pages | Full workflow tested end to end |
+| Staging site on the test VM | 29 Dec, then after every finished part | The whole platform over HTTPS in Production mode, with test data, updated by one command that puts the old version back when a check fails (D99) |
 | Deployment with hosted database | 30 Dec to 31 Dec | Backend and frontend online over HTTPS, hosted PostgreSQL |
 | Final documentation | 26 Dec to 1 Jan | README, database docs, API docs, setup guide |
 | First release | 1 Jan 2027 | Milestone |
@@ -115,7 +117,7 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 | Blazor Server needs a steady connection, and every open page uses server memory | Test on a real phone on mobile data; the WebAssembly PWA stays future work (D88) |
 | The whole product before the release is much more work than the first plan | The core loop first, then part by part, each finished, tested and on the staging site; the release date follows from the user (D93) |
 | Schema changes during development | Keep `DATABASE_V2.md` and migrations in sync, commit each change separately |
-| Late deployment problems | Deploy a first test version to a hosted environment before December |
+| Late deployment problems | The staging site runs the same images, startup checks and proxy set-up as the release, and gets every finished part (D99) |
 | The AI services need memory | The text AI uses about 2.2 GB and the ID AI about 2.0 GB of RAM; on the 8 GB development PC they could not run at the same time as the rest. Host them on a server with at least 8 GB free, or on separate machines; the backend works without them (fallbacks, D38, D53) |
 | AI thresholds were set on small sample sets | Re-check them with real challenges and real, consented ID images after release; every threshold is an environment variable |
 

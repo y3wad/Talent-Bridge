@@ -30,8 +30,8 @@ flowchart TB
         direction TB
         F11["Register student with partner university email (verified at once)"]
         F12["Log in and log out (one account per email; access and refresh tokens); change the password"]
-        F13["Profile setup walkthrough after registration (not built yet, after release)"]
-        F14["Manage student profile and skills (not built yet, after release)"]
+        F13["Profile setup walkthrough after registration (not built yet)"]
+        F14["Manage student profile and skills (not built yet)"]
         F15["Role-based authorization (Student, Representative, Evaluator, Admin)"]
         F16["Disable or re-enable an account (Admin; takes effect at once)"]
         F17["Add and list admin staff profiles (Admin; first Admin seeded from configuration)"]
