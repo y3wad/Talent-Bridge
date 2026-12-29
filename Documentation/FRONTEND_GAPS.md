@@ -17,7 +17,7 @@ Answered on 26 December 2026: Q1 Blazor Server, with the user's address forwarde
 
 ## Backend features with no endpoint
 
-The first pages showed these, but the backend has no endpoint for them. Those of part 7 each get a design, and are built when the user has approved it.
+The first pages showed these, but the backend has no endpoint for them. Those of part 7 are being built: the user approved their designs, D102 to D112, on 30 December 2026.
 
 | Feature on a page today | Where | Backend | What happens |
 |---|---|---|---|

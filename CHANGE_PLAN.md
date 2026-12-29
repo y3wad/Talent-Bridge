@@ -178,8 +178,18 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 6a. Closing challenges, fields, and the Admin's remaining tools | **Done** 30 Dec 2026 (D118) |
 | 6b. Job offers | **Done** 30 Dec 2026 (D119) |
 | 6c. Support chat | **Done** 30 Dec 2026 (D120) |
-| 6d. Home pages, profiles, Settings with password and two-factor for every role, "not found" and error pages, and the test that compares the backend with the site | Not started |
-| 7. Features that need new backend work | Designs sent on 29 Dec 2026 as proposed decisions D102 to D112; nothing is built before the user approves them |
+| 6d. Home pages with statistics (D105), profiles, Settings with password and two-factor for every role, "not found" and error pages, and the test that compares the backend with the site | In progress |
+| 7.1 Every API error in Arabic (D110) | Not started |
+| 7.2 Forgot password (D103) | Not started |
+| 7.3 Student skills, profile and walkthrough (D102) | Not started |
+| 7.4 Notifications, and the email with the ID result (D104) | Not started |
+| 7.5 The Admin's list of all accounts (D106) | Not started |
+| 7.6 Changing Admin profiles and representatives' names (D107) | Not started |
+| 7.7 AI models stored on the server (D111) | Not started |
+| 7.8 Two-factor self-reset (D108) | Not started |
+| 7.9 A closed tab stays signed out (D109) | Not started |
+| 7.10 Swagger summaries and examples (D112) | Not started |
+| Last: the VM updated, and one test list per role | Not started |
 
 Parts 2 and "two remembered accounts" both come before the core loop. Until its turn, unfinished work is backed up on the branch `frontend-wip`, which is never merged.
 
@@ -270,7 +280,18 @@ As `CLAUDE.md` says, in the same commit as each part.
 
 ### 7. Features that need new backend work
 
-A short design for each, as a proposed decision, sent to the user together while 3 to 6 continue. **Nothing is built before the user approves.**
+**The user approved all designs, D102 to D112, on 30 Dec 2026: "Nothing is future work."** They are built after 6d in this order: D110, D103, D102, D105, D104, D106, D107, D111, D108, D109, D112. D105 is built together with the home pages of 6d, because those were not finished yet and would have been made twice. The user's changes:
+
+- **D102:** students pick from a list and can't type new skills. A starter list of common skills across all fields, shown in Arabic and English, plus the skills challenges add. Companies don't see students' skills.
+- **D103:** the answer also takes the same time whether or not the account exists.
+- **D104:** as designed, with the bell, the notification list and the email with the ID application result. The old notification pages are removed only when the new ones work.
+- **D105:** as designed, for every role.
+- **D108:** the cancel link opens a page with a button. Opening the link alone changes nothing, because mail scanners open links by themselves.
+- **D118:** the API refuses to close a challenge that is blocked or waiting for review (built with 6d).
+
+When everything is done: update the VM, and give the user one test list per role, with the account for each step and what they should see.
+
+What the designs answer (from the list of 29 Dec 2026):
 
 - Student skills, profile and setup walkthrough (D12), feeding the AI recommendations.
 - Forgot password, using the email service.

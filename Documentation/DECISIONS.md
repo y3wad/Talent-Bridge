@@ -112,17 +112,17 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D99 | The website as a container, and a staging site on the test VM | 29 Dec 2026 | Accepted |
 | D100 | A code confirms the email address before a registration or an ID application | 29 Dec 2026 | Accepted |
 | D101 | The student's pages, and the major in `GET /api/auth/me` | 29 Dec 2026 | Accepted |
-| D102 | Student skills, profile and the setup walkthrough | 29 Dec 2026 | **Proposed** |
-| D103 | Forgot password | 29 Dec 2026 | **Proposed** |
-| D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | **Proposed** |
-| D105 | Statistics on the dashboards | 29 Dec 2026 | **Proposed** |
-| D106 | A searchable list of all accounts for Admins | 29 Dec 2026 | **Proposed** |
-| D107 | Changing Admin profiles and representatives' names | 29 Dec 2026 | **Proposed** |
-| D108 | Two-factor self-reset for students and evaluators | 29 Dec 2026 | **Proposed** |
-| D109 | A closed tab stays signed out when it is reopened | 29 Dec 2026 | **Proposed** |
-| D110 | The API's error titles in Arabic | 29 Dec 2026 | **Proposed** |
-| D111 | AI models stored on the server | 29 Dec 2026 | **Proposed** |
-| D112 | Swagger: a summary and an example everywhere | 29 Dec 2026 | **Proposed** |
+| D102 | Student skills, profile and the setup walkthrough | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D103 | Forgot password | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D105 | Statistics on the dashboards | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D106 | A searchable list of all accounts for Admins | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D107 | Changing Admin profiles and representatives' names | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D108 | Two-factor self-reset for students and evaluators | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D109 | A closed tab stays signed out when it is reopened | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D110 | The API's error titles in Arabic | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D111 | AI models stored on the server | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D112 | Swagger: a summary and an example everywhere | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D113 | Pages for challenge checks, organizations, their people, and accounts | 29 Dec 2026 | Accepted |
 | D114 | Pages to post a challenge and follow it, and the same new skill twice | 29 Dec 2026 | Accepted |
 | D115 | Pages for evaluators: score, reject and choose the winner | 29 Dec 2026 | Accepted |
@@ -1523,7 +1523,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** the frontend and its README, `FRONTEND_GAPS.md`, CHANGE_PLAN, PROJECT_PLAN. No change in `backend/`.
 - **Details (as built, 30 Dec 2026):**
   - **"Close" is offered only while a challenge is open,** and asks once more, because a closed challenge never opens again. Solutions that were sent can be scored at once.
-  - **For the user to decide:** the API would also close a challenge that is blocked or still waits for a review. A closed public challenge can be read by every representative and evaluator of the platform (D36), so closing a blocked one would show them a text that nobody approved. The website does not offer this; the API still allows it. Refusing it there needs a small change in `backend/`.
+  - **Decided by the user on 30 Dec 2026: the API refuses this too** (built with part 6d). Until then the API would also close a challenge that is blocked or still waits for a review. A closed public challenge can be read by every representative and evaluator of the platform (D36), so closing a blocked one would show them a text that nobody approved. The website never offered it.
   - **Fields:** the page asks for them when the check was not sure. The hint says that the check may choose again when the text of the challenge changes later.
   - **An Admin's change to a challenge is not checked** and opens the challenge, as before; a closed one stays closed (D62). The form says so before saving.
   - **Rewards:** the last one can be removed too. A job offer that belongs to a removed reward stays.
@@ -1575,32 +1575,35 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - Nobody gets an email about a new message. Notifications are part 7 (D104).
   - **Tests:** 110 new ones in `frontend.Tests`, those of the connection against a real hub in memory. In Edge against the real backend: 29 checks as an Admin, a company, a university's lead and a college's representative, in both languages, three widths and dark mode; and 5 more with two tabs and the backend stopped and started again.
 
-## Proposed decisions (29 Dec 2026)
+## Accepted designs (part 7 of the work order)
 
-The designs of part 7 of the work order, for the user to accept, change or refuse, each on its own. **Nothing of this is built yet.**
+Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the changes noted under D102, D103 and D108. They are built in the order given in CHANGE_PLAN.md, "Current work order". Each one says whether it is built; when it is, "Details (as built)" follows.
 
 ### D102. Student skills, profile and the setup walkthrough
-- **Status:** proposed on 29 Dec 2026, waits for the user.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
 - **What a student gets:**
   - After the first sign-in, a short walkthrough: choose the major (when the university has a list and none is chosen yet), choose skills, done. "Later" is always possible; a card on the dashboard then reminds the student.
   - A profile page with the name, university, college, major, skills, submissions and wins. The student changes the skills there at any time. The name stays as it was checked at registration.
-  - Up to 20 skills, picked from the existing list or typed. The page suggests skills that open challenges of the student's field ask for.
-- **How:** the tables exist (`Skills`, `StudentSkills`, `Students.ProfileSetupCompleted`), so there is no migration. New: `GET /api/students/me/profile`, `PUT /api/students/me/skills` (the whole list), `GET /api/students/me/skill-suggestions`, `POST /api/students/me/setup/finish` (needs at least one skill). A skill typed by two people at the same moment is stored once, as fixed for challenges in part 3c.
+  - Up to 20 skills, picked from the list. The page suggests skills that open challenges of the student's field ask for.
+- **How:** the tables exist (`Skills`, `StudentSkills`, `Students.ProfileSetupCompleted`), so there is no migration. New: `GET /api/students/me/profile`, `PUT /api/students/me/skills` (the whole list), `GET /api/students/me/skill-suggestions`, `POST /api/students/me/setup/finish` (needs at least one skill).
 - **Recommendations:** they already send the student's skills to the AI, but the list was always empty. Nothing changes in the AI; a test shows that a matching skill moves a challenge up.
 - **Not included:** student number, year of study, personal link and picture. No other feature uses them.
-- **Question for you:** should a company see the skills of students who submitted to its challenges? Proposed: no, only the student sees them. If yes, the form has to say so.
+- **Changed by the user when accepting it (30 Dec 2026):**
+  - Students pick from a list and cannot type new skills. (The design let them type one.)
+  - The list starts with common skills across all fields, shown in Arabic and English. The skills that challenges add join it.
+  - Companies do not see students' skills. Only the student does.
 
 ### D103. Forgot password
-- **Status:** proposed on 29 Dec 2026, waits for the user.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
 - **What a user gets:** "Forgot your password?" on the sign-in page. They enter the email, get a 6-digit code, enter it and choose a new password. It works for every role.
 - **How:** the same code service as at registration (D100): 15 minutes, 5 wrong tries, the same limits per email, per network and per day. `POST /api/auth/password-reset` sends the code, `POST /api/auth/password-reset/confirm` takes the code and the new password. The table `EmailConfirmations` gets a column for the purpose, so a code for one thing never works for another.
 - **Safety:**
-  - The answer is always the same, whether the address has an account or not, so nobody can find out who is registered. An unknown or disabled address gets no email.
+  - The answer is always the same, whether the address has an account or not, so nobody can find out who is registered. An unknown or disabled address gets no email. **Added by the user when accepting it (30 Dec 2026):** the answer also takes the same time in both cases.
   - The new password ends every session of the account (as D92). Two-factor authentication stays on: a reset password alone does not open an account that has it.
 - **Limit:** somebody who only has an ID application under review has no account yet. They sign in with the password of the application, or wait for the decision.
 
 ### D104. Notifications on the site, and an email with the result of the ID application
-- **Status:** proposed on 29 Dec 2026, waits for the user.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
 - **What a user gets:** a bell with the number of unread notifications, and a list with a link to the page each one is about. It replaces the notification pages with sample data.
 
   | Role | Is told about |
@@ -1620,7 +1623,7 @@ The designs of part 7 of the work order, for the user to accept, change or refus
 - **Not included:** emails for any other notification.
 
 ### D105. Statistics on the dashboards
-- **Status:** proposed on 29 Dec 2026, waits for the user.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
 - **What each role sees,** for exactly what it may see already (a college's representatives only their college):
   - Student: open challenges, own teams, submissions that wait for a result, wins, invitations and offers to answer.
   - Representative: open and decided challenges, submissions, how many wait for an evaluation, job offers sent and accepted; at a university also its students and the requests that wait.
@@ -1630,22 +1633,23 @@ The designs of part 7 of the work order, for the user to accept, change or refus
 - **Not included:** numbers on the public home page (D96).
 
 ### D106. A searchable list of all accounts for Admins
-- **Status:** proposed on 29 Dec 2026, waits for the user.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
 - **What an Admin gets:** a list of every account with name, email, role, organization, active or disabled, two-factor on or off, created, and last sign-in. Search by name or email; filters for role, organization and disabled ones. Disabling, enabling and the 2FA reset (part 3b) are on each row, so nobody has to type an email address any more.
 - **How:** `GET /api/admin/accounts` with search, filters and pages of 50. One new column, `Accounts.LastSignInAt`, set at sign-in; it is empty for older accounts until they sign in again.
 - **Found on the way:** refresh tokens are never deleted, so that table only grows. A daily job deletes those that expired more than 30 days ago. They have no use after they expire.
 
 ### D107. Changing Admin profiles and representatives' names
-- **Status:** proposed on 29 Dec 2026, waits for the user.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
 - **What changes:** an Admin can change the name and the job title of any Admin, their own included. A representative can be renamed by those who may add them: Admins, and a university's lead for the college representatives.
 - **How:** `PUT /api/admin/staff/{id}` and `PUT /api/organizations/{id}/representatives/{representativeId}`, like renaming an evaluator (D64). No migration. Old support messages show the new name, because names are read when a thread is opened.
 - **Not included:** changing an email address, because it is the account's key and belongs to whoever confirmed it.
 
 ### D108. Two-factor self-reset for students and evaluators
-- **Status:** proposed on 29 Dec 2026, waits for the user.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
 - **What a user gets:** on the page that asks for the code, "I lost my phone and my recovery codes". After the right password and a code sent by email, two-factor authentication is turned off, but only 48 hours later. This follows what D86 already planned.
 - **Safety:**
   - A second email goes out at once with the time and a link to cancel. If it cannot be sent, the request is not accepted.
+  - **Added by the user when accepting it (30 Dec 2026):** the link opens a page with a button. Opening the link alone changes nothing, because mail scanners open links by themselves.
   - Signing in with a valid two-factor code in the meantime cancels the request.
   - After a password reset by email, no self-reset can be asked for during 7 days. Otherwise somebody who only controls the mailbox would get past both locks.
   - The request, a cancellation and the end are recorded with the other two-factor events.
@@ -1653,7 +1657,7 @@ The designs of part 7 of the work order, for the user to accept, change or refus
 - **How:** a table `TwoFactorResets` (one migration), three endpoints, and the code service of D100 with its own purpose.
 
 ### D109. A closed tab stays signed out when it is reopened
-- **Status:** proposed on 29 Dec 2026, waits for the user.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
 - **The problem (D97):** without "Remember me", closing the tab should end the sign-in, but "Reopen closed tab" brings it back.
 - **Proposal:** when a tab closes, the browser tells the site's server. If no tab of that session is back within 60 seconds, the server ends the session, as if the user had signed out. Reloading takes a second or two, so it is not affected.
 - **What stays signed in on purpose:** a sleeping laptop, a lost connection, or a tab the browser put to sleep. Nothing was closed there.
@@ -1661,20 +1665,20 @@ The designs of part 7 of the work order, for the user to accept, change or refus
 - **How:** the frontend only; no change in `backend/`.
 
 ### D110. The API's error titles in Arabic
-- **Status:** proposed on 29 Dec 2026, waits for the user.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
 - **Today:** the Arabic texts are in the frontend, for the pages that are built (D91, D98). All other errors, about 200, still appear in English on an Arabic page.
 - **Proposal:** stay with this way and complete the list, each page with its own errors. Titles with a number or a name in them ("at most 5 team members") are matched by a pattern. A test reads every title in the backend's code and fails when one has no Arabic text, so a new error cannot be forgotten.
 - **Not chosen:** translating in the backend, or giving every error a code. Both change every error the API sends, and only this site would use them.
 - **How:** the frontend and its tests; no change in `backend/`.
 
 ### D111. AI models stored on the server
-- **Status:** proposed on 29 Dec 2026, waits for the user.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
 - **The problem:** both AI services download their models at the first start (1.1 GB and 0.4 GB). On the staging VM this needed several tries.
 - **Proposal:** a step of its own, `ai-models` in `docker-compose.yml`, that runs before the AI services, like the database migrations. It downloads fixed versions of the models into the volumes, only what is missing, and compares every file with a checksum in the repository. It can be run long before the site is stopped for an update.
 - After that the AI services run without internet access. They stop with a clear message if a file is missing or was changed.
 - **Not chosen:** the models inside the images. Each image would grow by that size, and every change of the code would store and send them again.
 
 ### D112. Swagger: a summary and an example everywhere
-- **Status:** proposed on 29 Dec 2026, waits for the user.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
 - **Today:** 12 endpoints have no summary and 41 request bodies have no example.
 - **Proposal:** write them, with invented people only, and add a test that fails when an endpoint has no summary or a request body has no example. Only descriptions change, nothing in how the API works.
