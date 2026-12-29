@@ -101,7 +101,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D88 | The frontend stays Blazor Server for the first release; it forwards each user's address to the API | 26 Dec 2026 | Accepted |
 | D89 | The frontend moves to .NET 10 | 26 Dec 2026 | Accepted |
 | D90 | Frontend sessions: refresh token in protected browser storage, access token in memory; persistent Data Protection keys | 26 Dec 2026 | Accepted; changed by D97 |
-| D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted; changed by D95 and D98 |
+| D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted; changed by D95, D98 and D110 |
 | D92 | Change-password endpoint | 26 Dec 2026 | Accepted |
 | D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted; changed by D96, and on 29 Dec 2026: every feature before the release |
 | D94 | A short grace window for a refresh token that was just swapped | 26 Dec 2026 | Accepted; its known limitation solved by D97 |
@@ -120,7 +120,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D107 | Changing Admin profiles and representatives' names | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D108 | Two-factor self-reset for students and evaluators | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D109 | A closed tab stays signed out when it is reopened | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
-| D110 | The API's error titles in Arabic | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D110 | The API's error titles in Arabic | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D111 | AI models stored on the server | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D112 | Swagger: a summary and an example everywhere | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D113 | Pages for challenge checks, organizations, their people, and accounts | 29 Dec 2026 | Accepted |
@@ -1193,6 +1193,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Details (as built, 26 Dec 2026):** `Api/ApiError.cs` (status, title, trace id, field errors, `Retry-After` in seconds or as a date; status 0 for an unreachable API; the Arabic message) and `Components/Shared/ApiProblem.razor` (the countdown and `ApiProblem.Blocks` for the submit buttons). 409 and 413 have their own Arabic messages as well.
 - **Changed by D95 (28 Dec 2026):** the short message follows the language of the page. In English: an English message by status, then the API's title. In Arabic: as before. `ApiError.Message(L)` replaces `ArabicMessage`. An open error changes language with the page.
 - **Changed by D98 (28 Dec 2026):** on an Arabic page, the API's titles for sign-in, registration and the ID application are in Arabic too (`Api/ApiTitles.cs`). A title that is not in that list is still shown in English.
+- **Changed by D110 (30 Dec 2026):** every title that the API can answer with has its Arabic text, and a test fails when a new one has none. The messages on single fields are in plain words in both languages. A title that only names the status, such as "Not Found", is left out, because the message by status already says it.
 
 ### D92. Change-password endpoint
 - **Decision:** `POST /api/auth/password`, with a normal access token, changes the password of the signed-in account. The body has `currentPassword`, `newPassword` and, when two-factor authentication is on, `code` (from the authenticator app; a recovery code is not accepted). On success every refresh token of the account is revoked and the answer (200) is a new token pair, so this session goes on and every other one ends when its access token runs out (at most 15 minutes).
@@ -1696,11 +1697,16 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
 - **How:** the frontend only; no change in `backend/`.
 
 ### D110. The API's error titles in Arabic
-- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026, built on 30 Dec 2026.
 - **Today:** the Arabic texts are in the frontend, for the pages that are built (D91, D98). All other errors, about 200, still appear in English on an Arabic page.
 - **Proposal:** stay with this way and complete the list, each page with its own errors. Titles with a number or a name in them ("at most 5 team members") are matched by a pattern. A test reads every title in the backend's code and fails when one has no Arabic text, so a new error cannot be forgotten.
 - **Not chosen:** translating in the backend, or giving every error a code. Both change every error the API sends, and only this site would use them.
 - **How:** the frontend and its tests; no change in `backend/`.
+- **Details (as built, 30 Dec 2026):** frontend only.
+  - **Titles:** `Api/ApiTitles.cs` has all of them, about 270. The 70 that were missing were mostly rules that the pages already keep the user from breaking. A part that the backend fills in is translated too when it is a text of the backend itself: "Reward 2: A cash reward needs an amount above zero.", or the name of a section of a challenge.
+  - **The test** (`ApiTitlesTests`, `Infrastructure/BackendTexts.cs`) reads the backend's source with the C# compiler's own parser (package `Microsoft.CodeAnalysis.CSharp`, for the tests only). It works the safe way round: every sentence in the code counts as a title unless the code around it shows that no user gets it (log lines, startup checks, emails, notes, exceptions that no service hands on). So an error written in a new way is found as well. It also fails when a text here is no longer in the backend.
+  - **Messages on single fields** (`Api/FieldErrors.cs`): ASP.NET writes them for programmers ("must be a string or array type with a maximum length of '256'"). The page now shows "Email: At most 256." and the same in Arabic. A test reads every field and rule of the request bodies from the source and fails when one has no text.
+  - **Titles without content** ("Not Found", "One or more validation errors occurred.", the general title of a 500) are not shown under the message by status, in either language.
 
 ### D111. AI models stored on the server
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.

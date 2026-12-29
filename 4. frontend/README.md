@@ -70,7 +70,7 @@ The backend limits sign-in, registration, ID applications, two-factor codes and 
 
 `Components/Shared/ApiProblem.razor` shows a failed call: a short message by status in the language of the page (validation 400, 401, 403, 404, 429, 500 and an unreachable API), the API's title, the field errors and the trace id to quote to support. For 429 it counts down `Retry-After` and the form stays disabled until then (`ApiProblem.Blocks`).
 
-The API's titles are in English. `Api/ApiTitles.cs` has the Arabic of those that sign-in, registration and the ID application can get; any other title is shown in English on the Arabic page too. When a page uses new endpoints, add their titles there. `ApiTitlesTests` fails when a title in the list is no longer in the backend's code.
+The API's titles are in English. `Api/ApiTitles.cs` has the Arabic of every one (D110). `ApiTitlesTests` reads the titles from the backend's code and fails when a new one has no text there, and when a text there is no longer in the backend. The messages on single fields (`Api/FieldErrors.cs`) are in plain words in both languages; `FieldErrorsTests` compares them with the fields and rules of the backend's request bodies. A title that only names the status, such as "Not Found", is left out.
 
 Some titles say everything: `ApiTitles.SaysItAll`, for now those about the email code (D100). They are shown alone, without the message by status.
 

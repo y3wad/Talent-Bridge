@@ -64,7 +64,7 @@ public static class IdCheckReasons
     /// <summary>The parts that are named inside a text, in English.</summary>
     public static IEnumerable<string> KnownParts => Parts.Keys;
 
-    public static string Of(string reason, bool english) => english ? reason : Texts.InArabic(reason, InArabic) ?? reason;
+    public static string Of(string reason, bool english) => english ? reason : Texts.Find(reason, InArabic) ?? reason;
 
     private static string InArabic(string filledIn) =>
         string.Join("، ", filledIn.Split(", ").Select(part => Parts.GetValueOrDefault(part, part)));

@@ -43,6 +43,9 @@ public static class ReviewReasons
 
     private static readonly FilledTexts Texts = new(Arabic);
 
+    /// <summary>A part of the challenge's template in Arabic; any other text stays as it is.</summary>
+    public static string Section(string name) => Sections.GetValueOrDefault(name, name);
+
     /// <summary>The English texts that have an Arabic one.</summary>
     public static IEnumerable<string> Known => Arabic.Keys;
 
@@ -50,6 +53,6 @@ public static class ReviewReasons
     public static IReadOnlyList<string> Of(string? reasons, bool english) => string.IsNullOrWhiteSpace(reasons)
         ? []
         : reasons.Split("; ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(reason => english ? reason : Texts.InArabic(reason, part => Sections.GetValueOrDefault(part, part)) ?? reason)
+            .Select(reason => english ? reason : Texts.Find(reason, Section) ?? reason)
             .ToList();
 }

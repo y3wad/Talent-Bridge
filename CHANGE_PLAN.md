@@ -179,7 +179,7 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 6b. Job offers | **Done** 30 Dec 2026 (D119) |
 | 6c. Support chat | **Done** 30 Dec 2026 (D120) |
 | 6d. Home pages with statistics (D105), profiles, Settings with password and two-factor for every role, "not found" and error pages, and the test that compares the backend with the site | **Done** 30 Dec 2026 (D105, D121; closing: D118) |
-| 7.1 Every API error in Arabic (D110) | Not started |
+| 7.1 Every API error in Arabic (D110) | **Done** 30 Dec 2026 (D110) |
 | 7.2 Forgot password (D103) | Not started |
 | 7.3 Student skills, profile and walkthrough (D102) | Not started |
 | 7.4 Notifications, and the email with the ID result (D104) | Not started |
@@ -329,6 +329,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
    - **Job offers (D119), done 30 Dec 2026** (step 21).
    - **The support chat (D120), done 30 Dec 2026** (step 22).
    - **Settings, profiles and home pages with numbers for every role (D121, D105), done 30 Dec 2026** (step 23).
+   - **Every API error in Arabic (D110), done 30 Dec 2026** (step 24).
    - Next: part 7 of the current work order.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
@@ -363,6 +364,8 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 22. **The support chat (D120), done 30 Dec 2026** (frontend only). Representatives write to the TalentBridge team and report students; Admins take, answer, close, reopen and move conversations. Messages appear at once: the website's server listens to the support hub for each open tab. Checked: all frontend tests (110 new), 29 checks in Edge against the real backend in both languages, three widths and dark mode, and 5 checks with two tabs and a lost connection.
 
 23. **Settings, profiles, home pages with numbers, and unknown addresses (D121, D105, D118), done 30 Dec 2026** (frontend, one new endpoint and one rule in the backend). Every role changes the password and manages two-step verification in its Settings, has a profile page, and sees its numbers on the home page; an Admin also sees registrations and solutions of the last 12 weeks. An address that does not exist and a failure of the server show a page in both languages. A test compares every endpoint of the backend with what the site calls. The API refuses to close a challenge that is not open. New: `GET /api/statistics`; no migration. Checked: all backend tests (266, 6 new) and frontend tests (1348, 161 new), and 49 checks in Edge against the real backend, in both languages, three widths and dark mode. The only pages with sample data left are the three notification pages (D104).
+
+24. **Every API error in Arabic (D110), done 30 Dec 2026** (frontend only). All titles that the API can answer with have an Arabic text, and the messages on single fields are in plain words in both languages. A test reads the backend's source and fails when a new error has no text. Checked: all frontend tests (25 new), and refused forms in Edge against the real backend in both languages.
 
 ## Documentation audit (26 Dec 2026)
 

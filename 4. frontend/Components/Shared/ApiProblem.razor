@@ -1,7 +1,8 @@
 @*
-    Shows a failed API call (D91): a short message by status in the page's language, the API's title (in Arabic when
-    Api/ApiTitles.cs has it, otherwise in English; alone when it says everything), the field errors and the trace id to quote to support. For 429 it
-    counts down the wait from Retry-After and calls OnRetryAllowed when the form may be sent again.
+    Shows a failed API call (D91): a short message by status, the API's title (alone when it says everything, left out when
+    it only names the status), the field errors and the trace id to quote to support, all in the page's language (D110:
+    Api/ApiTitles.cs and Api/FieldErrors.cs). For 429 it counts down the wait from Retry-After and calls OnRetryAllowed
+    when the form may be sent again.
     Use:  <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
           and disable the submit button while ApiProblem.Blocks(error) is true.
 *@
@@ -19,19 +20,22 @@
             {
                 <span class="api-problem-wait">@L.T($"يمكنك المحاولة بعد {L.WaitTime(Remaining)}.", $"You can try again in {L.WaitTime(Remaining)}.")</span>
             }
-            @if (!SaysItAll && !string.IsNullOrWhiteSpace(Title))
+            @if (!SaysItAll && !string.IsNullOrWhiteSpace(Title) && !ApiTitles.OnlyNamesTheStatus(Error.Title!, Error.Status))
             {
                 <p class="api-problem-title" dir="@(TitleIsArabic ? null : "ltr")">@Title</p>
             }
             @if (Error.Errors.Count > 0)
             {
-                <ul class="api-problem-fields" dir="ltr">
-                    @foreach (var field in Error.Errors)
+                <ul class="api-problem-fields">
+                    @foreach (var (field, message) in FieldErrors.Of(Error.Errors, L.IsEnglish))
                     {
-                        @foreach (var message in field.Value)
-                        {
-                            <li><b>@field.Key</b>: @message</li>
-                        }
+                        <li>
+                            @if (field.Length > 0)
+                            {
+                                <b>@(field): </b>
+                            }
+                            <span dir="auto">@message</span>
+                        </li>
                     }
                 </ul>
             }

@@ -1,14 +1,13 @@
+using Microsoft.AspNetCore.WebUtilities;
 using TalentBridge.Data;
 
 namespace TalentBridge.Api;
 
 /// <summary>
-/// The API's error titles in Arabic, for the pages that are built: sign-in, registration and the ID application (D91,
-/// D98, D100), a student's teams and solutions (D101), an Admin's organizations, accounts and reviews (D113), an
-/// organization's challenges (D114), and their evaluation (D115), an Admin's review of ID applications (D116), and the work of a
-/// university's representatives (D117), the rest of an Admin's (D118), job offers (D119), support (D120) and Settings (D121). A title that is not here is shown in English, as the API sent it.
-/// The keys are the backend's own texts, with a name in braces for a part that it fills in, such as an email;
-/// ApiTitlesTests fails when one of them is no longer in the backend.
+/// The API's error titles in Arabic (D91, D98). Every title that the backend can answer with is here (D110): ApiTitlesTests
+/// reads them from the backend's source and fails when one has no Arabic text, and when a text here is no longer in the
+/// backend. The keys are the backend's own texts, with a name in braces for a part that it fills in, such as an email.
+/// The messages on single fields are in <see cref="FieldErrors"/>.
 /// </summary>
 public static class ApiTitles
 {
@@ -25,8 +24,11 @@ public static class ApiTitles
     public const string WrongPassword = "The current password is not correct.";
     public const string CodeMissing = "Enter the code from your authenticator app.";
 
+    /// <summary>The backend's title of every unexpected error (D72).</summary>
+    public const string ServerError = "Something went wrong on our side. Try again later.";
+
     // What the backend adds to its 429 titles. The page counts the wait down itself (ApiProblem).
-    private const string Wait = " Try again in ";
+    private static readonly string[] Waits = [" Try again in ", " Try again later."];
 
     // The code that confirms the email address (D100). These say everything: they are shown without the message by status.
     private static readonly Dictionary<string, string> EmailCodes = new()
@@ -63,6 +65,13 @@ public static class ApiTitles
         ["Too many sign-in attempts from this network."] = "محاولات دخول كثيرة من هذه الشبكة.",
         ["Too many two-factor attempts for this account."] = "محاولات كثيرة لرمز التحقق في هذا الحساب.",
         ["Too many two-factor attempts from this network."] = "محاولات كثيرة لرمز التحقق من هذه الشبكة.",
+        ["Two-factor authentication must be set up. Sign in again."] = "يجب تفعيل التحقق بخطوتين. سجّل الدخول من جديد.",
+        ["Two-factor authentication is not on for this account. Sign in again."] = "لم يعد التحقق بخطوتين مفعّلاً في هذا الحساب. سجّل الدخول من جديد.",
+        ["Your password was changed. Sign in again."] = "تغيّرت كلمة مرورك. سجّل الدخول من جديد.",
+        ["Send either a code or a recovery code."] = "أدخل رمزاً واحداً: من تطبيق المصادقة أو من رموز الاسترداد.",
+        ["Too many session refreshes from this network."] = "محاولات كثيرة لتجديد الجلسة من هذه الشبكة.",
+        ["This account has no profile."] = "هذا الحساب ينقصه ملفه الشخصي. تواصل مع فريق المنصة.",
+        ["This account is disabled or has no profile."] = "هذا الحساب موقوف، أو ينقصه ملفه الشخصي.",
 
         // registration with a university email (flow 1)
         ["University not found."] = "لم نجد هذه الجامعة. اخترها من القائمة من جديد.",
@@ -80,6 +89,10 @@ public static class ApiTitles
         ["This university is a TalentBridge partner. Register with your university email address instead."] = "هذه الجامعة شريكة في TalentBridge. اخترها من القائمة وسجّل ببريدك الجامعي.",
         ["This email belongs to a TalentBridge partner university. Register with it instead of applying with an ID."] = "هذا البريد لجامعة شريكة في TalentBridge. اختر جامعتك من القائمة وسجّل به، دون صورة بطاقة.",
         ["An application for this email is already waiting for review."] = "لهذا البريد طلب قيد المراجعة.",
+        ["Enter a valid email address."] = "اكتب بريداً إلكترونياً صحيحاً.",
+        ["A full name is required."] = "اكتب الاسم الكامل.",
+        ["Pick your university from the list, or type its name if it is not there (not both)."] = "اختر جامعتك من القائمة، أو اكتب اسمها إن لم تكن فيها.",
+        ["A university that is not listed has no majors yet. Leave the major empty."] = "لا تخصصات بعد لجامعة ليست في القائمة. اترك التخصص فارغاً.",
         ["Attach a photo or scan of your student ID."] = "أرفق صورة بطاقتك الجامعية.",
         ["The ID image must be at most 5 MB. Make it smaller (crop it or lower the photo quality) and upload it again."] = "أقصى حجم لصورة البطاقة 5 ميغابايت. صغّرها (قصّها أو خفّض جودتها) ثم ارفعها من جديد.",
         ["The ID image must be a JPEG, PNG or WebP image."] = "يجب أن تكون صورة البطاقة من نوع JPEG أو PNG أو WebP.",
@@ -95,6 +108,12 @@ public static class ApiTitles
         ["Major not found."] = "لم نجد هذا التخصص. اختره من القائمة من جديد.",
         ["The ID image was deleted after the retention period."] = "حُذفت صورة البطاقة بعد انتهاء مدة حفظها.",
         ["The ID image is missing from file storage."] = "صورة البطاقة غير موجودة في التخزين.",
+        ["This application has no ID image."] = "لا صورة بطاقة في هذا الطلب.",
+        ["Only TalentBridge staff review applications."] = "يراجع الطلبات مسؤولو المنصة فقط.",
+        ["Only a pending application can be reviewed."] = "قرر مشرف آخر في هذا الطلب قبلك.",
+        ["A pending application keeps its ID image."] = "تبقى صورة البطاقة حتى يُبتّ في الطلب.",
+        ["Only an approval links a university or sets a major."] = "تُحدَّد الجامعة والتخصص عند قبول الطلب فقط.",
+        ["This university has no major named \"{name}\". Pick one of its majors."] = "لا يوجد في هذه الجامعة تخصص باسم {name}. اختر أحد تخصصاتها.",
 
         ["Too many applications from this address. Try again later."] = "طلبات كثيرة من هذه الشبكة. حاول لاحقاً.",
 
@@ -123,6 +142,8 @@ public static class ApiTitles
         ["Every member must be from your university to represent it. From elsewhere: {emails}."] = "لتمثيل جامعتك يجب أن يكون جميع الأعضاء من طلابها. من جامعات أخرى: {emails}.",
         ["Cancel the invitations to students from other universities first: {emails}."] = "ألغِ أولاً دعوات الطلاب من جامعات أخرى: {emails}.",
         ["The team has no pending or approved representation."] = "لم يطلب الفريق تمثيل جامعته.",
+        ["Only a pending representation request can be approved or declined."] = "رُدّ على هذا الطلب من قبل، أو سحبه الفريق.",
+        ["Only a pending invitation can be answered or cancelled."] = "تم الرد على هذه الدعوة أو أُلغيت من قبل.",
 
         // solutions (flow 5)
         ["This team was formed for another challenge. Form a team for this one."] = "هذا الفريق لتحدٍ آخر. شكّل فريقاً لهذا التحدي.",
@@ -136,6 +157,8 @@ public static class ApiTitles
         ["This challenge needs a team of at least {min} members."] = "أقل عدد لأعضاء الفريق في هذا التحدي {min}.",
         ["This challenge allows at most {max} team members."] = "أقصى عدد لأعضاء الفريق في هذا التحدي {max}.",
         ["This challenge is only for students of its university. Not eligible: {emails}."] = "هذا التحدي لطلاب جامعته فقط. من جامعات أخرى: {emails}.",
+        ["Only the posting organization can see its submissions."] = "ترى الحلول الجهة التي نشرت التحدي فقط.",
+        ["Only the challenge's college and the university's lead can see its submissions."] = "ترى الحلول كلية التحدي وممثل الجامعة الرئيسي فقط.",
 
         // posting and changing challenges (UC7, UC8)
         ["The deadline must be in the future."] = "اختر موعداً لم يمضِ.",
@@ -149,6 +172,13 @@ public static class ApiTitles
         ["Only the posting organization can change this challenge."] = "تعدّل التحدي الجهة التي نشرته فقط.",
         ["Only the challenge's college and the university's lead can change this challenge."] = "تعدّل التحدي كليته وممثل الجامعة الرئيسي فقط.",
         ["Only an open challenge can be closed."] = "يُغلق التحدي وهو مفتوح فقط، وهذا لم يعد مفتوحاً أو لم يُنشر بعد.",
+        ["Only representatives and evaluators can post challenges."] = "ينشر التحديات ممثلو الجهات ومقيّموها فقط.",
+        ["{section} must have at least one item."] = "اكتب بنداً واحداً على الأقل في: {section}.",
+        ["Each item in {section} can be at most {max} characters."] = "أقصى طول لكل بند في {section} هو {max} حرفاً.",
+        ["Skill names can be at most {max} characters."] = "أقصى طول لاسم المهارة {max} حرفاً.",
+        ["A Public challenge has no target university."] = "التحدي العام لجميع الطلاب، فلا تُحدَّد له جامعة.",
+        ["A university's University challenge targets the university itself."] = "تحدي الجامعة الخاص يكون لطلابها هي.",
+        ["A company's challenge has no college."] = "تحديات الشركات لا ترتبط بكلية.",
         ["A closed or archived challenge cannot be changed."] = "أُغلق هذا التحدي، فلم يعد تعديله ممكناً.",
 
         // scoring the solutions (D115)
@@ -166,6 +196,14 @@ public static class ApiTitles
         ["Only evaluators of the posting organization can do this."] = "يقيّم الحلول مقيّمو الجهة التي نشرت التحدي فقط.",
         ["Only evaluators of the challenge's college can do this."] = "يقيّم الحلول مقيّمو كلية التحدي فقط.",
         ["Review starts after the deadline, or once the challenge is closed."] = "يبدأ التقييم بعد آخر موعد، أو بعد إغلاق التحدي.",
+        ["This challenge is not open for review."] = "هذا التحدي غير متاح للتقييم.",
+        ["Only a submission under review can be evaluated."] = "ابدأ المراجعة قبل التقييم.",
+        ["Only an evaluated submission can be marked as not selected."] = "يجب تقييم الحل أولاً.",
+        ["A submission that already has its result cannot be rejected."] = "ظهرت نتيجة هذا الحل، فلم يعد رفضه ممكناً.",
+        ["This challenge has already been completed by a team."] = "اختير فائز هذا التحدي من قبل.",
+        ["Selecting a winner needs at least one reward."] = "أضف جائزة واحدة على الأقل قبل اختيار الفائز.",
+        ["Reward {number}: a description is required."] = "اكتب وصفاً للجائزة رقم {number}.",
+        ["Reward {number}: {error}"] = "الجائزة رقم {number}: {error}",
 
         // checking challenges (UC35)
         ["Only a blocked challenge can be unblocked."] = "هذا التحدي ليس محجوباً. ربما قرر مشرف آخر قبلك.",
@@ -178,6 +216,8 @@ public static class ApiTitles
         ["Enter an email domain such as example.edu.jo."] = "اكتب نطاق البريد، مثل example.edu.jo.",
         ["A partner university needs its email domain."] = "تحتاج الجامعة الشريكة إلى نطاق بريدها.",
         ["Another partner university uses this email domain."] = "تستخدم جامعة شريكة أخرى نطاق البريد هذا.",
+        ["Choose Company or University."] = "اختر شركة أو جامعة.",
+        ["Only a university can be a partner."] = "الشراكة للجامعات فقط.",
         ["A {type} with this name already exists."] = "توجد جهة من النوع نفسه بهذا الاسم.",
         ["A university representative is either its lead or in one of its colleges."] = "ممثل الجامعة إما ممثلها الرئيسي وإما في إحدى كلياتها.",
         ["This university already has a lead. Appoint a new one to replace them."] = "لهذه الجامعة ممثل رئيسي من قبل.",
@@ -187,15 +227,30 @@ public static class ApiTitles
         ["This email is already registered, or the university already has a lead."] = "هذا البريد مسجّل من قبل، أو للجامعة ممثل رئيسي.",
         ["Representative not found."] = "لم نجد هذا الممثل.",
         ["The representative is already in that college."] = "هذا الممثل في تلك الكلية من قبل.",
+        ["Only Admins and the university's lead representative add representatives."] = "يضيف الممثلين ممثل الجامعة الرئيسي ومسؤولو المنصة فقط.",
+        ["Only Admins and the university's lead representative move representatives."] = "ينقل الممثلين ممثل الجامعة الرئيسي ومسؤولو المنصة فقط.",
+        ["Only Admins and the university's lead representative disable representatives."] = "يوقف الممثلين ممثل الجامعة الرئيسي ومسؤولو المنصة فقط.",
+        ["Only Admins appoint a university's lead."] = "يعيّن ممثل الجامعة الرئيسي مسؤولو المنصة فقط.",
+        ["A company's representatives have no lead or college."] = "ليس للشركات ممثل رئيسي ولا كليات.",
+        ["A company's representatives have no college."] = "ليس لممثلي الشركات كلية.",
+        ["The lead has no college. Appoint another lead first; this one then moves to a college."] = "ليس للممثل الرئيسي كلية. عيّن ممثلاً رئيسياً آخر أولاً، فينتقل الحالي إلى كلية.",
+        ["The lead cannot disable their own account."] = "لا يستطيع الممثل الرئيسي إيقاف حسابه.",
+        ["You cannot disable your own account."] = "لا تستطيع إيقاف حسابك.",
         ["Choose the evaluator's college."] = "اختر كلية المقيّم.",
         ["Enter the evaluator's name."] = "اكتب اسم المقيّم.",
         ["Evaluator not found."] = "لم نجد هذا المقيّم.",
+        ["Only Admins and the organization's representatives manage evaluators."] = "يدير المقيّمين ممثلو الجهة ومسؤولو المنصة فقط.",
+        ["College representatives manage their own college's evaluators."] = "يدير ممثل الكلية مقيّمي كليته فقط.",
+        ["This college has its own representatives; they manage its evaluators."] = "لهذه الكلية ممثلون، وهم يديرون مقيّميها.",
+        ["A company's evaluators have no college."] = "ليس لمقيّمي الشركات كلية.",
 
         // a university's colleges, majors and students (D55, D56), and the teams that ask to represent it (D47, D66)
         ["Only Admins and the university's lead representative manage colleges."] = "يدير الكليات ممثل الجامعة الرئيسي فقط.",
         ["Only the college's representatives, the university's lead and Admins manage its majors."] = "يدير تخصصات الكلية ممثلوها وممثل الجامعة الرئيسي فقط.",
         ["This university already has a college with this name."] = "في هذه الجامعة كلية بهذا الاسم.",
         ["This university already has a major with this name."] = "في هذه الجامعة تخصص بهذا الاسم، وقد يكون في كلية أخرى.",
+        ["A college name is 1 to {max} characters."] = "اكتب اسماً للكلية لا يزيد على {max} حرفاً.",
+        ["A major name is 1 to {max} characters."] = "اكتب اسماً للتخصص لا يزيد على {max} حرفاً.",
         ["College not found."] = "لم نجد هذه الكلية.",
         ["Major not found in this college."] = "لم نجد هذا التخصص في الكلية. ربما حُذف قبل قليل.",
         ["Category not found."] = "لم نجد هذا المجال. اختره من القائمة من جديد.",
@@ -210,6 +265,9 @@ public static class ApiTitles
         ["This transfer has already been decided."] = "رُدّ على طلب النقل هذا أو أُلغي قبلك.",
         ["The receiving college's representatives decide on a transfer."] = "يرد على النقل ممثلو الكلية التي ينتقل إليها الطالب.",
         ["Only the requesting college's representatives cancel a transfer."] = "يلغي الطلب ممثلو الكلية التي طلبت النقل.",
+        ["This major is in another college. Request a transfer; that college's representatives accept it."] = "هذا التخصص في كلية أخرى. اطلب نقل الطالب، ويقبله ممثلو تلك الكلية.",
+        ["This major is in your college. Change it directly instead."] = "هذا التخصص في كليتك. غيّره مباشرة دون طلب.",
+        ["The lead and Admins change a student's major directly."] = "يغيّر الممثل الرئيسي ومسؤولو المنصة تخصص الطالب مباشرة، دون طلب نقل.",
         ["Representation request not found."] = "لم نجد هذا الطلب. ربما سحبه الفريق.",
         ["This request was already decided."] = "رُدّ على هذا الطلب قبلك.",
         ["The team is closed."] = "انتهى عمل الفريق في هذا التحدي، فلم يعد الرد ممكناً.",
@@ -230,10 +288,14 @@ public static class ApiTitles
         ["A reward needs a description."] = "اكتب وصفاً للجائزة.",
         ["A cash reward needs an amount above zero."] = "تحتاج الجائزة النقدية إلى مبلغ أكبر من صفر.",
         ["A prize's amount, if given, must be above zero."] = "مبلغ الجائزة، إن كتبته، يجب أن يكون أكبر من صفر.",
+        ["A {type} reward has no amount."] = "لا مبلغ لجائزة من هذا النوع.",
+        ["Only TalentBridge staff can change a reward."] = "يعدّل الجوائز مسؤولو المنصة فقط.",
 
         // job offers
         ["Only a company's representatives and evaluators send job offers."] = "ترسل عروض العمل حسابات الشركات فقط: ممثلوها ومقيّموها.",
         ["A job offer needs a position title."] = "اكتب الوظيفة المعروضة.",
+        ["Recipient emails cannot be blank."] = "اكتب بريد كل مستلم.",
+        ["To attach the offer to a win, give both the submission and the reward; to send it on its own, give neither."] = "لربط العرض بفوز اختر الحل والجائزة معاً، ولإرساله مستقلاً لا تختر أياً منهما.",
         ["The reward does not belong to that submission."] = "لم تعد هذه الجائزة لهذا الحل، وربما حُذفت. اختر غيرها أو أرسل العرض مستقلاً.",
         ["The win must be on one of your company's challenges."] = "يجب أن يكون الفوز في أحد تحديات شركتكم.",
         ["No student with these emails: {missing}."] = "لا طالب بهذا البريد: {missing}.",
@@ -249,6 +311,13 @@ public static class ApiTitles
         ["Only representatives and Admins use support threads."] = "الدعم للممثلين ومسؤولي المنصة فقط.",
         ["Thread not found."] = "لم نجد هذه المحادثة، أو لم تعد تراها.",
         ["A message cannot be empty."] = "اكتب رسالة أولاً.",
+        ["A message can be at most {max} characters."] = "أقصى طول للرسالة {max} حرفاً.",
+        ["Representatives open threads for themselves."] = "يفتح الممثل المحادثة باسمه هو.",
+        ["Choose a college or university-wide, not both."] = "اختر كلية أو الجامعة كلها، لا الاثنتين.",
+        ["A college representative opens threads for their own college or university-wide."] = "يفتح ممثل الكلية المحادثات لكليته أو للجامعة كلها.",
+        ["Only a university's threads belong to colleges."] = "المحادثات مع الجامعات وحدها ترتبط بكليات.",
+        ["Only a university's threads can report a student."] = "الإبلاغ عن طالب متاح في محادثات الجامعات فقط.",
+        ["A company's threads have no college."] = "محادثات الشركات لا ترتبط بكلية.",
         ["This thread is closed. An Admin can reopen it."] = "أُغلقت المحادثة، فلم تُرسل رسالتك. يستطيع فريق TalentBridge إعادة فتحها.",
         ["Only TalentBridge staff assign threads."] = "يستلم المحادثات مسؤولو المنصة فقط.",
         ["No active Admin with that id."] = "حساب هذا المسؤول موقوف أو لم يعد موجوداً.",
@@ -268,9 +337,13 @@ public static class ApiTitles
         ["The new password must be different from the current one."] = "اختر كلمة مرور غير الحالية.",
         ["The password or the code is not valid."] = "كلمة المرور أو الرمز غير صحيح. لا يُقبل الرمز نفسه مرتين.",
         ["Two-factor authentication is not on."] = "التحقق بخطوتين غير مفعّل.",
+        ["Enter your password to set up two-factor authentication."] = "أدخل كلمة مرورك لتفعيل التحقق بخطوتين.",
         ["Two-factor authentication is required for your role and cannot be turned off."] = "يتطلب حسابك التحقق بخطوتين، فلا يمكن إيقافه.",
         ["Too many wrong passwords or codes for this account."] = "أُدخلت كلمة مرور أو رموز خاطئة كثيرة في هذا الحساب.",
         ["Too many password changes from this network."] = "محاولات كثيرة لتغيير كلمة المرور من هذه الشبكة.",
+
+        // asked by a monitoring tool, not by a page
+        ["Too many health checks from this address."] = "طلبات فحص كثيرة من هذا العنوان.",
     };
 
     private static readonly FilledTexts Texts = new(Arabic);
@@ -280,12 +353,23 @@ public static class ApiTitles
 
     /// <summary>The title in Arabic, or null when it is not known.</summary>
     public static string? InArabic(string? title) =>
-        title is null ? null : Texts.InArabic(title) ?? Texts.InArabic(WithoutWait(title));
+        title is null ? null : Texts.Find(title, Part) ?? Texts.Find(WithoutWait(title), Part);
+
+    // What a title fills in can be a text of the backend itself: a part of the challenge, or what is wrong with a reward.
+    private static string Part(string value) => Texts.Find(value) ?? ReviewReasons.Section(value);
 
     /// <summary>True for a title that needs no message by status above it.</summary>
     public static bool SaysItAll(string? title) => title is not null && EmailCodes.ContainsKey(WithoutWait(title));
 
-    /// <summary>The title without "Try again in 4 minutes."</summary>
-    public static string WithoutWait(string title) =>
-        title.IndexOf(Wait, StringComparison.Ordinal) is > 0 and var wait ? title[..wait] : title;
+    /// <summary>True for a title that says no more than the message by status, such as "Not Found": the page leaves it out (D110).</summary>
+    public static bool OnlyNamesTheStatus(string title, int status) =>
+        title is ServerError or "One or more validation errors occurred." or "An error occurred while processing your request."
+        || title == ReasonPhrases.GetReasonPhrase(status);
+
+    /// <summary>The title without "Try again in 4 minutes." or "Try again later."</summary>
+    public static string WithoutWait(string title)
+    {
+        var wait = Waits.Max(text => title.IndexOf(text, StringComparison.Ordinal));
+        return wait > 0 ? title[..wait] : title;
+    }
 }
