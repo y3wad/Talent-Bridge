@@ -1,0 +1,44 @@
+# The staging site (D99): everything in docker-compose.yml, behind nginx with HTTPS, on a VM in our own network.
+# deploy/staging/staging.sh runs it and sets the variables used here; see backend/Readme.md, "Staging site".
+name: talentbridge-staging
+
+services:
+  # The only service with public ports: 443 for the site, and 80, which only redirects to it.
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    environment:
+      # The image writes it into the template at every start.
+      SITE_HOST: ${SITE_HOST}
+      NGINX_ENVSUBST_FILTER: ^SITE_HOST$$
+    volumes:
+      - ./deploy/staging/nginx:/etc/nginx/templates:ro
+      - ${CERTIFICATE_DIR:?Set CERTIFICATE_DIR to the folder with site.crt and site.key}:/etc/nginx/certificate:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    healthcheck:
+      # Through nginx to the website.
+      test: ["CMD", "curl", "-fsSk", "-o", "/dev/null", "-H", "Host: ${SITE_HOST}", "https://127.0.0.1/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    networks: [talentbridge]
+
+  frontend:
+    # No port of its own, not even on loopback: only nginx reaches it.
+    ports: !reset []
+
+  # A real browser for the check after every update. Started by the script; it exits when it is done.
+  check:
+    build: ./deploy/staging/check
+    image: talentbridge-staging-check:${IMAGE_TAG:-latest}
+    profiles: [check]
+    environment:
+      SITE_URL: https://${SITE_HOST}
+      CHECK_EMAIL: ${CHECK_EMAIL:-}
+      CHECK_PASSWORD: ${CHECK_PASSWORD:-}
+    networks: [talentbridge]

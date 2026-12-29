@@ -204,24 +204,68 @@ set -a; . /etc/talentbridge/backend.env; set +a   # the file from "Production se
 | `db` | `postgres:18` | The database, on the `db-data` volume. No published port: only the containers on the Compose network reach it. |
 | `migrate` | `backend/Dockerfile`, target `migrate` | The migrations bundle (D76). Runs before every backend start, prints its target database, applies pending migrations and exits. If it fails, the backend does not start. |
 | `backend` | `backend/Dockerfile`, target `runtime` | The API as the non-root `app` user on port 8080, published on `127.0.0.1:8080` only. ID images on the `id-files` volume, Data Protection keys on `dataprotection-keys`. |
+| `frontend` | `4. frontend/Dockerfile` | The website (D99) as the non-root `app` user on port 8080, published on `127.0.0.1:8081` only. It calls the backend inside the Compose network. Its Data Protection keys are on `frontend-keys`. |
 | `text-ai`, `id-ai` | `ai/text-service/Dockerfile`, `ai/id-service/Dockerfile` | The AI services, only with a profile (below). Models download on the first start into a cache volume. About 2 GB of memory each. |
 
 ```bash
 cp .env.example .env        # fill it in; chmod 600 .env
 docker compose up -d --build
-docker compose ps           # backend should become "healthy"
+docker compose ps           # backend and frontend should become "healthy"
 ```
 
 - **Settings:** `.env` (git-ignored) holds the secrets and the host names; `.env.example` lists every variable. The compose file turns them into the backend's environment variables from "Production settings". Values must not contain `;` or `$`.
 - **AI services:** `docker compose --profile ai up -d` starts both; `--profile text-ai` or `--profile id-ai` starts one (on a machine with little memory, run one at a time). Then set `TEXT_AI_URL=http://text-ai:8765` and/or `ID_AI_URL=http://id-ai:8766` in `.env` and run `docker compose up -d backend` so the backend uses them. Without them the backend works as described in "What you need".
-- **Health check:** the backend container runs `curl -f -H "Host: $API_HOST" http://127.0.0.1:8080/health` every 30 seconds. It sends the public host name because `AllowedHosts` refuses any other (D74), and calls from `127.0.0.1`, which has its own rate-limit counter (see Health). Only an unreachable database (503) marks it unhealthy; missing AI services do not.
+- **Health check:** the backend container runs `curl -f -H "Host: $API_HOST" http://127.0.0.1:8080/health` every 30 seconds. It sends the public host name because `AllowedHosts` refuses any other (D74), and calls from `127.0.0.1`, which has its own rate-limit counter (see Health). Only an unreachable database (503) marks it unhealthy; missing AI services do not. The website's container checks its own `/health`, which only says that this server is up.
 - **AI services' first start:** they download their models (about 1.1 GB and 0.4 GB) into their cache volumes, which can take minutes. If a download stalls, the ID AI stops after 60 seconds without progress and Docker restarts it; a few restarts on a poor connection are normal. Later starts use the cache.
 - **First start:** fill in `SEED_ADMIN_*`, start, sign in as that Admin, then empty them in `.env` and run `docker compose up -d backend`.
 - **Updates:** `git pull`, then `docker compose up -d --build`. `migrate` runs first; if it fails, `up` stops before the new backend starts, and the error is in `docker compose logs migrate`.
 - **Break-glass 2FA reset:** `docker compose exec backend dotnet backend.dll reset-2fa <email>` (see Two-factor authentication).
-- **Volumes:** `db-data`, `id-files` and `dataprotection-keys` hold everything that must be backed up (see Backups). `docker compose down` keeps them; `docker compose down -v` deletes them.
+- **Volumes:** `db-data`, `id-files`, `dataprotection-keys` and `frontend-keys` hold everything that must be backed up (see Backups). `docker compose down` keeps them; `docker compose down -v` deletes them.
 - **Expected warnings at startup:** "No XML encryptor configured" (the Data Protection keys are stored unencrypted in `/data/keys`, a folder only the `app` user can read: keep the volume and its backups private, because the keys decrypt every two-factor secret) and, once, "Failed to determine the https port for redirect" (TLS ends at the reverse proxy). On the very first start, "No Admin account exists" unless `SEED_ADMIN_*` is set.
 - **Network:** the Compose network's subnet is pinned (`DOCKER_SUBNET`, default `172.30.0.0/24`) and is the backend's `ForwardedHeaders:KnownNetworks`. See "Reverse proxy".
+
+## Staging site
+
+The whole platform on our test VM, to try every finished part in a browser (D99): **https://10.0.20.5**, only inside our own network. It runs in Production mode, with the real startup checks and both AI services, from `docker-compose.yml` and `docker-compose.staging.yml`. nginx is the only service with public ports: 443 for the site, and 80, which only redirects to it.
+
+**Opening it.** The browser warns, because the certificate was made on the VM and no authority knows it. Compare its SHA-256 fingerprint (in the browser's certificate details) with the one in the accounts file, then go on to the site.
+
+**The accounts** are in `~/talentbridge-staging-accounts.txt` on the VM, readable only by its owner:
+
+```bash
+ssh tb-staging cat talentbridge-staging-accounts.txt
+```
+
+The Admin and the representative set up two-factor authentication at their first sign-in. The script has an Admin account of its own, so yours stays yours.
+
+**The commands** are run on the VM as `~/talentbridge-staging/staging <command>`, or from another machine:
+
+```bash
+ssh tb-staging talentbridge-staging/staging update <commit>
+```
+
+| Command | What it does |
+|---|---|
+| `update <commit or branch>` | Moves the site to a newer version, in one go (below). |
+| `check` | The API with its database and both AI services (`/health`), HTTPS with the right certificate, the redirect from port 80, and, in a real browser, the home page, signing in and signing out. |
+| `reset` | Deletes everything except the Admin accounts, with their two-factor authentication, and makes the test data again with the same passwords. Asks first, and makes a backup. The representative sets up two-factor authentication again. |
+| `seed` | Makes the test data that is missing and writes the accounts file again. |
+| `backup` | An encrypted backup in `~/talentbridge-staging/backups`, kept for 14 days. |
+| `rollback` | Only after an update was interrupted (a lost connection, a restart of the VM): puts the old version and its database back. |
+| `compose …` | `docker compose` for this site, for example `compose ps` or `compose logs --tail 50 backend`. |
+
+**An update** builds the images one after the other while the site keeps running, and the AI images only when `ai/` changed. Then it stops the site, backs it up, runs the migrations, starts the new version and runs `check`. If anything fails, it shows what the containers say and puts the old version back, with the database, files and keys of that backup, so nothing that was entered is lost. It refuses a version that does not contain the installed one, because the database may not fit it. Everyone may have to sign in again after an update that was put back.
+
+**The data stays** between updates; no command deletes a volume. The people, organizations and the ID picture in it are invented. Do not enter real ones: the VM is a test machine, and the key that opens its backups is on it.
+
+**Installing it** on another VM needs Docker with Compose 2.24 or later, a user in the `docker` group, git, Python 3, `age`, `openssl` and `curl`, and about 15 GB of disk space and 6 GB of memory:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/y3wad/Talent-Bridge/<commit>/deploy/staging/staging.sh
+bash staging.sh init <commit> <address of the VM>
+```
+
+It makes the settings, all the secrets, the certificate and the backup key on the VM, in `~/talentbridge-staging`. The first start takes a while, because the AI services download their models. The certificate is valid for 825 days.
 
 ## Reverse proxy
 
@@ -245,6 +289,7 @@ The backend believes `X-Forwarded-For` and `X-Forwarded-Proto` only from the pro
 | Set-up | What the backend sees | Settings |
 |---|---|---|
 | **Docker Compose**, nginx on the host forwarding to `127.0.0.1:8080` | Requests from the Compose network's gateway (in `DOCKER_SUBNET`) | Nothing more: the compose file already sets `ForwardedHeaders__KnownNetworks__0` to the subnet. A proxy container on the same network is trusted the same way. |
+| **The website** in the same Compose project, nginx on the host or as a container | The website sees nginx from the Compose network, and the backend sees the website from it | Nothing more: both have the subnet as `ForwardedHeaders__KnownNetworks__0`. nginx forwards the site's host name to `127.0.0.1:8081` (or `http://frontend:8080` from a container) with the headers above; every page needs the WebSocket lines. `deploy/staging/nginx/default.conf.template` is a complete example. |
 | **nginx on the same host, backend without Docker** | Requests from `127.0.0.1` | `ForwardedHeaders__KnownProxies__0=127.0.0.1` |
 | **Cloudflare in front of nginx** | Requests from nginx, with `X-Forwarded-For: <client>, <Cloudflare edge>` | `ForwardedHeaders__ForwardLimit=2`, nginx as above (`KnownProxies` or the Compose subnet), and every Cloudflare range in `KnownNetworks` |
 | **The frontend server** (Blazor Server, D88) calling the API for its users | Requests from the frontend server, with `X-Forwarded-For: <user>` that it sets itself | The frontend server's address in `KnownProxies` (for example `127.0.0.1` on the same host), or its network in `KnownNetworks` (in the same Compose network it is already in `DOCKER_SUBNET`). `ForwardLimit` stays 1: the frontend calls the API at its internal address (`Api__BaseUrl`), not through nginx. **Without this every per-IP limit is shared by all users**, because every call comes from the frontend's address. |
@@ -252,7 +297,7 @@ The backend believes `X-Forwarded-For` and `X-Forwarded-Proto` only from the pro
 - **Why the Compose port is on `127.0.0.1` only:** everything that arrives through the published port looks like it comes from the trusted subnet. Published on every address, any client could reach the backend directly and choose its own `X-Forwarded-For`. Keep `127.0.0.1:` in the port mapping and let only the proxy listen publicly.
 - **Cloudflare ranges:** take them from https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6 (they change now and then; check them with each update) and list each one, for example `ForwardedHeaders__KnownNetworks__1=173.245.48.0/20`, `__2=…`, after the Compose subnet in `__0`. With Docker, put them in a `docker-compose.override.yml` under `backend.environment`. With `ForwardLimit` 2 the backend reads two hops back: nginx vouches for the Cloudflare edge address, and the Cloudflare range vouches for the client address. A request that reaches nginx without Cloudflare is counted under its own address, because that address is not in a Cloudflare range.
 - **Do not** use nginx's `real_ip` module to rewrite the address as well: the backend already does it, and doing it twice loses the hop it checks.
-- The frontend's domain needs its own HSTS header from the proxy (see Settings).
+- The website sends its own HSTS header (`Hsts__MaxAgeDays` in `4. frontend/README.md`); the proxy must not add a second one.
 - **The frontend server forwards each user's address (D88).** It sets `X-Forwarded-For` to the user's address on every call and sends the API's public host name as `Host` (`Api__Host`), so `AllowedHosts` still holds. It learns the address from its own proxy, which it must trust in turn (`4. frontend/README.md`). Check it after deploying with wrong sign-ins from two networks: each must get its own 429.
 
 ## Changing the password
@@ -324,7 +369,7 @@ The platform keeps its state in four places (D79, D90). Back them up together, e
 | The database | PostgreSQL (`db-data` volume with Docker) | Everything except the files below. |
 | The ID images | `FileStorage:RootPath` (`id-files` volume, `/data/files`) | Pending applications need their image; decided ones are deleted 30 days after the decision (D53). |
 | The backend's Data Protection keys | `DataProtection:KeysPath` (`dataprotection-keys` volume, `/data/keys`) | They decrypt the two-factor secrets (D86). **Losing them locks every user out of two-factor authentication**: every code is refused and every account needs an Admin reset (the last Admin the break-glass command). A database restored without the matching keys has the same effect. ASP.NET adds a new key every 90 days and keeps the old ones, so always back up the whole folder. |
-| The frontend's Data Protection keys | The frontend's `DataProtection:KeysPath` (D90) | They encrypt the sessions kept in browsers and protect the live connections. Losing them signs everyone out (no data is lost); back up the whole folder with the rest. With Docker, add the frontend's keys volume to the `tar` step of the nightly script, and restore it with the backend's keys. |
+| The frontend's Data Protection keys | The frontend's `DataProtection:KeysPath` (`frontend-keys` volume, `/data/keys`; D90) | They encrypt the sessions kept in browsers and protect the live connections. Losing them signs everyone out (no data is lost); back up the whole folder with the rest. With Docker it is the `frontend-keys` volume. |
 
 Rules:
 
@@ -335,79 +380,33 @@ Rules:
 
 ### Nightly backup with Docker Compose
 
-A script for cron or a systemd timer, run by a user in the `docker` group, from the folder with `docker-compose.yml` and `.env`. It streams everything straight into `age`, so nothing unencrypted touches the disk:
+`deploy/backup.sh` backs up all four (D99). Run it from cron or a systemd timer, as a user in the `docker` group. It streams everything straight into `age`, so nothing unencrypted touches the disk, prints the new backup's folder as its last line and deletes its own backups after 14 days:
 
 ```bash
 #!/usr/bin/env bash
-# /usr/local/bin/talentbridge-backup — nightly TalentBridge backup (backend/Readme.md, "Backups")
+# /usr/local/bin/talentbridge-nightly: the backup, then a copy to the remote storage
 set -euo pipefail
-cd /srv/talentbridge                                  # the folder with docker-compose.yml and .env
-recipient=/etc/talentbridge/backup-recipient.txt      # the age public key; the private key is kept offline
-out=/var/backups/talentbridge/$(date -u +%Y-%m-%dT%H%MZ)
-umask 077; mkdir -p "$out"
-
-# 1. The database, in pg_dump's custom format (what pg_restore reads).
-docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' \
-  | age -R "$recipient" > "$out/db.dump.age"
-# 2. The ID images and the Data Protection keys, read through the backend container that owns them.
-docker compose exec -T backend tar -C /data -cf - files keys \
-  | age -R "$recipient" > "$out/data.tar.age"
-
-# 3. Copy "$out" to the remote storage here (rclone, restic, scp to a backup host...).
-
-# 4. Keep 14 days locally (the remote storage needs its own 14-day rule).
-find /var/backups/talentbridge -mindepth 1 -maxdepth 1 -type d -mtime +13 -exec rm -rf {} +
+backup=$(/srv/talentbridge/deploy/backup.sh /etc/talentbridge/backup-recipient.txt /var/backups/talentbridge | tail -1)
+rclone copy "$backup" "backups:talentbridge/$(basename "$backup")"      # or restic, or scp to a backup host
 ```
 
-- `set -o pipefail` makes the script fail when `pg_dump` or `tar` fails, not only when `age` does. Let cron or the timer report a failure (an email or a monitor), and check now and then that a new folder appears every night.
+`backup-recipient.txt` holds the age public key (`age-keygen` makes a pair); the private key is kept offline. A backup is a folder named after its time, with `db.dump.age` (the database, in `pg_dump`'s custom format), `data.tar.age` (the ID images and the backend's keys) and `frontend-keys.tar.age`. A folder ending in `.partial` was never finished.
+
+- The script fails when `pg_dump` or `tar` fails, not only when `age` does. Let cron or the timer report a failure (an email or a monitor), and check now and then that a new folder appears every night.
 - Without Docker the same steps are `pg_dump -Fc` with the app's connection details (from a `~/.pgpass` file, never the command line) and `tar -C <parent> -cf - <files folder> <keys folder>`.
 - The two steps run a few seconds apart, so the files can be slightly newer or older than the database. The restore procedure removes files the database no longer refers to, so this never keeps an ID image beyond its retention.
 
 ### Restore
 
-Bring the night's two `.age` files and the age private key to the server (or to a test machine with the same `docker-compose.yml` and its own `.env`) only for the restore, and remove the key afterwards. The script decrypts as a stream, like the backup, so nothing decrypted is written to disk. Run it from the folder with `docker-compose.yml` and `.env`:
+Bring the night's backup folder and the age private key to the server (or to a test machine with the same version and its own `.env`) only for the restore, and remove the key afterwards. `deploy/restore.sh` decrypts as a stream, like the backup, so nothing decrypted is written to disk:
 
 ```bash
-#!/usr/bin/env bash
-# talentbridge-restore <backup folder> <age private key file>
-# Restores a TalentBridge backup (backend/Readme.md, "Backups"). Nothing decrypted is written to disk.
-set -euo pipefail
-backup=${1:?the backup folder with db.dump.age and data.tar.age}
-key=${2:?the age private key file}
-
-# 0. The database running, the backend stopped. On a new machine or a fresh project this starts an empty database;
-#    on a running one it changes nothing.
-docker compose up -d --wait db
-docker compose stop backend
-
-# 1. Both files decrypt (the right key, nothing damaged) before anything is deleted.
-age -d -i "$key" "$backup/db.dump.age" > /dev/null
-age -d -i "$key" "$backup/data.tar.age" > /dev/null
-
-# 2. An empty database, then the dump. pg_restore reads the custom format from the pipe, so it cannot use -j
-#    (parallel jobs need a file it can seek in).
-docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" --if-exists "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
-age -d -i "$key" "$backup/db.dump.age" \
-  | docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error'
-
-# 3. The ID images and the keys, replacing what is in the volumes.
-age -d -i "$key" "$backup/data.tar.age" \
-  | docker compose run --rm -T --no-deps --entrypoint sh backend -c 'set -e; rm -rf /data/files/* /data/keys/*; tar -C /data -xf -'
-
-# 4. Remove ID images the restored database no longer refers to (taken a few seconds apart, see above).
-docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "SELECT \"ProofReference\" FROM \"StudentVerifications\" WHERE \"ProofReference\" IS NOT NULL AND \"ProofDeletedAt\" IS NULL"' \
-  | docker compose run --rm -T --no-deps --entrypoint sh backend \
-      -c 'cat > /tmp/keep; cd /data/files && for f in *; do [ -f "$f" ] && ! grep -qxF "$f" /tmp/keep && rm -- "$f" && echo "removed $f"; done; true'
-
-# 5. Sign everyone out: sessions revoked after the backup was taken would otherwise work again.
-docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE \"RefreshTokens\" SET \"RevokedAt\" = now() WHERE \"RevokedAt\" IS NULL"'
-
-# 6. Start: migrate brings an older schema up to date, and the ID retention job runs at startup,
-#    deleting images whose 30 days ran out since the backup.
-docker compose up -d
+deploy/restore.sh <backup folder> <age private key file>
 ```
 
-- `set -euo pipefail` stops the restore at the first failure, including a decryption that fails part way through a pipe, instead of carrying on with half the data. A wrong key or a damaged file stops it at step 1, before anything is deleted. If it stops later, fix the cause and run the whole script again; the backend stays stopped until step 6.
+It checks that every file decrypts, stops the website and the backend, replaces the database, the ID images and both servers' keys, removes ID images the restored database no longer refers to, signs everyone out (sessions revoked after the backup would otherwise work again) and starts everything. `migrate` then brings an older schema up to date, and the ID retention job deletes images whose 30 days ran out since the backup.
+
+- It stops at the first failure, including a decryption that fails part way through a pipe, instead of carrying on with half the data. A wrong key or a damaged file stops it before anything is stopped or deleted. If it stops later, fix the cause and run the whole script again; the website and the backend stay stopped until its last step.
 - For a large database, where a parallel `pg_restore -j` matters, decrypt the dump to a file on an encrypted disk instead, restore from the file, and delete it afterwards.
 
 Then remove the private key from the server, and check `/health` and an Admin sign-in with a two-factor code (that proves the keys match the database).
@@ -420,15 +419,16 @@ Before the first release, and after every change to the servers:
 
 1. **Secrets** in environment variables or `.env` (chmod 600), never in files in the repository: database password, `Jwt__SigningKey`, the seed Admin only for the first start (see "Production settings").
 2. **Host names:** `AllowedHosts` set to the API's public host name (D74); `Cors__AllowedOrigins__0` only if a browser calls the API directly (the Blazor Server frontend does not).
-3. **Reverse proxy:** TLS at nginx; the backend's `ForwardedHeaders` lists nginx (or the Compose subnet) **and the frontend server** (D71, D88; "Reverse proxy"); the backend's port published on `127.0.0.1` only.
-4. **Frontend:** `Api__BaseUrl` (the backend's internal address), `Api__Host` (the API's public host name), `DataProtection__KeysPath` on a persistent volume, its own `ForwardedHeaders` for nginx, `AllowedHosts` (`4. frontend/README.md`).
+3. **Reverse proxy:** TLS at nginx, WebSockets passed on; the backend's `ForwardedHeaders` lists nginx (or the Compose subnet) **and the frontend server** (D71, D88; "Reverse proxy"); the ports of the backend and the website published on `127.0.0.1` only.
+4. **Frontend:** `Api__BaseUrl` (the backend's internal address), `Api__Host` (the API's public host name), `DataProtection__KeysPath` on a persistent volume, its own `ForwardedHeaders` for nginx, `AllowedHosts` (`4. frontend/README.md`). With Docker Compose all of it comes from `SITE_HOST`, `API_HOST` and `DOCKER_SUBNET` in `.env`.
 5. **Per-IP limits work per user:** wrong sign-ins from two different networks each get their own 429.
-6. **Persistent folders:** the ID images, the backend's keys and the frontend's keys on persistent volumes, writable only by the apps' accounts (D85, D90).
+6. **Persistent folders:** the ID images, the backend's keys and the frontend's keys on persistent volumes (`id-files`, `dataprotection-keys`, `frontend-keys` with Docker Compose), writable only by the apps' accounts (D85, D90).
 7. **Migrations** with the bundle before the backend starts (D76).
-8. **Backups:** the nightly script running, with the frontend's keys included, and a restore tried on another machine (D79, "Backups").
+8. **Backups:** `deploy/backup.sh` running every night, its folder copied off the server, the private key offline, and a restore with `deploy/restore.sh` tried on another machine (D79, D99, "Backups").
 9. **Health:** `/health` answers 200 with the public `Host` header (D77); the AI services Healthy if they are deployed.
 10. **First Admin:** signed in with two-factor authentication set up and the recovery codes stored offline; `SEED_ADMIN_*` removed afterwards (D86).
-11. **HSTS:** 7 days for the first weeks, then 365 (D74).
+11. **HSTS:** 7 days for the first weeks, then 365, for the API and the website (D74).
+12. **Staging first:** the same commit runs on the staging site and passes its `check` there (D99, "Staging site"). The staging site's settings, certificate, accounts and backup key are never used for the real site.
 
 ## Health
 
@@ -488,7 +488,8 @@ GitHub Actions runs on every push and pull request, on any branch (D80):
 
 - **`.github/workflows/ci.yml`**, job *Backend tests*: every test, `Limits` and `Slow` included, against a PostgreSQL 18 service container, through `TALENTBRIDGE_TEST_CONNECTION` (a database named `talentbridge_test` on a throwaway server). It runs `dotnet tool restore` first for the bundle test. The totals (for example "181 total, 181 passed") appear as a notice on the run and in the job summary; the test results (`.trx`) are kept as an artifact for 14 days, also when a test fails.
 - **`ci.yml`**, job *Frontend*: builds the Blazor app and runs `frontend.Tests` (the API client: the user's address on every request, tokens, refresh, errors), with the totals as for the backend.
-- **`ci.yml`**, job *Backend images*: checks that `docker-compose.yml` parses (with dummy values), then builds the `runtime` and `migrate` images without pushing them.
+- **`ci.yml`**, job *Backend images*: checks that `docker-compose.yml` and `docker-compose.staging.yml` parse (with dummy values) and the scripts in `deploy/` (ShellCheck, Python syntax), then builds the `runtime` and `migrate` images without pushing them.
+- **`ci.yml`**, job *Frontend image*: builds the website's image and starts it once in Production mode behind the staging site's nginx, without a backend: both containers must become healthy, and `/health`, the sign-in page and Blazor's script must arrive over HTTPS (D99).
 - **`.github/workflows/ai-images.yml`**: builds the two AI images, only when something under `ai/` changes, because they are large.
 
 No secrets are needed. The workflows can also be started by hand from the Actions tab (*Run workflow*). The frontend is built and tested by the *Frontend* job since the duplicate files were removed (item 13).

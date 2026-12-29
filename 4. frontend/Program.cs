@@ -45,6 +45,8 @@ if (!string.IsNullOrWhiteSpace(keysPath))
 
 // ---- The reverse proxy in front of this server (D71, D88) ----
 builder.Services.AddForwardedHeadersFromConfiguration(builder.Configuration);
+builder.Services.AddHstsFromConfiguration(builder.Configuration);
+builder.Services.AddHealthChecks();
 
 builder.Services.AddScoped<LanguageState>();      // Arabic / English (D95)
 
@@ -71,6 +73,9 @@ app.UseHttpsRedirection();
 // asks each time whether its copy is still the newest: a new page must not meet an old js/app.js (D98).
 app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = file => file.Context.Response.Headers.CacheControl = "no-cache" });
 app.UseAntiforgery();
+
+// For the container's health check: this server is up. The API's own /health tells about the database and the AI (D77).
+app.MapHealthChecks("/health");
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

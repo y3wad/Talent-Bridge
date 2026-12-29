@@ -26,6 +26,17 @@ Set them as environment variables (a double underscore for each `:`):
 | `Sessions__MaxTabSessions` | No (10000) | How many sign-ins without "Remember me" this server keeps in memory at most (D97). An entry is about 1 to 2 KB. When it is full, the oldest one with no open tab is dropped first. |
 | `ForwardedHeaders__KnownProxies__0`, `ForwardedHeaders__KnownNetworks__0`, `ForwardedHeaders__ForwardLimit` | Behind a reverse proxy | The proxy in front of **this** server, as for the backend (D71). Only its `X-Forwarded-For` is believed. |
 | `AllowedHosts` | Outside Development | The frontend's public host name. |
+| `Hsts__MaxAgeDays` | No (365) | How long browsers keep to HTTPS after a visit (D74). 7 for a first deployment, 365 once HTTPS has been stable for a few weeks. |
+
+## Docker and the staging site (D99)
+
+`Dockerfile` builds the website as a container that runs as a non-root user on port 8080. `docker-compose.yml` starts it next to the backend as the service `frontend`, with these settings from `.env` and its Data Protection keys on the volume `frontend-keys` (`backend/Readme.md`, "Docker"). It must stand behind a reverse proxy with HTTPS that passes WebSockets.
+
+`GET /health` says that this server is up, and nothing about the API. Docker calls it every 30 seconds, with the first name in `AllowedHosts`, because any other is refused.
+
+Finished parts are tested on the staging VM, https://10.0.20.5: how to open it, the accounts, updates and resets are in `backend/Readme.md`, "Staging site". When a page needs data to be tested, add it to `make_test_data()` in `deploy/staging/seed.py`.
+
+`RequiresAspNetWebAssets` in `TalentBridge.csproj` must stay: without it, an image that restores the packages before the pages are copied has no `_framework/blazor.web.js`. The site then opens, but nothing on it works.
 
 ## The user's address and the API's per-IP limits (D88)
 

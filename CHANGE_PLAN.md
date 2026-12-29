@@ -215,15 +215,15 @@ Frontend (the form from D98 becomes two steps):
 - Show where the code was sent, a way to correct the address, a hint to check spam, and "send again" with a countdown.
 - Page and email in Arabic and English, in the student's language. The email has the code, how long it lasts and "ignore this if you didn't ask for it". No links.
 
-Staging: the invented students use addresses ending in `.test`. A staging-only setting writes those emails to a folder on the VM, so the script can read the codes. Add a second partner university with the domain of the user's real email, so the user can test the whole path. **Ask the user which domain** (never commit it).
+Staging: the invented students use addresses ending in `.test`. A staging-only setting writes those emails to a folder on the VM, so the script can read the codes. Add a second partner university with the domain of the user's real email, so the user can test the whole path. The user gave the domain on 29 Dec 2026; it is kept only on the VM, **never in the repository**.
 
 Tests: no account or application without a valid proof, or with a proof for another email; expired, reused and wrong codes; a code from another attempt; an old code after a new one; every limit; sending fails; email not set up; no code in any log; leaving the page for 5 minutes and continuing.
 
 ### 3. Core loop
 
-- **a. Student:** challenges, team, submission and result.
+- **a. Student:** challenges, team, submission and result. With it: the major, the college and "may choose it" in `GET /api/auth/me`, so the home page can offer the first choice of a major (the user's answer of 29 Dec 2026).
 - **b. Admin:** list and add organizations and their representatives; add and list evaluators (representatives can too); the queue of challenges waiting for manual review; unblock a challenge the AI blocked. Add these to D93.
-- **c. Company:** post a challenge and see its submissions.
+- **c. Company:** post a challenge and see its submissions. With it: two new challenges that add the same new skill at the same moment both succeed; the second one uses the skill the first one just added. Tested with parallel requests (the user's answer of 29 Dec 2026).
 - **d. Evaluator:** review, score, reject, and pick the winner with a reward.
 - **e. Admin:** review the ID applications. Fix both faults in `check_university` (bilingual names, and names starting with "الجامعة") with tests here.
 
@@ -247,10 +247,10 @@ As `CLAUDE.md` says, in the same commit as each part.
 - Deployment checklist: the real site is `https://talentbridge.company`, and `www` redirects to it. The server reaches the mail server. A test email reached a real address at a university before it is marked as a partner. **Don't set up the real server yet; the user will tell where it runs.**
 - Root `README.md`: correct the folder structure (`4. frontend/`, `TalentBridge.slnx`) and say Blazor Server.
 
-### Found on the way, for the user to decide
+### Found on the way, decided by the user on 29 Dec 2026
 
-- **Two new challenges at the same moment:** when both add the same new skill, one of them gets a 500 error (unique index on `Skills.Name`). Found 29 Dec 2026 with parallel requests; the backend is not changed yet.
-- **The student's own major:** no endpoint tells a student whether their major is set, so the home page cannot offer the first choice of a major. Proposal: add the major, the college and "may choose it" to `GET /api/auth/me`.
+- **Two new challenges at the same moment:** when both add the same new skill, one of them gets a 500 error (unique index on `Skills.Name`). To be fixed with 3c.
+- **The student's own major:** no endpoint tells a student whether their major is set, so the home page cannot offer the first choice of a major. To be added to `GET /api/auth/me` with 3a.
 
 ## Frontend phase (from 26 Dec 2026)
 

@@ -91,6 +91,18 @@ public static class FrontendStartup
         });
     }
 
+    /// <summary>
+    /// HSTS, sent outside Development over HTTPS: a year by default, and 7 days for a first deployment, as in the
+    /// backend (D74).
+    /// </summary>
+    public static IServiceCollection AddHstsFromConfiguration(this IServiceCollection services, IConfiguration configuration)
+    {
+        var days = configuration.GetValue<int?>("Hsts:MaxAgeDays") ?? 365;
+        if (days < 1)
+            throw new InvalidOperationException("Hsts:MaxAgeDays must be 1 or more. Set the Hsts__MaxAgeDays environment variable.");
+        return services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(days));
+    }
+
     private static IEnumerable<string> Entries(IConfigurationSection section, string key) =>
         (section.GetSection(key).Get<string[]>() ?? []).Select(e => e?.Trim() ?? string.Empty).Where(e => e.Length > 0);
 }

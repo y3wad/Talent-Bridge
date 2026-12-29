@@ -4,6 +4,10 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Publishes Blazor's own script (_framework/blazor.web.js). The SDK adds it by itself only when it sees the pages
+         during the restore, and the Docker image restores before they are copied. Without it the site loads, but
+         nothing on it works (D99). -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
   </PropertyGroup>
 
   <ItemGroup>
