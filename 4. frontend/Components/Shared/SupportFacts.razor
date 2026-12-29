@@ -1,0 +1,37 @@
+@* With whom a support conversation is, where it belongs, and who answers. Part of Shared/SupportThreads.razor and
+   Shared/SupportChat.razor. *@
+@using TalentBridge.Api
+@inherits DataPage
+
+<p class="row-facts">
+  @if (ForAdmin)
+  {
+      <span><Icon Name="@(Thread.AtUniversity ? "landmark" : "building-2")" />@if (Links) {<a href="@($"admin/organizations/{Thread.Organization.Id}")"><bdi>@Thread.Organization.Name</bdi></a>} else {<bdi>@Thread.Organization.Name</bdi>}</span>
+  }
+  <span><Icon Name="user" /><bdi>@Thread.Representative.Name</bdi></span>
+  @if (Thread.College is { } college)
+  {
+      <span><Icon Name="graduation-cap" /><bdi>@college.Name</bdi></span>
+  }
+  else if (Thread.UniversityWide)
+  {
+      <span><Icon Name="graduation-cap" />@L.T("الجامعة كلها", "The whole university")</span>
+  }
+  @if (Thread.ReportedStudent is { } student)
+  {
+      <span><Icon Name="flag" /><span>@(L.T("عن الطالب", "About the student") + " ")@if (Links) {<a href="@StudentAddress(student)"><bdi>@student.FullName</bdi></a>} else {<bdi>@student.FullName</bdi>}</span></span>
+  }
+  <span><Icon Name="user-check" />@if (Thread.AssignedAdmin is { } admin) {<span>@L.T("يتابعها", "Handled by") <bdi>@admin.Name</bdi></span>} else {@L.T("لم يستلمها أحد بعد", "Nobody has taken it yet")}</span>
+  <span><Icon Name="clock" />@L.T("آخر رسالة", "Last message:") @When(Thread.LastMessageAt)</span>
+  <span><Icon Name="message-square" />@L.Count(Thread.MessageCount, Noun.Message)</span>
+</p>
+
+@code {
+    [Parameter, EditorRequired] public ThreadSummaryResponse Thread { get; set; } = default!;
+    [Parameter] public bool ForAdmin { get; set; }
+    /// <summary>The organization and the student open their own pages. In a list only the conversation itself is a link.</summary>
+    [Parameter] public bool Links { get; set; }
+
+    private string StudentAddress(ReportedStudentRef student) =>
+        Query.Of(ForAdmin ? $"admin/organizations/{Thread.Organization.Id}/students" : "university/students", new() { ["search"] = student.Email });
+}

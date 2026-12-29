@@ -37,6 +37,10 @@
             {
                 <button type="button" class="mini-btn" aria-expanded="@(moving == person.Id ? "true" : "false")" @onclick="() => StartMoving(person)"><Icon Name="landmark" />@L.T("نقل", "Move")</button>
             }
+            @if (ByAdmin && person.IsActive)
+            {
+                <a class="mini-btn" href="@Query.Of("admin/support/new", new() { [NewSupportThread.OrganizationKey] = Details.Organization.Id, [NewSupportThread.RepresentativeKey] = person.Id })"><Icon Name="message-circle" />@L.T("مراسلة", "Write to them")</a>
+            }
             @if (ByAdmin && University && !person.IsLead && person.IsActive)
             {
                 <button type="button" class="mini-btn" aria-expanded="@(appointing == person.Id ? "true" : "false")" @onclick="() => StartAppointing(person)"><Icon Name="crown" />@L.T("تعيينه ممثلاً رئيسياً", "Make the lead")</button>

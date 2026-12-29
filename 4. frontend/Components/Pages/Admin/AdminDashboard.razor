@@ -1,4 +1,4 @@
-@* An Admin's home page (D116): what waits for a person, the oldest first. *@
+@* An Admin's home page (D116, D120): what waits for a person, the oldest first. *@
 @page "/admin"
 @attribute [Translated]
 @layout AdminLayout
@@ -17,7 +17,7 @@
     <a href="admin/organizations" class="btn btn-outline"><Icon Name="landmark" />@L.T("الشركات والجامعات", "Companies and universities")</a>
   </div>
 
-  @if (applications is null || challenges is null)
+  @if (applications is null || challenges is null || conversations is null)
   {
       <Loading Error="error" OnRetry="LoadAsync" />
   }
@@ -70,6 +70,26 @@
           }
         </ul>
       </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2><Icon Name="message-circle" />@L.T("محادثات لم يستلمها أحد", "Conversations that nobody has taken")</h2>
+          @if (conversations.Count > Most)
+          {
+              <a href="admin/support?show=waiting" class="btn btn-outline">@L.T("كلها", "All of them"): @L.Number(conversations.Count)</a>
+          }
+        </div>
+        @if (conversations.Count == 0)
+        {
+            <p class="panel-empty">@L.T("لا محادثة تنتظر مسؤولاً.", "No conversation waits for an Admin.")</p>
+        }
+        <ul class="row-list">
+          @foreach (var thread in conversations.Take(Most))
+          {
+              <SupportRow @key="thread.Id" Thread="thread" Address="admin/support" ForAdmin="true" UnderHeading="true" />
+          }
+        </ul>
+      </section>
   }
 </main>
 
@@ -78,6 +98,7 @@
 
     private IReadOnlyList<VerificationResponse>? applications;
     private PagedResponse<ChallengeResponse>? challenges;
+    private IReadOnlyList<ThreadSummaryResponse>? conversations;
     private ApiError? error;
 
     protected override Task OnInitializedAsync() => LoadAsync();
@@ -87,8 +108,10 @@
         error = null;
         var ids = Api.GetAsync<List<VerificationResponse>>(VerificationResponse.ListOf(VerificationStatus.Pending), ct: Leaving);
         var posted = Api.GetAsync<PagedResponse<ChallengeResponse>>($"api/challenges?status={nameof(ChallengeStatus.PendingReview)}&pageSize={Most}", ct: Leaving);
-        await Task.WhenAll(ids, posted);
+        var open = Api.GetAsync<List<ThreadSummaryResponse>>($"{ThreadSummaryResponse.List}?status={nameof(SupportThreadStatus.Open)}", ct: Leaving);
+        await Task.WhenAll(ids, posted, open);
         (applications, challenges) = ((await ids).Value, (await posted).Value);
-        error = (await ids).Error ?? (await posted).Error;
+        conversations = (await open).Value?.Where(t => t.WaitsForAdmin).OrderBy(t => t.CreatedAt).ToList();
+        error = (await ids).Error ?? (await posted).Error ?? (await open).Error;
     }
 }

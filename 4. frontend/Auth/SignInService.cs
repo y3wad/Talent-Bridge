@@ -101,6 +101,18 @@ public sealed class SignInService(ApiClient api, AuthSession session)
     }
 
     /// <summary>
+    /// Reads the signed-in account's place again after the API told that it changed (D55, D120). Without an answer it stays as it was
+    /// until the page is loaded again.
+    /// </summary>
+    internal async Task ReloadAccountAsync(CancellationToken ct = default)
+    {
+        var account = await LoadAccountAsync(ct);
+        if (!ct.IsCancellationRequested && account.Value is { } now && session.Account is { } before
+            && now != before && now.Email.Equals(before.Email, StringComparison.OrdinalIgnoreCase))
+            session.SetAccount(now);
+    }
+
+    /// <summary>
     /// The account and, for a representative, its organization's type and their lead or college scope. An evaluator may not read
     /// the organization, only whether it is a university: those have a public list of colleges.
     /// </summary>

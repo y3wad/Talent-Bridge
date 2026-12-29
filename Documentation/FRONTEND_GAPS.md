@@ -54,6 +54,7 @@ The rule for the release (D96): every page shows real data, in both languages. A
 | Admin: challenges, organizations, accounts | `/admin/challenges`, `/admin/organizations`, both with `/{id}`, `/admin/users` | Both | **Real** (D113) |
 | Admin: the students of a university | `/admin/organizations/{id}/students` | Both | **Real** (D117) |
 | Job offers | `/company/offers`, `/company/new-offer`, `/evaluator/offers`, `/evaluator/new-offer`, `/offers`, `/admin/offers` | Both | **Real** (D119) |
+| Support chat | `/company`, `/university` and `/admin`, each with `/support`, `/support/{id}`, `/support/new` | Both | **Real** (D120) |
 | Admin: the solutions of a challenge, the fields | `/admin/solutions/{id}`, `/admin/fields` | Both | **Real** (D118) |
 | Admin: home, ID applications | `/admin`, `/admin/applications`, `/admin/applications/{id}` | Both | **Real** (D116) |
 | Error page | `/Error` | English | The framework's default text |
@@ -123,7 +124,7 @@ A representative belongs to a **company** or a **university**. A university has 
 | Evaluators: add, rename, disable or enable. A company's representatives for the company; a college's representatives for their college; the lead for a college with no representative (D64). | `GET /api/organizations/{id}`, `POST .../evaluators`, `PUT .../evaluators/{id}`, `.../active` | `CompanyPeople` (`/company/people`), `UniversityPeople` (`/university/people`) (D113) | None | Done |
 | Organization details: representatives, colleges | `GET /api/organizations/{id}` | `CompanyProfile`, `UniversityProfile` (mock) | Read-only, from real data | 6 |
 | Job offers (companies): send to one or more students, optionally for a win; list with each answer; withdraw | `POST /api/job-offers`, `GET /api/job-offers`, `GET /api/job-offers/{id}`, `/withdraw` | `CompanyOffers` (`/company/offers`), `CompanyNewOffer` (`/company/new-offer`), and a link on `CompanySolution` (D119) | None | Done |
-| Support chat with the Admins: threads, live messages | `/api/support/threads` and `/hubs/support` (SignalR) | None | New page with the live hub | 6 |
+| Support chat with the Admins: threads, live messages | `/api/support/threads` and `/hubs/support` (SignalR) | `CompanySupport`, `UniversitySupport` (`/support`), each with a page for one conversation and one for a new one (D120) | None | Done |
 
 ### University only
 
@@ -134,7 +135,7 @@ A representative belongs to a **company** or a **university**. A university has 
 | Colleges and majors: add and rename colleges (lead); add, rename and remove majors, link a major to a category | `GET/POST/PUT .../colleges`, `POST/PUT/DELETE /api/colleges/{id}/majors` | `UniversityColleges` (`/university/colleges`), and `AdminOrganization` for an Admin (D117) | None | Done |
 | College representatives (lead): add, move to another college, disable | `POST /api/organizations/{id}/representatives`, `.../college`, `.../active` | `UniversityPeople` (`/university/people`) (D113) | None | Done |
 | Change a student's major; transfers between colleges (request, accept, decline, cancel) | `PUT .../students/{email}/major`, `/major-transfers` and its actions | `UniversityStudents`, `UniversityTransfers` (`/university/transfers`), and `AdminStudents` for an Admin (D117) | None | Done |
-| Move a support thread to a college or university-wide | `PUT /api/support/threads/{id}/scope` | None | With the support chat | 6 |
+| Move a support thread to a college or university-wide | `PUT /api/support/threads/{id}/scope` | `UniversityConversation` (`/university/support/{id}`), `AdminConversation` (D120) | None | Done |
 
 ## Evaluator
 
@@ -163,9 +164,9 @@ An evaluator belongs to a company, or to a university college.
 | Categories: add, rename | `GET/POST/PUT /api/categories` | `AdminFields` (`/admin/fields`) (D118) | None | Done |
 | Rewards override: change or delete a reward | `PUT/DELETE /api/rewards/{id}` | `AdminSolution` (`/admin/solutions/{id}`) (D118) | None | Done |
 | All job offers; withdraw | `GET /api/job-offers`, `/withdraw` | `AdminOffers` (`/admin/offers`) (D119) | None | Done |
-| Support threads: all threads, take or assign, reply live, close, reopen | `/api/support/threads...`, `/hubs/support` | None | With the support chat | 6 |
+| Support threads: all threads, take or assign, reply live, close, reopen | `/api/support/threads...`, `/hubs/support` | `AdminSupport` (`/admin/support`), `AdminConversation` (`/admin/support/{id}`), `AdminNewConversation` (D120) | None | Done |
 | Re-sync the text AI's index | `POST /api/ai/index-sync` | `AdminFields`, "Recommendations" (D118) | None | Done |
-| Dashboard | the lists above | `AdminDashboard` (`/admin`), with both queues (D116) | None | Done; statistics: 7 |
+| Dashboard | the lists above | `AdminDashboard` (`/admin`), with both queues (D116) and the conversations that nobody took (D120) | None | Done; statistics: 7 |
 
 ## Nothing is forgotten
 

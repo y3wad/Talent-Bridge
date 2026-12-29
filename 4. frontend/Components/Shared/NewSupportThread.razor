@@ -1,0 +1,210 @@
+@* Starts a support conversation (UC43, UC44, D54, D55, D120). A representative writes to the TalentBridge team; an Admin chooses
+   the representative to write to. A university's conversation belongs to a college or to the whole university, and one about a
+   student to the student's college. The pages: /company/support/new, /university/support/new (?student=…) and
+   /admin/support/new (?organization=…&representative=…). *@
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inherits DataPage
+@inject AuthSession Session
+@inject TimeProvider Time
+@inject IJSRuntime Js
+
+<PageTitle>@L.T("محادثة جديدة", "New conversation") | TalentBridge</PageTitle>
+<nav class="crumbs" aria-label="@L.T("مكان الصفحة", "Where this page is")">
+  <a href="@Address"><Icon Name="message-circle" />@L.T("الدعم", "Support")</a>
+  <Icon Name="chevron-left" />
+  <span>@L.T("محادثة جديدة", "New conversation")</span>
+</nav>
+<div class="page-title">
+  <div>
+    <h1><Icon Name="message-circle" />@L.T("محادثة جديدة", "New conversation")</h1>
+    <p>@(ForAdmin
+        ? L.T("اكتب إلى ممثل شركة أو جامعة. يرى المحادثة كل من يحق له من جهته.", "Write to a representative of a company or a university. Everyone there who may see the conversation sees it.")
+        : L.T("اكتب إلى فريق TalentBridge. يظهر الرد في المحادثة نفسها.", "Write to the TalentBridge team. The answer appears in the same conversation."))</p>
+  </div>
+</div>
+
+<form class="panel offer-form" @onsubmit="SendAsync">
+  @if (ForAdmin)
+  {
+      <div class="field">
+        <label for="n-organization">@L.T("الشركة أو الجامعة", "Company or university") <span class="req">*</span></label>
+        <SearchField @ref="organizations" TItem="OrganizationSummaryResponse" Id="n-organization" Icon="landmark" Required="true" Placeholder="@L.T("ابحث بالاسم...", "Search by name...")"
+                     Search="FindAsync" Name="o => o.Name" Detail="o => L.Label(o.Type)" Limit="MostNames" Value="organization" ValueChanged="ChooseAsync" />
+      </div>
+      <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+      @if (details is not null)
+      {
+          @if (People.Count == 0)
+          {
+              <p class="notice error"><Icon Name="circle-alert" />@L.T("ليس لهذه الجهة ممثل يستطيع الدخول.", "This organization has no representative who can sign in.")</p>
+          }
+          else
+          {
+              <div class="field">
+                <label for="n-representative">@L.T("الممثل", "Representative") <span class="req">*</span></label>
+                <div class="input-box"><Icon Name="user" />
+                  <select id="n-representative" required @bind="representative" @bind:after="() => place = null">
+                    <option value="">@L.T("اختر...", "Choose...")</option>
+                    @foreach (var person in People)
+                    {
+                        <option value="@person.Id">@person.Name@(person.IsLead ? L.T("، الممثل الرئيسي", ", lead") : person.College is { } its ? L.T("، ", ", ") + its.Name : "")</option>
+                    }
+                  </select>
+                </div>
+              </div>
+          }
+      }
+  }
+  @if (With is { AtUniversity: true } scope)
+  {
+      <div class="field">
+        <label for="n-student">@L.T("عن طالب؟", "About a student?") <span class="optional">@L.T("(اختياري)", "(optional)")</span></label>
+        <div class="input-box"><Icon Name="flag" /><input id="n-student" type="email" dir="ltr" maxlength="256" autocomplete="off" aria-describedby="n-student-hint" @bind="student" @bind:event="oninput"></div>
+        <p class="hint" id="n-student-hint">@L.T("بريد الطالب المسجّل في حسابه. تكون المحادثة لكلية الطالب.", "The email address of the student's account. The conversation then belongs to the student's college.")</p>
+      </div>
+      @if (string.IsNullOrWhiteSpace(student))
+      {
+          <div class="field">
+            <label for="n-place">@L.T("لمن تكون؟", "Whose is it?")</label>
+            <div class="input-box"><Icon Name="landmark" />
+              <select id="n-place" aria-describedby="n-place-hint" @bind="place">
+                @if (scope.College is { } own)
+                {
+                    <option value="">@own.Name</option>
+                    <option value="@Everyone">@L.T("الجامعة كلها", "The whole university")</option>
+                }
+                else
+                {
+                    <option value="">@L.T("الجامعة كلها", "The whole university")</option>
+                    @foreach (var college in colleges)
+                    {
+                        <option value="@college.Id">@college.Name</option>
+                    }
+                }
+              </select>
+            </div>
+            <p class="hint" id="n-place-hint">@(LosesIt
+                ? L.T("محادثة الجامعة كلها يتابعها ممثلها الرئيسي. لن تراها أنت بعد إرسالها.", "The university's lead goes on with a conversation of the whole university. You will not see it after you send it.")
+                : L.T("محادثة الكلية يراها ممثلوها أيضاً. ومحادثة الجامعة كلها يراها ممثلها الرئيسي وفريق TalentBridge فقط.", "A college's representatives see its conversations too. Only the lead and the TalentBridge team see those of the whole university."))</p>
+          </div>
+      }
+  }
+  <div class="field">
+    <label for="n-subject">@L.T("الموضوع", "Subject") <span class="req">*</span></label>
+    <div class="input-box"><Icon Name="type" /><input id="n-subject" type="text" dir="auto" maxlength="@ThreadSummaryResponse.MaxSubjectLength" required autocomplete="off" aria-invalid="@(Missing(subject) ? "true" : null)" @bind="subject"></div>
+  </div>
+  <div class="field">
+    <label for="n-text">@L.T("رسالتك", "Your message") <span class="req">*</span></label>
+    <div class="input-box textarea-box"><Icon Name="message-square" /><textarea id="n-text" dir="auto" rows="6" maxlength="@MessageResponse.MaxBodyLength" required aria-invalid="@(Missing(text) ? "true" : null)" @bind="text"></textarea></div>
+  </div>
+  <ApiProblem Error="problem" OnRetryAllowed="StateHasChanged" />
+  <div class="form-buttons">
+    <button type="submit" class="btn btn-primary" disabled="@(working || ApiProblem.Blocks(problem, Time))"><Icon Name="send" />@L.T("إرسال", "Send")</button>
+    <a href="@Address" class="btn btn-outline">@L.T("إلغاء", "Cancel")</a>
+  </div>
+</form>
+
+@code {
+    public const string StudentKey = "student", OrganizationKey = "organization", RepresentativeKey = "representative"; // as in the address
+    private const string Everyone = "all";
+    private const int MostNames = 30;
+
+    /// <summary>The page with the list. The new conversation opens at the same address, with its number after it.</summary>
+    [Parameter, EditorRequired] public string Address { get; set; } = "";
+    [Parameter] public bool ForAdmin { get; set; }
+
+    [SupplyParameterFromQuery(Name = StudentKey)] private string? StudentInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = OrganizationKey)] private int? OrganizationInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = RepresentativeKey)] private int? RepresentativeInAddress { get; set; }
+
+    private SearchField<OrganizationSummaryResponse>? organizations;
+    private Picked<OrganizationSummaryResponse>? organization;
+    private OrganizationDetailResponse? details;
+    private IReadOnlyList<CollegeRef> colleges = [];
+    private string? representative, student, place, subject, text;
+    private bool working, tried, toProblem;
+    private ApiError? error, problem;
+
+    /// <summary>The place of the representative whose conversation it is, for what the university's rules allow (D55).</summary>
+    private sealed record Place(bool AtUniversity, CollegeRef? College);
+
+    private Place? With => ForAdmin
+        ? Chosen is { } person ? new(details!.Organization.IsUniversity, person.IsLead ? null : person.College) : null
+        : Session.Account is { } me ? new(me.AtUniversity, me is { IsLead: false, CollegeId: { } id } ? new(id, me.CollegeName ?? "") : null) : null;
+
+    private IReadOnlyList<RepresentativeResponse> People => details?.Representatives.Where(r => r.IsActive).ToList() ?? [];
+    private RepresentativeResponse? Chosen => People.FirstOrDefault(r => r.Id.ToString() == representative);
+    private bool LosesIt => !ForAdmin && place == Everyone;
+    private bool Missing(string? value) => tried && string.IsNullOrWhiteSpace(value);
+
+    protected override async Task OnInitializedAsync()
+    {
+        student = StudentInAddress;
+        if (!ForAdmin && Session.Account is { AtUniversity: true, IsLead: true, OrganizationId: { } university })
+            colleges = (await Api.GetAsync<List<CollegeRef>>($"api/universities/{university}/colleges", ApiAuth.None, Leaving)).Value ?? colleges;
+        else if (ForAdmin && OrganizationInAddress is { } id)
+        {
+            await LoadPeopleAsync(id);
+            if (details is not null)
+                (organization, representative) = (new(details.Organization.Name, details.Organization), RepresentativeInAddress?.ToString() ?? representative);
+        }
+    }
+
+    private async Task<IReadOnlyList<OrganizationSummaryResponse>?> FindAsync(string typed, CancellationToken ct)
+    {
+        if (typed.Length > 0)
+            await Task.Delay(250, ct); // the next letter may be on its way
+        return (await Api.GetAsync<List<OrganizationSummaryResponse>>(Query.Of("api/organizations", new() { ["search"] = typed.Trim() }), ct: ct)).Value?.Take(MostNames).ToList();
+    }
+
+    private async Task ChooseAsync(Picked<OrganizationSummaryResponse>? picked)
+    {
+        (organization, details, colleges, representative, place, error) = (picked, null, [], null, null, null);
+        if (picked?.Item is { } chosen)
+            await LoadPeopleAsync(chosen.Id);
+    }
+
+    private async Task LoadPeopleAsync(int id)
+    {
+        var result = await Api.GetAsync<OrganizationDetailResponse>($"api/organizations/{id}", ct: Leaving);
+        (details, error) = (result.Value, result.Error);
+        colleges = details?.Colleges.Select(c => new CollegeRef(c.Id, c.Name)).ToList() ?? [];
+        if (People.Count == 1)
+            representative = People[0].Id.ToString();
+    }
+
+    private async Task SendAsync()
+    {
+        if (working || organizations is { Unresolved: true })
+            return;
+        (tried, problem) = (true, null);
+        if (Missing(subject) || Missing(text) || With is not { } scope)
+        {
+            toProblem = true;
+            return;
+        }
+        var about = scope.AtUniversity && !string.IsNullOrWhiteSpace(student) ? student.Trim() : null;
+        working = true;
+        var result = await Api.PostAsync<ThreadDetailResponse>(ThreadSummaryResponse.List, new
+        {
+            subject = subject!.Trim(),
+            body = text!.Trim(),
+            representativeId = Chosen?.Id,
+            reportedStudentEmail = about,
+            collegeId = about is null && int.TryParse(place, out var college) ? college : (int?)null,
+            universityWide = about is null && place == Everyone,
+        });
+        (working, problem) = (false, result.Error);
+        if (result.Value is { } started)
+            Nav.NavigateTo(about is null && LosesIt ? Query.Of(Address, new() { ["moved"] = 1 }) : $"{Address}/{started.Thread.Id}");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!toProblem)
+            return;
+        toProblem = false;
+        await Js.InvokeVoidAsync("tb.focusProblem");
+    }
+}

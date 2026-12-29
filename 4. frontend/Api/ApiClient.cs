@@ -104,6 +104,18 @@ public sealed class ApiClient(
         await RefreshAsync(null, ct) == RefreshResult.Refreshed;
 
     /// <summary>
+    /// A token that still works for a while, for the live connection to the API (Services/SupportLive.cs), or null without a session.
+    /// <paramref name="refused"/> is one that the API did not accept: it is renewed although it has not run out.
+    /// </summary>
+    internal async Task<string?> AccessTokenAsync(string? refused = null, CancellationToken ct = default)
+    {
+        var tokens = session.Tokens;
+        if (!session.IsFresh(tokens) || tokens!.AccessToken == refused)
+            await RefreshAsync(tokens?.AccessToken, ct);
+        return session.IsFresh(session.Tokens) ? session.Tokens!.AccessToken : null;
+    }
+
+    /// <summary>
     /// Signs out: the refresh token is revoked by the API and forgotten here, in the browser and in the tabs that share
     /// the session. It waits for a renewal in progress, so the newest token is the one revoked. When another account
     /// signed in in this browser, only this tab's own token is revoked and that account stays signed in.

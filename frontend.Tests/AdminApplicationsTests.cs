@@ -411,20 +411,21 @@ public class AdminApplicationsTests
     {
         using var rig = Rig();
         rig.Answer(All, Enumerable.Range(1, 7).Select(i => rig.Sample.Application with { Id = i }).ToArray())
-            .Answer("api/challenges", Samples.Page(rig.Sample.Waiting));
+            .Answer("api/challenges", Samples.Page(rig.Sample.Waiting))
+            .Answer(ThreadSummaryResponse.List, new[] { rig.Sample.Talk, rig.Sample.Report });
 
         var page = rig.Open<AdminDashboard>();
 
-        page.WaitForAssertion(() => Assert.Equal(6, page.FindAll(".row-card").Count)); // five applications and a challenge
+        page.WaitForAssertion(() => Assert.Equal(7, page.FindAll(".row-card").Count)); // five applications, a challenge, and the conversation that nobody took
         Assert.Contains("All of them: 7", page.Text());
-        Assert.Equal($"admin/challenges/{Samples.ChallengeId}", page.FindAll(".row-card a")[^1].GetAttribute("href"));
+        Assert.Equal([$"admin/challenges/{Samples.ChallengeId}", "admin/support/62"], page.FindAll(".row-card a").TakeLast(2).Select(a => a.GetAttribute("href")));
     }
 
     [Fact]
     public void A_home_page_without_an_answer_can_try_again()
     {
         using var rig = Rig();
-        rig.Refuse(All, HttpStatusCode.InternalServerError, "Oops");
+        rig.Refuse(All, HttpStatusCode.InternalServerError, "Oops").Answer(ThreadSummaryResponse.List, Array.Empty<object>());
         var page = rig.Open<AdminDashboard>();
         page.WaitForAssertion(() => Assert.True(page.HasButton("Try again")));
         rig.Answer(All, Array.Empty<object>());
@@ -433,6 +434,7 @@ public class AdminApplicationsTests
 
         page.WaitForAssertion(() => Assert.Contains("No application waits for review", page.Text()));
         Assert.Contains("No challenge waits", page.Text());
+        Assert.Contains("No conversation waits for an Admin", page.Text());
     }
 
     [Fact]

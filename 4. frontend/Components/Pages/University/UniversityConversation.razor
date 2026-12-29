@@ -1,0 +1,11 @@
+@page "/university/support/{Id:int}"
+@attribute [Translated]
+@layout UniversityLayout
+
+<main class="page">
+  <SupportChat Id="Id" Address="university/support" />
+</main>
+
+@code {
+    [Parameter] public int Id { get; set; }
+}

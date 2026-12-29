@@ -13,7 +13,7 @@ using TalentBridge.Services;
 
 namespace frontend.Tests;
 
-/// <summary>An organization posts challenges, changes them and reads the solutions (UC7, UC8, UC16, D114).</summary>
+/// <summary>An organization posts challenges, changes them and reads the solutions (UC7, UC8, UC18, D114).</summary>
 public class PostedChallengesTests
 {
     private const string All = "api/challenges", Skills = "api/skills", Universities = "api/universities";

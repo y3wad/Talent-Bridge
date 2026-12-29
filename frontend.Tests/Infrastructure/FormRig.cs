@@ -14,6 +14,7 @@ public sealed class FormRig : BunitContext
     public FakeApi Api => Client.Api;
     public LanguageState Language { get; } = new();
     public MemoryRegistrationStore Kept { get; } = new();
+    public FakeSupportLive Live { get; } = new();
     public NavigationManager Nav => Services.GetRequiredService<NavigationManager>();
 
     public FormRig(string language = LanguageState.Arabic)
@@ -28,6 +29,7 @@ public sealed class FormRig : BunitContext
             .AddSingleton<SignInService>()
             .AddSingleton<IRegistrationStore>(Kept)
             .AddSingleton<VisitorClock>()
+            .AddSingleton<ISupportLive>(Live)
             .AddSingleton<UniversityCounts>()
             .AddSingleton<AdminCounts>();
     }

@@ -11,6 +11,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- the live support chat: this server listens to the API's hub for the visitor (D120) -->
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="frontend.Tests" />
   </ItemGroup>
 

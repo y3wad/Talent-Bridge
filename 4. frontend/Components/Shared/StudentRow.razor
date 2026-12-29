@@ -25,6 +25,10 @@
   </div>
   <div class="person-actions">
     <button type="button" class="mini-btn" aria-expanded="@(changing ? "true" : "false")" @onclick="Toggle"><Icon Name="pencil" />@(Student.Major is null ? L.T("تحديد التخصص", "Set the major") : L.T("تغيير التخصص", "Change the major"))</button>
+    @if (ReportAddress is not null)
+    {
+        <a href="@ReportAddress" class="mini-btn plain"><Icon Name="flag" />@L.T("إبلاغ فريق TalentBridge", "Report to TalentBridge")</a>
+    }
   </div>
   @if (changing || Notice is not null)
   {
@@ -84,6 +88,8 @@
     [Parameter] public int? OnlyInCollege { get; set; }
     /// <summary>The student's transfer that waits for an answer.</summary>
     [Parameter] public MajorTransferResponse? Waiting { get; set; }
+    /// <summary>Where the university writes to the Admins about this student (UC44). Null for an Admin.</summary>
+    [Parameter] public string? ReportAddress { get; set; }
     /// <summary>What was just done, once <see cref="OnChanged"/> told the list.</summary>
     [Parameter] public RenderFragment? Notice { get; set; }
     /// <summary>The new major, and whether it was only asked for.</summary>

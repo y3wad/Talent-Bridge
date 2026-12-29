@@ -24,6 +24,8 @@ public sealed record Noun(string One, string Two, string Few, string Many, strin
     public static readonly Noun Reward = new("جائزة واحدة", "جائزتان", "جوائز", "جائزة", "جائزة", "reward", "rewards");
     public static readonly Noun JobOffer = new("عرض عمل واحد", "عرضا عمل", "عروض عمل", "عرض عمل", "عرض عمل", "job offer", "job offers");
     public static readonly Noun Solution = new("حل واحد", "حلان", "حلول", "حلاً", "حل", "solution", "solutions");
+    public static readonly Noun Conversation = new("محادثة واحدة", "محادثتان", "محادثات", "محادثة", "محادثة", "conversation", "conversations");
+    public static readonly Noun Message = new("رسالة واحدة", "رسالتان", "رسائل", "رسالة", "رسالة", "message", "messages");
 
     public string InArabic(long number) => number switch
     {

@@ -11,7 +11,7 @@ using TalentBridge.Services;
 
 namespace frontend.Tests;
 
-/// <summary>Evaluators score solutions, reject them and choose the winner (UC36 to UC41, D48 to D50, D115).</summary>
+/// <summary>Evaluators score solutions, reject them and choose the winner (UC19 to UC23, UC36, UC41, D48 to D50, D115).</summary>
 public class EvaluatorTests
 {
     private const string One = "api/submissions/70", Scores = $"{One}/evaluations";

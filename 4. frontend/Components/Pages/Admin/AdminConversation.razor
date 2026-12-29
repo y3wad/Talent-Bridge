@@ -1,0 +1,12 @@
+@page "/admin/support/{Id:int}"
+@attribute [Translated]
+@layout AdminLayout
+@inject AdminCounts Counts
+
+<main class="page">
+  <SupportChat Id="Id" Address="admin/support" ForAdmin="true" OnAnswered="Counts.LoadAsync" />
+</main>
+
+@code {
+    [Parameter] public int Id { get; set; }
+}

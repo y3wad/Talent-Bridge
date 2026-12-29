@@ -18,7 +18,7 @@ Set them as environment variables (a double underscore for each `:`):
 
 | Setting | Required | What it is |
 |---|---|---|
-| `Api__BaseUrl` | Always (Development has it in `appsettings.Development.json`) | The backend's address **as this server reaches it**, for example `http://127.0.0.1:8080`, or `http://backend:8080` inside Docker Compose. The startup stops without it. |
+| `Api__BaseUrl` | Always (Development has it in `appsettings.Development.json`) | The backend's address **as this server reaches it**, for example `http://127.0.0.1:8080`, or `http://backend:8080` inside Docker Compose. The live support connection goes there too (`/hubs/support`, D120). The startup stops without it. |
 | `Api__Host` | When `Api__BaseUrl` is not the API's public host name | The API's public host name (for example `api.talentbridge.example`), sent as the `Host` header so the backend's `AllowedHosts` accepts the call (D74). |
 | `Api__TimeoutSeconds` | No (30) | How long one API call may take. |
 | `Api__UploadTimeoutSeconds` | No (90) | How long a call with a file may take. Keep it longer than the API's wait for the check of an ID (`IdVerificationAi__TimeoutSeconds`, 30), or a slow check looks like a failed application (D98). |
@@ -153,6 +153,14 @@ The student's pages are the example (`Components/Pages/Student`).
 - `<ReceivedOffer>` is an offer as the student sees it. After a refusal it calls `OnAnswered` with null: read the offers again.
 - `<ConfirmButton Good="true">` is for something that is final but takes nothing away: its button is not red.
 - A page for part of a role puts a `<RoleGuard When="…">` around its content, such as `EvaluatorOffers` for the evaluators of a company.
+
+### Support chat (D120)
+
+- The pages of the three roles are thin: `<SupportThreads>` is the list, `<SupportChat>` one conversation with `<SupportFacts>` and `<SupportActions>`, `<NewSupportThread>` the form. `?student=…` in the form's address reports a student; `?organization=…&representative=…` is an Admin who writes to somebody.
+- `ISupportLive` (`Services/SupportLive.cs`) brings the news of the support hub, over one connection for each tab that this server holds. `Open()` starts it, `JoinAsync(id)` adds a conversation's messages. Its events come on any thread: answer them inside `InvokeAsync`.
+- On `Missed` read everything again: it is raised after every connection, the first one included. `<SupportLost>` shows that the connection is gone.
+- Never send through the hub. `Api.PostAsync` protects against a changed account and shows the API's errors.
+- In tests, `rig.Live` (`Infrastructure/FakeSupportLive.cs`) raises the events. `SupportLiveTests` runs the connection itself against a hub in memory.
 
 ## Arabic and English (D95)
 

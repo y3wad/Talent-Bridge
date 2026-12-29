@@ -22,7 +22,7 @@ public partial class ApiShapesTests
     public static TheoryData<Type> Enums() => new(
         typeof(ChallengeStatus), typeof(ChallengeVisibility), typeof(ChallengeDifficulty), typeof(MemberRole), typeof(TeamStage),
         typeof(RepresentationStatus), typeof(TeamInvitationStatus), typeof(SubmissionStatus), typeof(RewardType), typeof(OrganizationType),
-        typeof(VerificationMethod), typeof(VerificationStatus), typeof(MajorTransferStatus), typeof(JobOfferStatus));
+        typeof(VerificationMethod), typeof(VerificationStatus), typeof(MajorTransferStatus), typeof(JobOfferStatus), typeof(SupportThreadStatus));
 
     public static TheoryData<Type> Records() => new(
         typeof(OrganizationRef), typeof(CategoryRef), typeof(CollegeRef), typeof(ChallengeResponse), typeof(RecommendationsResponse),
@@ -34,7 +34,8 @@ public partial class ApiShapesTests
         typeof(ReviewSummary), typeof(EvaluatorRef), typeof(EvaluationResponse), typeof(WinnerResponse),
         typeof(UniversityRef), typeof(AdminRef), typeof(AiCheckResponse), typeof(MajorChoice), typeof(VerificationResponse), typeof(AttemptSummary), typeof(VerificationDetailResponse),
         typeof(RepresentationRequestResponse), typeof(UniversityStudentResponse), typeof(StudentRef), typeof(MajorInCollege), typeof(MajorTransferResponse),
-        typeof(JobOfferWinRef), typeof(JobOfferRecipientResponse), typeof(JobOfferResponse), typeof(ReceivedJobOfferResponse));
+        typeof(JobOfferWinRef), typeof(JobOfferRecipientResponse), typeof(JobOfferResponse), typeof(ReceivedJobOfferResponse),
+        typeof(RepresentativeRef), typeof(StaffRef), typeof(ReportedStudentRef), typeof(ThreadSummaryResponse), typeof(MessageResponse), typeof(ThreadDetailResponse));
 
     [Theory]
     [MemberData(nameof(Enums))]
@@ -65,6 +66,13 @@ public partial class ApiShapesTests
     {
         Assert.Contains($"public const int MaxTitleLength = {JobOfferResponse.MaxTitleLength};", Backend);
         Assert.Contains($"public const int MaxRecipients = {JobOfferResponse.MaxRecipients};", Backend);
+    }
+
+    [Fact]
+    public void The_limits_of_a_support_conversation_are_the_backends()
+    {
+        Assert.Contains($"public const int MaxSubjectLength = {ThreadSummaryResponse.MaxSubjectLength};", Backend);
+        Assert.Contains($"public const int MaxBodyLength = {MessageResponse.MaxBodyLength};", Backend);
     }
 
     [Fact]

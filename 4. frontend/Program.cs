@@ -51,6 +51,7 @@ builder.Services.AddHealthChecks();
 
 builder.Services.AddScoped<LanguageState>();      // Arabic / English (D95)
 builder.Services.AddScoped<VisitorClock>();       // the browser's time zone (D101)
+builder.Services.AddScoped<ISupportLive, SupportLive>(); // news about support conversations as they happen (D120)
 
 // Shared state for one visitor (one "scope" = one browser tab session). Mock data of the design prototype,
 // replaced page by page with the API.

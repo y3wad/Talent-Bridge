@@ -146,5 +146,27 @@ public sealed class Samples(string language)
     /// <summary><see cref="Offer"/> as <see cref="Me"/> sees it.</summary>
     public ReceivedJobOfferResponse Received => new(51, Offer.Title, Company, Offer.SentAt, Offer.Win, JobOfferStatus.Pending, null);
 
+    /// <summary>A company's conversation that an Admin has answered.</summary>
+    public ThreadSummaryResponse Talk => new(61, T("لا نستطيع إضافة مقيّم", "We cannot add an evaluator"), SupportThreadStatus.Open, Company, new(21, CompanyDetails.Representatives[0].Name, "rep@company.example"),
+        null, false, new(1, T("هدى سالم", "Huda Salem")), "rep@company.example", null, Now.AddDays(-1), null, Now.AddHours(-1), 2);
+
+    /// <summary>A conversation of <see cref="Engineering"/> about a student, that no Admin has taken.</summary>
+    public ThreadSummaryResponse Report => new(62, T("بيانات غير صحيحة", "Wrong details"), SupportThreadStatus.Open, University, new(23, UniversityDetails.Representatives[1].Name, "eng@uni.example"),
+        Engineering, false, null, "eng@uni.example", new(Me, Leader.FullName), Now.AddHours(-3), null, Now.AddHours(-3), 1);
+
+    public ThreadSummaryResponse OldTalk => Talk with { Id = 60, Subject = T("سؤال عن الجوائز", "A question about rewards"), Status = SupportThreadStatus.Closed, ClosedAt = Now.AddDays(-4), LastMessageAt = Now.AddDays(-5) };
+
+    public MessageResponse Question => new(301, 61, "rep@company.example", Talk.Representative.Name, Roles.Representative, T("يظهر خطأ عند الحفظ.", "It shows an error when we save."), Now.AddDays(-1));
+    public MessageResponse Answered => new(302, 61, Admin, T("هدى سالم", "Huda Salem"), Roles.Admin, T("ما نص الخطأ؟", "What does it say?"), Now.AddHours(-1));
+
+    public ThreadDetailResponse Conversation => new(Talk, [Question, Answered]);
+
+    public StaffResponse[] Staff =>
+    [
+        new(1, Admin, T("هدى سالم", "Huda Salem"), T("مشرفة", "Moderator"), true, Now.AddDays(-90)),
+        new(2, "omar@site.example", T("عمر نبيل", "Omar Nabil"), T("دعم", "Support"), true, Now.AddDays(-80)),
+        new(3, "left@site.example", T("سلمى رائد", "Salma Raed"), T("دعم", "Support"), false, Now.AddDays(-70)),
+    ];
+
     public static string Json(object answer) => JsonSerializer.Serialize(answer, ApiClient.Json);
 }

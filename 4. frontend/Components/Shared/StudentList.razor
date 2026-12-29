@@ -62,6 +62,7 @@ else
             @foreach (var student in students.Skip((page - 1) * PageSize).Take(PageSize))
             {
                 <StudentRow @key="student.Email" UniversityId="UniversityId" Student="student" Colleges="colleges" OnlyInCollege="OwnCollege"
+                            ReportAddress="@(Session.Account?.IsRepresentative == true ? Query.Of("university/support/new", new() { [NewSupportThread.StudentKey] = student.Email }) : null)"
                             Waiting="@transfers.FirstOrDefault(t => t.Student.Email == student.Email)"
                             Notice="@(last is { } change && change.Student.Email == student.Email ? Told(change) : null)" OnChanged="ChangedAsync" />
             }

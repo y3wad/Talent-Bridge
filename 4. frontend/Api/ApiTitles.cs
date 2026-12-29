@@ -6,7 +6,7 @@ namespace TalentBridge.Api;
 /// The API's error titles in Arabic, for the pages that are built: sign-in, registration and the ID application (D91,
 /// D98, D100), a student's teams and solutions (D101), an Admin's organizations, accounts and reviews (D113), an
 /// organization's challenges (D114), and their evaluation (D115), an Admin's review of ID applications (D116), and the work of a
-/// university's representatives (D117), the rest of an Admin's (D118) and job offers (D119). A title that is not here is shown in English, as the API sent it.
+/// university's representatives (D117), the rest of an Admin's (D118), job offers (D119) and support (D120). A title that is not here is shown in English, as the API sent it.
 /// The keys are the backend's own texts, with a name in braces for a part that it fills in, such as an email;
 /// ApiTitlesTests fails when one of them is no longer in the backend.
 /// </summary>
@@ -167,7 +167,7 @@ public static class ApiTitles
         ["Only a challenge waiting for review can be checked by hand."] = "لم يعد هذا التحدي بانتظار المراجعة. ربما قرر مشرف آخر قبلك.",
         ["Reasons are required to block a challenge."] = "اكتب سبب الحجب.",
 
-        // organizations and their people (UC33, D55, D63)
+        // organizations and their people (UC4 to UC6, D55, D63)
         ["Organization not found."] = "لم نجد هذه الجهة.",
         ["Enter the organization's name."] = "اكتب اسم الجهة.",
         ["Enter an email domain such as example.edu.jo."] = "اكتب نطاق البريد، مثل example.edu.jo.",
@@ -197,7 +197,7 @@ public static class ApiTitles
         ["Students, transfers or applications use this major. Rename it instead."] = "يرتبط بهذا التخصص طلاب أو طلبات، فلا يُحذف. يمكنك تغيير اسمه.",
         ["This representative has no college yet. The university's lead representative places them in one."] = "لست في كلية بعد. يضعك فيها ممثل الجامعة الرئيسي.",
         ["You see your own college's students only."] = "ترى طلاب كليتك فقط.",
-        ["No student of this college has that email."] = "لم يعد هذا الطالب في كليتك.",
+        ["No student of this college has that email."] = "لا طالب في كليتك بهذا البريد.",
         ["Student not found at this university."] = "لم نجد هذا الطالب في الجامعة.",
         ["The student already has this major."] = "هذا تخصص الطالب الآن.",
         ["This student already has a pending transfer."] = "لهذا الطالب طلب نقل ينتظر الرد.",
@@ -237,6 +237,24 @@ public static class ApiTitles
         ["This offer has already been answered or withdrawn."] = "سُحب هذا العرض أو رددت عليه من قبل.",
         ["Only the company's representatives and Admins can withdraw an offer."] = "يسحب العرض ممثلو الشركة أو مسؤول المنصة فقط.",
         ["Every recipient has already answered; there is nothing to withdraw."] = "رد الجميع على العرض، فلا شيء يُسحب.",
+
+        // support conversations
+        ["A thread needs a subject and a first message."] = "اكتب الموضوع والرسالة.",
+        ["Choose the representative to talk to."] = "اختر الممثل الذي تكتب إليه.",
+        ["Only representatives and Admins use support threads."] = "الدعم للممثلين ومسؤولي المنصة فقط.",
+        ["Thread not found."] = "لم نجد هذه المحادثة، أو لم تعد تراها.",
+        ["A message cannot be empty."] = "اكتب رسالة أولاً.",
+        ["This thread is closed. An Admin can reopen it."] = "أُغلقت المحادثة، فلم تُرسل رسالتك. يستطيع فريق TalentBridge إعادة فتحها.",
+        ["Only TalentBridge staff assign threads."] = "يستلم المحادثات مسؤولو المنصة فقط.",
+        ["No active Admin with that id."] = "حساب هذا المسؤول موقوف أو لم يعد موجوداً.",
+        ["This thread is already university-wide."] = "المحادثة للجامعة كلها أصلاً.",
+        ["This thread is already in that college."] = "المحادثة في هذه الكلية أصلاً.",
+        ["Only the university's lead representative or an Admin moves a thread to a college."] = "ينقل المحادثة إلى كلية ممثل الجامعة الرئيسي أو مسؤول المنصة فقط.",
+        ["This thread is already closed."] = "أُغلقت هذه المحادثة قبلك.",
+        ["This thread is not closed."] = "أُعيد فتح هذه المحادثة قبلك.",
+        ["Enter a valid student email."] = "اكتب بريداً صحيحاً للطالب.",
+        ["No student of this university has that email."] = "لا طالب في الجامعة بهذا البريد.",
+        ["A thread about a student belongs to the student's college."] = "المحادثة عن طالب تكون لكلية الطالب.",
     };
 
     private static readonly FilledTexts Texts = new(Arabic);

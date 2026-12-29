@@ -27,6 +27,7 @@
             <NavLink href="admin" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>@L.T("لوحة التحكم", "Dashboard")</span></NavLink>
             <NavLink href="admin/applications"><Icon Name="id-card" /><span>@L.T("طلبات البطاقة", "ID applications")</span> @if (Counts.Applications > 0) { <span class="nav-count">@L.Number(Counts.Applications)</span> }</NavLink>
             <NavLink href="admin/challenges"><Icon Name="clipboard-check" /><span>@L.T("مراجعة التحديات", "Challenge review")</span> @if (Counts.Challenges > 0) { <span class="nav-count">@L.Number(Counts.Challenges)</span> }</NavLink>
+            <NavLink href="admin/support"><Icon Name="message-circle" /><span>@L.T("الدعم", "Support")</span> @if (Counts.Support > 0) { <span class="nav-count">@L.Number(Counts.Support)</span> }</NavLink>
             <NavLink href="admin/organizations"><Icon Name="landmark" /><span>@L.T("الجهات", "Organizations")</span></NavLink>
             <NavLink href="admin/offers"><Icon Name="briefcase" /><span>@L.T("عروض العمل", "Job offers")</span></NavLink>
             <NavLink href="admin/fields"><Icon Name="tag" /><span>@L.T("المجالات", "Fields")</span></NavLink>

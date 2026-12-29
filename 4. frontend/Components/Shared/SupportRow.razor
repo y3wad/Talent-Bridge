@@ -1,0 +1,30 @@
+@* A support conversation as a line of a list (D120). *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+
+<li class="row-card">
+  <span class="tile @(ForAdmin ? Initial.Color(Thread.Organization.Name) : "blue")" aria-hidden="true">@if (ForAdmin) {@Initial.Of(Thread.Organization.Name)} else {<Icon Name="message-circle" />}</span>
+  <div class="row-main">
+    @if (UnderHeading)
+    {
+        <h3>@Subject</h3>
+    }
+    else
+    {
+        <h2>@Subject</h2>
+    }
+    <SupportFacts Thread="Thread" ForAdmin="ForAdmin" />
+  </div>
+  <span class="stage @Thread.Color()">@L.Label(Thread)</span>
+</li>
+
+@code {
+    [Parameter, EditorRequired] public ThreadSummaryResponse Thread { get; set; } = default!;
+    /// <summary>The address of the list, such as "company/support".</summary>
+    [Parameter, EditorRequired] public string Address { get; set; } = "";
+    [Parameter] public bool ForAdmin { get; set; }
+    /// <summary>The list has a heading of its own.</summary>
+    [Parameter] public bool UnderHeading { get; set; }
+
+    private RenderFragment Subject => @<a href="@($"{Address}/{Thread.Id}")"><bdi>@Thread.Subject</bdi></a>;
+}

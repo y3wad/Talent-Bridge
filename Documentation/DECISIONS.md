@@ -130,6 +130,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D117 | Pages for university representatives: team requests, colleges and majors, students, transfers | 29 Dec 2026 | Accepted |
 | D118 | Closing a challenge, its fields, and the rest of the Admin's work | 30 Dec 2026 | Accepted |
 | D119 | Pages for job offers | 30 Dec 2026 | Accepted |
+| D120 | Pages for the support chat | 30 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1548,6 +1549,31 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - The form tells the company that the student gets no email about the offer. Notifications are part 7 (D104).
   - The list has tabs (all, waiting, accepted), a search for a job or a student, and for an Admin also for a company.
   - **Tests:** 83 new ones in `frontend.Tests`. In Edge against the real backend: 23 checks as an evaluator and a representative of a company, four students, an Admin and a university's evaluator, in both languages, three widths and dark mode.
+
+### D120. Pages for the support chat
+- **Decision:**
+  - **Representatives** write to the TalentBridge team at `/company/support` and `/university/support`. **Admins** answer at `/admin/support`. Each has a list, a page for one conversation (`/support/{id}`) and one for a new conversation (`/support/new`).
+  - **An Admin** takes a conversation or gives it to a colleague, closes it, reopens it, moves a university's to another college, and starts one with a representative.
+  - **A university's representative** reports a student from the list of students (UC44). A college's representative can hand a conversation of the college to the whole university, after which only the lead sees it (D55), so the page asks once more.
+  - **The website's server holds the live connection** to the hub, one for each browser tab. The browser never connects to the API itself.
+  - **Messages are sent through the REST API**, not through the hub's `SendMessage`. The hub is only listened to.
+- **Why:**
+  - The backend has had the support chat since step 5 (D54), but no page showed it (D93).
+  - A browser never reaches the API in this design (D88): a connection of its own would need the access token in the browser and the API on a public address.
+  - A message sent through the API gets the same protection against a changed account (D90) and the same error texts as every other action.
+- **Source:** the user's work order of 29 Dec 2026, part 6. The details of the pages were chosen while building them, for the user to review.
+- **Changes:** no earlier decision. The hub still takes a token from the query string for other clients (D54); the website sends it as a header.
+- **Affects:** the frontend and its README, `FRONTEND_GAPS.md`, CHANGE_PLAN, PROJECT_PLAN. No change in `backend/`.
+- **Details (as built, 30 Dec 2026):**
+  - **The list** has tabs for open and closed conversations, and for Admins one for those that nobody took. It has a search and changes by itself. The number of conversations that nobody took stands in the Admin's menu, and the first of them on the Admin's home page.
+  - **A conversation** shows its messages by day. Enter sends and Shift+Enter starts a new line; on a touch screen Enter starts a new line. It follows the newest message unless the visitor reads further up: then a button says that there are new ones.
+  - **A message that cannot be sent** goes back into the field. What was typed also stays when the conversation is closed and reopened meanwhile.
+  - **A lost connection** is tried again for as long as the page is open, with growing pauses up to 30 seconds. A notice says that nothing comes by itself and offers "Refresh now". Once connected, the page reads everything again, so nothing is missed.
+  - When an account's access changes (another college, the lead's role), the site learns it from the hub at once.
+  - The connection carries the visitor's address, the API's host name and the access token as headers, like every other call. A token that the API refuses is renewed once.
+  - New package: `Microsoft.AspNetCore.SignalR.Client` 10.0.16.
+  - Nobody gets an email about a new message. Notifications are part 7 (D104).
+  - **Tests:** 110 new ones in `frontend.Tests`, those of the connection against a real hub in memory. In Edge against the real backend: 29 checks as an Admin, a company, a university's lead and a college's representative, in both languages, three widths and dark mode; and 5 more with two tabs and the backend stopped and started again.
 
 ## Proposed decisions (29 Dec 2026)
 

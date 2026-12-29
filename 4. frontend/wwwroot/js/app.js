@@ -96,6 +96,37 @@ window.tb = {
     window.scrollTo({ top: 0, behavior: "instant" });
   },
 
+  // ---- a conversation (Components/Shared/SupportChat.razor). It stays at its end while the visitor is there; further up, a
+  // button tells about new messages. Enter sends, and Shift+Enter makes a new line, as Enter does on a touch screen. The text
+  // leaves the field at once, so the next one can be typed meanwhile; giveBack returns it when it was not sent ----
+  openChat: function (log, more, form, page) {
+    var field = form.querySelector("textarea"), atEnd = true;
+    function toEnd() { log.scrollTop = log.scrollHeight; more.hidden = true; }
+    function send() {
+      var text = field.value;
+      if (!text.trim()) return;
+      field.value = "";
+      page.invokeMethodAsync("SendAsync", text).catch(function () { tb.giveBack(field, text); });
+    }
+    log.addEventListener("scroll", function () {
+      atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+      if (atEnd) more.hidden = true;
+    }, { passive: true });
+    new MutationObserver(function () {
+      if (atEnd || log.querySelector("li:last-child.mine")) toEnd(); else more.hidden = false;
+    }).observe(log, { childList: true, subtree: true });
+    new ResizeObserver(function () { if (atEnd) toEnd(); }).observe(log);
+    more.addEventListener("click", toEnd);
+    form.addEventListener("submit", function (e) { e.preventDefault(); send(); field.focus(); });
+    field.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" || e.shiftKey || e.isComposing || matchMedia("(pointer: coarse)").matches) return;
+      e.preventDefault();
+      send();
+    });
+    toEnd();
+  },
+  giveBack: function (field, text) { field.value = field.value ? text + "\n" + field.value : text; },
+
   // ---- lists: the line marked with the arrow keys stays in sight ----
   show: function (id) {
     var line = document.getElementById(id);

@@ -177,7 +177,7 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 4 and 5. Answers and documents | Each with its part |
 | 6a. Closing challenges, fields, and the Admin's remaining tools | **Done** 30 Dec 2026 (D118) |
 | 6b. Job offers | **Done** 30 Dec 2026 (D119) |
-| 6c. Support chat | Not started |
+| 6c. Support chat | **Done** 30 Dec 2026 (D120) |
 | 6d. Home pages, profiles, Settings with password and two-factor for every role, "not found" and error pages, and the test that compares the backend with the site | Not started |
 | 7. Features that need new backend work | Designs sent on 29 Dec 2026 as proposed decisions D102 to D112; nothing is built before the user approves them |
 
@@ -306,7 +306,8 @@ On branch `frontend`. Every backend feature gets a page before the release, role
    - **The university representatives' pages (D117), done 29 Dec 2026** (step 19).
    - **Closing, fields and the rest of the Admin's work (D118), done 30 Dec 2026** (step 20).
    - **Job offers (D119), done 30 Dec 2026** (step 21).
-   - Next: parts 6c and 6d of the current work order.
+   - **The support chat (D120), done 30 Dec 2026** (step 22).
+   - Next: part 6d of the current work order.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
    - Refused with 400 when the current password is wrong, the code is wrong or missing with 2FA on, or the new password breaks the password rules or equals the current one. 400, not 401, so the frontend does not take a wrong password for an expired session. A disabled account gets 403.
@@ -337,6 +338,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 19. **The university representatives' pages (D117), done 29 Dec 2026** (frontend only). Representatives answer the teams that ask to represent the university, keep the colleges and majors and link majors to fields, see their students and change a major, and handle transfers between colleges. A college representative sees and does this only for the own college. An Admin can manage the colleges and students of any university, because one that came from an ID application has no representatives at first. The university's home page shows what waits. Checked: all frontend tests (90 new) and 35 checks in Edge against the real backend, in both languages, three widths and dark mode.
 20. **Closing a challenge, its fields, and the rest of the Admin's work (D118), done 30 Dec 2026** (frontend only). Everyone who posts can close an open challenge and choose its fields. An Admin can do this with any challenge, change its text, read its solutions, change or remove a reward, change an organization, make another representative the lead of a university, manage the other Admins and the list of fields, and send the text AI what its index is missing. Checked: all frontend tests (54 new) and 25 checks in Edge against the real backend, in both languages, three widths and dark mode. One question for the user is in D118: should the backend refuse to close a challenge that is blocked or waits for a review?
 21. **Job offers (D119), done 30 Dec 2026** (frontend only). A company's representatives and evaluators send an offer to the members of a team, from the page of its solution, or to students by email address, and see each answer. Students accept or decline on their home page or at `/offers`. Representatives withdraw their company's offers and Admins those of any company. Checked: all frontend tests (83 new) and 23 checks in Edge against the real backend, in both languages, three widths and dark mode.
+22. **The support chat (D120), done 30 Dec 2026** (frontend only). Representatives write to the TalentBridge team and report students; Admins take, answer, close, reopen and move conversations. Messages appear at once: the website's server listens to the support hub for each open tab. Checked: all frontend tests (110 new), 29 checks in Edge against the real backend in both languages, three widths and dark mode, and 5 checks with two tabs and a lost connection.
 
 ## Documentation audit (26 Dec 2026)
 
@@ -359,7 +361,7 @@ Once the frontend work is done, update `Documentation/TalentBridge Backend Chapt
 | 1, 1.2, 1.3 | The date of the state described; the client is Blazor Server in `4. frontend/`, not Blazor WebAssembly in `FrontEnd/`; the number of decisions | D88, DECISIONS |
 | 2.1, 2.3 | Two-factor authentication for Admins and Representatives; non-functional requirements for deployment, health, backups and CI | D69–D87 |
 | 3 (Table 3) | New rows: Otp.NET and QRCoder, Data Protection, Docker, GitHub Actions, `age` for backups; the test project's row | D78–D80, D86 |
-| 4.1 (Table 4) | The client is Blazor Server: the frontend server calls the API and forwards each user's address; `/health` | D71, D77, D88 |
+| 4.1 (Table 4) | The client is Blazor Server: the frontend server calls the API, forwards each user's address and holds the live connection to the support hub; `/health` | D71, D77, D88, D120 |
 | 4.3 | Errors as ProblemDetails with a trace id; log redaction; configuration through environment variables; startup checks; forwarded headers; CORS; under "Races and transactions": new skills are added by one request at a time | D69, D71–D75, D85, D114 |
 | 5.2, 5.5 | `TwoFactorRecoveryCodes`, `TwoFactorEvents`, `EmailConfirmations`, the two-factor columns of `Accounts`; the migrations `TwoFactorAuthentication` and `EmailConfirmations`; migrations as a deploy step from a bundle | D76, D86, D100 |
 | 6.1 | The code that confirms the email address before a registration or an ID application, and its signed proof; two-factor sign-in, setup and recovery codes; changing the password; the grace window for a swapped refresh token, the successor computed from it, and one change at a time per account | D86, D87, D92, D94, D100 |

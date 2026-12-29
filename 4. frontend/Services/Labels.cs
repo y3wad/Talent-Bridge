@@ -144,6 +144,12 @@ public static class Labels
         _ => "gray",
     };
 
+    /// <summary>A support conversation.</summary>
+    public static string Label(this LanguageState l, ThreadSummaryResponse thread) =>
+        !thread.IsOpen ? l.T("مغلقة", "Closed") : thread.WaitsForAdmin ? l.T("لم تُستلم بعد", "Not taken yet") : l.T("مفتوحة", "Open");
+
+    public static string Color(this ThreadSummaryResponse thread) => !thread.IsOpen ? "gray" : thread.WaitsForAdmin ? "orange" : "green";
+
     public static string Label(this LanguageState l, RewardType type) => type switch
     {
         RewardType.Cash => l.T("مبلغ مالي", "Cash"),
