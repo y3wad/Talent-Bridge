@@ -549,6 +549,8 @@ GitHub Actions runs on every push and pull request, on any branch (D80):
 - **`ci.yml`**, job *Frontend image*: builds the website's image and starts it once in Production mode behind the staging site's nginx, without a backend: both containers must become healthy, and `/health`, the sign-in page and Blazor's script must arrive over HTTPS (D99).
 - **`.github/workflows/ai-images.yml`**: builds the two AI images, only when something under `ai/` changes, because they are large.
 
+When a job fails, the run's page shows the names of the failed tests or the containers' last messages; the full logs need a signed-in GitHub account.
+
 No secrets are needed. The workflows can also be started by hand from the Actions tab (*Run workflow*). The frontend is built and tested by the *Frontend* job since the duplicate files were removed (item 13).
 
 Every action is pinned to a full commit SHA, with its version as a comment (`actions/checkout@<sha> # v7.0.1`), so a moved tag cannot change what runs. `.github/dependabot.yml` opens a pull request each week when an action has a new release; check its release notes before merging.

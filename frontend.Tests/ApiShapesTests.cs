@@ -39,12 +39,14 @@ public partial class ApiShapesTests
     [MemberData(nameof(Records))]
     public void Every_field_is_in_the_backends_answer(Type type)
     {
-        var start = Regex.Match(Backend, $@"record {type.Name}\(");
-        Assert.True(start.Success, $"The backend has no record {type.Name}.");
+        var fields = type.GetConstructors(BindingFlags.Public | BindingFlags.Instance).MaxBy(c => c.GetParameters().Length)!
+            .GetParameters().Select(p => p.Name!).ToList();
 
-        var missing = type.GetConstructors(BindingFlags.Public | BindingFlags.Instance).MaxBy(c => c.GetParameters().Length)!
-            .GetParameters().Select(p => p.Name!).Except(FieldsFrom(start.Index + start.Length)).ToList();
+        // Two parts of the backend may each have a record with this name, such as CategoryRef: one of them must have every field.
+        var missing = Regex.Matches(Backend, $@"record {type.Name}\(")
+            .Select(start => fields.Except(FieldsFrom(start.Index + start.Length)).ToList()).MinBy(m => m.Count);
 
+        Assert.True(missing is not null, $"The backend has no record {type.Name}.");
         Assert.True(missing.Count == 0, $"{type.Name}: not in the backend: {string.Join(", ", missing)}");
     }
 
