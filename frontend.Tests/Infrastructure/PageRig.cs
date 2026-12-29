@@ -87,7 +87,7 @@ public sealed partial class PageRig : IAsyncDisposable
     /// <summary>What a visitor reads or hears: the texts between the tags, and the texts in attributes.</summary>
     public static List<string> Texts(string html)
     {
-        html = Choice().Replace(html, string.Empty); // the value of a radio button or a checkbox is never shown
+        html = Choice().Replace(html, string.Empty); // the value of a radio button, a checkbox or a line of a list is never shown
         var attributes = TextAttribute().Matches(html).Select(m => m.Groups[1].Value);
         var between = Tag().Split(html);
         return attributes.Concat(between).Select(t => WebUtility.HtmlDecode(t).Trim()).Where(t => t.Length > 0).ToList();
@@ -102,7 +102,7 @@ public sealed partial class PageRig : IAsyncDisposable
     [GeneratedRegex("""\s(?:placeholder|alt|title|aria-label|value)="([^"]*)"(?=[^<]*>)""")]
     private static partial Regex TextAttribute();
 
-    [GeneratedRegex("""<input[^>]*type="(?:radio|checkbox)"[^>]*>""")]
+    [GeneratedRegex("""<input[^>]*type="(?:radio|checkbox)"[^>]*>|(?<=<(?:option|select)\b[^>]*)\svalue="[^"]*"(?=[^>]*>)""")]
     private static partial Regex Choice();
 
     [GeneratedRegex("<[^>]*>")]

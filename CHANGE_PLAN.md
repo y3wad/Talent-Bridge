@@ -170,7 +170,7 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 2. Email confirmation at registration | **Done** 29 Dec 2026 (D100). To do by the user: the mail service's login and key on the VM |
 | 3a. Student: challenges, team, submission, result | **Done** 29 Dec 2026 (D101) |
 | 3b. Admin: organizations, evaluators, challenge checks, accounts | **Done** 29 Dec 2026 (D113) |
-| 3c. Company: post a challenge, see its submissions | Not started |
+| 3c. Company and university: post a challenge, change it, see its submissions | **Done** 29 Dec 2026 (D114) |
 | 3d. Evaluator: review, score, reject, winner | Not started |
 | 3e. Admin: ID applications, and `check_university` | Not started |
 | 3f. University representative | Not started |
@@ -258,7 +258,7 @@ As `CLAUDE.md` says, in the same commit as each part.
 
 ### 6. The rest of the existing backend
 
-- **Everyone who posts, universities included:** edit and close a challenge, choose its categories.
+- **Everyone who posts, universities included:** close a challenge, choose its categories. (Changing one: done with 3c, because a blocked challenge must be correctable, D114.)
 - **Admin:** edit organizations, change a university's lead, disable and enable accounts and reset two-factor (these two with 3b), add and list Admins, categories, edit or close any challenge, change or delete a reward, all job offers, AI index sync.
 - **Job offers:** company representatives and evaluators send, list and withdraw; students accept or decline.
 - **Live support chat** for representatives and Admins, with assign, close, reopen and scope.
@@ -283,7 +283,7 @@ The offline phone app, cloud storage for ID pictures, supervisors, and company o
 
 ### Found on the way, decided by the user on 29 Dec 2026
 
-- **Two new challenges at the same moment:** when both add the same new skill, one of them gets a 500 error (unique index on `Skills.Name`). To be fixed with 3c.
+- **Two new challenges at the same moment:** when both add the same new skill, one of them got a 500 error (unique index on `Skills.Name`). **Done** with 3c: both succeed (D114).
 - **The student's own major:** no endpoint told a student whether their major was set, so the home page could not offer the first choice of a major. **Done** with 3a: `GET /api/auth/me` (D101).
 
 ## Frontend phase (from 26 Dec 2026)
@@ -297,7 +297,8 @@ On branch `frontend`. Every backend feature gets a page before the release, role
    - **Student registration and the ID application (D98), done 28 Dec 2026** (frontend only). One form at `/register` and `/apply`: the chosen university decides between the university email and a picture of the ID. Found and fixed on the way, for sign-in too: fields that lost letters on a slow connection. Checked: 276 frontend tests (127 new) and 77 checks in Edge against the real backend. Names of universities in both languages: approved on 29 Dec 2026, to be built with the Admin's ID review (D98).
    - **The student's challenges, team, solution and result (D101), done 29 Dec 2026** (step 14).
    - **The Admin's challenges, organizations and accounts (D113), done 29 Dec 2026** (step 15).
-   - Next: in the order of the current work order, from part 3c on.
+   - **Posting a challenge and following it (D114), done 29 Dec 2026** (step 16).
+   - Next: in the order of the current work order, from part 3d on.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
    - Refused with 400 when the current password is wrong, the code is wrong or missing with 2FA on, or the new password breaks the password rules or equals the current one. 400, not 401, so the frontend does not take a wrong password for an expired session. A disabled account gets 403.
@@ -322,6 +323,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 13. **Email confirmation (D100), done 29 Dec 2026** (backend, frontend, deployment). Nobody gets an account or sends an ID application before a 6-digit code has confirmed the email address. Registration has two steps, and a reload goes on at the same one. New: the table `EmailConfirmations`, `POST /api/auth/email-code` and `/confirm`, sending through any SMTP server (MailKit), the settings `Email` and `EmailCodes`, and the commands `email`, `test-email` and `real-email` on the staging site. Checked: all 259 backend and 330 frontend tests, and in Edge against the real backend 19 checks of the registration and 16 of requests sent at the same moment.
 14. **The student's pages (D101), done 29 Dec 2026** (frontend, and three fields in `GET /api/auth/me`). A student finds a challenge, forms a team, invites others, asks to represent the university, sends the link to the solution, and reads the result and its feedback. The home page shows invitations, teams that still work, recommended challenges and the newest results, and offers the choice of the major while none is set. Shared parts for the next pages: `DataPage`, `Loading`, `Pager`, `ConfirmButton`, `VisitorClock`, `Noun`. Checked: all backend and frontend tests, and 39 checks in Edge against the real backend, in both languages, three widths and dark mode.
 15. **The Admin's pages and the evaluators of an organization (D113), done 29 Dec 2026** (frontend only). An Admin reviews the challenges that could not be checked, unblocks one, adds companies and universities with their representatives and evaluators, and disables, enables or resets the two-factor authentication of any account. Representatives manage their evaluators at `/company/people` and `/university/people`; the page for supervisors is gone. Checked: all frontend tests (97 new) and 28 steps in Edge against the real backend, in both languages, three widths and dark mode.
+16. **Posting a challenge and following it (D114), done 29 Dec 2026** (frontend, and one fix in the backend). Representatives of companies and universities post a challenge, read why one was blocked, change it, and see the solutions with their scores and the winner. In the backend, two challenges that bring the same new skill at the same moment now both succeed. Checked: all backend and frontend tests (1 and 94 new), and 22 checks in Edge against the real backend, in both languages, three widths and dark mode.
 
 ## Documentation audit (26 Dec 2026)
 
@@ -345,7 +347,7 @@ Once the frontend work is done, update `Documentation/TalentBridge Backend Chapt
 | 2.1, 2.3 | Two-factor authentication for Admins and Representatives; non-functional requirements for deployment, health, backups and CI | D69–D87 |
 | 3 (Table 3) | New rows: Otp.NET and QRCoder, Data Protection, Docker, GitHub Actions, `age` for backups; the test project's row | D78–D80, D86 |
 | 4.1 (Table 4) | The client is Blazor Server: the frontend server calls the API and forwards each user's address; `/health` | D71, D77, D88 |
-| 4.3 | Errors as ProblemDetails with a trace id; log redaction; configuration through environment variables; startup checks; forwarded headers; CORS | D69, D71–D75, D85 |
+| 4.3 | Errors as ProblemDetails with a trace id; log redaction; configuration through environment variables; startup checks; forwarded headers; CORS; under "Races and transactions": new skills are added by one request at a time | D69, D71–D75, D85, D114 |
 | 5.2, 5.5 | `TwoFactorRecoveryCodes`, `TwoFactorEvents`, `EmailConfirmations`, the two-factor columns of `Accounts`; the migrations `TwoFactorAuthentication` and `EmailConfirmations`; migrations as a deploy step from a bundle | D76, D86, D100 |
 | 6.1 | The code that confirms the email address before a registration or an ID application, and its signed proof; two-factor sign-in, setup and recovery codes; changing the password; the grace window for a swapped refresh token, the successor computed from it, and one change at a time per account | D86, D87, D92, D94, D100 |
 | 6.3 | Admin reset of two-factor authentication and the server command | D86 |

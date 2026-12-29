@@ -1,0 +1,11 @@
+@page "/company/challenges/{Id:guid}"
+@attribute [Translated]
+@layout CompanyLayout
+
+<main class="page">
+  <PostedChallenge Id="Id" Address="company/challenges" SolutionsAddress="company/solutions" />
+</main>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+}

@@ -1,0 +1,160 @@
+@* Challenges with their status: all of them for the Admins, who check them (UC35, D113), or those that the own organization posted
+   (D114). The tab, the search and the page are in the address. *@
+@using TalentBridge.Api
+@inherits DataPage
+
+<nav class="pill-tabs" aria-label="@L.T("حالة التحدي", "Status of the challenge")">
+  @foreach (var (value, icon, text) in Tabs)
+  {
+      <a href="@AddressOf(value, search, 1)" class="@(tab == value ? "on" : "")" aria-current="@(tab == value ? "page" : null)"><Icon Name="@icon" />@text</a>
+  }
+</nav>
+
+<form class="list-search" role="search" @onsubmit="Search">
+  <label for="c-search">@L.T("بحث", "Search")</label>
+  <div class="input-box"><Icon Name="search" /><input id="c-search" type="search" dir="auto" maxlength="200" placeholder="@L.T("كلمة من العنوان أو الوصف", "A word from the title or the description")" @bind="typed" @bind:after="Search"></div>
+</form>
+
+@if (found is null)
+{
+    <Loading Error="error" OnRetry="LoadAsync" />
+}
+else if (found.Items.Count == 0)
+{
+    <section class="empty-box">
+      <Icon Name="@(search is not null ? "search-x" : tab == Waiting ? "circle-check" : "target")" />
+      <h2>@(search is not null ? L.T("لا نتائج لهذا البحث", "Nothing matches this search")
+          : tab == Waiting ? L.T("لا شيء ينتظر المراجعة", "Nothing waits for review")
+          : tab == All && Mine ? L.T("لم تنشروا أي تحدٍ بعد", "You have not posted a challenge yet")
+          : L.T("لا توجد تحديات هنا", "No challenges here"))</h2>
+      @if (search is null && tab == All)
+      {
+          @WhenEmpty
+      }
+    </section>
+}
+else
+{
+    <p class="found" role="status">@L.Count(found.Total, Noun.Challenge)</p>
+    <ul class="row-list">
+      @foreach (var challenge in found.Items)
+      {
+          <li class="row-card" @key="challenge.Id">
+            @if (!Mine)
+            {
+                <span class="tile @Initial.Color(challenge.PostedByOrganization.Name)" aria-hidden="true">@Initial.Of(challenge.PostedByOrganization.Name)</span>
+            }
+            <div class="row-main">
+              <h2><a href="@($"{Address}/{challenge.Id}")"><bdi>@challenge.Title</bdi></a></h2>
+              <p class="row-facts">
+                @if (!Mine)
+                {
+                    <span><Icon Name="landmark" /><bdi>@challenge.PostedByOrganization.Name</bdi></span>
+                }
+                else if (challenge.College is { } college)
+                {
+                    <span><Icon Name="graduation-cap" /><bdi>@college.Name</bdi></span>
+                }
+                <span><Icon Name="calendar" />@L.T("نُشر", "Posted") @Day(challenge.CreatedAt)</span>
+                @if (challenge.Status is ChallengeStatus.PendingReview or ChallengeStatus.Blocked or ChallengeStatus.Open)
+                {
+                    <span class="@(IsUrgent(challenge.Deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(challenge.Deadline)</span>
+                }
+              </p>
+              @if (challenge.Status == ChallengeStatus.Blocked && Reasons(challenge) is { Count: > 0 } reasons)
+              {
+                  <p class="row-note"><bdi>@reasons[0]</bdi>@(reasons.Count > 1 ? L.T($" و{L.Number(reasons.Count - 1)} غيره", $" and {L.Number(reasons.Count - 1)} more") : "")</p>
+              }
+            </div>
+            <span class="stage @challenge.Status.Color()">@L.Label(challenge.Status)</span>
+          </li>
+      }
+    </ul>
+    <Pager Page="found.Page" Pages="(found.Total + found.PageSize - 1) / found.PageSize" Address="@(page => AddressOf(tab, search, page))" />
+}
+
+@code {
+    private const string Waiting = "waiting", Blocked = "blocked", Open = "open", Closed = "closed", All = "all"; // as in the address
+
+    /// <summary>The address of the page with this list. A challenge opens at the same address, with its ID after it.</summary>
+    [Parameter, EditorRequired] public string Address { get; set; } = "";
+    /// <summary>Only the challenges of the own organization, all of them first. Otherwise every challenge, those that wait for a person first.</summary>
+    [Parameter] public bool Mine { get; set; }
+    /// <summary>What to do when there is no challenge at all.</summary>
+    [Parameter] public RenderFragment? WhenEmpty { get; set; }
+
+    [SupplyParameterFromQuery(Name = "show")] private string? TabInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "search")] private string? SearchInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private string? PageInAddress { get; set; }
+
+    private string tab = Waiting;
+    private string? search, typed;
+    private int page = 1;
+    private bool loaded;
+    private PagedResponse<ChallengeResponse>? found;
+    private ApiError? error;
+
+    private string First => Mine ? All : Waiting;
+
+    private IEnumerable<(string Value, string Icon, string Text)> Tabs
+    {
+        get
+        {
+            (string, string, string) waiting = (Waiting, "hourglass", L.T("بانتظار المراجعة", "Waiting for review")), blocked = (Blocked, "ban", L.T("محجوبة", "Blocked")),
+                open = (Open, "circle-check", L.T("مفتوحة", "Open")), closed = (Closed, "lock", L.T("مغلقة", "Closed")), all = (All, "layers", L.T("الكل", "All"));
+            return Mine ? [all, open, blocked, waiting, closed] : [waiting, blocked, open, closed, all];
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var wanted = (TabInAddress is Waiting or Blocked or Open or Closed or All ? TabInAddress : First,
+            string.IsNullOrWhiteSpace(SearchInAddress) ? null : SearchInAddress.Trim(),
+            int.TryParse(PageInAddress, out var number) ? Math.Max(1, number) : 1);
+        if (loaded && wanted == (tab, search, page))
+            return;
+        loaded = true;
+        (tab, search, page) = wanted;
+        typed = search;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var wanted = (tab, search, page);
+        (found, error) = (null, null);
+        var result = await Api.GetAsync<PagedResponse<ChallengeResponse>>(Query.Of("api/challenges", new()
+        {
+            ["mine"] = Mine ? "true" : null,
+            ["status"] = tab switch
+            {
+                Waiting => nameof(ChallengeStatus.PendingReview),
+                Blocked => nameof(ChallengeStatus.Blocked),
+                Open => nameof(ChallengeStatus.Open),
+                Closed => nameof(ChallengeStatus.Closed),
+                _ => null,
+            },
+            ["search"] = search,
+            ["page"] = page,
+            ["pageSize"] = 20,
+        }), ct: Leaving);
+        if (wanted == (tab, search, page))
+            (found, error) = (result.Value, result.Error);
+    }
+
+    private void Search()
+    {
+        var wanted = string.IsNullOrWhiteSpace(typed) ? null : typed.Trim();
+        if (wanted != search)
+            Nav.NavigateTo(AddressOf(tab, wanted, 1));
+    }
+
+    private IReadOnlyList<string> Reasons(ChallengeResponse challenge) => ReviewReasons.Of(challenge.Moderation?.QualityReasons, L.IsEnglish);
+
+    private string AddressOf(string tab, string? search, int page) => Query.Of(Address, new()
+    {
+        ["show"] = tab == First ? null : tab,
+        ["search"] = search,
+        ["page"] = page > 1 ? page : null,
+    });
+}

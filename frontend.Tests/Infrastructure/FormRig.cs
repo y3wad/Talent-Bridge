@@ -31,6 +31,7 @@ public sealed class FormRig : BunitContext
             .AddSingleton<AdminCounts>();
     }
 
-    /// <summary>The sample data that the Admin's sidebar still needs for the pages that are designs.</summary>
-    public void AddDesignData() => Services.AddSingleton<AdminState>();
+    /// <summary>The sample data that the sidebars still need for the pages that are designs.</summary>
+    public void AddDesignData() => Services.AddSingleton<AdminState>().AddSingleton<CompanyNotificationState>()
+        .AddSingleton<UniversityNotificationState>().AddSingleton<UniversityRequestsState>();
 }

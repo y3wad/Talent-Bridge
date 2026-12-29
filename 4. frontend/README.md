@@ -114,6 +114,14 @@ The student's pages are the example (`Components/Pages/Student`).
 - `<ChallengeText>` shows what a challenge says, for every role.
 - `Data/ReviewReasons.cs` has the Arabic of the automatic check's reasons. When a rule in the backend or a note in `ai/text-service` changes, `ReviewReasonsTests` fails until its Arabic is there.
 
+### Posting and following a challenge (D114)
+
+- The pages of companies and universities are thin: they give their addresses to a shared part in `Components/Shared`. `<PostedChallenges>` is the list, `<NewChallenge>` the form's page, `<PostedChallenge>` one challenge with its solutions, `<SolutionDetails>` one solution.
+- `<ChallengeForm>` posts a new challenge, or changes the one it gets in `Existing`. The numbers in `Data/ChallengeTemplate.cs` are the backend's; a test compares them.
+- `<TextList>` is a list of single lines (objectives, deliverables, criteria). `<SkillPicker>` finds skills and adds new ones.
+- `<RewardList>`, `<SolutionMembers>` and `<FeedbackTexts>` show the parts of a result, for students too.
+- `Api.SendCheckedAsync` is for calls that wait for the AI: it has the longer time limit of an upload.
+
 ## Arabic and English (D95)
 
 Every header has the switch (`Components/Shared/LanguageSwitch.razor`). It works without a reload and keeps what was typed. The choice is kept in the browser (`tb-language` in local storage); the default is Arabic.
@@ -158,4 +166,4 @@ Pages with a form are tested with [bUnit](https://bunit.dev): `Infrastructure/Fo
 
 ## Pages and scope
 
-What each role needs and what is done: `Documentation/FRONTEND_GAPS.md`, with the languages and the data of each page. Before the release, every page shows real data in both languages; an old design page is removed when its real replacement works (D93, D96). Pages still on the design prototype's mock data (`Data/Lists.cs`, `Services/*State.cs`) are replaced role by role.
+What each role needs and what is done: `Documentation/FRONTEND_GAPS.md`, with the languages and the data of each page. Before the release, every page shows real data in both languages; an old design page is removed when its real replacement works (D93, D96). Pages still on the design prototype's mock data (`Services/*State.cs`) are replaced role by role.

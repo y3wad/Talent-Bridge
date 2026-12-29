@@ -1,0 +1,308 @@
+@* Posts a challenge (UC7) or changes one (UC8, then with Existing): the whole template (D41). What would only get the
+   challenge blocked, such as a description of ten words, is said here before it is sent. For representatives and evaluators. *@
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@using TalentBridge.Data
+@inherits TranslatedComponent
+@inject ApiClient Api
+@inject AuthSession Session
+@inject VisitorClock Clock
+@inject IJSRuntime Js
+@inject TimeProvider Time
+
+<form class="challenge-form" @onsubmit="SendAsync">
+
+  <!-- ================= Basics ================= -->
+  <section class="panel">
+    <h2><span class="num" aria-hidden="true">1</span>@L.T("المعلومات الأساسية", "The basics")</h2>
+    <div class="form-grid">
+      <div class="field wide">
+        <label for="c-title">@L.T("عنوان التحدي", "Title") <span class="req">*</span></label>
+        <div class="input-box"><Icon Name="type" /><input id="c-title" type="text" dir="auto" maxlength="@ChallengeTemplate.MaxTitleLength" required autocomplete="off"
+             placeholder="@L.T("مثال: تقليل وقت انتظار العملاء في الفروع", "Example: shorter waiting times in our branches")" @bind="title"></div>
+      </div>
+
+      <fieldset class="choices wide">
+        <legend>@L.T("لمن هذا التحدي؟", "Who is it for?") <span class="req">*</span></legend>
+        <label class="@(forUniversity ? "" : "on")"><input type="radio" name="c-audience" value="public" checked="@(!forUniversity)" @onchange="() => forUniversity = false"><Icon Name="globe" />@L.T("طلاب كل الجامعات", "Students of every university")</label>
+        @if (partner)
+        {
+            <label class="@(forUniversity ? "on" : "")"><input type="radio" name="c-audience" value="university" checked="@forUniversity" @onchange="() => forUniversity = true"><Icon Name="landmark" />@(AtUniversity ? L.T("طلاب جامعتنا فقط", "Only students of our university") : L.T("طلاب جامعة واحدة", "Students of one university"))</label>
+        }
+      </fieldset>
+
+      @if (forUniversity && !AtUniversity)
+      {
+          <div class="field wide">
+            <label for="c-university">@L.T("الجامعة الشريكة", "The partner university") <span class="req">*</span></label>
+            <SearchField @ref="universityField" TItem="UniversityOption" Id="c-university" Icon="landmark" Required="true" Placeholder="@L.T("ابحث عن الجامعة...", "Search for the university...")"
+                         Search="FindPartnersAsync" Limit="UniversitySearch.Limit" Name="u => u.Name" @bind-Value="university" />
+          </div>
+      }
+      @if (colleges is not null)
+      {
+          <div class="field wide">
+            <label for="c-college">@L.T("كلية التحدي", "College of the challenge") <span class="req">*</span></label>
+            <div class="input-box"><Icon Name="graduation-cap" />
+              <select id="c-college" required aria-describedby="c-college-hint" @bind="college">
+                <option value="">@L.T("اختر...", "Choose...")</option>
+                @foreach (var option in colleges)
+                {
+                    <option value="@option.Id">@option.Name</option>
+                }
+              </select>
+            </div>
+            <p class="hint" id="c-college-hint">@(colleges.Count == 0
+                ? L.T("أضف كلية أولاً: كل تحدٍ للجامعة يتبع كلية.", "Add a college first: every challenge of a university belongs to one.")
+                : L.T("يقيّم مقيّمو هذه الكلية الحلول، ويدير ممثلوها التحدي معك.", "The evaluators of this college score the solutions, and its representatives manage the challenge with you."))</p>
+          </div>
+      }
+    </div>
+  </section>
+
+  <!-- ================= The problem ================= -->
+  <section class="panel">
+    <h2><span class="num" aria-hidden="true">2</span>@L.T("المشكلة والأهداف", "The problem and the goals")</h2>
+    <div class="form-grid">
+      <div class="field wide">
+        <label for="c-description">@L.T("وصف المشكلة", "Describe the problem") <span class="req">*</span></label>
+        <div class="input-box textarea-box"><Icon Name="file-text" /><textarea id="c-description" dir="auto" rows="8" maxlength="@ChallengeTemplate.MaxDescriptionLength" required
+             placeholder="@L.T("ما المشكلة؟ لماذا هي مهمة؟ من يتأثر بها؟ وما البيانات المتوفرة؟", "What is the problem? Why does it matter? Who is affected? Which data is there?")"
+             aria-invalid="@(DescriptionShort ? "true" : null)" aria-describedby="c-description-hint" @bind="description"></textarea></div>
+        @WordsNote("c-description-hint", DescriptionShort, description, ChallengeTemplate.MinDescriptionWords)
+      </div>
+      <div class="field wide">
+        <label for="c-goals">@L.T("ما الذي تريدون الوصول إليه؟", "What do you want to reach?") <span class="req">*</span></label>
+        <div class="input-box textarea-box"><Icon Name="crosshair" /><textarea id="c-goals" dir="auto" rows="4" maxlength="@ChallengeTemplate.MaxGoalsLength" required
+             aria-invalid="@(GoalsShort ? "true" : null)" aria-describedby="c-goals-hint" @bind="goals"></textarea></div>
+        @WordsNote("c-goals-hint", GoalsShort, goals, ChallengeTemplate.MinGoalsWords)
+      </div>
+      <div class="field wide" role="group" aria-labelledby="c-objectives-label">
+        <span class="field-name" id="c-objectives-label">@L.T("أهداف محددة", "Objectives") <span class="req">*</span></span>
+        <TextList Id="c-objectives" Lines="objectives" Name="@L.T("الهدف", "Objective")" AddText="@L.T("إضافة هدف", "Add an objective")" DescribedBy="c-objectives-hint" />
+        @ListNote("c-objectives-hint", ObjectivesProblem, L.T($"{ChallengeTemplate.MinObjectives} على الأقل، وكل منها {ChallengeTemplate.MinObjectiveWords} كلمات على الأقل.", $"At least {ChallengeTemplate.MinObjectives}, each with at least {ChallengeTemplate.MinObjectiveWords} words."))
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= The solution ================= -->
+  <section class="panel">
+    <h2><span class="num" aria-hidden="true">3</span>@L.T("الحل وتقييمه", "The solution and how you score it")</h2>
+    <div class="form-grid">
+      <div class="field wide" role="group" aria-labelledby="c-deliverables-label">
+        <span class="field-name" id="c-deliverables-label">@L.T("المطلوب تسليمه", "What to hand in") <span class="req">*</span></span>
+        <TextList Id="c-deliverables" Lines="deliverables" Name="@L.T("المطلوب", "Item")" AddText="@L.T("إضافة مطلوب آخر", "Add an item")" DescribedBy="c-deliverables-hint" />
+        @ListNote("c-deliverables-hint", DeliverablesProblem, L.T("مثل: نموذج يعمل، تقرير قصير. يرسل الفريق رابطاً واحداً يجمعها.", "Such as a working prototype or a short report. The team sends one link to all of it."))
+      </div>
+      <div class="field wide" role="group" aria-labelledby="c-criteria-label">
+        <span class="field-name" id="c-criteria-label">@L.T("معايير التقييم", "How solutions are scored") <span class="req">*</span></span>
+        <TextList Id="c-criteria" Lines="criteria" Name="@L.T("المعيار", "Criterion")" AddText="@L.T("إضافة معيار", "Add a criterion")" DescribedBy="c-criteria-hint" />
+        @ListNote("c-criteria-hint", CriteriaProblem, L.T($"{ChallengeTemplate.MinEvaluationCriteria} على الأقل. يراها الطلاب قبل أن يبدأوا.", $"At least {ChallengeTemplate.MinEvaluationCriteria}. Students read them before they start."))
+      </div>
+      <div class="field wide">
+        <label for="c-skill">@L.T("المهارات المطلوبة", "Skills it needs") <span class="req">*</span></label>
+        <SkillPicker @ref="skillPicker" Id="c-skill" Skills="skills" OnChanged="StateHasChanged" />
+        @if (tried && skills.Count == 0)
+        {
+            <p class="field-problem"><Icon Name="circle-alert" />@L.T("أضف مهارة واحدة على الأقل.", "Add at least one skill.")</p>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Time and teams ================= -->
+  <section class="panel">
+    <h2><span class="num" aria-hidden="true">4</span>@L.T("الموعد والفريق", "Time and team")</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="c-deadline">@L.T("آخر موعد للتسليم", "Deadline") <span class="req">*</span></label>
+        <div class="input-box"><Icon Name="calendar" /><input id="c-deadline" type="datetime-local" required aria-invalid="@(DeadlinePassed ? "true" : null)" aria-describedby="c-deadline-hint" @bind="deadline"></div>
+        @if (DeadlinePassed)
+        {
+            <p class="field-problem" id="c-deadline-hint"><Icon Name="circle-alert" />@L.T("اختر موعداً لم يمضِ.", "Choose a time in the future.")</p>
+        }
+        else
+        {
+            <p class="hint" id="c-deadline-hint">@L.T("بتوقيتك. تكفي معظم الفرق 4 إلى 8 أسابيع.", "In your time zone. Most teams need 4 to 8 weeks.")</p>
+        }
+      </div>
+      <div class="field">
+        <label for="c-difficulty">@L.T("المستوى", "Level") <span class="optional">@Optional</span></label>
+        <div class="input-box"><Icon Name="gauge" />
+          <select id="c-difficulty" @bind="difficulty">
+            <option value="">@L.T("غير محدد", "Not given")</option>
+            @foreach (var level in Enum.GetValues<ChallengeDifficulty>())
+            {
+                <option value="@level">@L.Label(level)</option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="c-hours">@L.T("ساعات العمل المتوقعة", "Expected hours of work") <span class="optional">@Optional</span></label>
+        <div class="input-box"><Icon Name="clock" /><input id="c-hours" type="number" dir="ltr" min="1" max="@ChallengeTemplate.MaxEstimatedHours" @bind="hours"></div>
+      </div>
+      <fieldset class="field pair">
+        <legend>@L.T("حجم الفريق", "Team size") <span class="optional">@Optional</span></legend>
+        <input type="number" dir="ltr" min="1" max="@ChallengeTemplate.MaxTeamSize" aria-label="@L.T("أقل عدد", "Smallest")" placeholder="@L.T("من", "From")" @bind="smallest">
+        <span aria-hidden="true">–</span>
+        <input type="number" dir="ltr" min="1" max="@ChallengeTemplate.MaxTeamSize" aria-label="@L.T("أكبر عدد", "Largest")" placeholder="@L.T("إلى", "To")" aria-invalid="@(TeamSizeWrong ? "true" : null)" @bind="largest">
+        @if (TeamSizeWrong)
+        {
+            <p class="field-problem"><Icon Name="circle-alert" />@L.T("أكبر عدد أقل من أصغر عدد.", "The largest size is below the smallest.")</p>
+        }
+      </fieldset>
+    </div>
+  </section>
+
+  <!-- ================= Send ================= -->
+  <section class="panel form-end">
+    <p class="small-note">@(Existing is null
+        ? L.T("يفحص الذكاء الاصطناعي التحدي عند نشره. إن اجتاز الفحص فتح للطلاب فوراً، وإن حُجب قرأت السبب وعدّلته.", "The challenge is checked automatically when you post it. If it passes, students see it at once. If it is blocked, you read why and can change it.")
+        : L.T("يُفحص التحدي من جديد بعد الحفظ، ويبقى ما سلّمته الفرق.", "The challenge is checked again after you save it. What teams have handed in stays."))</p>
+    @if (error is not null)
+    {
+        <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+    }
+    <div class="account-form-end">
+      <button type="submit" class="btn btn-primary btn-lg" disabled="@(working || ApiProblem.Blocks(error, Time))"><Icon Name="@(Existing is null ? "send" : "save")" />@(working ? L.T("جارٍ الفحص...", "Checking...") : Existing is null ? L.T("نشر التحدي", "Post the challenge") : L.T("حفظ التعديل", "Save the changes"))</button>
+      @if (OnCancelled.HasDelegate)
+      {
+          <button type="button" class="btn btn-outline" disabled="@working" @onclick="OnCancelled">@L.T("إلغاء", "Cancel")</button>
+      }
+    </div>
+  </section>
+</form>
+
+@code {
+    /// <summary>The challenge to change; null to post a new one.</summary>
+    [Parameter] public ChallengeResponse? Existing { get; set; }
+    /// <summary>The poster belongs to a university, not to a company.</summary>
+    [Parameter] public bool AtUniversity { get; set; }
+    [Parameter, EditorRequired] public EventCallback<ChallengeResponse> OnSaved { get; set; }
+    [Parameter] public EventCallback OnCancelled { get; set; }
+
+    private string? title, description, goals, college, difficulty;
+    private List<TextList.Line> objectives = [], deliverables = [], criteria = [];
+    private List<string> skills = [];
+    private DateTime? deadline; // in the visitor's time zone
+    private int? hours, smallest, largest;
+    private bool forUniversity;
+    private Picked<UniversityOption>? university;
+    private bool partner = true; // only a partner university posts for its own students
+    private IReadOnlyList<CollegeOption>? colleges; // for a university's lead, who chooses one
+
+    private UniversitySearch universities = default!;
+    private SearchField<UniversityOption>? universityField;
+    private SkillPicker? skillPicker;
+    private bool tried, working, toProblem;
+    private ApiError? error;
+
+    private string Optional => L.T("(اختياري)", "(optional)");
+
+    protected override async Task OnInitializedAsync()
+    {
+        universities = new UniversitySearch(Api);
+        if (Existing is { } c)
+        {
+            (title, description, goals, forUniversity) = (c.Title, c.Description, c.Goals, c.Visibility == ChallengeVisibility.University);
+            (difficulty, hours, smallest, largest) = (c.Difficulty?.ToString(), c.EstimatedHours, c.MinTeamSize, c.MaxTeamSize);
+            (deadline, skills, college) = (Clock.ToLocal(c.Deadline), [.. c.Skills], c.College?.Id.ToString());
+            university = c.TargetUniversity is { } target ? new(target.Name, new UniversityOption(target.Id, target.Name, true, null)) : null;
+        }
+        objectives = TextList.Start(Existing?.Objectives, ChallengeTemplate.MinObjectives);
+        deliverables = TextList.Start(Existing?.Deliverables, 1);
+        criteria = TextList.Start(Existing?.EvaluationCriteria, ChallengeTemplate.MinEvaluationCriteria);
+
+        if (AtUniversity && Session.Account is { OrganizationId: { } own } account)
+        {
+            if (account.IsRepresentative && account.IsLead)
+                colleges = (await Api.GetAsync<List<CollegeOption>>($"api/universities/{own}/colleges", ApiAuth.None)).Value ?? [];
+            partner = (await universities.FindAsync(""))?.FirstOrDefault(u => u.Id == own)?.IsPartner ?? true; // when unsure, the API decides
+        }
+    }
+
+    private async Task<IReadOnlyList<UniversityOption>?> FindPartnersAsync(string typed, CancellationToken ct) =>
+        (await universities.FindAsync(typed, ct))?.Where(u => u.IsPartner).ToList();
+
+    // ---------- what is missing: shown once the visitor tried to send ----------
+
+    private bool DescriptionShort => tried && ChallengeTemplate.Words(description) < ChallengeTemplate.MinDescriptionWords;
+    private bool GoalsShort => tried && ChallengeTemplate.Words(goals) < ChallengeTemplate.MinGoalsWords;
+    private bool DeadlinePassed => tried && deadline is { } wanted && Clock.ToUtc(wanted) <= Clock.UtcNow && !DeadlineKept;
+    private bool DeadlineKept => Existing is { } c && deadline == Clock.ToLocal(c.Deadline); // the API keeps an old one too
+    private bool TeamSizeWrong => tried && smallest > largest;
+
+    private string? ObjectivesProblem => !tried ? null
+        : TextList.Written(objectives) is var written && written.Count < ChallengeTemplate.MinObjectives ? L.T($"اكتب {ChallengeTemplate.MinObjectives} على الأقل.", $"Write at least {ChallengeTemplate.MinObjectives}.")
+        : written.FindIndex(o => ChallengeTemplate.Words(o) < ChallengeTemplate.MinObjectiveWords) is >= 0 and var index ? L.T($"الهدف {index + 1} أقصر من {ChallengeTemplate.MinObjectiveWords} كلمات.", $"Objective {index + 1} has fewer than {ChallengeTemplate.MinObjectiveWords} words.")
+        : null;
+    private string? DeliverablesProblem => tried && TextList.Written(deliverables).Count == 0 ? L.T("اكتب مطلوباً واحداً على الأقل.", "Write at least one.") : null;
+    private string? CriteriaProblem => tried && TextList.Written(criteria).Count < ChallengeTemplate.MinEvaluationCriteria ? L.T($"اكتب {ChallengeTemplate.MinEvaluationCriteria} على الأقل.", $"Write at least {ChallengeTemplate.MinEvaluationCriteria}.") : null;
+
+    private bool Incomplete => DescriptionShort || GoalsShort || DeadlinePassed || TeamSizeWrong || skills.Count == 0
+        || ObjectivesProblem is not null || DeliverablesProblem is not null || CriteriaProblem is not null
+        || skillPicker is { Unresolved: true } || (forUniversity && !AtUniversity && university?.Item is null) || universityField is { Unresolved: true };
+
+    private RenderFragment WordsNote(string id, bool shortText, string? text, int least) => @<text>
+        @if (shortText)
+        {
+            <p class="field-problem" id="@id"><Icon Name="circle-alert" />@L.T($"كتبت {L.Number(ChallengeTemplate.Words(text))} من {least} كلمة على الأقل.", $"{L.Number(ChallengeTemplate.Words(text))} of at least {least} words.")</p>
+        }
+        else
+        {
+            <p class="hint" id="@id">@L.T($"{least} كلمة على الأقل", $"At least {least} words")@(string.IsNullOrWhiteSpace(text) ? "" : L.T($"، كتبت {L.Number(ChallengeTemplate.Words(text))}", $", you wrote {L.Number(ChallengeTemplate.Words(text))}")).</p>
+        }
+    </text>;
+
+    private static RenderFragment ListNote(string id, string? problem, string hint) => @<text>
+        @if (problem is not null)
+        {
+            <p class="field-problem" id="@id"><Icon Name="circle-alert" />@problem</p>
+        }
+        else
+        {
+            <p class="hint" id="@id">@hint</p>
+        }
+    </text>;
+
+    private async Task SendAsync()
+    {
+        if (working)
+            return;
+        (tried, error) = (true, null);
+        if (Incomplete || deadline is not { } until)
+        {
+            toProblem = true;
+            return;
+        }
+
+        working = true;
+        var request = new
+        {
+            title, description, goals,
+            objectives = TextList.Written(objectives), deliverables = TextList.Written(deliverables), evaluationCriteria = TextList.Written(criteria),
+            visibility = (forUniversity ? ChallengeVisibility.University : ChallengeVisibility.Public).ToString(),
+            targetUniversityId = forUniversity && !AtUniversity ? university?.Item?.Id : null,
+            deadline = Existing is { } same && DeadlineKept ? same.Deadline : Clock.ToUtc(until),
+            skills,
+            difficulty = string.IsNullOrEmpty(difficulty) ? null : difficulty,
+            estimatedHours = hours, minTeamSize = smallest, maxTeamSize = largest,
+            collegeId = int.TryParse(college, out var chosen) ? chosen : (int?)null,
+        };
+        var result = Existing is { } c
+            ? await Api.SendCheckedAsync<ChallengeResponse>(HttpMethod.Put, $"api/challenges/{c.Id}", request)
+            : await Api.SendCheckedAsync<ChallengeResponse>(HttpMethod.Post, "api/challenges", request);
+        (working, error) = (false, result.Error);
+        if (result.Value is { } saved)
+            await OnSaved.InvokeAsync(saved);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!toProblem)
+            return;
+        toProblem = false;
+        await Js.InvokeVoidAsync("tb.focusProblem");
+    }
+}

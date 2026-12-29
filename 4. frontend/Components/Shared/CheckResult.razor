@@ -1,0 +1,63 @@
+@* What the automatic check of a challenge found, for the Admins and for the organization that posted it (D37, D60). *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject VisitorClock Clock
+
+<section class="panel">
+  <h2><Icon Name="shield-check" />@L.T("نتيجة الفحص", "Result of the check")</h2>
+  @if (Challenge.Moderation is { QualityScore: { } score, QualityCheckedAt: { } checkedAt })
+  {
+      <p class="score"><strong>@L.Number((int)Math.Round(score * 100))%</strong> <span>@L.T("درجة الجودة", "Quality score")</span></p>
+      <p class="small-note">@L.T("فُحص في", "Checked on") @When(checkedAt)</p>
+  }
+  else if (ForAdmins)
+  {
+      <p class="small-note">@L.T("لم يعمل الفحص التلقائي عند نشر هذا التحدي، فلا بد أن يراجعه شخص.", "The automatic check did not work when this challenge was posted, so a person has to review it.")</p>
+  }
+  @if (ShowsReasons(Challenge, ForAdmins) && ReviewReasons.Of(Challenge.Moderation?.QualityReasons, L.IsEnglish) is { Count: > 0 } reasons)
+  {
+      <h3>@(AreOld(Challenge) ? L.T("ملاحظات فحص سابق", "What an earlier check noticed") : L.T("الملاحظات", "What it noticed"))</h3>
+      <ul class="reasons">
+        @foreach (var reason in reasons)
+        {
+            <li><Icon Name="circle-alert" /><bdi>@reason</bdi></li>
+        }
+      </ul>
+  }
+  @if (ForAdmins && ReviewReasons.Of(Challenge.Moderation?.AdminNotes, L.IsEnglish) is { Count: > 0 } notes)
+  {
+      <h3>@L.T("للإدارة فقط", "For Admins only")</h3>
+      <ul class="reasons">
+        @foreach (var note in notes)
+        {
+            <li><Icon Name="info" /><bdi>@note</bdi></li>
+        }
+      </ul>
+  }
+  @if (Challenge.Moderation?.ModeratedAt is { } moderated)
+  {
+      <p class="small-note">@L.T("قررت الإدارة في", "Decided by an Admin on") @When(moderated)</p>
+  }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ChallengeResponse Challenge { get; set; } = default!;
+    [Parameter] public bool ForAdmins { get; set; }
+
+    /// <summary>There is something to show to the organization.</summary>
+    public static bool Exists(ChallengeResponse challenge) =>
+        challenge.Moderation is { } m && (m.QualityScore is not null || m.ModeratedAt is not null
+            || (ShowsReasons(challenge, forAdmins: false) && !string.IsNullOrWhiteSpace(m.QualityReasons)));
+
+    // The organization reads the reasons of a blocked challenge at the top of its page, and old ones no longer help it.
+    private static bool ShowsReasons(ChallengeResponse challenge, bool forAdmins) =>
+        forAdmins || (challenge.Status != ChallengeStatus.Blocked && !AreOld(challenge));
+
+    /// <summary>The backend keeps the last reasons when the text is changed while the automatic check does not work, and when an
+    /// Admin opens the challenge: they are then about an earlier text, or no longer count.</summary>
+    private static bool AreOld(ChallengeResponse challenge) =>
+        challenge.Status == ChallengeStatus.PendingReview
+        || (challenge.Status != ChallengeStatus.Blocked && challenge.Moderation is { ModeratedAt: { } decided } m && decided > (m.QualityCheckedAt ?? DateTime.MinValue));
+
+    private string When(DateTime utc) => L.DateAndTime(Clock.ToLocal(utc));
+}

@@ -1,0 +1,19 @@
+@* Posts a challenge (UC7, D114). The pages: /company/new-challenge and /university/new-challenge. *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject NavigationManager Nav
+
+<PageTitle>@L.T("نشر تحدٍ جديد", "Post a challenge") | TalentBridge</PageTitle>
+<div class="page-title">
+  <div>
+    <h1><Icon Name="circle-plus" />@L.T("نشر تحدٍ جديد", "Post a challenge")</h1>
+    <p>@L.T("كلما كان الوصف أوضح كانت الحلول أفضل. اكتب للطلاب بالعربية أو بالإنجليزية.", "The clearer the description, the better the solutions. Write to the students in Arabic or in English.")</p>
+  </div>
+</div>
+<ChallengeForm AtUniversity="AtUniversity" OnSaved="@(saved => Nav.NavigateTo($"{Address}/{saved.Id}"))" />
+
+@code {
+    /// <summary>The page with the list, such as "company/challenges": the new challenge opens there.</summary>
+    [Parameter, EditorRequired] public string Address { get; set; } = "";
+    [Parameter] public bool AtUniversity { get; set; }
+}

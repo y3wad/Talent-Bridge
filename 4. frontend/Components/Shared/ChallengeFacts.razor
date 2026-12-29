@@ -1,0 +1,24 @@
+@* The short facts of a challenge, for the Admins and for the organization that posted it. *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject VisitorClock Clock
+
+<section class="panel">
+  <h2><Icon Name="info" />@L.T("تفاصيل", "Details")</h2>
+  <dl class="facts">
+    <dt>@L.T("نُشر في", "Posted on")</dt><dd>@When(Challenge.CreatedAt)</dd>
+    <dt>@L.T("آخر موعد", "Deadline")</dt><dd>@When(Challenge.Deadline)</dd>
+    <dt>@L.T("لمن", "For")</dt><dd>@if (Challenge.Visibility == ChallengeVisibility.University) {<bdi>@Challenge.TargetUniversity?.Name</bdi>} else {@L.T("جميع الطلاب", "All students")}</dd>
+    <dt>@L.T("المجال", "Field")</dt><dd>@(Challenge.Categories.Count == 0 ? L.T("غير محدد", "Not given") : string.Join(L.T("، ", ", "), Challenge.Categories.Select(c => L.Category(c.Name))))</dd>
+    <dt>@L.T("المهارات", "Skills")</dt><dd><bdi>@string.Join(", ", Challenge.Skills)</bdi></dd>
+    <dt>@L.T("المستوى", "Level")</dt><dd>@(Challenge.Difficulty is { } level ? L.Label(level) : L.T("غير محدد", "Not given"))</dd>
+    <dt>@L.T("حجم الفريق", "Team size")</dt><dd>@L.TeamSize(Challenge.MinTeamSize, Challenge.MaxTeamSize)</dd>
+    <dt>@L.T("العمل المتوقع", "Expected work")</dt><dd>@(Challenge.EstimatedHours is { } hours ? L.Count(hours, Noun.Hour) : L.T("غير محدد", "Not given"))</dd>
+  </dl>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ChallengeResponse Challenge { get; set; } = default!;
+
+    private string When(DateTime utc) => L.DateAndTime(Clock.ToLocal(utc));
+}

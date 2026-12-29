@@ -549,7 +549,7 @@ Every verification attempt, newest last. For the ID proof route this row is the 
 
 ### Skills
 
-The list of skills used on student profiles and in challenge requirements. A skill is created the first time a challenge names it; names are matched without regard to case (`c#` is `C#`).
+The list of skills used on student profiles and in challenge requirements. A skill is created the first time a challenge names it; names are matched without regard to case (`c#` is `C#`). New skills are added by one request at a time (an advisory lock until the end of the transaction), so two challenges that name the same new skill at the same moment share it (D114).
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|

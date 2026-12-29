@@ -273,6 +273,28 @@ public class ApiClientTests
         Assert.True((await upload).Succeeded);
     }
 
+    /// <summary>The API answers after two checks of the text by the AI (D37), on the staging VM up to 30 seconds each (D114).</summary>
+    [Fact]
+    public async Task A_challenge_may_take_as_long_as_a_file()
+    {
+        var rig = new ClientRig();
+        await rig.SignInAsync(expiresIn: TimeSpan.FromHours(8));
+        (rig.Settings.TimeoutSeconds, rig.Settings.UploadTimeoutSeconds) = (1, 30);
+        var othersGaveUp = new TaskCompletionSource();
+        rig.Api.OnAsync("api/challenges", async (request, ct) =>
+        {
+            await (request.Method == HttpMethod.Post ? othersGaveUp.Task.WaitAsync(ct) : Task.Delay(Timeout.Infinite, ct));
+            return FakeApi.Json(HttpStatusCode.OK, "{}");
+        });
+
+        var post = rig.Client.SendCheckedAsync<object>(HttpMethod.Post, "api/challenges", new { title = "x" });
+        var list = await rig.Client.GetAsync<object>("api/challenges");
+
+        Assert.Equal(ApiError.Unreachable, list.Error!.Status);
+        othersGaveUp.SetResult();
+        Assert.True((await post).Succeeded);
+    }
+
     [Fact]
     public void The_upload_limit_is_longer_than_the_apis_wait_for_the_image_check() =>
         Assert.InRange(new ApiOptions().UploadTimeoutSeconds, 60, 120);

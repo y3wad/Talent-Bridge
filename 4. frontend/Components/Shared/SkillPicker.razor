@@ -1,0 +1,56 @@
+@* The skills of a challenge: picked from those the platform knows, or a new one that is typed (D35). *@
+@using TalentBridge.Api
+@using TalentBridge.Data
+@inherits TranslatedComponent
+@inject ApiClient Api
+
+@if (Skills.Count > 0)
+{
+    <ul class="picked-skills">
+      @foreach (var skill in Skills)
+      {
+          <li class="skill" @key="skill"><bdi>@skill</bdi><button type="button" class="skill-remove" aria-label="@L.T("حذف", "Remove") @skill" @onclick="() => RemoveAsync(skill)"><Icon Name="x" /></button></li>
+      }
+    </ul>
+}
+@if (Skills.Count < ChallengeTemplate.MaxSkills)
+{
+    <SearchField @ref="picker" TItem="NamedOption" Id="@Id" Icon="wrench" Placeholder="@L.T("اكتب مهارة...", "Type a skill...")" Search="FindAsync" Limit="ListLimit" Name="s => s.Name"
+                 OtherText="@(name => L.T($"إضافة «{name}»", $"Add “{name}”"))" Value="null" ValueChanged="PickedAsync" />
+}
+
+@code {
+    private const int ListLimit = 50; // the most skills the API gives in one answer
+
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public List<string> Skills { get; set; } = [];
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private SearchField<NamedOption>? picker;
+
+    /// <summary>A skill was typed but not taken.</summary>
+    public bool Unresolved => picker is { Unresolved: true };
+
+    private async Task<IReadOnlyList<NamedOption>?> FindAsync(string typed, CancellationToken ct)
+    {
+        await Task.Delay(200, ct); // the next letter may be on its way
+        var found = await Api.GetAsync<List<NamedOption>>(Query.Of("api/skills", new() { ["search"] = typed.Trim(), ["limit"] = ListLimit }), ct: ct);
+        return found.Value?.Where(s => !Has(s.Name)).ToList();
+    }
+
+    private bool Has(string name) => Skills.Contains(name, StringComparer.OrdinalIgnoreCase);
+
+    private Task PickedAsync(Picked<NamedOption>? skill)
+    {
+        if (skill is null || Has(skill.Name))
+            return Task.CompletedTask;
+        Skills.Add(skill.Name.Length > ChallengeTemplate.MaxSkillLength ? skill.Name[..ChallengeTemplate.MaxSkillLength].Trim() : skill.Name);
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task RemoveAsync(string skill)
+    {
+        Skills.Remove(skill);
+        return OnChanged.InvokeAsync();
+    }
+}

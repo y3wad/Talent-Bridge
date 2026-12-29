@@ -52,7 +52,7 @@
               <label for="s-uni">@L.T("الجامعة", "University") <span class="req">*</span></label>
               <SearchField @ref="universityField" TItem="UniversityOption" Id="s-uni" Icon="landmark" Required="true"
                            Placeholder="@L.T("ابحث عن جامعتك...", "Search for your university...")"
-                           Search="FindUniversitiesAsync" Limit="ListLimit" Name="u => u.Name"
+                           Search="universities.FindAsync" Limit="UniversitySearch.Limit" Name="u => u.Name"
                            Detail="@(u => u.IsPartner ? L.T("جامعة شريكة", "Partner university") : null)"
                            OtherText="@(name => L.T($"جامعتي ليست في القائمة: «{name}»", $"My university is not in the list: “{name}”"))"
                            @bind-Value="university" @bind-Value:after="LoadMajorsAsync" />
@@ -314,7 +314,6 @@
 </main>
 
 @code {
-    private const int ListLimit = 50; // the most universities the API gives in one answer
 
 
     /// <summary>Loading: whether this tab has started a registration is not known yet.</summary>
@@ -376,6 +375,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        universities = new UniversitySearch(Api);
         // Already signed in: straight to the account's page, as on the sign-in page.
         if (Session.Account is { } account)
             Nav.NavigateTo(account.HomePath);
@@ -432,26 +432,7 @@
 
     // ---------- the lists ----------
 
-    private Task<IReadOnlyList<UniversityOption>?>? firstList;
-
-    private async Task<IReadOnlyList<UniversityOption>?> FindUniversitiesAsync(string typed, CancellationToken ct)
-    {
-        var first = await (firstList ??= GetUniversitiesAsync("")).WaitAsync(ct);
-        if (first is null)
-        {
-            firstList = null; // could not be loaded: ask again next time
-            return null;
-        }
-        // Usually that is the whole list. Then the names are found here, also when ا was typed for أ.
-        if (first.Count < ListLimit || string.IsNullOrWhiteSpace(typed))
-            return first.Where(u => ArabicText.Matches(u.Name, typed)).ToList();
-
-        await Task.Delay(250, ct); // the next letter may be on its way
-        return await GetUniversitiesAsync(typed, ct);
-    }
-
-    private async Task<IReadOnlyList<UniversityOption>?> GetUniversitiesAsync(string typed, CancellationToken ct = default) =>
-        (await Api.GetAsync<List<UniversityOption>>($"api/universities?limit={ListLimit}&search={Uri.EscapeDataString(typed)}", ApiAuth.None, ct)).Value;
+    private UniversitySearch universities = default!;
 
     private async Task LoadMajorsAsync()
     {

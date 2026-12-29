@@ -71,9 +71,10 @@ window.tb = {
   },
 
   // ---- forms: the cursor goes to the first field with a problem, or to the one with this id, with its label and
-  // message in sight ----
+  // message in sight. A problem with a whole list, such as too few objectives, has only a message ----
   focusProblem: function (id) {
-    var field = id ? document.getElementById(id) : document.querySelector('[aria-invalid="true"]');
+    var field = id ? document.getElementById(id) : document.querySelector('main [aria-invalid="true"], main .field-problem');
+    if (field && field.matches(".field-problem")) field = (field.closest(".field") || field).querySelector("input, select, textarea");
     if (!field) return;
     field.focus({ preventScroll: true }); // the browser would leave a field that is under the header there
     (field.closest(".field") || field).scrollIntoView({ block: "nearest" });

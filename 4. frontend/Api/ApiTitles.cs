@@ -4,7 +4,8 @@ namespace TalentBridge.Api;
 
 /// <summary>
 /// The API's error titles in Arabic, for the pages that are built: sign-in, registration and the ID application (D91,
-/// D98, D100), a student's teams and solutions (D101), and an Admin's organizations, accounts and reviews (D113). A title that is not here is shown in English, as the API sent it.
+/// D98, D100), a student's teams and solutions (D101), an Admin's organizations, accounts and reviews (D113), and an
+/// organization's challenges (D114). A title that is not here is shown in English, as the API sent it.
 /// The keys are the backend's own texts, with a name in braces for a part that it fills in, such as an email;
 /// ApiTitlesTests fails when one of them is no longer in the backend.
 /// </summary>
@@ -119,6 +120,19 @@ public static class ApiTitles
         ["This challenge needs a team of at least {min} members."] = "أقل عدد لأعضاء الفريق في هذا التحدي {min}.",
         ["This challenge allows at most {max} team members."] = "أقصى عدد لأعضاء الفريق في هذا التحدي {max}.",
         ["This challenge is only for students of its university. Not eligible: {emails}."] = "هذا التحدي لطلاب جامعته فقط. من جامعات أخرى: {emails}.",
+
+        // posting and changing challenges (UC7, UC8)
+        ["The deadline must be in the future."] = "اختر موعداً لم يمضِ.",
+        ["The maximum team size cannot be below the minimum."] = "أكبر عدد لأعضاء الفريق أقل من أصغر عدد.",
+        ["Only partner universities can post University challenges."] = "التحدي الخاص بطلاب الجامعة متاح للجامعات الشريكة فقط.",
+        ["Choose the partner university for a University challenge."] = "اختر الجامعة الشريكة.",
+        ["The target university must be a partner university."] = "لم تعد هذه الجامعة شريكة. اختر جامعة أخرى.",
+        ["Choose the college this challenge belongs to."] = "اختر كلية التحدي.",
+        ["Only the university's colleges and its lead post its challenges."] = "ينشر تحديات الجامعة ممثلها الرئيسي وممثلو كلياتها ومقيّموها فقط.",
+        ["You post and edit challenges for your own college only."] = "تنشر تحديات كليتك وتعدّلها فقط.",
+        ["Only the posting organization can change this challenge."] = "تعدّل التحدي الجهة التي نشرته فقط.",
+        ["Only the challenge's college and the university's lead can change this challenge."] = "تعدّل التحدي كليته وممثل الجامعة الرئيسي فقط.",
+        ["A closed or archived challenge cannot be changed."] = "أُغلق هذا التحدي، فلم يعد تعديله ممكناً.",
 
         // checking challenges (UC35)
         ["Only a blocked challenge can be unblocked."] = "هذا التحدي ليس محجوباً. ربما قرر مشرف آخر قبلك.",

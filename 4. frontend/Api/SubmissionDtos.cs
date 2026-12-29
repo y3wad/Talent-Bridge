@@ -12,6 +12,9 @@ public sealed record SubmissionMemberResponse(string Email, string FullName, Mem
 public sealed record TeamSummary(Guid Id, string Name, IReadOnlyList<SubmissionMemberResponse> Members);
 public sealed record RewardResponse(int Id, RewardType Type, string Description, decimal? Amount);
 
+/// <summary>The scores of a solution: only for the organization that posted the challenge and for Admins (D48).</summary>
+public sealed record ReviewSummary(int EvaluationCount, double? AverageScore);
+
 public sealed record SubmissionResponse(
     int Id,
     ChallengeSummary Challenge,
@@ -20,7 +23,8 @@ public sealed record SubmissionResponse(
     SubmissionStatus Status,
     string? RejectionFeedback,
     DateTime SubmittedAt,
-    IReadOnlyList<RewardResponse> Rewards)
+    IReadOnlyList<RewardResponse> Rewards,
+    ReviewSummary? Review = null)
 {
     public bool HasResult => Status is SubmissionStatus.Winner or SubmissionStatus.Rejected or SubmissionStatus.NotSelected;
 
@@ -28,6 +32,12 @@ public sealed record SubmissionResponse(
     public bool CanChange(DateTime utcNow) =>
         Status == SubmissionStatus.Submitted && Challenge.Status == ChallengeStatus.Open && Challenge.Deadline > utcNow;
 }
+
+public sealed record EvaluatorRef(int Id, string Name);
+
+/// <summary>One evaluator's score with its two texts, as the organization sees it. The team gets the texts only.</summary>
+public sealed record EvaluationResponse(int Id, int SubmissionId, EvaluatorRef Evaluator, int Score, string WhatWorkedWell, string WhatToImprove,
+    DateTime CreatedAt, DateTime? UpdatedAt);
 
 /// <summary>What the evaluators wrote for the team. It comes with the result, without scores and names.</summary>
 public sealed record FeedbackItem(string WhatWorkedWell, string WhatToImprove);

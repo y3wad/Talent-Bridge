@@ -1,0 +1,67 @@
+@* A list that is written line by line: objectives, what to hand in, evaluation criteria.
+   Use:  <TextList Id="c-objectives" Lines="objectives" Name="@L.T("الهدف", "Objective")" AddText="@L.T("إضافة هدف", "Add an objective")" /> *@
+@using TalentBridge.Data
+@inherits TranslatedComponent
+@inject IJSRuntime Js
+
+<ul class="line-list">
+  @foreach (var (line, number) in Lines.Select((l, i) => (l, i + 1)))
+  {
+      <li @key="line">
+        <span class="line-number" aria-hidden="true">@number</span>
+        <input id="@Id-@line.Key" type="text" dir="auto" maxlength="@ChallengeTemplate.MaxItemLength" autocomplete="off" aria-label="@Name @number"
+               aria-describedby="@DescribedBy" @bind="line.Text">
+        <button type="button" class="line-remove" aria-label="@L.T("حذف", "Remove") @Name @number" disabled="@(Lines.Count == 1)" @onclick="() => Lines.Remove(line)"><Icon Name="trash-2" /></button>
+      </li>
+  }
+</ul>
+@if (Lines.Count < ChallengeTemplate.MaxListItems)
+{
+    <button type="button" class="line-add" @onclick="Add"><Icon Name="plus" />@AddText</button>
+}
+
+@code {
+    /// <summary>One line. Its key stays the same when other lines are removed.</summary>
+    public sealed class Line(string? text = null)
+    {
+        public string? Text { get; set; } = text;
+        public string Key { get; } = Guid.NewGuid().ToString("N")[..8];
+    }
+
+    /// <summary>The lines to start with: at least so many, empty ones after those that have a text.</summary>
+    public static List<Line> Start(IEnumerable<string>? texts, int atLeast)
+    {
+        var lines = (texts ?? []).Select(t => new Line(t)).ToList();
+        while (lines.Count < atLeast)
+            lines.Add(new Line());
+        return lines;
+    }
+
+    /// <summary>What was written, without the empty lines.</summary>
+    public static List<string> Written(IEnumerable<Line> lines) =>
+        lines.Select(l => l.Text?.Trim() ?? "").Where(t => t.Length > 0).ToList();
+
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public List<Line> Lines { get; set; } = [];
+    /// <summary>What a line is, read out before its number.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter, EditorRequired] public string AddText { get; set; } = "";
+    [Parameter] public string? DescribedBy { get; set; }
+
+    private string? toFocus;
+
+    private void Add()
+    {
+        var line = new Line();
+        Lines.Add(line);
+        toFocus = $"{Id}-{line.Key}";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (toFocus is not { } id)
+            return;
+        toFocus = null;
+        await Js.InvokeVoidAsync("tb.focusProblem", id);
+    }
+}

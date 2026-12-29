@@ -52,6 +52,10 @@ public sealed class ApiClient(
     public Task<ApiResult<T>> PutAsync<T>(string path, object? body = null, CancellationToken ct = default) =>
         SendJsonAsync<T>(HttpMethod.Put, path, body, ApiAuth.Session, null, ct);
 
+    /// <summary>A change that the API's AI checks before it answers (a challenge), with the longer time limit.</summary>
+    public Task<ApiResult<T>> SendCheckedAsync<T>(HttpMethod method, string path, object body) =>
+        SendJsonAsync<T>(method, path, body, ApiAuth.Session, null, CancellationToken.None, options.Value.UploadTimeoutSeconds);
+
     public Task<ApiResult<T>> DeleteAsync<T>(string path, CancellationToken ct = default) =>
         SendJsonAsync<T>(HttpMethod.Delete, path, null, ApiAuth.Session, null, ct);
 
@@ -139,9 +143,9 @@ public sealed class ApiClient(
         }
     }
 
-    private async Task<ApiResult<T>> SendJsonAsync<T>(HttpMethod method, string path, object? body, ApiAuth auth, string? bearerToken, CancellationToken ct)
+    private async Task<ApiResult<T>> SendJsonAsync<T>(HttpMethod method, string path, object? body, ApiAuth auth, string? bearerToken, CancellationToken ct, int? seconds = null)
     {
-        var response = await SendAsync(method, path, body is null ? null : () => JsonContent.Create(body, options: Json), auth, bearerToken, ct);
+        var response = await SendAsync(method, path, body is null ? null : () => JsonContent.Create(body, options: Json), auth, bearerToken, ct, seconds);
         return Read<T>(response);
     }
 

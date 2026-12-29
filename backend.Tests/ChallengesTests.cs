@@ -586,6 +586,33 @@ public class ChallengesTests(ApiFactory api) : ApiTest(api)
         Assert.Equal(3, await db.Skills.CountAsync());
     }
 
+    [Fact]
+    public async Task The_same_new_skill_in_challenges_saved_at_the_same_moment_is_stored_once()
+    {
+        var rep = await AddRepresentative(await CreateCompany());
+        var edited = await CreateOpenChallenge(rep, ChallengeBody("An older challenge", skills: ["Python"]));
+
+        // Every request waits in the AI check until all of them are there, so all are saved together.
+        using var together = new Barrier(5);
+        Ai.Quality = text =>
+        {
+            Assert.True(together.SignalAndWait(TimeSpan.FromSeconds(20)), "The requests did not come together.");
+            return FakeTextAi.DefaultQuality(text);
+        };
+        var answers = await Task.WhenAll(
+            Task.Run(() => PostChallenge(rep, ChallengeBody("First", skills: ["Quantum optics", "Laser safety"]))),
+            Task.Run(() => PostChallenge(rep, ChallengeBody("Second", skills: ["Laser safety", "Quantum optics"]))),
+            Task.Run(() => PostChallenge(rep, ChallengeBody("Third", skills: ["quantum OPTICS", "python"]))),
+            Task.Run(() => PostChallenge(rep, ChallengeBody("Fourth", skills: ["Quantum optics"]))),
+            Task.Run(() => Put($"/api/challenges/{edited}", ChallengeBody("An older challenge", skills: ["Quantum optics", "Python"]), rep)));
+
+        Assert.All(answers[..4], a => Expect(a, 201));
+        Expect(answers[4], 200);
+        await using var db = Api.CreateDb();
+        Assert.Equal(["laser safety", "python", "quantum optics"], (await db.Skills.Select(s => s.Name.ToLower()).ToListAsync()).Order());
+        Assert.Equal(5, await db.ChallengeSkills.CountAsync(s => s.Skill.Name.ToLower() == "quantum optics"));
+    }
+
     // ---------- recommendations ----------
 
     [Fact]

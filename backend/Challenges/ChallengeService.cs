@@ -144,9 +144,8 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         };
         ApplyTemplate(challenge, request, lists.Value!);
         db.Challenges.Add(challenge);
-        await SetSkillsAsync(challenge, skillNames.Value!, ct);
         await RunChecksAsync(challenge, skillNames.Value!, ct);
-        await db.SaveChangesAsync(ct);
+        await SaveWithSkillsAsync(challenge, skillNames.Value!, ct);
 
         return await GetAfterChangeAsync(challenge.Id, poster, ct);
     }
@@ -184,18 +183,17 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         challenge.TargetUniversityId = target.Value;
         challenge.CollegeId = college.Value;
         challenge.Deadline = deadline;
-        await SetSkillsAsync(challenge, skillNames.Value!, ct);
         if (editor.IsAdmin)
         {
             // Admins are trusted: no checks (D62). The AI service still gets the new text for recommendations.
             challenge.EditByAdmin(editor.AdminId!.Value);
-            await db.SaveChangesAsync(ct);
+            await SaveWithSkillsAsync(challenge, skillNames.Value!, ct);
             await ReindexAsync(challenge, skillNames.Value!, ct);
         }
         else
         {
             await RunChecksAsync(challenge, skillNames.Value!, ct);
-            await db.SaveChangesAsync(ct);
+            await SaveWithSkillsAsync(challenge, skillNames.Value!, ct);
         }
 
         return await GetAfterChangeAsync(challenge.Id, editor, ct);
@@ -369,15 +367,39 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
 
     // ---------- Skills (D35) ----------
 
-    /// <summary>Links the challenge to the named skills, creating skills that do not exist yet (case-insensitive match).</summary>
-    private async Task SetSkillsAsync(Challenge challenge, IReadOnlyList<string> names, CancellationToken ct)
+    private const long NewSkillsLock = 0x5442_534B_494C; // any number that no other lock uses
+
+    /// <summary>
+    /// Links the challenge to the named skills (case-insensitive match), creating those that do not exist yet, and saves
+    /// everything. New skills are added by one request at a time: when two challenges bring the same one at the same
+    /// moment, the second finds the skill that the first has just added.
+    /// </summary>
+    private async Task SaveWithSkillsAsync(Challenge challenge, IReadOnlyList<string> names, CancellationToken ct)
     {
         var lowered = names.Select(n => n.ToLowerInvariant()).ToList();
         var existing = await db.Skills.Where(s => lowered.Contains(s.Name.ToLower())).ToListAsync(ct);
+        if (names.All(n => existing.Any(s => IsSkill(s, n))))
+        {
+            LinkSkills(challenge, names, existing);
+            await db.SaveChangesAsync(ct);
+            return;
+        }
 
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({NewSkillsLock})", ct); // until the end of the transaction
+        existing = await db.Skills.Where(s => lowered.Contains(s.Name.ToLower())).ToListAsync(ct);
+        LinkSkills(challenge, names, existing);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+    }
+
+    private static bool IsSkill(Skill skill, string name) => string.Equals(skill.Name, name, StringComparison.OrdinalIgnoreCase);
+
+    private void LinkSkills(Challenge challenge, IReadOnlyList<string> names, List<Skill> existing)
+    {
         var skills = names.Select(name =>
         {
-            var skill = existing.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
+            var skill = existing.FirstOrDefault(s => IsSkill(s, name));
             if (skill is null)
             {
                 skill = new Skill { Name = name };

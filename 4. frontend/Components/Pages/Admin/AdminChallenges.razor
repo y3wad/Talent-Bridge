@@ -1,148 +1,17 @@
 @* The challenges an Admin checks (UC35, D113): first those the automatic check could not check, then the blocked ones, and all
-   others to look something up. The tab and the search are in the page's address. *@
+   others to look something up. *@
 @page "/admin/challenges"
 @attribute [Translated]
 @layout AdminLayout
-@inherits DataPage
-@using TalentBridge.Api
+@inherits TranslatedComponent
 
 <PageTitle>@L.T("مراجعة التحديات", "Challenge review") | TalentBridge</PageTitle>
 <main class="page">
-
   <div class="page-title">
     <div>
       <h1><Icon Name="clipboard-check" />@L.T("مراجعة التحديات", "Challenge review")</h1>
       <p>@L.T("يُفحص كل تحدٍ تلقائياً عند نشره. راجع هنا ما لم يُفحص، وما حجبه الفحص.", "Every challenge is checked automatically when it is posted. Here you review what could not be checked, and what the check blocked.")</p>
     </div>
   </div>
-
-  <nav class="pill-tabs" aria-label="@L.T("حالة التحدي", "Status of the challenge")">
-    @foreach (var (value, icon, text) in Tabs)
-    {
-        <a href="@AddressOf(value, search, 1)" class="@(tab == value ? "on" : "")" aria-current="@(tab == value ? "page" : null)"><Icon Name="@icon" />@text</a>
-    }
-  </nav>
-
-  <form class="list-search" role="search" @onsubmit="Search">
-    <label for="c-search">@L.T("بحث", "Search")</label>
-    <div class="input-box"><Icon Name="search" /><input id="c-search" type="search" dir="auto" maxlength="200" placeholder="@L.T("كلمة من العنوان أو الوصف", "A word from the title or the description")" @bind="typed" @bind:after="Search"></div>
-  </form>
-
-  @if (found is null)
-  {
-      <Loading Error="error" OnRetry="LoadAsync" />
-  }
-  else if (found.Items.Count == 0)
-  {
-      <section class="empty-box">
-        <Icon Name="@(tab == Waiting && search is null ? "circle-check" : "search-x")" />
-        <h2>@(search is not null ? L.T("لا نتائج لهذا البحث", "Nothing matches this search")
-            : tab == Waiting ? L.T("لا شيء ينتظر المراجعة", "Nothing waits for review")
-            : L.T("لا توجد تحديات هنا", "No challenges here"))</h2>
-      </section>
-  }
-  else
-  {
-      <p class="found" role="status">@L.Count(found.Total, Noun.Challenge)</p>
-      <ul class="row-list">
-        @foreach (var challenge in found.Items)
-        {
-            <li class="row-card" @key="challenge.Id">
-              <span class="tile @Initial.Color(challenge.PostedByOrganization.Name)" aria-hidden="true">@Initial.Of(challenge.PostedByOrganization.Name)</span>
-              <div class="row-main">
-                <h2><a href="@($"admin/challenges/{challenge.Id}")"><bdi>@challenge.Title</bdi></a></h2>
-                <p class="row-facts">
-                  <span><Icon Name="landmark" /><bdi>@challenge.PostedByOrganization.Name</bdi></span>
-                  <span><Icon Name="calendar" />@L.T("نُشر", "Posted") @Day(challenge.CreatedAt)</span>
-                  @if (challenge.Status is ChallengeStatus.PendingReview or ChallengeStatus.Blocked or ChallengeStatus.Open)
-                  {
-                      <span class="@(IsUrgent(challenge.Deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(challenge.Deadline)</span>
-                  }
-                </p>
-                @if (challenge.Status == ChallengeStatus.Blocked && Reasons(challenge) is { Count: > 0 } reasons)
-                {
-                    <p class="row-note"><bdi>@reasons[0]</bdi>@(reasons.Count > 1 ? L.T($" و{L.Number(reasons.Count - 1)} غيره", $" and {L.Number(reasons.Count - 1)} more") : "")</p>
-                }
-              </div>
-              <span class="stage @challenge.Status.Color()">@L.Label(challenge.Status)</span>
-            </li>
-        }
-      </ul>
-      <Pager Page="found.Page" Pages="(found.Total + found.PageSize - 1) / found.PageSize" Address="@(page => AddressOf(tab, search, page))" />
-  }
+  <ChallengeList Address="admin/challenges" />
 </main>
-
-@code {
-    private const string Waiting = "waiting", Blocked = "blocked", Open = "open", Closed = "closed", All = "all"; // as in the address
-
-    [SupplyParameterFromQuery(Name = "show")] private string? TabInAddress { get; set; }
-    [SupplyParameterFromQuery(Name = "search")] private string? SearchInAddress { get; set; }
-    [SupplyParameterFromQuery(Name = "page")] private string? PageInAddress { get; set; }
-
-    private string tab = Waiting;
-    private string? search, typed;
-    private int page = 1;
-    private bool loaded;
-    private PagedResponse<ChallengeResponse>? found;
-    private ApiError? error;
-
-    private (string Value, string Icon, string Text)[] Tabs =>
-    [
-        (Waiting, "hourglass", L.T("بانتظار المراجعة", "Waiting for review")),
-        (Blocked, "ban", L.T("محجوبة", "Blocked")),
-        (Open, "circle-check", L.T("مفتوحة", "Open")),
-        (Closed, "lock", L.T("مغلقة", "Closed")),
-        (All, "layers", L.T("الكل", "All")),
-    ];
-
-    protected override async Task OnParametersSetAsync()
-    {
-        var wanted = (TabInAddress is Blocked or Open or Closed or All ? TabInAddress : Waiting,
-            string.IsNullOrWhiteSpace(SearchInAddress) ? null : SearchInAddress.Trim(),
-            int.TryParse(PageInAddress, out var number) ? Math.Max(1, number) : 1);
-        if (loaded && wanted == (tab, search, page))
-            return;
-        loaded = true;
-        (tab, search, page) = wanted;
-        typed = search;
-        await LoadAsync();
-    }
-
-    private async Task LoadAsync()
-    {
-        var wanted = (tab, search, page);
-        (found, error) = (null, null);
-        var result = await Api.GetAsync<PagedResponse<ChallengeResponse>>(Query.Of("api/challenges", new()
-        {
-            ["status"] = tab switch
-            {
-                Waiting => nameof(ChallengeStatus.PendingReview),
-                Blocked => nameof(ChallengeStatus.Blocked),
-                Open => nameof(ChallengeStatus.Open),
-                Closed => nameof(ChallengeStatus.Closed),
-                _ => null,
-            },
-            ["search"] = search,
-            ["page"] = page,
-            ["pageSize"] = 20,
-        }), ct: Leaving);
-        if (wanted == (tab, search, page))
-            (found, error) = (result.Value, result.Error);
-    }
-
-    private void Search()
-    {
-        var wanted = string.IsNullOrWhiteSpace(typed) ? null : typed.Trim();
-        if (wanted != search)
-            Nav.NavigateTo(AddressOf(tab, wanted, 1));
-    }
-
-    private IReadOnlyList<string> Reasons(ChallengeResponse challenge) => ReviewReasons.Of(challenge.Moderation?.QualityReasons, L.IsEnglish);
-
-    private static string AddressOf(string tab, string? search, int page) => Query.Of("admin/challenges", new()
-    {
-        ["show"] = tab == Waiting ? null : tab,
-        ["search"] = search,
-        ["page"] = page > 1 ? page : null,
-    });
-}

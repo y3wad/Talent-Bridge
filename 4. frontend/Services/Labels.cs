@@ -53,6 +53,30 @@ public static class Labels
         _ => l.T("شارك ولم يفز", "Took part, not selected"),
     };
 
+    /// <summary>As the organization that posted the challenge sees it.</summary>
+    public static string ReviewLabel(this LanguageState l, SubmissionStatus status) => status switch
+    {
+        SubmissionStatus.Submitted => l.T("لم يُراجع بعد", "Not reviewed yet"),
+        SubmissionStatus.UnderReview => l.T("قيد التقييم", "Under review"),
+        SubmissionStatus.Evaluated => l.T("قُيّم", "Scored"),
+        SubmissionStatus.Winner => l.T("الفائز", "Winner"),
+        SubmissionStatus.Rejected => l.T("مرفوض", "Rejected"),
+        _ => l.T("لم يُختر", "Not selected"),
+    };
+
+    /// <summary>The colour of <see cref="ReviewLabel"/>, for the class "stage" (common.css).</summary>
+    public static string Color(this SubmissionStatus status) => status switch
+    {
+        SubmissionStatus.Submitted or SubmissionStatus.UnderReview => "orange",
+        SubmissionStatus.Evaluated => "green",
+        SubmissionStatus.Winner => "gold",
+        SubmissionStatus.Rejected => "red",
+        _ => "gray",
+    };
+
+    /// <summary>A score, or the average of several, out of 100.</summary>
+    public static string Score(this LanguageState l, double score) => $"{score.ToString("0.#", l.Culture)}/100";
+
     public static string Label(this LanguageState l, MemberRole role) =>
         role == MemberRole.Leader ? l.T("قائد الفريق", "Team leader") : l.T("عضو", "Member");
 

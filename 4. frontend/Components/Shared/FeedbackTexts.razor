@@ -1,0 +1,12 @@
+@* The two texts an evaluator writes about a solution (D48). *@
+@inherits TranslatedComponent
+
+<h3><Icon Name="circle-check" />@L.T("ما نجح", "What worked well")</h3>
+<p class="long-text" dir="auto">@WorkedWell</p>
+<h3><Icon Name="trending-up" />@L.T("ما يمكن تحسينه", "What to improve")</h3>
+<p class="long-text" dir="auto">@ToImprove</p>
+
+@code {
+    [Parameter, EditorRequired] public string WorkedWell { get; set; } = "";
+    [Parameter, EditorRequired] public string ToImprove { get; set; } = "";
+}

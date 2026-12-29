@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using frontend.Tests.Infrastructure;
 using TalentBridge.Api;
 using TalentBridge.Auth;
+using TalentBridge.Data;
 
 namespace frontend.Tests;
 
@@ -26,7 +27,8 @@ public partial class ApiShapesTests
         typeof(ChallengeSummary), typeof(SubmissionMemberResponse), typeof(TeamSummary), typeof(RewardResponse), typeof(SubmissionResponse),
         typeof(FeedbackItem), typeof(TeamFeedbackResponse), typeof(MeResponse), typeof(MajorRef), typeof(StudentMajorResponse),
         typeof(ModerationInfo), typeof(OrganizationSummaryResponse), typeof(RepresentativeResponse), typeof(EvaluatorResponse),
-        typeof(CollegeSummaryResponse), typeof(OrganizationDetailResponse), typeof(AccountStatusResponse));
+        typeof(CollegeSummaryResponse), typeof(OrganizationDetailResponse), typeof(AccountStatusResponse),
+        typeof(ReviewSummary), typeof(EvaluatorRef), typeof(EvaluationResponse));
 
     [Theory]
     [MemberData(nameof(Enums))]
@@ -35,6 +37,17 @@ public partial class ApiShapesTests
         var body = Comment().Replace(Regex.Match(Backend, $@"public enum {type.Name}\b\s*\{{(.*?)\}}", RegexOptions.Singleline).Groups[1].Value, "");
 
         Assert.Equal(body.Split(',').Select(v => v.Trim()).Where(v => v.Length > 0), Enum.GetNames(type));
+    }
+
+    /// <summary>What the form for a challenge asks for is what the backend asks for (D41).</summary>
+    [Fact]
+    public void The_limits_of_a_challenge_are_the_backends()
+    {
+        var limits = typeof(ChallengeTemplate).GetFields().ToDictionary(f => f.Name, f => (int)f.GetRawConstantValue()!);
+        foreach (var (name, value) in limits.Where(l => l.Key is not (nameof(ChallengeTemplate.MaxTitleLength) or nameof(ChallengeTemplate.MaxDescriptionLength))))
+            Assert.Contains($"public const int {name} = {value};", Backend);
+        Assert.Contains($"[Required, MaxLength({limits[nameof(ChallengeTemplate.MaxTitleLength)]})] string Title,", Backend);
+        Assert.Contains($"[Required, MaxLength({limits[nameof(ChallengeTemplate.MaxDescriptionLength)]})] string Description,", Backend);
     }
 
     [Theory]

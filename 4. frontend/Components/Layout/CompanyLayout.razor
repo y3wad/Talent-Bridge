@@ -23,9 +23,8 @@
            Match="NavLinkMatch.All": "company" is active only on /company itself, not on /company/... *@
         <nav class="side-nav">
             <NavLink href="company" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>@L.T("لوحة التحكم", "Dashboard")</span></NavLink>
-            <NavLink href="company/challenges"><Icon Name="target" /><span>@L.T("تحدياتي", "My challenges")</span></NavLink>
+            <NavLink href="company/challenges"><Icon Name="target" /><span>@L.T("التحديات والحلول", "Challenges")</span></NavLink>
             <NavLink href="company/new-challenge"><Icon Name="circle-plus" /><span>@L.T("نشر تحدٍ جديد", "Post a challenge")</span></NavLink>
-            <NavLink href="company/solutions"><Icon Name="inbox" /><span>@L.T("الحلول المقدّمة", "Submitted solutions")</span> <span class="nav-count">9</span></NavLink>
             <NavLink href="company/people"><Icon Name="users-round" /><span>@L.T("المقيّمون والممثلون", "Evaluators")</span></NavLink>
             <NavLink href="company/profile"><Icon Name="building" /><span>@L.T("ملف الشركة", "Company profile")</span></NavLink>
             <NavLink href="company/settings"><Icon Name="settings" /><span>@L.T("الإعدادات", "Settings")</span></NavLink>
@@ -34,7 +33,7 @@
         <div class="help-card">
             <span class="help-icon"><Icon Name="lightbulb" /></span>
             <h4>@L.T("نصيحة لتحدٍ ناجح", "A tip for a good challenge")</h4>
-            <p>@L.T("اكتب المشكلة بوضوح، وأرفق بيانات حقيقية، وحدد معايير التقييم مسبقاً لتصلك حلول أفضل.", "Describe the problem clearly, attach real data and set the evaluation criteria in advance to receive better solutions.")</p>
+            <p>@L.T("اكتب المشكلة بوضوح، واذكر البيانات المتوفرة، وحدد معايير التقييم مسبقاً لتصلك حلول أفضل.", "Describe the problem clearly, say which data there is, and set the evaluation criteria in advance to receive better solutions.")</p>
             <a href="company/new-challenge" class="btn btn-primary btn-block"><Icon Name="circle-plus" /><span>@L.T("نشر تحدٍ جديد", "Post a challenge")</span></a>
         </div>
     </aside>
@@ -47,9 +46,9 @@
         <header class="topbar">
             <button class="icon-btn menu-toggle" aria-label="@L.T("القائمة", "Menu")" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
 
-            <form class="topbar-search" @onsubmit:preventDefault>
+            <form class="topbar-search" role="search" @onsubmit="Search">
                 <Icon Name="search" />
-                <input type="search" placeholder="@L.T("ابحث في التحديات، الحلول، الطلاب...", "Search challenges, solutions, students...")">
+                <input type="search" dir="auto" maxlength="200" aria-label="@L.T("البحث في تحدياتكم", "Search your challenges")" placeholder="@L.T("ابحث في تحدياتكم...", "Search your challenges...")" @bind="searched">
             </form>
 
             <div class="topbar-actions">
@@ -64,6 +63,13 @@
 
 @code {
     private bool sidebarOpen; // the sidebar on small screens
+    private string? searched;
+
+    private void Search()
+    {
+        Nav.NavigateTo(Query.Of("company/challenges", new() { ["search"] = searched?.Trim() }));
+        searched = null;
+    }
 
     protected override void OnInitialized()
     {

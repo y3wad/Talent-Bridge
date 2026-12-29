@@ -127,7 +127,7 @@ sequenceDiagram
 
 ## 3. Posting a Challenge
 
-A representative or evaluator posts a challenge for their own organization, filling in the challenge template (D41): problem statement, goals, objectives, deliverables, evaluation criteria and required skills, plus optional difficulty, estimated hours and team size. A company challenge is either `Public` or goes through one partner university (`University`). A university's own `University` challenge targets the university itself. Every university challenge belongs to one of its colleges: college representatives and evaluators post for their own college, and the lead chooses one (D64). The challenge is created with a new `Guid` and `CompletedByTeamId` left null. New skill names are added to the shared skills list. The backend first runs the template rules (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections); a failure blocks the challenge with those reasons, even when the AI service is down. The AI service then assigns one or more categories (at most three, or "unclear" so the poster chooses) and checks whether the challenge is low-effort. A challenge is a copy only if it nearly matches another challenge of the same organization that is open now (at a university, of the same college, D65); a near match with another organization's challenge only adds a note for Admins (D60). If the AI service is unavailable (for example during a mass failure), the challenge is saved in `PendingReview`, hidden from students, and Admins check it by hand (flow 10).
+A representative or evaluator posts a challenge for their own organization, filling in the challenge template (D41): problem statement, goals, objectives, deliverables, evaluation criteria and required skills, plus optional difficulty, estimated hours and team size. A company challenge is either `Public` or goes through one partner university (`University`). A university's own `University` challenge targets the university itself. Every university challenge belongs to one of its colleges: college representatives and evaluators post for their own college, and the lead chooses one (D64). The challenge is created with a new `Guid` and `CompletedByTeamId` left null. New skill names are added to the shared skills list, by one request at a time, so two challenges with the same new skill share it (D114). The backend first runs the template rules (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections); a failure blocks the challenge with those reasons, even when the AI service is down. The AI service then assigns one or more categories (at most three, or "unclear" so the poster chooses) and checks whether the challenge is low-effort. A challenge is a copy only if it nearly matches another challenge of the same organization that is open now (at a university, of the same college, D65); a near match with another organization's challenge only adds a note for Admins (D60). If the AI service is unavailable (for example during a mass failure), the challenge is saved in `PendingReview`, hidden from students, and Admins check it by hand (flow 10).
 
 ```mermaid
 sequenceDiagram
@@ -156,7 +156,7 @@ sequenceDiagram
             SV->>SV: TargetUniversityId = poster organization
         end
     end
-    SV->>SV: Create Challenge (Draft) with new Guid, PostedByOrganizationId, PostedByEmail, ChallengeSkills
+    SV->>SV: Create Challenge (Draft) with new Guid, PostedByOrganizationId, PostedByEmail
     SV->>SV: Run template rules (D41: skills, description, goals, objectives, criteria, placeholders, repeats)
     SV->>AI: POST /classify (template fields, organizationId, category names)
     opt AI service responds
@@ -183,7 +183,13 @@ sequenceDiagram
             SV->>SV: Challenge.Open(score, reasons, adminNotes)
         end
     end
-    SV->>DB: Add Challenge with ChallengeCategories and ChallengeSkills, and SaveChanges
+    SV->>DB: Load the named skills
+    DB-->>SV: The skills that exist
+    opt A skill is new (D114)
+        SV->>DB: Begin a transaction, wait for the lock on new skills, load the skills again
+        DB-->>SV: Also those another request has just added
+    end
+    SV->>DB: Add Challenge with ChallengeCategories, ChallengeSkills and the skills still missing, and SaveChanges
     DB-->>SV: Saved
     SV-->>A: Challenge with status and reasons
     A-->>C: 201 Created (Open, Blocked or PendingReview)
@@ -817,7 +823,7 @@ sequenceDiagram
         SV-->>A: Conflict
         A-->>C: 409 Conflict
     else Allowed
-        SV->>SV: Apply edits and required skills
+        SV->>SV: Apply edits
         SV->>SV: Run template rules (as in flow 3)
         SV->>AI: POST /classify and POST /quality (edited template fields, as in flow 3)
         alt Template rules fail
@@ -833,7 +839,7 @@ sequenceDiagram
                 SV->>SV: Challenge.Open(score, reasons, adminNotes)
             end
         end
-        SV->>DB: SaveChanges
+        SV->>DB: Save with the required skills (new ones as in flow 3)
         DB-->>SV: Saved
         A-->>C: 200 OK with status and reasons
     end
@@ -843,9 +849,9 @@ sequenceDiagram
     A->>SV: UpdateChallenge(id, adminId, request)
     SV->>DB: Load Challenge
     DB-->>SV: Challenge (any organization, also Closed or Archived)
-    SV->>SV: Apply edits and required skills, no checks
+    SV->>SV: Apply edits, no checks
     SV->>SV: Challenge.EditByAdmin(adminId) (Open unless Closed or Archived)
-    SV->>DB: SaveChanges
+    SV->>DB: Save with the required skills (new ones as in flow 3)
     SV->>AI: POST /index (new text, a failure is only logged)
     A-->>C: 200 OK
 

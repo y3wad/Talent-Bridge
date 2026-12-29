@@ -51,42 +51,7 @@
         </div>
 
         <aside>
-          <section class="panel">
-            <h2><Icon Name="shield-check" />@L.T("نتيجة الفحص", "Result of the check")</h2>
-            @if (challenge.Moderation is { QualityScore: { } score, QualityCheckedAt: { } checkedAt })
-            {
-                <p class="score"><strong>@L.Number((int)Math.Round(score * 100))%</strong> <span>@L.T("درجة الجودة", "Quality score")</span></p>
-                <p class="small-note">@L.T("فُحص في", "Checked on") @When(checkedAt)</p>
-            }
-            else
-            {
-                <p class="small-note">@L.T("لم يعمل الفحص التلقائي عند نشر هذا التحدي، فلا بد أن يراجعه شخص.", "The automatic check did not work when this challenge was posted, so a person has to review it.")</p>
-            }
-            @if (Reasons is { Count: > 0 } reasons)
-            {
-                <h3>@L.T("الملاحظات", "What it noticed")</h3>
-                <ul class="reasons">
-                  @foreach (var reason in reasons)
-                  {
-                      <li><Icon Name="circle-alert" /><bdi>@reason</bdi></li>
-                  }
-                </ul>
-            }
-            @if (ReviewReasons.Of(challenge.Moderation?.AdminNotes, L.IsEnglish) is { Count: > 0 } notes)
-            {
-                <h3>@L.T("للإدارة فقط", "For Admins only")</h3>
-                <ul class="reasons">
-                  @foreach (var note in notes)
-                  {
-                      <li><Icon Name="info" /><bdi>@note</bdi></li>
-                  }
-                </ul>
-            }
-            @if (challenge.Moderation?.ModeratedAt is { } moderated)
-            {
-                <p class="small-note">@L.T("قررت الإدارة في", "Decided by an Admin on") @When(moderated)</p>
-            }
-          </section>
+          <CheckResult Challenge="challenge" ForAdmins="true" />
 
           @if (challenge.Status == ChallengeStatus.PendingReview)
           {
@@ -118,19 +83,7 @@
               </section>
           }
 
-          <section class="panel">
-            <h2><Icon Name="info" />@L.T("تفاصيل", "Details")</h2>
-            <dl class="facts">
-              <dt>@L.T("نُشر في", "Posted on")</dt><dd>@When(challenge.CreatedAt)</dd>
-              <dt>@L.T("آخر موعد", "Deadline")</dt><dd>@When(challenge.Deadline)</dd>
-              <dt>@L.T("لمن", "For")</dt><dd>@if (challenge.Visibility == ChallengeVisibility.University) {<bdi>@challenge.TargetUniversity?.Name</bdi>} else {@L.T("جميع الطلاب", "All students")}</dd>
-              <dt>@L.T("المجال", "Field")</dt><dd>@(challenge.Categories.Count == 0 ? L.T("غير محدد", "Not given") : string.Join(L.T("، ", ", "), challenge.Categories.Select(c => L.Category(c.Name))))</dd>
-              <dt>@L.T("المهارات", "Skills")</dt><dd><bdi>@string.Join(", ", challenge.Skills)</bdi></dd>
-              <dt>@L.T("المستوى", "Level")</dt><dd>@(challenge.Difficulty is { } level ? L.Label(level) : L.T("غير محدد", "Not given"))</dd>
-              <dt>@L.T("حجم الفريق", "Team size")</dt><dd>@L.TeamSize(challenge.MinTeamSize, challenge.MaxTeamSize)</dd>
-              <dt>@L.T("العمل المتوقع", "Expected work")</dt><dd>@(challenge.EstimatedHours is { } hours ? L.Count(hours, Noun.Hour) : L.T("غير محدد", "Not given"))</dd>
-            </dl>
-          </section>
+          <ChallengeFacts Challenge="challenge" />
         </aside>
       </div>
   }
@@ -144,8 +97,6 @@
     private bool working;
     private string? reason, done;
     private Guid? shownFor;
-
-    private IReadOnlyList<string> Reasons => ReviewReasons.Of(challenge?.Moderation?.QualityReasons, L.IsEnglish);
 
     protected override async Task OnParametersSetAsync()
     {

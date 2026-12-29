@@ -1,0 +1,23 @@
+@* The challenges that the own organization posted (D114). The pages: /company/challenges and /university/challenges. *@
+@inherits TranslatedComponent
+
+<PageTitle>@L.T("التحديات", "Challenges") | TalentBridge</PageTitle>
+<div class="page-title">
+  <div>
+    <h1><Icon Name="target" />@(AtUniversity ? L.T("تحديات الجامعة", "The university's challenges") : L.T("تحديات الشركة", "The company's challenges"))</h1>
+    <p>@L.T("ما نشرتموه، وأين وصل كل تحدٍ، والحلول التي وصلت.", "What you have posted, where each challenge stands, and the solutions you received.")</p>
+  </div>
+  <a href="@NewAddress" class="btn btn-primary"><Icon Name="circle-plus" />@L.T("نشر تحدٍ جديد", "Post a challenge")</a>
+</div>
+<ChallengeList Address="@Address" Mine="true">
+  <WhenEmpty>
+    <p>@L.T("اكتب المشكلة والمطلوب، فتصلك حلول من فرق الطلاب.", "Write down the problem and what you need, and student teams send you solutions.")</p>
+    <a href="@NewAddress" class="btn btn-primary">@L.T("نشر أول تحدٍ", "Post your first challenge")</a>
+  </WhenEmpty>
+</ChallengeList>
+
+@code {
+    [Parameter, EditorRequired] public string Address { get; set; } = "";
+    [Parameter, EditorRequired] public string NewAddress { get; set; } = "";
+    [Parameter] public bool AtUniversity { get; set; }
+}

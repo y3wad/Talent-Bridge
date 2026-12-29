@@ -107,12 +107,7 @@
               {
                   <section class="ss-card">
                     <h2><Icon Name="trophy" />@L.T("الجوائز", "Rewards")</h2>
-                    <ul class="rewards">
-                      @foreach (var reward in submission.Rewards)
-                      {
-                          <li><span class="medal"><Icon Name="award" /></span><div><strong>@L.Label(reward.Type)@if (reward.Amount is { } amount) {<text> · <bdi>@amount.ToString("#,0.##", L.Culture)</bdi></text>}</strong><small dir="auto">@reward.Description</small></div></li>
-                      }
-                    </ul>
+                    <RewardList Rewards="submission.Rewards" />
                   </section>
               }
               @if (submission.Status == SubmissionStatus.Rejected && !string.IsNullOrWhiteSpace(submission.RejectionFeedback))
@@ -129,10 +124,7 @@
                     @foreach (var item in feedback)
                     {
                         <div class="feedback">
-                          <h3><Icon Name="circle-check" />@L.T("ما نجح", "What worked well")</h3>
-                          <p class="long-text" dir="auto">@item.WhatWorkedWell</p>
-                          <h3><Icon Name="trending-up" />@L.T("ما يمكن تحسينه", "What to improve")</h3>
-                          <p class="long-text" dir="auto">@item.WhatToImprove</p>
+                          <FeedbackTexts WorkedWell="@item.WhatWorkedWell" ToImprove="@item.WhatToImprove" />
                         </div>
                     }
                   </section>
@@ -180,12 +172,7 @@
               </section>
               <section class="ss-card">
                 <h2><Icon Name="users" />@L.T("من شارك في الحل", "Who worked on it")</h2>
-                <ul class="people">
-                  @foreach (var member in submission.Team.Members)
-                  {
-                      <li><span class="tile round @Initial.Color(member.Email)" aria-hidden="true">@Initial.Of(member.FullName)</span><span><strong><bdi>@member.FullName</bdi></strong><small>@L.Label(member.Role)</small></span></li>
-                  }
-                </ul>
+                <SolutionMembers Members="submission.Team.Members" />
               </section>
           }
           @if (challenge is not null)

@@ -56,20 +56,7 @@
 .result.refused { background: var(--surface-2); border-color: var(--border); }
 .result.refused .result-icon { color: var(--text-light); }
 
-.rewards { display: flex; flex-direction: column; gap: 10px; }
-.rewards li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
-.rewards li > div { min-width: 0; }
-.medal {
-  width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(135deg, #f7c948, #c97400);
-}
-.rewards strong { display: block; font-size: 14px; color: var(--navy); }
-.rewards small { display: block; font-size: 13px; color: var(--text-light); overflow-wrap: anywhere; }
-
 .feedback + .feedback { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
-.feedback h3 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; color: var(--navy); }
-.feedback h3 ::deep svg { color: var(--green-ink); }
-.feedback p + h3 { margin-top: 12px; }
 
 /* =================== Side column =================== */
 .review-steps { position: relative; display: flex; flex-direction: column; gap: 16px; }
@@ -85,12 +72,6 @@
 .review-steps li.now { color: var(--purple-ink); font-weight: 700; }
 .review-steps li.now > span { border-color: var(--purple-ink); box-shadow: 0 0 0 4px var(--purple-soft); }
 .review-steps li.now > span::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--purple-ink); }
-
-.people { display: flex; flex-direction: column; gap: 12px; }
-.people li { display: flex; align-items: center; gap: 12px; }
-.people .tile { width: 40px; height: 40px; font-size: 15px; }
-.people strong { display: block; font-size: 14px; line-height: 1.5; color: var(--navy); overflow-wrap: anywhere; }
-.people small { font-size: 12.5px; color: var(--text-light); }
 
 .crit li { padding: 7px 0; font-size: 13.5px; color: var(--text-light); overflow-wrap: anywhere; }
 .crit li + li { border-top: 1px dashed var(--border); }

@@ -124,6 +124,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D111 | AI models stored on the server | 29 Dec 2026 | **Proposed** |
 | D112 | Swagger: a summary and an example everywhere | 29 Dec 2026 | **Proposed** |
 | D113 | Pages for challenge checks, organizations, their people, and accounts | 29 Dec 2026 | Accepted |
+| D114 | Pages to post a challenge and follow it, and the same new skill twice | 29 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -393,7 +394,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Posters should not be blocked by a missing skill, and case-insensitive matching keeps duplicates out.
 - **Source:** Step 5, challenges API (user chose "Names, created if new").
 - **Affects:** DATABASE_V2 (Skills), sequence 3.
-- **Details (as built):** `ChallengeService` and `GET /api/skills` (`ChallengesTests`). Only posters add skills so far; students cannot enter theirs yet (D12).
+- **Details (as built):** `ChallengeService` and `GET /api/skills` (`ChallengesTests`). Only posters add skills so far; students cannot enter theirs yet (D12). *Added by D114 (29 Dec 2026):* two challenges that bring the same new skill at the same moment both succeed.
 
 ### D36. Who sees which challenges
 - **Decision:** Only signed-in users can browse. Students browse only running challenges (see D40). Representatives and evaluators see `Open` and `Closed` challenges that are `Public` or target their organization, plus every challenge of their own organization in any status (`mine=true` lists only those). Admins see all, and use `status=PendingReview` as the manual check queue. A challenge the viewer may not see answers 404. Check results and moderation details (`QualityScore`, `QualityReasons`, moderator) are shown only to the posting organization and to Admins. *Changed by D60: the check's Admin notes are shown to Admins only.* The list supports `search` (title, description and goals, case-insensitive), `categoryId`, `skill`, `status`, `visibility` and paging (`page`, `pageSize` up to 100).
@@ -1410,6 +1411,26 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - The representatives' pages offer only what the API allows, and the design's page for supervisors is gone: evaluators do that work (D93).
   - Changing an organization, naming a new lead and changing a challenge's text come with part 6.
   - **Tests:** 97 new ones in `frontend.Tests`. In Edge against the real backend: 20 steps from an empty queue to a disabled student, both languages, three widths and dark mode; and 8 steps on the representatives' pages, as a company's representative, a university's lead and a college's representative.
+
+### D114. Pages to post a challenge and follow it, and the same new skill twice
+- **Decision:**
+  - Companies and universities get the same pages for their representatives: `/company/challenges` and `/university/challenges` (what the organization posted, by status, with a search), `/new-challenge`, `/challenges/{id}` and `/solutions/{id}` below the same start.
+  - The page of a challenge says where it stands and what happens next. When it is blocked, it shows why. Below that are the solutions: the winner first, then the best scores.
+  - A solution shows its link, the team with its email addresses, every evaluation with score and feedback, and the rewards. Representatives only read it: evaluators score and choose the winner (UC16).
+  - **A challenge can be changed on its page** until it is closed. This moves one point of part 6 forward, because a blocked challenge could not be corrected otherwise. Closing a challenge and choosing its categories stay in part 6.
+  - **The same new skill twice:** new skills are added by one request at a time, so two challenges that bring the same new skill at the same moment both succeed. The second one uses the skill that the first one has just added (the user's answer of 29 Dec 2026).
+- **Why:** the core loop needs challenges from real organizations (D93). The new skill gave one of the two posters a 500 error, because skill names are unique.
+- **Source:** the user's work order of 29 Dec 2026, part 3c. The details below were chosen while building it, for the user to review.
+- **Affects:** DATABASE_V2 (Skills), sequences 3 and 10, D35, the frontend and its README, `FRONTEND_GAPS.md`, CHANGE_PLAN (also the list for the Word documents), PROJECT_PLAN. No table, endpoint or setting changes.
+- **Details (as built, 29 Dec 2026):**
+  - **The form checks the template first:** the number of words, objectives and criteria that the backend asks for (D41) is checked before sending, with a message at each field, because such a challenge would only be blocked. A test compares the numbers with the backend's. Texts that are repeated or only fill space are found by the backend.
+  - **Time:** posting can take long while the AI reads the challenge, so this call may take 90 seconds, like an upload. The deadline is typed in the visitor's time zone.
+  - **After a change** the challenge is checked again. One whose deadline has passed can be changed without a new deadline.
+  - **Reasons of an earlier check:** the backend keeps the last reasons when a text is changed while the AI does not answer, and when an Admin opens the challenge. Only Admins still see them then, marked as coming from an earlier check.
+  - **University:** the lead chooses the college. A college's representatives post for their own college and can only read the challenges of the other colleges (D64). "Only students of our university" is offered to partner universities.
+  - **The lock** is a PostgreSQL advisory lock that ends with the transaction. It is taken only when a skill is new, and after the AI has answered, so a slow check holds up nobody.
+  - **Removed:** the design's pages for posting and for solutions, with their sample data, and what only they used. Fields without anything behind them in the backend are gone: attached files, a start date, a date for the results, and prizes before there is a winner. What a winner gets can be written in the text; the reward is recorded with the winner.
+  - **Tests:** one new test in `backend.Tests` saves challenges with the same new skill at the same moment; without the change it fails with 500. 94 more tests in `frontend.Tests`. In Edge against the real backend: 22 checks from an empty list to a winner with a reward, as a company, a university's lead and a college's representative, in both languages, three widths and dark mode.
 
 ## Proposed decisions (29 Dec 2026)
 

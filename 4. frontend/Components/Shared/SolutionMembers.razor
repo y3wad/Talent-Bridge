@@ -1,0 +1,19 @@
+@* Who worked on a solution: the members of the team when it was sent (D46). *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+
+<ul class="people">
+  @foreach (var member in Members)
+  {
+      <li>
+        <span class="tile round @Initial.Color(member.Email)" aria-hidden="true">@Initial.Of(member.FullName)</span>
+        <span><strong><bdi>@member.FullName</bdi></strong><small>@L.Label(member.Role)</small>@if (WithEmail) {<small><bdi>@member.Email</bdi></small>}</span>
+      </li>
+  }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SubmissionMemberResponse> Members { get; set; } = [];
+    /// <summary>For the organization, which may want to write to them.</summary>
+    [Parameter] public bool WithEmail { get; set; }
+}

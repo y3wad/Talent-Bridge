@@ -2,7 +2,7 @@
 
 What the frontend in `4. frontend/` needs so that every backend feature can be used, role by role, compared with the pages that exist on 26 December 2026. **Everything here is built before the release** (D93, changed by the user on 29 December 2026), except what is marked **not included**. The last column of each table names the part of the work order that builds it (`CHANGE_PLAN.md`, "Current work order"), or says **Done**. The marks "1 January" and "after release" that stood there until then no longer apply.
 
-The existing pages are a design prototype: Arabic, with mock data from in-memory classes (`Data/Lists.cs`, `Services/*State.cs`) and no calls to the API. Their layout and CSS are kept. Their data, forms and actions are replaced with the real API, and some concepts differ from the backend (marked **outdated** below).
+The existing pages are a design prototype: Arabic, with mock data from in-memory classes (`Services/*State.cs`) and no calls to the API. Their layout and CSS are kept. Their data, forms and actions are replaced with the real API, and some concepts differ from the backend (marked **outdated** below).
 
 ## Decisions needed first
 
@@ -45,7 +45,8 @@ The rule for the release (D96): every page shows real data, in both languages. A
 | Student: dashboard, challenges, challenge details, team, solution and result, projects | `/dashboard`, `/challenges`, `/challenges/{id}`, `/team`, `/team/{id}`, `/team/{id}/solution`, `/projects` | Both | **Real** (D101) |
 | Student: profile, notifications | `/profile`, `/notifications` | Arabic | Sample |
 | Company: evaluators and representatives | `/company/people` | Both | **Real** (D113) |
-| Company: dashboard, challenges, new challenge, solutions, profile, settings, notifications | `/company` and below | Arabic | Sample |
+| Company and university: challenges, posting one, one challenge, one solution | `/company` and `/university`, each with `/challenges`, `/new-challenge`, `/challenges/{id}`, `/solutions/{id}` | Both | **Real** (D114) |
+| Company: dashboard, profile, settings, notifications | `/company` and below | Arabic | Sample |
 | University: evaluators and representatives | `/university/people` | Both | **Real** (D113) |
 | University: dashboard, requests, students, profile, settings, notifications | `/university` and below | Arabic | Sample |
 | Evaluator: dashboard | `/evaluator` | Arabic | A placeholder text |
@@ -105,10 +106,10 @@ A representative belongs to a **company** or a **university**. A university has 
 
 | Feature | Endpoints | Page now | Gap | Part |
 |---|---|---|---|---|
-| Post a challenge from the template; see the result: Open, Blocked with the AI's reasons, or PendingReview | `POST /api/challenges`, `GET /api/categories` | `CompanyNewChallenge` (mock) | Real form with the backend's fields (visibility Public or University, difficulty, deadline, skills, rewards), and the result shown | 3c |
-| My organization's challenges, by status | `GET /api/challenges?mine=true` | `CompanyChallenges` (mock); none for universities | Real list; also in the university menu | 3c |
-| Edit, close, choose the categories | `PUT /api/challenges/{id}`, `/close`, `/categories` | None | New, on the challenge | 6 |
-| A challenge's submissions and their evaluations | `GET /api/challenges/{id}/submissions`, `GET /api/submissions/{id}/evaluations` | `CompanySolutions` (mock) | Real data, read-only for representatives | 3c |
+| Post a challenge from the template; see the result: Open, Blocked with the AI's reasons, or PendingReview | `POST /api/challenges`, `GET /api/categories` | `CompanyNewChallenge`, `UniversityNewChallenge` (`/new-challenge`) (D114) | None. Rewards are given with the winner (3d) | Done |
+| My organization's challenges, by status | `GET /api/challenges?mine=true` | `CompanyChallenges`, `UniversityChallenges` (`/challenges`) | None | Done |
+| Edit, close, choose the categories | `PUT /api/challenges/{id}`, `/close`, `/categories` | `CompanyChallenge`, `UniversityChallenge` (`/challenges/{id}`): edit | Close, choose the categories | Editing done; the rest: 6 |
+| A challenge's submissions and their evaluations | `GET /api/challenges/{id}/submissions`, `GET /api/submissions/{id}/evaluations` | On the challenge, and `CompanySolution`, `UniversitySolution` (`/solutions/{id}`) | None | Done |
 
 ### Company and university: people and offers
 
@@ -137,7 +138,7 @@ No page exists for this role today. An evaluator belongs to a company, or to a u
 | Feature | Endpoints | Page now | Gap | Part |
 |---|---|---|---|---|
 | Dashboard: their organization's challenges and the submissions waiting | `GET /api/challenges?mine=true`, `GET /api/challenges/{id}/submissions` | None | New | 3d |
-| Post and manage challenges (evaluators are posters too) | As for representatives | None | Reuse the representatives' challenge pages | 3c; edit, close and categories: 6 |
+| Post and manage challenges (evaluators are posters too) | As for representatives | None | Reuse the representatives' challenge pages | 3d; close and categories: 6 |
 | Review a submission: start reviewing after the deadline, score 0–100 with "what worked well" and "what to improve", edit their own evaluation | `POST /api/submissions/{id}/review`, `POST .../evaluations`, `PUT /api/evaluations/{id}`, `GET .../evaluations` | None | New | 3d |
 | Reject an invalid submission, with feedback; change that feedback | `POST /api/submissions/{id}/reject`, `PUT .../rejection-feedback` | None | New | 3d |
 | Select the winner with at least one reward (Cash, Internship, Certificate, Prize); the challenge closes | `POST /api/submissions/{id}/winner` | None | New | 3d |

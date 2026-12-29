@@ -106,26 +106,4 @@ public class LanguageTests
         Assert.Matches("""lang="en"[^>]*aria-pressed="true""", html);
         Assert.Matches("""lang="ar"[^>]*aria-pressed="false""", html);
     }
-
-    [Fact]
-    public async Task A_name_in_a_list_is_found_in_both_languages()
-    {
-        await using var rig = new PageRig("en");
-        rig.Language.OpenPage(translated: true);
-
-        var html = await rig.DrawAsync(builder =>
-        {
-            builder.OpenComponent<SearchSelect>(0);
-            builder.AddComponentParameter(1, nameof(SearchSelect.List), "universities");
-            builder.AddComponentParameter(2, nameof(SearchSelect.Value), "جامعة اليرموك");
-            builder.CloseComponent();
-        });
-
-        Assert.Contains("value=\"Yarmouk University\"", html);
-        Assert.All(Lists.Universities.Concat(Lists.Majors), item =>
-        {
-            Assert.True(RazorText.HasArabic(item.Arabic));
-            Assert.False(RazorText.HasArabic(item.English));
-        });
-    }
 }

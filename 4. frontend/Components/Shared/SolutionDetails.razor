@@ -1,0 +1,149 @@
+@* A team's solution as the organization that posted the challenge sees it (UC16, D48): the link, who worked on it, the scores with
+   their texts, and the result. The pages: /company/solutions/{id} and /university/solutions/{id}. *@
+@using TalentBridge.Api
+@inherits DataPage
+
+<PageTitle>@(solution?.Team.Name ?? L.T("حل", "Solution")) | TalentBridge</PageTitle>
+<nav class="crumbs" aria-label="@L.T("مكان الصفحة", "Where this page is")">
+  <a href="@Address"><Icon Name="target" />@L.T("التحديات", "Challenges")</a>
+  <Icon Name="chevron-left" />
+  @if (solution is not null)
+  {
+      <a href="@ChallengeAddress"><bdi>@solution.Challenge.Title</bdi></a>
+      <Icon Name="chevron-left" />
+  }
+  <bdi>@(solution?.Team.Name ?? "…")</bdi>
+</nav>
+
+@if (error is { Status: 403 or 404 })
+{
+    <section class="empty-box"><Icon Name="search-x" /><h1>@L.T("لم نجد هذا الحل", "This solution was not found")</h1></section>
+}
+else if (solution is null)
+{
+    <Loading Error="error" OnRetry="LoadAsync" />
+}
+else
+{
+    <section class="panel review-head">
+      <span class="tile @Initial.Color(solution.Team.Name)" aria-hidden="true">@Initial.Of(solution.Team.Name)</span>
+      <div>
+        <h1><bdi>@solution.Team.Name</bdi></h1>
+        <p class="row-facts">
+          <span><Icon Name="target" /><a href="@ChallengeAddress"><bdi>@solution.Challenge.Title</bdi></a></span>
+          <span><Icon Name="calendar" />@L.T("سُلّم في", "Sent on") @When(solution.SubmittedAt)</span>
+        </p>
+      </div>
+      <span class="stage @solution.Status.Color()">@L.ReviewLabel(solution.Status)</span>
+    </section>
+
+    <div class="page-cols">
+      <div>
+        <section class="panel">
+          <h2><Icon Name="link" />@L.T("الحل", "The solution")</h2>
+          <p class="solution-link"><a href="@solution.SolutionUrl" target="_blank" rel="noopener noreferrer" dir="ltr">@solution.SolutionUrl</a> <Icon Name="external-link" /></p>
+          <p class="small-note">@L.T("يفتح الرابط موقعاً خارج TalentBridge.", "The link opens a site outside TalentBridge.")</p>
+        </section>
+
+        @if (solution.Status == SubmissionStatus.Rejected)
+        {
+            <section class="panel">
+              <h2><Icon Name="circle-x" />@L.T("سبب الرفض", "Why it was rejected")</h2>
+              @if (string.IsNullOrWhiteSpace(solution.RejectionFeedback))
+              {
+                  <p class="panel-empty">@L.T("لم يكتب المقيّم سبباً.", "The evaluator gave no reason.")</p>
+              }
+              else
+              {
+                  <p class="long-text" dir="auto">@solution.RejectionFeedback</p>
+              }
+            </section>
+        }
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2><Icon Name="scale" />@L.T("التقييمات", "Scores")</h2>
+            @if (solution.Review is { AverageScore: { } average, EvaluationCount: > 1 })
+            {
+                <span class="stage blue">@L.T("المتوسط", "Average") @L.Score(average)</span>
+            }
+          </div>
+          @if (evaluations is null)
+          {
+              <Loading Error="evaluationsError" OnRetry="LoadEvaluationsAsync" />
+          }
+          else if (evaluations.Count == 0)
+          {
+              <p class="panel-empty">@(solution.HasResult ? L.T("لم يُقيَّم هذا الحل.", "This solution was not scored.")
+                  : solution.Challenge.Deadline > Clock.UtcNow ? L.T("يبدأ التقييم بعد آخر موعد للتسليم.", "Scoring starts after the deadline.")
+                  : L.T("لم يقيّمه أحد بعد.", "Nobody has scored it yet."))</p>
+          }
+          else
+          {
+              @foreach (var evaluation in evaluations)
+              {
+                  <article class="evaluation" @key="evaluation.Id">
+                    <header>
+                      <strong><bdi>@evaluation.Evaluator.Name</bdi></strong>
+                      <small>@Day(evaluation.UpdatedAt ?? evaluation.CreatedAt)</small>
+                      <span class="stage blue">@L.Score(evaluation.Score)</span>
+                    </header>
+                    <FeedbackTexts WorkedWell="@evaluation.WhatWorkedWell" ToImprove="@evaluation.WhatToImprove" />
+                  </article>
+              }
+          }
+        </section>
+      </div>
+
+      <aside>
+        @if (solution.Rewards.Count > 0)
+        {
+            <section class="panel">
+              <h2><Icon Name="trophy" />@L.T("الجوائز", "Rewards")</h2>
+              <RewardList Rewards="solution.Rewards" />
+            </section>
+        }
+        <section class="panel">
+          <h2><Icon Name="users" />@L.T("الفريق", "The team")</h2>
+          <SolutionMembers Members="solution.Team.Members" WithEmail="true" />
+        </section>
+      </aside>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public int Id { get; set; }
+    /// <summary>The page with the challenges, such as "company/challenges".</summary>
+    [Parameter, EditorRequired] public string Address { get; set; } = "";
+
+    private SubmissionResponse? solution;
+    private IReadOnlyList<EvaluationResponse>? evaluations;
+    private ApiError? error, evaluationsError;
+    private int shownFor;
+
+    private string ChallengeAddress => $"{Address}/{solution!.Challenge.Id}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (shownFor == Id)
+            return;
+        shownFor = Id;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        (solution, evaluations, error, evaluationsError) = (null, null, null, null);
+        var result = await Api.GetAsync<SubmissionResponse>($"api/submissions/{Id}", ct: Leaving);
+        (solution, error) = (result.Value, result.Error);
+        if (solution is not null)
+            await LoadEvaluationsAsync();
+    }
+
+    private async Task LoadEvaluationsAsync()
+    {
+        evaluationsError = null;
+        var result = await Api.GetAsync<List<EvaluationResponse>>($"api/submissions/{Id}/evaluations", ct: Leaving);
+        (evaluations, evaluationsError) = (result.Value, result.Error);
+    }
+}

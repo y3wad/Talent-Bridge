@@ -21,8 +21,9 @@ public sealed class ApiOptions
     public int TimeoutSeconds { get; set; } = 30;
 
     /// <summary>
-    /// How long a call with a file may take. Longer, because the API answers an ID application only after the check of
-    /// its image, for which it waits up to 30 seconds (its <c>IdVerificationAi:TimeoutSeconds</c>).
+    /// How long a call may take that brings a file or that the AI checks. Longer, because the API answers an ID application
+    /// only after the check of its image, for which it waits up to 30 seconds (its <c>IdVerificationAi:TimeoutSeconds</c>),
+    /// and a new challenge only after two checks of its text (<c>Ai:TimeoutSeconds</c> each).
     /// </summary>
     public int UploadTimeoutSeconds { get; set; } = 90;
 }
