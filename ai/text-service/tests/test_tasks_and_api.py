@@ -6,8 +6,9 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
+from app import main
 from app.schemas import RecommendRequest
-from app.tasks import filler_reasons
+from app.tasks import DEFAULT_DESCRIPTIONS, TextAi, filler_reasons
 from tests.conftest import challenge
 
 
@@ -22,6 +23,25 @@ def test_classify_returns_at_most_three_categories_best_first(ai):
 def test_classify_uses_new_categories_by_name(ai):
     result = ai.classify(challenge(title="Inventory web app", categories=["Inventory Systems", "Poetry"]))
     assert result["categories"][0]["name"] == "Inventory Systems"
+
+
+def test_after_the_start_a_challenge_does_not_wait_for_the_categories(ai, monkeypatch):
+    ai.prepare()
+    embedded = []
+    embed = ai.embedder.embed
+    monkeypatch.setattr(ai.embedder, "embed", lambda texts, kind: embedded.extend(texts) or embed(texts, kind))
+
+    ai.classify(challenge(categories=list(DEFAULT_DESCRIPTIONS)))
+
+    assert len(embedded) == 3  # only the challenge's own texts
+
+
+def test_the_service_prepares_the_categories_before_it_answers(settings, monkeypatch):
+    prepared = []
+    monkeypatch.setattr(main, "E5Embedder", lambda name, device: None)
+    monkeypatch.setattr(TextAi, "prepare", lambda self: prepared.append(self))
+
+    assert prepared == [main.build(settings)]
 
 
 def test_classify_stores_the_vector_and_categories(ai):

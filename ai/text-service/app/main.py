@@ -31,7 +31,9 @@ logger = logging.getLogger("text-service")
 
 def build(settings: Settings) -> TextAi:
     logger.info("Loading %s (the first run downloads about 1.1 GB).", settings.model_name)
-    return TextAi(E5Embedder(settings.model_name, settings.device), VectorStore(settings.database), settings)
+    ai = TextAi(E5Embedder(settings.model_name, settings.device), VectorStore(settings.database), settings)
+    ai.prepare()
+    return ai
 
 
 @asynccontextmanager

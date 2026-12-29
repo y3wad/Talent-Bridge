@@ -57,6 +57,11 @@ class TextAi:
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     # ---------- categories ----------
+    def prepare(self) -> None:
+        """Computes the vectors of the usual categories at the start. An old processor needs more than 20 seconds for them,
+        too long for the first challenge, which the backend waits for (D99)."""
+        self._prototype_vectors([name.strip() for name in DEFAULT_DESCRIPTIONS])
+
     def _prototype_vectors(self, names: Sequence[str]) -> np.ndarray:
         """A "passage" vector per category: its name and description, or the name alone for a new category."""
         with self._lock:

@@ -62,7 +62,7 @@ python -m venv .venv
 .venv/Scripts/python -m uvicorn app.main:app --port 8765
 ```
 
-On its first start the service downloads the model, about 1.1 GB.
+On its first start the service downloads the model, about 1.1 GB. At every start it computes the vectors of the usual categories before it answers `/health`, so that the first challenge does not wait for them (22 s on the staging VM's old processor).
 
 To point the backend at the service, set `Ai:BaseUrl` to `http://localhost:8765`. If the service is unavailable, the backend goes on with its deterministic rules only (D38).
 
