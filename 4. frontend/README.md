@@ -175,6 +175,7 @@ The student's pages are the example (`Components/Pages/Student`).
 - `<HomeNumbers />` shows the numbers of `GET /api/statistics` for the signed-in role, and for an Admin `<WeeklyCharts>`. A new number needs a field in the backend's `StatisticsDtos.cs`, the same in `Api/StatisticsDtos.cs`, and a box here.
 - An address without a page shows `Pages/NotFound.razor`. `Program.cs` sends it with the status 404, only for a request that wants a page.
 - **A student's setup and skills (D102):** a first sign-in goes to `/welcome` (`SignInService`). `<FirstMajor>` and `<StudentSkills>` are its two steps. `<MySkills>` shows and changes the skills on the profile, and `<SetupCard>` reminds the student on the dashboard.
+- **Notifications (D104):** `<NotificationBell>` stands in the top bar and asks once a minute; `<NotificationList>` is the page of every role. Both share the number through `UnreadNotifications`. `Data/NotificationTexts.cs` has the icon, the text and the page of each kind: a new kind in the backend's `NotificationKind` needs a line there and in `Api/NotificationDtos.cs`, or a test fails.
 - `Components/ErrorDocument.razor` is what the browser gets when the server fails. It holds both languages, and `common.css` shows one. In Development the framework's own page with the details appears instead.
 - **A new endpoint needs a page:** `EndpointCoverageTests` reads the calls from the source of the pages and compares them with the backend. Write the address in the call itself, or in a constant, so that it can be read. What has no page on purpose goes into its list, with the reason.
 
@@ -223,4 +224,4 @@ Pages with a form are tested with [bUnit](https://bunit.dev): `Infrastructure/Fo
 
 ## Pages and scope
 
-What each role needs and what is done: `Documentation/FRONTEND_GAPS.md`, with the languages and the data of each page. Before the release, every page shows real data in both languages; an old design page is removed when its real replacement works (D93, D96). Pages still on the design prototype's mock data (`Services/*State.cs`) are replaced role by role.
+What each role needs and what is done: `Documentation/FRONTEND_GAPS.md`, with the languages and the data of each page. Before the release, every page shows real data in both languages; an old design page is removed when its real replacement works (D93, D96). The last pages of the design prototype were replaced on 30 December 2026 (D104); there is no mock data left.

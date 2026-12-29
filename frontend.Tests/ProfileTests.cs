@@ -185,7 +185,6 @@ public class ProfileTests
             _ => new AdminRig(),
         };
         var form = (FormRig)rig.GetType().GetProperty("Rig")!.GetValue(rig)!;
-        form.AddDesignData();
         var page = form.Render(builder =>
         {
             builder.OpenComponent(0, layout);

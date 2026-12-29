@@ -54,13 +54,9 @@ builder.Services.AddScoped<LanguageState>();      // Arabic / English (D95)
 builder.Services.AddScoped<VisitorClock>();       // the browser's time zone (D101)
 builder.Services.AddScoped<ISupportLive, SupportLive>(); // news about support conversations as they happen (D120)
 
-// Shared state for one visitor (one "scope" = one browser tab session). Mock data of the design prototype,
-// replaced page by page with the API.
-builder.Services.AddScoped<NotificationState>();         // student: which notifications are read
-builder.Services.AddScoped<CompanyNotificationState>();  // company: which notifications are read
-builder.Services.AddScoped<UniversityNotificationState>(); // university: which notifications are read
-builder.Services.AddScoped<UniversityCounts>();           // university: the numbers in the sidebar (D117)
-builder.Services.AddScoped<AdminCounts>();                // admin: the numbers in the sidebar (D113, D116)
+builder.Services.AddScoped<UnreadNotifications>(); // the number on the bell (D104)
+builder.Services.AddScoped<UniversityCounts>();   // university: the numbers in the sidebar (D117)
+builder.Services.AddScoped<AdminCounts>();        // admin: the numbers in the sidebar (D113, D116)
 
 var app = builder.Build();
 

@@ -67,16 +67,10 @@ public partial class TranslationTests
             Assert.False(RazorText.HasArabic(t.English) || string.IsNullOrWhiteSpace(t.English), $"No English in the second text: {t}");
         });
 
+    /// <summary>Every page has been in both languages since D104 replaced the last page of the design.</summary>
     [Fact]
-    public void The_first_translated_pages_are_marked() =>
-        Assert.Superset(new HashSet<Type> { typeof(Home), typeof(Login), typeof(Register), typeof(Settings), typeof(Dashboard), typeof(Challenges), typeof(ChallengeDetails), typeof(Projects), typeof(Team), typeof(SubmitSolution),
-            typeof(AdminDashboard), typeof(AdminApplications), typeof(AdminApplication), typeof(AdminChallenges), typeof(AdminChallenge), typeof(AdminOrganizations), typeof(AdminOrganization), typeof(AdminUsers), typeof(CompanyPeople), typeof(UniversityPeople),
-            typeof(CompanyChallenges), typeof(CompanyNewChallenge), typeof(CompanyChallenge), typeof(CompanySolution),
-            typeof(UniversityChallenges), typeof(UniversityNewChallenge), typeof(UniversityChallenge), typeof(UniversitySolution),
-            typeof(UniversityDashboard), typeof(UniversityRequests), typeof(UniversityStudents), typeof(UniversityTransfers), typeof(UniversityColleges), typeof(AdminStudents),
-            typeof(EvaluatorDashboard), typeof(EvaluatorChallenges), typeof(EvaluatorNewChallenge), typeof(EvaluatorChallenge), typeof(EvaluatorSolution),
-            typeof(Profile), typeof(CompanyProfile), typeof(UniversityProfile), typeof(EvaluatorProfile), typeof(AdminProfile), typeof(CompanyDashboard),
-            typeof(CompanySettings), typeof(UniversitySettings), typeof(EvaluatorSettings), typeof(AdminSettings), typeof(TalentBridge.Components.Pages.NotFound) }, PageRig.TranslatedPages.ToHashSet());
+    public void Every_page_is_marked() =>
+        Assert.Equal(PageRig.TranslatedPages.Select(p => p.Name), typeof(LanguageState).Assembly.GetTypes().Where(t => t.IsDefined(typeof(RouteAttribute), false)).OrderBy(t => t.Name).Select(t => t.Name));
 
     [Theory]
     [InlineData("<h1>مرحباً</h1>", 1)]                                                     // text
@@ -134,7 +128,7 @@ public partial class TranslationTests
         await using var rig = new PageRig(LanguageState.English);
         await rig.Client.SignInAsync();
 
-        var html = await rig.DrawPageAsync(typeof(Notifications));
+        var html = await rig.DrawPageAsync(typeof(OnlyArabic));
 
         Assert.False(rig.Language.IsEnglish);
         Assert.Equal(LanguageState.English, rig.Language.Language); // the choice is kept for the pages that have it
@@ -142,6 +136,9 @@ public partial class TranslationTests
         Assert.Contains("التحديات", PageRig.Texts(html)); // the layout too
         Assert.DoesNotContain("Challenges", html);
     }
+
+    /// <summary>A page without [Translated].</summary>
+    private sealed class OnlyArabic : ComponentBase;
 
     /// <summary>There is no C# without the connection, so this box holds both languages and the CSS shows one.</summary>
     [Fact]

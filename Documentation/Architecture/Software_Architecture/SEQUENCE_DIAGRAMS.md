@@ -661,7 +661,7 @@ This route is **only** for applicants whose university is not a partner. If the 
 - **University list:** the form searches `GET /api/universities?search=` as the applicant types; the list narrows to universities whose name contains every typed word. When nothing matches, the typed name is kept, as GitHub Education and Gemini student verification do.
 - **Limits:** each applicant email may make 5 attempts per 15 minutes, refused ones included; a wider per-IP guard (30 per 15 minutes) stops floods without blocking students who share a campus network. More answer 429.
 - **AI check:** a separate ID verification AI, not the text AI of the challenge flows, only adds a suspicious flag (`POST /verify-id`, D53). The backend sends the image with the applicant's name and university and waits up to 30 seconds. The service scores the face, a text area and the whole card with an AI-image detector and adds MRZ, barcode, name, metadata and screen-photo checks (D59). When it is unavailable the fields stay empty and the application still goes to an Admin.
-- **The result:** the applicant sees it by logging in with the email and password used to apply (flow 2). A rejected applicant applies again with new proof through the same endpoint, which adds a new `StudentVerifications` row.
+- **The result:** an email says that there is a decision, with a link to the sign-in page (flow 18). It says neither the decision nor the reason: the applicant sees both by logging in with the email and password used to apply (flow 2). A rejected applicant applies again with new proof through the same endpoint, which adds a new `StudentVerifications` row.
 - **Admin review:** Admins list applications (oldest first when listing `Pending` ones, otherwise newest first), open one with the AI flag and the same email's other attempts, and view the ID image while it is kept. A rejection needs a note for the applicant. On approval the Admin may link a listed non-partner university instead of the one chosen or typed, so no duplicate is created.
 - **The major (D56):** with a listed university the applicant may pick a major from its list. The Admin checks it against the ID image and may correct it on approval; the student gets the final major. When the Admin links another university, the major is matched by name there (D67). With a typed university there is no list yet, so the lead or an Admin sets the major later (flow 13).
 
@@ -766,7 +766,7 @@ sequenceDiagram
             A-->>C: 409 Conflict
         else Reject
             SV->>SV: Application.Reject(adminId, note)
-            SV->>DB: SaveChanges and commit
+            SV->>DB: Add the email that there is a decision, SaveChanges and commit
             A-->>C: 200 OK
         else Approve
             alt Email already has an account
@@ -785,7 +785,7 @@ sequenceDiagram
                 SV->>SV: Final major = corrected major, else the applied one if it belongs to the final university
                 SV->>SV: Create Account (Role Student, PasswordHash from application) and Student (MajorId)
                 SV->>SV: Application.Approve(adminId, universityId, note)
-                SV->>DB: SaveChanges and commit
+                SV->>DB: Add the email that there is a decision, SaveChanges and commit
                 DB-->>SV: Committed
                 A-->>C: 200 OK
             end
@@ -1596,6 +1596,76 @@ sequenceDiagram
 
 ---
 
+## 18. Notifications and Waiting Emails
+
+An action that concerns somebody else tells them on the site (D104). `DOMAIN_MODEL_V2.md` lists who is told about what. Admins have numbers on their home page instead.
+
+- **Saved together:** the service that does the action adds the notification to the same save. When the action fails, nobody is told.
+- **The text** is written by the website from the kind, so it follows the chosen language, also for old notifications.
+- **The bell** asks for the number once a minute while a page is open. Opening a notification marks it as read. "Mark all as read" names the newest one that is shown, so one that came in the meantime stays unread.
+- **The upkeep** runs every 5 minutes: it tells evaluators about challenges whose deadline has passed with solutions to score, once per deadline, and deletes what is older than 90 days.
+- **Emails without a code** (so far only "there is a decision about your application") wait in a table. Codes may use all of the day's emails (270); the others go out only while fewer than 170 were sent in the last 24 hours. They wait up to 7 days.
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    actor O as Another user
+    participant C as Client
+    participant A as API
+    participant SV as Service of the action
+    participant N as NotificationService
+    participant W as Workers
+    participant DB as DbContext
+    participant M as Mail server
+
+    O->>A: An action, for example an invitation to a team (flow 4)
+    A->>SV: Do it
+    SV->>DB: Add the Notification for the user, save it with the action
+    A-->>O: 200 OK
+
+    loop Once a minute while a page is open
+        C->>A: GET /api/notifications/unread
+        A-->>C: 200 OK (how many)
+    end
+    U->>C: Open the bell
+    C->>A: GET /api/notifications (page, only unread ones or all)
+    A->>N: List(user)
+    N->>DB: Load the user's own, the newest first
+    A-->>C: 200 OK (kind, names, target, read or not)
+    alt Open one
+        U->>C: Click it
+        C->>A: POST /api/notifications/{id}/read
+        N->>DB: Set ReadAt
+        A-->>C: 200 OK (how many are left), or 404 when it is not the user's
+        C-->>U: The page it is about
+    else Mark all as read
+        C->>A: POST /api/notifications/read (up to which one)
+        N->>DB: Set ReadAt up to that one
+        A-->>C: 200 OK (how many are left)
+    end
+
+    loop Every 5 minutes
+        W->>DB: Challenges whose deadline has passed with solutions to score, not told yet
+        W->>DB: Add a Notification for each of their evaluators
+        W->>DB: Delete notifications older than 90 days
+    end
+
+    loop Every minute
+        W->>DB: Take the lock, count the emails of the last 24 hours
+        alt No room beside the emails kept for codes
+            W->>W: Wait for the next minute
+        else Room, and an OutgoingEmail waits
+            W->>DB: Mark the oldest as sent, release the lock
+            W->>M: The email, over TLS
+            opt Refused, or the server cannot be reached
+                W->>DB: Try again later (5, 10, 20 minutes, at most 6 hours)
+            end
+        end
+    end
+```
+
+---
+
 ## Flow Summary
 
 | # | Flow | Main actor | Entities touched |
@@ -1617,6 +1687,7 @@ sequenceDiagram
 | 15 | Confirm an email address with a code, before a registration or an ID application | Student, applicant, mail server | `EmailConfirmation`, `Organization`, `Account`, `StudentVerification` |
 | 16 | Choose a new password with a code by email | All roles, mail server | `EmailConfirmation`, `Account`, `RefreshToken` |
 | 17 | A student's profile, skills and the setup after the first sign-in | Student | `Student`, `StudentSkill`, `Skill`, `Major`, `Challenge` |
+| 18 | Notifications on the site, and emails that wait for room | Student, representative, evaluator, mail server | `Notification`, `OutgoingEmail`, `EmailConfirmation`, `Challenge` |
 
 ---
 
@@ -1779,6 +1850,15 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | Endpoint | Who | Flow | Purpose |
 | :--- | :--- | :--- | :--- |
 | `GET /api/statistics` | Any signed-in user | none | The numbers for the home page of the own role, kept for one minute (D105) |
+
+### Notifications
+
+| Endpoint | Who | Flow | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET /api/notifications` | Student, Representative, Evaluator | 18 | The own notifications in pages, the newest first; `unread=true` gives only the unread ones |
+| `GET /api/notifications/unread` | Student, Representative, Evaluator | 18 | How many are unread |
+| `POST /api/notifications/{id}/read` | Student, Representative, Evaluator | 18 | Mark one as read |
+| `POST /api/notifications/read` | Student, Representative, Evaluator | 18 | Mark everything up to one of them as read |
 
 ### Outside the API routes
 

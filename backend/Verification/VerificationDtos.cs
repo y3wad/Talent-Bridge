@@ -36,6 +36,10 @@ public class ApplyRequest
     [Range(1, int.MaxValue)]
     public int? MajorId { get; set; }
 
+    /// <summary>The language of the email that says there is a decision: "ar" or "en" (D104).</summary>
+    [Required, AllowedValues("ar", "en")]
+    public string Language { get; set; } = "ar";
+
     /// <summary>A photo or scan of the student ID: JPEG, PNG or WebP, at most 5 MB (D53).</summary>
     [Required]
     public IFormFile? Proof { get; set; }

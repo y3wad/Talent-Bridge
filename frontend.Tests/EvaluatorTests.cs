@@ -330,7 +330,6 @@ public class EvaluatorTests
     public void The_search_at_the_top_searches_the_own_challenges()
     {
         using var rig = new EvaluatorRig();
-        rig.Rig.AddDesignData();
         var layout = rig.Rig.Render<EvaluatorLayout>();
         layout.Find(".topbar-search input").Change("pump");
 

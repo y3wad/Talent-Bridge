@@ -365,7 +365,7 @@ public class EmailConfirmationTests(ApiFactory api) : ApiTest(api)
     [Fact]
     public async Task The_whole_site_sends_a_number_of_emails_in_24_hours_and_warns_at_80_percent()
     {
-        await using var site = new EmailApi(Api, ("EmailCodes:DailyTotal", "5"));
+        await using var site = new EmailApi(Api, ("EmailCodes:DailyTotal", "5"), ("EmailCodes:KeptForCodes", "2"));
         List<string> Warnings() => site.Logs.Entries.Where(e => e.Level == LogLevel.Warning && e.Message.Contains("EmailCodes:DailyTotal")).Select(e => e.Message).ToList();
 
         for (var i = 0; i < 3; i++)
@@ -373,7 +373,7 @@ public class EmailConfirmationTests(ApiFactory api) : ApiTest(api)
         Assert.Empty(Warnings());
         site.Clock.Advance(TimeSpan.FromHours(2));
         Expect(await site.Ask(NewEmail()), 200);
-        Assert.StartsWith("4 of the 5 emails with a code", Assert.Single(Warnings()));
+        Assert.StartsWith("4 of the 5 emails allowed", Assert.Single(Warnings()));
 
         // The last place, asked for by many at once.
         var answers = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => site.Ask(NewEmail())));

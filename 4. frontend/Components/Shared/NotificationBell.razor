@@ -1,0 +1,58 @@
+@* The bell in the top bar, with how many notifications are not read yet (D104). It asks once a minute.
+   Use:  <NotificationBell Href="company/notifications" /> *@
+@using TalentBridge.Auth
+@inherits TranslatedComponent
+@inject UnreadNotifications Unread
+@inject AuthSession Session
+@inject TimeProvider Time
+
+@if (Session.Account is not null)
+{
+    <a href="@Href" class="icon-btn bell" title="@L.T("الإشعارات", "Notifications")"
+       aria-label="@(Unread.Count > 0 ? L.T($"الإشعارات: {L.Number(Unread.Count)} غير مقروءة", $"Notifications: {L.Number(Unread.Count)} unread") : L.T("الإشعارات", "Notifications"))">
+      <Icon Name="bell" />
+      @if (Unread.Count > 0)
+      {
+          <span class="bell-count" aria-hidden="true">@(Unread.Count > Most ? $"{Most}+" : Unread.Count)</span>
+      }
+    </a>
+}
+
+@code {
+    private const int Most = 99; // that fit
+    public static readonly TimeSpan Every = TimeSpan.FromMinutes(1);
+
+    /// <summary>The account's list of notifications.</summary>
+    [Parameter, EditorRequired] public string Href { get; set; } = "";
+
+    private ITimer? timer;
+    private string? askedFor;
+
+    protected override void OnInitialized()
+    {
+        Unread.Changed += Redraw;
+        Session.Changed += AskForNewAccount;
+        timer = Time.CreateTimer(_ => InvokeAsync(Unread.LoadAsync), null, Every, Every);
+        AskForNewAccount();
+    }
+
+    // The session also changes when only its name or its college did.
+    private void AskForNewAccount()
+    {
+        if (Session.Account?.Email is { } email && email != askedFor)
+        {
+            askedFor = email;
+            InvokeAsync(Unread.LoadAsync);
+        }
+        Redraw();
+    }
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
+
+    protected override void OnDispose()
+    {
+        timer?.Dispose();
+        Unread.Changed -= Redraw;
+        Session.Changed -= AskForNewAccount;
+    }
+}

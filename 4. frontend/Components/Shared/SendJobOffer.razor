@@ -96,7 +96,7 @@ else
           </div>
       }
 
-      <p class="notice"><Icon Name="info" /><span>@L.T("يظهر العرض للطالب في TalentBridge، ولا تصله رسالة بالبريد. يرد مرة واحدة بالقبول أو الرفض، ثم تتفقون معه على التفاصيل مباشرة.", "The student sees the offer on TalentBridge and gets no email about it. They answer once, yes or no. After that you agree on the details with them directly.")</span></p>
+      <p class="notice"><Icon Name="info" /><span>@L.T("يصل الطالب إشعار بالعرض في TalentBridge، ولا تصله رسالة بالبريد. يرد مرة واحدة بالقبول أو الرفض، ثم تتفقون معه على التفاصيل مباشرة.", "The student gets a notification on TalentBridge, but no email. They answer once, yes or no. After that you agree on the details with them directly.")</span></p>
       <ApiProblem Error="problem" OnRetryAllowed="StateHasChanged" />
       <div class="form-buttons">
         <button type="submit" class="btn btn-primary" disabled="@(working || ApiProblem.Blocks(problem, Time))"><Icon Name="send" />@L.T("إرسال العرض", "Send the offer")</button>

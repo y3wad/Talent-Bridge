@@ -409,7 +409,6 @@ public class PostedChallengesTests
     public void The_search_at_the_top_searches_them(Type layout, string address)
     {
         using var rig = layout == typeof(CompanyLayout) ? Company() : University();
-        rig.Rig.AddDesignData();
         var page = rig.Rig.Render<DynamicComponent>(p => p.Add(c => c.Type, layout));
         page.Find(".topbar-search input").Change(" pump ");
 

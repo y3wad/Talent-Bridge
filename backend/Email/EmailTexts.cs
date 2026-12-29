@@ -2,7 +2,7 @@ using System.Net;
 
 namespace backend.Email;
 
-/// <summary>The site's emails, in Arabic and English (D100): the code, how long it works, and no links.</summary>
+/// <summary>The site's emails, in Arabic and English (D100). An email with a code has no link; the others lead to the website (D104).</summary>
 public static class EmailTexts
 {
     public const string Arabic = "ar";
@@ -29,18 +29,35 @@ public static class EmailTexts
             $"مدة صلاحية الرمز {minutes} دقيقة.",
             "تجاهل هذه الرسالة إن لم تطلبها. تبقى كلمة مرورك كما هي. لا تعطِ هذا الرمز لأحد.");
 
+    /// <summary>
+    /// An Admin has decided on an ID application (D104). It does not say how, and a rejection's reason stands only on the
+    /// site: anybody who can read the mailbox could read it.
+    /// </summary>
+    public static EmailMessage ApplicationDecided(string to, string signIn, string language) => language == English
+        ? Build(to, language, "Your TalentBridge application: there is a decision",
+            "We have reviewed the application you sent with your student ID.", null,
+            "Sign in with the email address and the password you chose when you applied, and you will see the result.",
+            "Ignore this email if you didn't apply. Nobody else can sign in without the password.", ("Sign in and see the result", signIn))
+        : Build(to, language, "صدر القرار في طلبك على TalentBridge",
+            "راجعنا الطلب الذي قدّمته ببطاقتك الجامعية.", null,
+            "سجّل الدخول ببريدك وكلمة المرور التي اخترتها عند التقديم، وستظهر لك النتيجة.",
+            "تجاهل هذه الرسالة إن لم تقدّم طلباً. لا يستطيع أحد الدخول دون كلمة المرور.", ("تسجيل الدخول ورؤية النتيجة", signIn));
+
     /// <summary>What the server's test command sends.</summary>
     public static EmailMessage Test(string to, string language) => language == English
         ? Build(to, language, "TalentBridge test email", "This is a test email from the TalentBridge server.", null, "Email is set up.", "You don't need to do anything.")
         : Build(to, language, "رسالة تجريبية من TalentBridge", "هذه رسالة تجريبية من خادم TalentBridge.", null, "إرسال البريد يعمل.", "لا يلزمك فعل أي شيء.");
 
-    private static EmailMessage Build(string to, string language, string subject, string intro, string? code, string note, string end)
+    private static EmailMessage Build(string to, string language, string subject, string intro, string? code, string note, string end,
+        (string Label, string Address)? link = null)
     {
         var direction = language == English ? "ltr" : "rtl";
-        var text = string.Join("\n\n", new[] { intro, code, note, end, "TalentBridge" }.Where(line => line is not null));
+        var text = string.Join("\n\n", new[] { intro, code, note, link?.Address, end, "TalentBridge" }.Where(line => line is not null));
         // Tables and inline styles only: that is what every mail program draws the same way.
         var box = code is null ? "" :
             $"""<p dir="ltr" style="margin:24px 0;padding:16px;background:#eef3ff;border-radius:12px;text-align:center;font-size:32px;font-weight:bold;letter-spacing:8px;color:#1a2b5f">{WebUtility.HtmlEncode(code)}</p>""";
+        var button = link is not var (label, address) ? "" :
+            $"""<p style="margin:24px 0 0"><a href="{WebUtility.HtmlEncode(address)}" style="display:inline-block;padding:12px 22px;background:#2f6bff;border-radius:12px;color:#ffffff;font-weight:bold;text-decoration:none">{WebUtility.HtmlEncode(label)}</a></p>""";
         var html = $"""
             <!DOCTYPE html>
             <html lang="{language}" dir="{direction}">
@@ -52,6 +69,7 @@ public static class EmailTexts
             <p style="margin:0">{WebUtility.HtmlEncode(intro)}</p>
             {box}
             <p style="margin:16px 0 0">{WebUtility.HtmlEncode(note)}</p>
+            {button}
             <p style="margin:16px 0 0;font-size:14px;color:#6b7280">{WebUtility.HtmlEncode(end)}</p>
             </td></tr></table>
             </td></tr></table>

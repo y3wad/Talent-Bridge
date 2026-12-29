@@ -30,7 +30,7 @@
           <span class="done-icon"><Icon Name="@(result.WithId ? "hourglass" : "circle-check-big")" /></span>
           <h1 @ref="title" tabindex="-1">@Title</h1>
           <p>@(result.WithId
-              ? L.T("يراجع أحد مسؤولي المنصة صورة بطاقتك. لمعرفة النتيجة، سجّل الدخول بهذا البريد وكلمة المرور التي اخترتها.", "An admin of the platform will check the picture of your ID. To see the result, sign in with this email and the password you chose.")
+              ? L.T("يراجع أحد مسؤولي المنصة صورة بطاقتك، وتصلك رسالة بالبريد عند صدور القرار. لمعرفة النتيجة، سجّل الدخول بهذا البريد وكلمة المرور التي اخترتها.", "An admin of the platform will check the picture of your ID, and you get an email when there is a decision. To see the result, sign in with this email and the password you chose.")
               : L.T("سجّل الدخول بهذا البريد وكلمة المرور التي اخترتها.", "Sign in with this email and the password you chose."))</p>
           <p class="done-email" dir="ltr">@result.Email</p>
           <a href="login" class="btn btn-primary btn-block">@L.T("تسجيل الدخول", "Sign in") <Icon Name="arrow-left" /></a>
@@ -669,6 +669,7 @@
             form.Add(new StringContent(university.Name), "NewUniversityName");
         if (major?.Item is { } chosen)
             form.Add(new StringContent(chosen.Id.ToString()), "MajorId");
+        form.Add(new StringContent(L.Current), "Language"); // of the email with the result (D104)
         var picture = new ByteArrayContent(bytes);
         picture.Headers.ContentType = new MediaTypeHeaderValue(type);
         form.Add(picture, "Proof", "id-image"); // not the file's own name: it may say more than the student wants

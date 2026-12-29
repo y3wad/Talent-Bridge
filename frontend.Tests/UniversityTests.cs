@@ -557,7 +557,6 @@ public class UniversityTests
         {
             using var rig = new UniversityRig(college, language);
             var s = rig.Sample;
-            rig.Rig.AddDesignData();
             Read(rig.Rig.Render<UniversityLayout>());
 
             var home = rig.Open<UniversityDashboard>();

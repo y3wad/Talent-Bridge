@@ -1,3 +1,4 @@
+using backend.Auth;
 using backend.Email;
 
 namespace backend.Common;
@@ -45,8 +46,11 @@ public static class StartupChecks
     /// Email (D100). Without it nobody can register, which is said here and to the student; the check is never skipped.
     /// A folder instead of a mail server is for development, and for a test site's invented addresses only.
     /// </summary>
-    public static void CheckEmail(EmailOptions email, bool development, ILogger logger)
+    public static void CheckEmail(EmailOptions email, EmailCodeOptions codes, bool development, ILogger logger)
     {
+        if (codes.KeptForCodes < 0 || codes.KeptForCodes >= codes.DailyTotal)
+            throw new InvalidOperationException(
+                "EmailCodes:KeptForCodes must be 0 or more and less than EmailCodes:DailyTotal; otherwise the emails with a decision would never go out. Set the EmailCodes__KeptForCodes environment variable (D104).");
         var toFolder = !string.IsNullOrWhiteSpace(email.Folder);
         if (!development && toFolder)
             throw new InvalidOperationException(

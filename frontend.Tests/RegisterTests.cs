@@ -646,7 +646,7 @@ public class RegisterTests
         page.WaitForTitle("We have your application");
 
         var sent = Assert.Single(page.Api.Calls("api/verifications")).Form;
-        Assert.Equal(["Email", "EmailProof", "FullName", "MajorId", "Password", "Proof", "UniversityId"], sent.Keys.Order());
+        Assert.Equal(["Email", "EmailProof", "FullName", "Language", "MajorId", "Password", "Proof", "UniversityId"], sent.Keys.Order());
         Assert.Equal(("sara@mail.example", "the-proof", "Sara Ahmad", "correct horse", "2", "200"),
             (sent["Email"].Text, sent["EmailProof"].Text, sent["FullName"].Text, sent["Password"].Text, sent["UniversityId"].Text, sent["MajorId"].Text));
         Assert.Equal((type, "id-image"), (sent["Proof"].Type, sent["Proof"].FileName)); // the file's own name stays here
@@ -755,7 +755,8 @@ public class RegisterTests
         await sending;
 
         page.WaitForTitle("We have your application");
-        Assert.Equal(1000, page.Api.Calls("api/verifications")[0].Form["Proof"].Bytes.Length);
+        var sent = page.Api.Calls("api/verifications")[0].Form;
+        Assert.Equal((1000, "en"), (sent["Proof"].Bytes.Length, sent["Language"].Text)); // of the email with the result
     }
 
     [Fact]

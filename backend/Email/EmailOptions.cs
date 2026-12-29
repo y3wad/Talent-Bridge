@@ -22,6 +22,12 @@ public class EmailOptions
     public string SenderName { get; set; } = "TalentBridge";
     public string SenderAddress { get; set; } = string.Empty;
 
+    /// <summary>The website's address, for the links in emails (D104), for example https://app.example.com.</summary>
+    public string SiteAddress { get; set; } = string.Empty;
+
+    /// <summary>How often the server looks for emails that wait for their turn (D104).</summary>
+    public TimeSpan WaitingInterval { get; set; } = TimeSpan.FromMinutes(1);
+
     /// <summary>How long sending one email may take. The student waits for it.</summary>
     public int TimeoutSeconds { get; set; } = 20;
 
@@ -33,6 +39,9 @@ public class EmailOptions
     /// codes of its invented students. Every other address is sent to as usual.
     /// </summary>
     public string TestFolder { get; set; } = string.Empty;
+
+    /// <summary>The sign-in page of the website.</summary>
+    public string SignInAddress() => SiteAddress.Trim().TrimEnd('/') + "/login";
 
     /// <summary>The settings still missing before an email can go to the mail server, as environment variables.</summary>
     public IReadOnlyList<string> Missing()
@@ -47,6 +56,7 @@ public class EmailOptions
         Need(Login, nameof(Login));
         Need(Key, nameof(Key));
         Need(SenderAddress, nameof(SenderAddress));
+        Need(SiteAddress, nameof(SiteAddress));
         if (Port is < 1 or > 65535)
             missing.Add($"{SectionName}__{nameof(Port)}");
         return missing;

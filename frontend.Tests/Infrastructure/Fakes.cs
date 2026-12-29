@@ -10,9 +10,51 @@ namespace frontend.Tests.Infrastructure;
 /// <summary>A clock the tests move by hand.</summary>
 public sealed class ManualTime(DateTimeOffset start) : TimeProvider
 {
+    private readonly List<Alarm> alarms = [];
+
     public DateTimeOffset Now { get; private set; } = start;
     public override DateTimeOffset GetUtcNow() => Now;
-    public void Advance(TimeSpan by) => Now += by;
+
+    /// <summary>Moves the clock and rings what is due, once each.</summary>
+    public void Advance(TimeSpan by)
+    {
+        Now += by;
+        Alarm[] due;
+        lock (alarms)
+            due = [.. alarms.Where(a => a.Next <= Now)];
+        foreach (var alarm in due)
+            alarm.Ring();
+    }
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var alarm = new Alarm(this, () => callback(state));
+        alarm.Change(dueTime, period);
+        lock (alarms)
+            alarms.Add(alarm);
+        return alarm;
+    }
+
+    private sealed class Alarm(ManualTime time, Action ring) : ITimer
+    {
+        private TimeSpan every;
+        public DateTimeOffset Next { get; private set; }
+
+        public bool Change(TimeSpan dueTime, TimeSpan period)
+        {
+            (Next, every) = (time.Now + dueTime, period);
+            return true;
+        }
+
+        public void Ring()
+        {
+            Next = time.Now + every;
+            ring();
+        }
+
+        public void Dispose() { lock (time.alarms) time.alarms.Remove(this); }
+        public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
+    }
 }
 
 /// <summary>The browser's storage, in memory.</summary>

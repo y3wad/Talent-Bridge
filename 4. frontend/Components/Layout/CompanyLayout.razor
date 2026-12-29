@@ -6,7 +6,6 @@
 @inherits TranslatedLayout
 @using TalentBridge.Api
 @inject NavigationManager Nav
-@inject CompanyNotificationState Notes
 
 <div class="app">
 
@@ -55,6 +54,7 @@
 
             <div class="topbar-actions">
                 <LanguageSwitch />
+                <NotificationBell Href="company/notifications" />
                 <UserChip Href="company/profile" AvatarClass="company-avatar" />
             </div>
         </header>
@@ -73,13 +73,8 @@
         searched = null;
     }
 
-    protected override void OnInitialized()
-    {
-        Nav.LocationChanged += OnPageChanged;   // close the sidebar after moving to another page
-        Notes.Changed += Redraw;                // the red dots follow the unread notifications
-    }
-
-    private void Redraw() => InvokeAsync(StateHasChanged);
+    // close the sidebar after moving to another page
+    protected override void OnInitialized() => Nav.LocationChanged += OnPageChanged;
 
     private void OnPageChanged(object? sender, LocationChangedEventArgs e)
     {
@@ -87,9 +82,5 @@
         InvokeAsync(StateHasChanged);
     }
 
-    protected override void OnDispose()
-    {
-        Nav.LocationChanged -= OnPageChanged;
-        Notes.Changed -= Redraw;
-    }
+    protected override void OnDispose() => Nav.LocationChanged -= OnPageChanged;
 }

@@ -137,6 +137,34 @@ classDiagram
         Cancelled
     }
 
+    class NotificationKind {
+        <<enumeration>>
+        TeamInvitation
+        InvitationAccepted
+        InvitationDeclined
+        RepresentationApproved
+        RepresentationDeclined
+        SubmissionWon
+        SubmissionNotSelected
+        SubmissionRejected
+        JobOffer
+        JobOfferWithdrawn
+        MajorChanged
+        MajorChangeDeclined
+        ChallengeOpened
+        ChallengeBlocked
+        JobOfferAccepted
+        JobOfferDeclined
+        RepresentationRequested
+        MajorChangeRequested
+        SolutionsToScore
+    }
+
+    class OutgoingEmailKind {
+        <<enumeration>>
+        ApplicationDecided
+    }
+
     class EmailCodePurpose {
         <<enumeration>>
         Registration
@@ -198,6 +226,30 @@ classDiagram
         +int Tries
         +DateTime? ConfirmedAt
         +DateTime? CancelledAt
+    }
+
+    class Notification {
+        +long Id
+        +string AccountEmail
+        +NotificationKind Kind
+        +string Title
+        +string? Name
+        +string? TargetId
+        +DateTime CreatedAt
+        +DateTime? ReadAt
+        --
+        +Account Account
+    }
+
+    class OutgoingEmail {
+        +int Id
+        +OutgoingEmailKind Kind
+        +string Email
+        +string Language
+        +DateTime CreatedAt
+        +int Failures
+        +DateTime NextTryAt
+        +DateTime? SentAt
     }
 
     class TwoFactorRecoveryCode {
@@ -363,6 +415,7 @@ classDiagram
         +string? ReviewNote
         +DateTime SubmittedAt
         +DateTime? ReviewedAt
+        +string Language
         --
         +Organization? University
         +Major? Major
@@ -675,6 +728,7 @@ classDiagram
     RefreshToken "0..1" o-- "0..1" RefreshToken : replacedBy
     Account "1" *-- "0..*" TwoFactorRecoveryCode : "recovery codes"
     Account "1" o-- "0..*" TwoFactorEvent : "2FA history"
+    Account "1" *-- "0..*" Notification : "is told"
 
     Admin "0..1" o-- "0..*" StudentVerification : reviewed
     Admin "0..1" o-- "0..*" Challenge : moderated
@@ -766,6 +820,8 @@ classDiagram
 | `EmailConfirmation` | `EmailConfirmations` | `Id` (Guid) | One code sent to an address, stored only as a keyed hash: before a registration or an ID application (D100), or for a forgotten password (D103). Works once, for its own purpose and with its own attempt, for 15 minutes and 5 tries; deleted after 24 hours. `SendsEmail` is false for an address without an active account: the row only counts in the limits. No relationship: most of these addresses have no account. |
 | `TwoFactorRecoveryCode` | `TwoFactorRecoveryCodes` | `Id` (int) | One of an account's 10 one-time recovery codes, stored only as a SHA-256 hash; `UsedAt` marks a used one (D86). |
 | `TwoFactorEvent` | `TwoFactorEvents` | `Id` (int) | The history of an account's two-factor authentication: turned on or off, a recovery code used, codes replaced, reset by an Admin or by the server command (D86). |
+| `Notification` | `Notifications` | `Id` (long) | One line in an account's list of notifications, with the names it needs and the ID of the page it leads to (D104). The website writes the text. Deleted after 90 days. |
+| `OutgoingEmail` | `OutgoingEmails` | `Id` (int) | An email without a code, which waits until the day's emails have room for it (D104). |
 | `Admin` | `Admins` | `Id` (int) | Profile of a TalentBridge staff member (site moderator or manager), with name and job title. |
 | `Organization` | `Organizations` | `Id` (int) | A company or a university (`OrganizationType`). `IsPartner` marks a university that signed a collaboration agreement. |
 | `Representative` | `Representatives` | `Id` (int) | Maintains an organization's presence and relations, manages its evaluators, posts challenges, and sends job offers for companies. Logs in through `Account`. A university has one lead (`IsLead`); its other representatives each belong to one `College` (D55). |
@@ -854,7 +910,7 @@ modelBuilder.Entity<TeamMember>()
 `StudentVerification.VerifiedByEmailDomain(email, fullName, organizationId)` creates the `Verified` history row for a partner registration. `ApplyWithProof(...)` creates a `Pending` ID proof application with either a listed university or a typed name, never both; `RecordAiCheck` stores the AI flag (D53). The application may name a major of the listed university (`majorId`, never with a typed name); the Admin checks it against the ID image and may correct it at approval, and the final major is kept on the row and given to the student (D56). `Approve(adminId, organizationId, note)` and `Reject(adminId, note)` work only on a `Pending` attempt. They set `Status`, `ReviewedByAdminId`, `ReviewNote` and `ReviewedAt`; a rejection needs a note, an approval may have one, and `organizationId` is the university the Admin linked or the one created from the typed name (D53). `Approve` clears `PasswordHash` after the service moves it to the new `Account`. A rejected attempt keeps it, so the applicant can log in to see the result, until the retention job calls `MarkProofDeleted`, which sets `ProofDeletedAt` and clears the hash once the image is deleted. The service creates the `Account`, `Student` and (if needed) the `Organization` in the same transaction as `Approve`, with the application row locked.
 
 ### 8. Enum-to-String Conversions
-All C# enums (`AccountRole`, `OrganizationType`, `VerificationMethod`, `VerificationStatus`, `ChallengeVisibility`, `ChallengeStatus`, `ChallengeDifficulty`, `MemberRole`, `TeamInvitationStatus`, `RepresentationStatus`, `SubmissionStatus`, `RewardType`, `JobOfferStatus`, `SupportThreadStatus`, `MajorTransferStatus`, `TwoFactorEventKind`) are persisted as strings in PostgreSQL using `.HasConversion<string>()`. The database holds the member name exactly as written in C# (for example `Leader`), which keeps raw records human-readable.
+All C# enums (`AccountRole`, `OrganizationType`, `VerificationMethod`, `VerificationStatus`, `ChallengeVisibility`, `ChallengeStatus`, `ChallengeDifficulty`, `MemberRole`, `TeamInvitationStatus`, `RepresentationStatus`, `SubmissionStatus`, `RewardType`, `JobOfferStatus`, `SupportThreadStatus`, `MajorTransferStatus`, `TwoFactorEventKind`, `EmailCodePurpose`, `NotificationKind`, `OutgoingEmailKind`) are persisted as strings in PostgreSQL using `.HasConversion<string>()`. The database holds the member name exactly as written in C# (for example `Leader`), which keeps raw records human-readable.
 
 ### 9. Email Keys and Cascading Updates
 Because `Account.Email` and `Student.Email` are keys and foreign keys in several tables, normalize emails (trim, lowercase) before saving. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it to the migration SQL for the foreign keys that reference `Accounts.Email` or `Students.Email`. The full list is in `DATABASE_V2.md`.
@@ -882,6 +938,9 @@ Because `Account.Email` and `Student.Email` are keys and foreign keys in several
 - A disabled account (`IsActive = false`) cannot log in, and every authenticated request checks `IsActive`, so its access tokens stop working at once. Disabling also revokes its refresh tokens. An Admin cannot disable their own account.
 - The first Admin is created at startup from configuration when no Admin exists. Later Admins (staff profiles) are created by an Admin.
 - Numbers on the home pages (D105): `StatisticsService` counts in the database when asked, with the same scope rules as the lists, and stores nothing. An answer is kept in memory for one minute per account; all Admins share one. A submission waits for a score when nobody has scored it and the review window is open (D48). A week starts on Sunday, in UTC.
+
+- **Who is told (D104):** a student: an invitation, the answers to their own, the decision about representing the university (every member), the result of a submission (the members recorded in it), a job offer or its withdrawal, a change of major. Whoever posted a challenge: an Admin opened or blocked it; when that account is disabled, the representatives who manage it. Whoever sent a job offer: each answer. The representatives who decide: a team's request, a transfer of a student. The challenge's evaluators: it takes no more solutions and some wait for a score. Nobody is told about their own action, and disabled accounts are left out. A notification is added to the same save as its action (`Notifier`).
+- **Emails within the day's limit (D104):** codes and other emails count together (`EmailsOfTheDay`). Codes may use the whole total; an `OutgoingEmail` goes out only while fewer than the total minus `EmailCodes:KeptForCodes` were sent in the last 24 hours. It is sent at most once.
 
 ### 12. Sessions and Refresh Tokens
 Login returns a short-lived access token (JWT with the email and role, not stored) and a refresh token. Only the refresh token's SHA-256 hash is saved in `RefreshToken.TokenHash`. A refresh calls `Revoke(replacement)` on the used token and issues a new pair (rotation). If a token that was already replaced is presented again, the service revokes every active token of the account, because the token may have been stolen; the grace window below is the one exception. Passwords are hashed with ASP.NET Core Identity's `PasswordHasher` (PBKDF2, salted), for accounts and for pending applications alike.

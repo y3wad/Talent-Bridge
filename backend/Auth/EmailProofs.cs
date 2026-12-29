@@ -38,8 +38,14 @@ public class EmailCodeOptions
     /// </summary>
     public int ResetAnswerMilliseconds { get; set; } = 500;
 
-    /// <summary>Codes the whole site sends in any 24 hours. Below what the mail service allows a day.</summary>
+    /// <summary>Emails of every kind that the whole site sends in any 24 hours. Below what the mail service allows a day.</summary>
     public int DailyTotal { get; set; } = 270;
+
+    /// <summary>
+    /// How many of <see cref="DailyTotal"/> only codes may use (D104). An email that can wait goes out only while fewer than
+    /// the rest were sent, so that a day with many decisions never stops a registration.
+    /// </summary>
+    public int KeptForCodes { get; set; } = 100;
 }
 
 public enum EmailProofState { Valid, NotValid, Expired }

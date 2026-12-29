@@ -40,6 +40,7 @@ flowchart LR
             UC40(["Manage admin staff"])
             UC52(["Reset two-factor authentication"])
             UC59(["See own numbers"])
+            UC61(["Read notifications"])
         end
 
         subgraph G9["Student Verification"]
@@ -124,6 +125,7 @@ flowchart LR
     ST --- UC51
     ST --- UC60
     ST --- UC59
+    ST --- UC61
     ST --- UC3
     ST --- UC29
     ST --- UC30
@@ -146,6 +148,7 @@ flowchart LR
     RP --- UC51
     RP --- UC60
     RP --- UC59
+    RP --- UC61
     RP --- UC5
     RP --- UC6
     RP --- UC33
@@ -169,6 +172,7 @@ flowchart LR
     EV --- UC51
     EV --- UC60
     EV --- UC59
+    EV --- UC61
     EV --- UC7
     EV --- UC8
     EV --- UC9
@@ -333,3 +337,4 @@ flowchart LR
 | UC58 | Confirm email address | Student (applicant) | Give the 6-digit code that was sent to the address, before registering (UC1) or applying (UC30). It works once, for 15 minutes and 5 tries; a new one can be asked for after a minute (D100). | `EmailConfirmation` |
 | UC59 | See own numbers | Student, Representative, Evaluator, Admin | See numbers about the own work on the home page: what waits, what is open and what was reached. Each role gets its own, for exactly what it may see (a college's representatives and evaluators only their college); an Admin also gets registrations and submissions per week (D105). | `Challenge`, `Submission`, `Team`, `JobOfferRecipient`, `Student`, `StudentVerification`, `SupportThread` |
 | UC60 | Set a new password with an email code | Student, Representative, Evaluator, Admin | For a forgotten password: ask for a code, then give it with a new password. The answer is the same for an address without an account, which gets no email. Every session of the account ends; two-factor authentication stays on (D103). | `EmailConfirmation`, `Account`, `RefreshToken` |
+| UC61 | Read notifications | Student, Representative, Evaluator | See what others did that concerns the own work: invitations and answers, decisions, results, offers, requests that wait. The bell shows how many are unread. Each one leads to its page and is then read; all can be marked at once. They are deleted after 90 days (D104). | `Notification` |

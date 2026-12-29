@@ -3,6 +3,7 @@ using backend.Challenges;
 using backend.Common;
 using backend.Data;
 using backend.Models;
+using backend.Notifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace backend.JobOffers;
@@ -17,7 +18,7 @@ public class JobOfferService(AppDbContext db)
     public async Task<ServiceResult<JobOfferResponse>> SendAsync(Viewer sender, SendJobOfferRequest request, CancellationToken ct)
     {
         var company = await db.Organizations.Where(o => o.Id == sender.OrganizationId)
-            .Select(o => new { o.Id, o.Type }).FirstOrDefaultAsync(ct);
+            .Select(o => new { o.Id, o.Type, o.Name }).FirstOrDefaultAsync(ct);
         if (!sender.IsPoster || company is null || company.Type != OrganizationType.Company)
             return Fail<JobOfferResponse>(ServiceError.Forbidden, "Only a company's representatives and evaluators send job offers.");
 
@@ -68,6 +69,7 @@ public class JobOfferService(AppDbContext db)
         foreach (var email in emails)
             offer.Recipients.Add(new JobOfferRecipient { StudentEmail = email });
         db.JobOffers.Add(offer);
+        db.Notify(emails, NotificationKind.JobOffer, title, company.Name);
         await db.SaveChangesAsync(ct);
         return (await LoadAsync(offer.Id, ct))!;
     }
@@ -101,7 +103,7 @@ public class JobOfferService(AppDbContext db)
     /// <summary>The student accepts or declines; each recipient answers once.</summary>
     public async Task<ServiceResult<ReceivedJobOfferResponse>> RespondAsync(Viewer student, int id, bool accept, CancellationToken ct)
     {
-        var recipient = await db.JobOfferRecipients.FirstOrDefaultAsync(r => r.JobOfferId == id && r.StudentEmail == student.Email, ct);
+        var recipient = await db.JobOfferRecipients.Include(r => r.JobOffer).Include(r => r.Student).FirstOrDefaultAsync(r => r.JobOfferId == id && r.StudentEmail == student.Email, ct);
         if (recipient is null)
             return Fail<ReceivedJobOfferResponse>(ServiceError.NotFound, "Job offer not found.");
         try
@@ -115,6 +117,8 @@ public class JobOfferService(AppDbContext db)
         {
             return Fail<ReceivedJobOfferResponse>(ServiceError.Conflict, ex.Message);
         }
+        db.Notify(recipient.JobOffer.SentByEmail, accept ? NotificationKind.JobOfferAccepted : NotificationKind.JobOfferDeclined,
+            recipient.JobOffer.Title, recipient.Student.FullName);
         await db.SaveChangesAsync(ct);
         return (await db.JobOfferRecipients.AsNoTracking()
             .Where(r => r.JobOfferId == id && r.StudentEmail == student.Email)
@@ -135,7 +139,10 @@ public class JobOfferService(AppDbContext db)
         if (offer.Recipients.All(r => r.Status != JobOfferStatus.Pending))
             return Fail<JobOfferResponse>(ServiceError.Conflict, "Every recipient has already answered; there is nothing to withdraw.");
 
+        var waiting = offer.Recipients.Where(r => r.Status == JobOfferStatus.Pending).Select(r => r.StudentEmail).ToList();
         offer.Withdraw();
+        db.Notify(waiting, NotificationKind.JobOfferWithdrawn, offer.Title,
+            await db.Organizations.Where(o => o.Id == offer.CompanyId).Select(o => o.Name).FirstAsync(ct));
         await db.SaveChangesAsync(ct);
         return (await LoadAsync(id, ct))!;
     }

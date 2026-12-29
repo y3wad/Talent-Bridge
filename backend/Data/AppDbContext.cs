@@ -42,6 +42,8 @@ public class AppDbContext : DbContext
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<EmailConfirmation> EmailConfirmations => Set<EmailConfirmation>();
+    public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
+    public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<TwoFactorRecoveryCode> TwoFactorRecoveryCodes => Set<TwoFactorRecoveryCode>();
     public DbSet<TwoFactorEvent> TwoFactorEvents => Set<TwoFactorEvent>();
 
@@ -50,6 +52,8 @@ public class AppDbContext : DbContext
         // Every enum is stored as text, same as HasConversion<string>() on each property.
         configurationBuilder.Properties<AccountRole>().HaveConversion<string>();
         configurationBuilder.Properties<EmailCodePurpose>().HaveConversion<string>();
+        configurationBuilder.Properties<OutgoingEmailKind>().HaveConversion<string>();
+        configurationBuilder.Properties<NotificationKind>().HaveConversion<string>();
         configurationBuilder.Properties<OrganizationType>().HaveConversion<string>();
         configurationBuilder.Properties<VerificationMethod>().HaveConversion<string>();
         configurationBuilder.Properties<VerificationStatus>().HaveConversion<string>();
@@ -104,6 +108,26 @@ public class AppDbContext : DbContext
             e.Property(c => c.Purpose).HasMaxLength(20);
             e.HasIndex(c => new { c.Email, c.CreatedAt });
             e.HasIndex(c => c.CreatedAt);
+        });
+
+        // ---------- OutgoingEmails (D104): emails that may wait for their turn ----------
+        modelBuilder.Entity<OutgoingEmail>(e =>
+        {
+            e.HasKey(m => m.Id);
+            e.Property(m => m.Kind).HasMaxLength(30);
+            e.Property(m => m.Email).HasMaxLength(256);
+            e.Property(m => m.Language).HasMaxLength(2);
+        });
+
+        // ---------- Notifications (D104): deleted with their account, and after 90 days ----------
+        modelBuilder.Entity<Notification>(e =>
+        {
+            e.HasKey(n => n.Id);
+            e.Property(n => n.Kind).HasMaxLength(30);
+            e.Property(n => n.TargetId).HasMaxLength(36);
+            e.HasIndex(n => new { n.AccountEmail, n.Id });
+            e.HasIndex(n => n.AccountEmail).HasFilter("\"ReadAt\" IS NULL").HasDatabaseName("IX_Notifications_Unread");
+            e.HasOne(n => n.Account).WithMany().HasForeignKey(n => n.AccountEmail).OnDelete(DeleteBehavior.Cascade);
         });
 
         // ---------- RefreshTokens (hashed, rotated; deleted with their account) ----------
@@ -285,6 +309,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<StudentVerification>(e =>
         {
             e.HasKey(v => v.Id);
+            e.Property(v => v.Language).HasMaxLength(2);
 
             // Email is a plain column (no account exists before approval).
             // At most one Pending application per email.

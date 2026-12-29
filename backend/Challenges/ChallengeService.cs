@@ -3,6 +3,7 @@ using backend.Ai;
 using backend.Common;
 using backend.Data;
 using backend.Models;
+using backend.Notifications;
 using backend.Students;
 using backend.Support;
 using Microsoft.EntityFrameworkCore;
@@ -187,7 +188,10 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         if (editor.IsAdmin)
         {
             // Admins are trusted: no checks (D62). The AI service still gets the new text for recommendations.
+            var opens = challenge.Status is ChallengeStatus.Blocked or ChallengeStatus.PendingReview;
             challenge.EditByAdmin(editor.AdminId!.Value);
+            if (opens)
+                await db.NotifyPosterAsync(challenge, NotificationKind.ChallengeOpened, ct);
             await SaveWithSkillsAsync(challenge, skillNames.Value!, ct);
             await ReindexAsync(challenge, skillNames.Value!, ct);
         }
@@ -215,6 +219,8 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             return ServiceResult<ChallengeResponse>.Fail(ServiceError.Conflict, "Only an open challenge can be closed.");
 
         challenge.Close();
+        if (challenge.Deadline > DateTime.UtcNow) // closed early; a deadline that passed is told by NotificationUpkeep
+            await db.NotifySolutionsToScoreAsync(challenge, ct, closedBy: editor.Email);
         await db.SaveChangesAsync(ct);
         return await GetAfterChangeAsync(id, editor, ct);
     }
@@ -248,6 +254,7 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             return ServiceResult<ChallengeResponse>.Fail(ServiceError.Conflict, "Only a blocked challenge can be unblocked.");
 
         challenge.Unblock(admin.AdminId!.Value);
+        await db.NotifyPosterAsync(challenge, NotificationKind.ChallengeOpened, ct);
         await db.SaveChangesAsync(ct);
         return await GetAfterChangeAsync(id, admin, ct);
     }
@@ -266,6 +273,7 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             return ServiceResult<ChallengeResponse>.Fail(ServiceError.Validation, "Reasons are required to block a challenge.");
         else
             challenge.BlockByAdmin(admin.AdminId!.Value, request.Reasons.Trim());
+        await db.NotifyPosterAsync(challenge, request.Approve ? NotificationKind.ChallengeOpened : NotificationKind.ChallengeBlocked, ct);
 
         await db.SaveChangesAsync(ct);
         return await GetAfterChangeAsync(id, admin, ct);

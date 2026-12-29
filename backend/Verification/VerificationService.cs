@@ -16,7 +16,7 @@ namespace backend.Verification;
 /// </summary>
 public class VerificationService(
     AppDbContext db, PasswordService passwords, IFileStorage files, IIdVerificationAi idAi,
-    ApplicationRateLimiter limiter, EmailProofs emailProofs, ILogger<VerificationService> logger)
+    ApplicationRateLimiter limiter, EmailProofs emailProofs, TimeProvider time, ILogger<VerificationService> logger)
 {
     private const string UsePartnerRegistration =
         "This university is a TalentBridge partner. Register with your university email address instead.";
@@ -112,6 +112,7 @@ public class VerificationService(
         {
             var application = StudentVerification.ApplyWithProof(
                 email, NameText.Clean(request.FullName), universityId, typedName, passwords.Hash(request.Password), key, request.MajorId);
+            application.Language = request.Language;
 
             // The AI only adds a flag; when it is unavailable the fields stay empty and an Admin still reviews (D9).
             // The applicant's name and university go with the image, so the card can be compared with them (D59).
@@ -212,6 +213,7 @@ public class VerificationService(
         if (!approve)
         {
             application.Reject(adminId, note!);
+            await QueueDecisionEmailAsync(application, ct);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return await GetAsync(id, ct);
@@ -282,9 +284,22 @@ public class VerificationService(
             ProfileSetupCompleted = false
         });
         application.Approve(adminId, universityId, note);
+        await QueueDecisionEmailAsync(application, ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return await GetAsync(id, ct);
+    }
+
+    /// <summary>The email that there is a decision (D104) goes out within a minute, or later when the day's emails are used up. An older one that still waits says the same, so it is dropped.</summary>
+    private async Task QueueDecisionEmailAsync(StudentVerification application, CancellationToken ct)
+    {
+        var email = application.Email;
+        await db.OutgoingEmails.Where(e => e.Email == email && e.Kind == OutgoingEmailKind.ApplicationDecided && e.SentAt == null).ExecuteDeleteAsync(ct);
+        var now = time.GetUtcNow().UtcDateTime;
+        db.OutgoingEmails.Add(new OutgoingEmail
+        {
+            Kind = OutgoingEmailKind.ApplicationDecided, Email = email, Language = application.Language, CreatedAt = now, NextTryAt = now
+        });
     }
 
     private IQueryable<StudentVerification> WithDetails() =>

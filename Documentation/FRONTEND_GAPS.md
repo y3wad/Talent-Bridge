@@ -21,7 +21,7 @@ The first pages showed these, but the backend has no endpoint for them. Those of
 
 | Feature on a page today | Where | Backend | What happens |
 |---|---|---|---|
-| Notifications (bell, notification pages) | Student, company and university `Notifications`, the state classes | None. Email notifications are future work (D27). There are no in-app notifications. | **Part 7:** in-app notifications, and an email with the ID application result. |
+| Notifications (bell, notification pages) | Student, company and university `Notifications`, the state classes | `/api/notifications`, added on 30 December 2026 (D104) | **Done (D104):** the bell and the list for students, representatives and evaluators, and an email when there is a decision about an ID application. |
 | "Forgot password?" | `Login` | `POST /api/auth/password-reset` and `/confirm`, added on 30 December 2026 (D103) | **Done (D103):** `/forgot-password`, for every role. |
 | Change password | `Settings` (all roles) | `POST /api/auth/password`, added on 26 December 2026 (D92): current password, new password, and a code with 2FA on; ends the other sessions | **Done (D121):** a form in the Settings of every role. |
 | Company and university self-registration | `Register` (account type "company" and "university") | None. Admins add organizations and their representatives (`POST /api/organizations`, `/representatives`). | **Not included:** Admins add organizations. `Register` covers students only, done on 28 December 2026 (D98). |
@@ -46,7 +46,7 @@ The rule for the release (D96): every page shows real data, in both languages. A
 | Student: dashboard, challenges, challenge details, team, solution and result, projects | `/dashboard`, `/challenges`, `/challenges/{id}`, `/team`, `/team/{id}`, `/team/{id}/solution`, `/projects` | Both | **Real** (D101) |
 | Student: setup after the first sign-in | `/welcome` | Both | **Real** (D102) |
 | Profile of every role | `/profile`, and `/profile` under `/company`, `/university`, `/evaluator`, `/admin` | Both | **Real** (D121) |
-| Student, company and university: notifications | `/notifications`, `/company/notifications`, `/university/notifications` | Arabic | Sample, until D104 |
+| Student, company, university and evaluator: notifications | `/notifications`, `/company/notifications`, `/university/notifications`, `/evaluator/notifications` | Both | **Real** (D104) |
 | Company: evaluators and representatives | `/company/people` | Both | **Real** (D113) |
 | Company and university: challenges, posting one, one challenge, one solution | `/company` and `/university`, each with `/challenges`, `/new-challenge`, `/challenges/{id}`, `/solutions/{id}` | Both | **Real** (D114) |
 | Company: home | `/company` | Both | **Real** (D121) |

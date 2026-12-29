@@ -6,6 +6,7 @@ using backend.Challenges;
 using backend.Email;
 using backend.Evaluations;
 using backend.JobOffers;
+using backend.Notifications;
 using backend.Statistics;
 using backend.Students;
 using backend.Submissions;
@@ -82,6 +83,14 @@ builder.Services.AddHostedService<EmailCodeCleanup>();
 builder.Services.AddSingleton<BackgroundEmails>();
 builder.Services.AddHostedService(services => services.GetRequiredService<BackgroundEmails>());
 builder.Services.AddScoped<PasswordResetService>(); // D103
+builder.Services.AddScoped<OutgoingEmailService>(); // D104: emails that wait for their turn
+builder.Services.AddHostedService<OutgoingEmailWorker>();
+
+// ---------- Notifications on the site (D104) ----------
+builder.Services.Configure<NotificationOptions>(builder.Configuration.GetSection(NotificationOptions.SectionName));
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<NotificationUpkeep>();
+builder.Services.AddHostedService<NotificationUpkeepWorker>();
 
 // The keys that encrypt the 2FA secrets. Outside Development they must be in a writable, persistent folder that is
 // backed up: losing it makes every stored secret unreadable and locks every user out of 2FA.
@@ -326,7 +335,8 @@ if (command is not null)
         ? await TestEmailCommand.RunAsync(app.Services, command, Console.Out)
         : await TwoFactorCommand.RunAsync(app.Services, command, Console.Out);
 
-StartupChecks.CheckEmail(app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<EmailOptions>>().Value, app.Environment.IsDevelopment(), app.Logger);
+StartupChecks.CheckEmail(app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<EmailOptions>>().Value,
+    app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<EmailCodeOptions>>().Value, app.Environment.IsDevelopment(), app.Logger);
 
 // Outside Development: settings still open as for development are warned about, not refused (D85).
 if (!app.Environment.IsDevelopment())

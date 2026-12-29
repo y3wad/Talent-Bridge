@@ -2,6 +2,7 @@ using backend.Challenges;
 using backend.Common;
 using backend.Data;
 using backend.Models;
+using backend.Notifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace backend.Teams;
@@ -100,6 +101,7 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
         {
             return ServiceResult<InvitationResponse>.Fail(ServiceError.Conflict, ex.Message);
         }
+        db.Notify(email, NotificationKind.TeamInvitation, await TitleOfAsync(team.ChallengeId, ct), team.Name, team.ChallengeId);
 
         if (!await DbErrors.TrySaveAsync(db, ct))
             return ServiceResult<InvitationResponse>.Fail(ServiceError.Conflict, $"{email} already has a pending invitation to this team.");
@@ -159,6 +161,7 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
         {
             return ServiceResult<TeamResponse>.Fail(ServiceError.Conflict, ex.Message);
         }
+        await NotifyLeaderAsync(student, team, NotificationKind.InvitationAccepted, ct);
         if (!await DbErrors.TrySaveAsync(db, ct))
             return AlreadyInTeam<TeamResponse>(student.Email);
         return (await LoadResponseAsync(team.Id, ct))!;
@@ -173,6 +176,7 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
             return ServiceResult<InvitationResponse>.Fail(ServiceError.Conflict, "This invitation was already answered or cancelled.");
 
         invitation.Decline();
+        await NotifyLeaderAsync(student, await db.Teams.FirstAsync(t => t.Id == invitation.TeamId, ct), NotificationKind.InvitationDeclined, ct);
         await db.SaveChangesAsync(ct);
         return (await LoadInvitationAsync(invitationId, ct))!;
     }
@@ -249,6 +253,10 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
                 $"Cancel the invitations to students from other universities first: {string.Join(", ", outsideInvited)}.");
 
         team.RequestRepresentation(universityId);
+        // Whoever decides (D66): the lead, and the representatives of the college of the leader's major.
+        var collegeId = await db.Students.Where(s => s.Email == student.Email).Select(s => s.Major == null ? null : (int?)s.Major.CollegeId).FirstAsync(ct);
+        db.Notify(await db.RepresentativesFor(universityId, collegeId).ToListAsync(ct), NotificationKind.RepresentationRequested,
+            await TitleOfAsync(team.ChallengeId, ct), team.Name, team.Id);
         await db.SaveChangesAsync(ct);
         return (await LoadResponseAsync(teamId, ct))!;
     }
@@ -292,6 +300,9 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
             team.ApproveRepresentation(representative.Email);
         else
             team.DeclineRepresentation(representative.Email);
+        db.Notify(await db.TeamMembers.Where(m => m.TeamId == teamId).Select(m => m.StudentEmail).ToListAsync(ct),
+            approve ? NotificationKind.RepresentationApproved : NotificationKind.RepresentationDeclined, await TitleOfAsync(team.ChallengeId, ct),
+            await db.Organizations.Where(o => o.Id == team.UniversityId).Select(o => o.Name).FirstAsync(ct), team.Id);
         await db.SaveChangesAsync(ct);
         return (await LoadRequestsAsync(db.Teams.Where(t => t.Id == teamId), ct)).Single();
     }
@@ -342,6 +353,14 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
         return db.Teams.Where(t => t.RepresentationStatus != null && t.UniversityId == universityId
             && (isLead || db.Students.Any(s => s.Email == t.CreatedByEmail && s.Major != null && s.Major.CollegeId == collegeId)));
     }
+
+    private Task<string> TitleOfAsync(Guid challengeId, CancellationToken ct) =>
+        db.Challenges.Where(c => c.Id == challengeId).Select(c => c.Title).FirstAsync(ct);
+
+    /// <summary>Tells the team's leader what an invited student answered (D104).</summary>
+    private async Task NotifyLeaderAsync(Viewer student, Team team, NotificationKind answer, CancellationToken ct) =>
+        db.Notify(team.CreatedByEmail, answer, await TitleOfAsync(team.ChallengeId, ct),
+            await db.Students.Where(s => s.Email == student.Email).Select(s => s.FullName).FirstAsync(ct), team.Id);
 
     private Task<bool> InTeamForChallengeAsync(string email, Guid challengeId, CancellationToken ct) =>
         db.TeamMembers.AnyAsync(m => m.ChallengeId == challengeId && m.StudentEmail == email, ct);

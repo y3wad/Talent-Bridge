@@ -257,6 +257,7 @@ public static class ApiTitles
         ["College not found."] = "لم نجد هذه الكلية.",
         ["Major not found in this college."] = "لم نجد هذا التخصص في الكلية. ربما حُذف قبل قليل.",
         ["Category not found."] = "لم نجد هذا المجال. اختره من القائمة من جديد.",
+        ["Notification not found."] = "لم نجد هذا الإشعار. ربما حُذف بعد 90 يوماً.",
         ["Students, transfers or applications use this major. Rename it instead."] = "يرتبط بهذا التخصص طلاب أو طلبات، فلا يُحذف. يمكنك تغيير اسمه.",
         ["This representative has no college yet. The university's lead representative places them in one."] = "لست في كلية بعد. يضعك فيها ممثل الجامعة الرئيسي.",
         ["You see your own college's students only."] = "ترى طلاب كليتك فقط.",

@@ -88,6 +88,7 @@ public static partial class FieldErrors
         ["ToMajorId"] = "التخصص الجديد",
         ["Type"] = "النوع",
         ["UniversityId"] = "الجامعة",
+        ["UpToId"] = "الإشعار",
         ["Visibility"] = "لمن التحدي",
         ["WhatToImprove"] = "ما يمكن تحسينه",
         ["WhatWorkedWell"] = "ما نجح",

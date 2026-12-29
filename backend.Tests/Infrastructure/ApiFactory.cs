@@ -74,6 +74,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             builder.UseSetting($"RateLimits:{limit}", "100000");
         builder.UseSetting("Ai:BaseUrl", "");
         builder.UseSetting("Ai:IndexSyncStartupDelay", "1.00:00:00");
+        // The jobs of D104 would run in the middle of other tests; their own tests call them.
+        builder.UseSetting("Notifications:CheckInterval", "1.00:00:00");
+        builder.UseSetting("Email:WaitingInterval", "1.00:00:00");
         builder.UseSetting("IdVerificationAi:BaseUrl", "");
         builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
 

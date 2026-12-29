@@ -185,7 +185,7 @@ public class PasswordResetTests(ApiFactory api) : ApiTest(api)
     public async Task An_unknown_address_does_not_use_up_the_sites_emails_of_the_day()
     {
         var student = await Student();
-        await using var site = new EmailApi(Api, ("EmailCodes:DailyTotal", "1"));
+        await using var site = new EmailApi(Api, ("EmailCodes:DailyTotal", "1"), ("EmailCodes:KeptForCodes", "0"));
         for (var i = 0; i < 3; i++)
             Expect(await Ask(site, Unknown()), 200);
         await Code(site, student.Email);

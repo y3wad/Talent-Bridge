@@ -42,7 +42,7 @@ public sealed class EmailSenderTests(ApiFactory api) : ApiTest(api), IDisposable
 
     private static EmailOptions Server(int port, string testFolder = "") => new()
     {
-        Server = "127.0.0.1", Port = port, Login = "login", Key = "key-for-the-test", SenderAddress = "noreply@site.test", TimeoutSeconds = 5, TestFolder = testFolder
+        Server = "127.0.0.1", Port = port, Login = "login", Key = "key-for-the-test", SenderAddress = "noreply@site.test", SiteAddress = "https://site.test", TimeoutSeconds = 5, TestFolder = testFolder
     };
 
     [Fact]
@@ -157,7 +157,7 @@ public sealed class EmailSenderTests(ApiFactory api) : ApiTest(api), IDisposable
         using var client = site.CreateClient();
         var warning = Assert.Single(logs.Entries, e => e.Message.StartsWith("Email is not set up"));
         Assert.Equal(LogLevel.Warning, warning.Level);
-        Assert.Contains("Missing: Email__Login, Email__Key", warning.Message);
+        Assert.Contains("Missing: Email__Login, Email__Key, Email__SiteAddress", warning.Message);
     }
 
     [Fact]

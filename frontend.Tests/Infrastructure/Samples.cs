@@ -135,6 +135,10 @@ public sealed class Samples(string language)
         Rewards = [new(80, RewardType.Cash, T("للفريق كله", "For the whole team"), 500), new(81, RewardType.Internship, T("تدريب ثلاثة أشهر", "Three months"), null)],
     };
 
+    /// <summary>A notification about the sample challenge (D104).</summary>
+    public NotificationResponse Note(long id = 90, NotificationKind kind = NotificationKind.SubmissionWon, bool read = false, DateTime? at = null) =>
+        new(id, kind, Challenge.Title, Team.Name, TeamId.ToString(), at ?? Now.AddHours(-2), read);
+
     /// <summary>An offer that came with <see cref="Win"/>: one student has accepted, the other has not answered.</summary>
     public JobOfferResponse Offer => new(51, T("مهندسة بيانات", "Data engineer"), Company, "rep@company.example", Now.AddDays(-2), new(Solution.Id, 81, ChallengeId, Challenge.Title),
         [new(Friend, Colleague.FullName, JobOfferStatus.Accepted, Now.AddDays(-1)), new(Me, Leader.FullName, JobOfferStatus.Pending, null)]);

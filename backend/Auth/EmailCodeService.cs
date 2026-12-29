@@ -19,10 +19,7 @@ public class EmailCodeService(
     IOptions<EmailCodeOptions> options, TimeProvider time, ILogger<EmailCodeService> logger)
 {
     /// <summary>How long an attempt is kept. The daily limits are counted from the rows, so it is their window too.</summary>
-    public static readonly TimeSpan Keep = TimeSpan.FromHours(24);
-
-    // One number for the whole site: whoever holds it counts the codes and adds one, so the limits are exact.
-    private const long CountingLock = 0x5442_4D41_494C;
+    public static readonly TimeSpan Keep = EmailsOfTheDay.Window;
 
     private readonly EmailCodeOptions _o = options.Value;
     private DateTime Now => time.GetUtcNow().UtcDateTime;
@@ -156,7 +153,7 @@ public class EmailCodeService(
         string email, string code, EmailCodePurpose purpose, bool sendsEmail, IPAddress? address, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({CountingLock})", ct);
+        await EmailsOfTheDay.LockAsync(db, ct);
 
         var now = Now;
         var since = now - Keep;
@@ -170,12 +167,11 @@ public class EmailCodeService(
             return (null, TooMany("Too many codes requested from this network.", addressWait));
 
         var total = Math.Max(1, _o.DailyTotal);
-        var sent = await db.EmailConfirmations.CountAsync(c => c.SendsEmail && c.CreatedAt > since, ct);
+        var sent = await EmailsOfTheDay.SentAfter(db, since).CountAsync(ct);
         if (sent >= total)
         {
             limiter.WarnAboutTotal(sent, total);
-            var frees = await db.EmailConfirmations.Where(c => c.SendsEmail && c.CreatedAt > since).OrderBy(c => c.CreatedAt)
-                .Skip(sent - total).Select(c => c.CreatedAt).FirstAsync(ct);
+            var frees = await EmailsOfTheDay.SentAfter(db, since).OrderBy(sentAt => sentAt).Skip(sent - total).FirstAsync(ct);
             return (null, TooMany("The site has sent all the emails it can send today.", frees + Keep - now));
         }
 
@@ -257,7 +253,7 @@ public sealed class EmailCodeLimiter(
                 return;
             _warnedAt = now;
         }
-        logger.LogWarning("{Sent} of the {Total} emails with a code allowed in 24 hours are sent (EmailCodes:DailyTotal). At {Total} nobody can register or get a password code until older ones leave the count.",
+        logger.LogWarning("{Sent} of the {Total} emails allowed in 24 hours are sent (EmailCodes:DailyTotal). At {Total} nobody can register or get a password code until older ones leave the count.",
             sent, total, total);
     }
 

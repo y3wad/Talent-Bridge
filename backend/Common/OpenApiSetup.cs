@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using backend.Auth;
 using backend.Challenges;
 using backend.Evaluations;
+using backend.Notifications;
 using backend.Organizations;
 using backend.Students;
 using backend.Submissions;
@@ -76,6 +77,7 @@ public static class OpenApiSetup
                  "minTeamSize":2,"maxTeamSize":4,"collegeId":null}
                 """,
             [typeof(StudentSkillsRequest)] = """{"skills":["Python","Data analysis","Teamwork"]}""",
+            [typeof(ReadNotificationsRequest)] = """{"upToId":128}""",
             [typeof(CreateTeamRequest)] = """{"name":"Byte Me"}""",
             [typeof(SubmitRequest)] = """{"teamId":"3fa85f64-5717-4562-b3fc-2c963f66afa6","solutionUrl":"https://github.com/byte-me/inventory-dashboard"}""",
             [typeof(EvaluateRequest)] = """{"score":85,"whatWorkedWell":"Clear dashboard and accurate figures.","whatToImprove":"Add tests for the export."}""",

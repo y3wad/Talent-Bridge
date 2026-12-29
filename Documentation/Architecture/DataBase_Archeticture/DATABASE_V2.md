@@ -26,6 +26,7 @@ erDiagram
     RefreshTokens |o--o| RefreshTokens : "replaced by"
     Accounts ||--o{ TwoFactorRecoveryCodes : "can recover with"
     Accounts ||--o{ TwoFactorEvents : "two-factor history"
+    Accounts ||--o{ Notifications : "is told"
     Admins |o--o{ StudentVerifications : reviewed
     Admins |o--o{ Challenges : moderated
     Admins |o--o{ SupportThreads : "assigned to"
@@ -98,6 +99,26 @@ erDiagram
         int Tries
         DateTime ConfirmedAt "nullable"
         DateTime CancelledAt "nullable"
+    }
+    Notifications {
+        long Id PK
+        string AccountEmail FK
+        NotificationKind Kind
+        string Title
+        string Name "nullable"
+        string TargetId "nullable"
+        DateTime CreatedAt
+        DateTime ReadAt "nullable"
+    }
+    OutgoingEmails {
+        int Id PK
+        OutgoingEmailKind Kind
+        string Email
+        string Language
+        DateTime CreatedAt
+        int Failures
+        DateTime NextTryAt
+        DateTime SentAt "nullable"
     }
     TwoFactorRecoveryCodes {
         int Id PK
@@ -365,7 +386,8 @@ erDiagram
 8. **Evaluators** of the posting organization score submissions through **evaluations**. They are always the final evaluators, including for company challenges that go through a partner university.
 9. Review starts after the deadline. Each evaluator gives one score from 0 to 100 with two required feedback texts; the team sees only the feedback, after the result. Selecting a winner sets the challenge's `CompletedByTeamId`, grants **at least one reward**, closes the challenge, and marks the other valid submissions `NotSelected`; invalid ones are `Rejected`. `Winner` and `NotSelected` count as participation on students' profiles. A reward always goes to the whole team through its submission, records the evaluator who granted it, and stays with the submission after the challenge is finished.
 10. A company's representatives or evaluators can send **job offers** to one or more students. An offer can be linked to a win (`RewardId`, `SubmissionId`) or sent on its own, for example to a student who did not win. Each recipient accepts or declines separately. Representatives and Admins can withdraw an offer.
-11. Representatives and Admins talk through **support threads**: a real-time direct channel for problems, kept with its messages. A university's thread belongs to one college (that college's representatives and the lead see it) or is university-wide (only the lead sees it); a company's thread is seen by the whole company. Admins see every thread (D55).
+11. Students, representatives and evaluators read on the site what happened: every action that concerns somebody else writes a **notification** for them (D104). An applicant with an ID gets an email when an Admin has decided.
+12. Representatives and Admins talk through **support threads**: a real-time direct channel for problems, kept with its messages. A university's thread belongs to one college (that college's representatives and the lead see it) or is university-wide (only the lead sees it); a company's thread is seen by the whole company. Admins see every thread (D55).
 
 ## Tables
 
@@ -416,6 +438,36 @@ The codes sent to an email address: before a registration or an ID application (
 | Tries | int | integer | | How often a code was tried with it, the right one included |
 | ConfirmedAt | DateTime? | timestamptz | | When the right code came (UTC). A code works once |
 | CancelledAt | DateTime? | timestamptz | | When a newer code for the same address replaced it (UTC) |
+
+### Notifications
+
+What an account is told on the site (D104). Each row is written in the same save as the action it is about. The row holds the names as they were then, and the website writes the text from the kind, in the chosen language. Rows are deleted after 90 days (`Notifications:KeepDays`). Admins get none.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | long | bigint | PK | Unique identifier; a higher one is newer. Indexed together with `AccountEmail` |
+| AccountEmail | string | text | FK → Accounts.Email | Who is told. A partial index over the unread rows gives the number on the bell |
+| Kind | NotificationKind | varchar(30) | | What happened |
+| Title | string | text | | The challenge, the position or the major it is about |
+| Name | string? | text | | The person, team, university, college or company it is about |
+| TargetId | string? | varchar(36) | | The ID of the challenge or team whose page it leads to. Plain text, not a foreign key |
+| CreatedAt | DateTime | timestamptz | | When it happened (UTC) |
+| ReadAt | DateTime? | timestamptz | | When it was opened or marked as read (UTC) |
+
+### OutgoingEmails
+
+Emails without a code (D104). They wait here until there is room for them, so that codes always have their share of the day's emails. A sent row stays for 24 hours, because the emails of the last 24 hours are counted from it; a row that could not be sent for 7 days is deleted. The table has no relationship: an applicant has no account.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier; the oldest goes first |
+| Kind | OutgoingEmailKind | varchar(30) | | Which email. So far only `ApplicationDecided` |
+| Email | string | varchar(256) | | The address, trimmed and lowercase |
+| Language | string | varchar(2) | | `ar` or `en` |
+| CreatedAt | DateTime | timestamptz | | When it was written (UTC) |
+| Failures | int | integer | | How often it could not be sent |
+| NextTryAt | DateTime | timestamptz | | When it may be tried again (UTC): after 5, 10, 20 minutes and so on, at most 6 hours |
+| SentAt | DateTime? | timestamptz | | When it was sent (UTC), or may have arrived although the mail server's answer was lost. It is not sent twice |
 
 ### TwoFactorRecoveryCodes
 
@@ -550,6 +602,7 @@ Every verification attempt, newest last. For the ID proof route this row is the 
 | ReviewNote | string? | text | | Admin's note, shown to the applicant at login. Required for a rejection (`CK_StudentVerifications_RejectionHasNote`), optional for an approval (D53) |
 | SubmittedAt | DateTime | timestamptz | | When the attempt was made (UTC) |
 | ReviewedAt | DateTime? | timestamptz | | When it was approved or rejected (UTC) |
+| Language | string | varchar(2) | | `ar` or `en`: the language of the page the applicant used, for the email that says there is a decision (D104) |
 
 ### Skills
 
@@ -824,6 +877,8 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 | JobOfferStatus | `Pending`, `Accepted`, `Declined`, `Withdrawn` |
 | SupportThreadStatus | `Open`, `Closed` |
 | MajorTransferStatus | `Pending`, `Accepted`, `Declined`, `Cancelled` |
+| NotificationKind | `TeamInvitation`, `InvitationAccepted`, `InvitationDeclined`, `RepresentationApproved`, `RepresentationDeclined`, `SubmissionWon`, `SubmissionNotSelected`, `SubmissionRejected`, `JobOffer`, `JobOfferWithdrawn`, `MajorChanged`, `MajorChangeDeclined`, `ChallengeOpened`, `ChallengeBlocked`, `JobOfferAccepted`, `JobOfferDeclined`, `RepresentationRequested`, `MajorChangeRequested`, `SolutionsToScore` |
+| OutgoingEmailKind | `ApplicationDecided` |
 | TwoFactorEventKind | `Enabled`, `Disabled`, `RecoveryCodeUsed`, `RecoveryCodesReplaced`, `ResetByAdmin`, `ResetByServerCommand` |
 
 ## Relationships
@@ -842,6 +897,7 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 | RefreshTokens | RefreshTokens | 0..1 : 0..1 (`ReplacedByTokenId`) | A used token points to the token that replaced it |
 | Accounts | TwoFactorRecoveryCodes | 1 : many (`AccountEmail`) | An account with two-factor authentication has one set of recovery codes |
 | Accounts | TwoFactorEvents | 1 : many (`AccountEmail`) | The account's two-factor history |
+| Accounts | Notifications | 1 : many (`AccountEmail`) | What the account is told on the site |
 | Admins | StudentVerifications | 0..1 : many (`ReviewedByAdminId`) | An Admin reviews many applications |
 | Admins | Challenges | 0..1 : many (`ModeratedByAdminId`) | An Admin can unblock or manually check challenges |
 | Admins | SupportThreads | 0..1 : many (`AssignedAdminId`) | An Admin handles many threads |
@@ -904,6 +960,7 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 - **Sessions:** access tokens are short-lived JWTs (`Jwt:AccessTokenMinutes`, default 15) and are not stored. Refresh tokens live in `RefreshTokens`, stored only as a SHA-256 hash. Every authenticated request checks `Accounts.IsActive`, so disabling an account takes effect at once. Everything that starts, renews or ends a session first locks the account's row in `Accounts` (`SELECT … FOR UPDATE`), so these changes run one after another for one account (D94). The JWT signing key is a secret kept in user secrets or an environment variable.
 - **Email confirmation (D100):** `EmailConfirmations` keeps a keyed hash of each code, never the code. The key is derived from `Jwt:SigningKey`, so a database backup alone gives no code away. The proof of a confirmed address is a signed token and is not stored.
 - **Forgotten password (D103):** an address without an active account gets a row too, with `SendsEmail` false and the hash of a random value that is no code. So the limits, the answers and the time they take are the same for every address, and nobody can find out who has an account. The migration `EmailCodePurpose` gives the rows that exist `Registration` and `true`.
+- **Notifications and waiting emails (D104):** the migration `NotificationsAndWaitingEmails` adds both tables and `StudentVerifications.Language` (`ar` for older applications). `Notifications` cascades from `Accounts`. The emails of the last 24 hours are the rows of `EmailConfirmations` that send one, together with those of `OutgoingEmails` that were sent; both are counted under the same lock.
 - **Two-factor authentication (D86):** TOTP secrets are kept in `Accounts`, encrypted with ASP.NET Core Data Protection, whose keys live in a folder outside the database (`DataProtection:KeysPath`). A database backup without that folder cannot decrypt the secrets, so both are backed up together. Recovery codes are stored hashed; the history of changes is in `TwoFactorEvents`.
 - **Primary key types:** `Challenges.Id` and `Teams.Id` are `Guid` (`uuid` in PostgreSQL), generated in the application. `Accounts.Email` and `Students.Email` are email keys, so every reference to a student (`Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `TeamInvitations.StudentEmail`, `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`) is an email.
 - **Email keys:** always trim and lowercase emails before saving, so the key stays consistent across tables. A changed email must propagate from `Accounts` to every referencing table, including through `Students`. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it in the migration SQL for every foreign key that references `Accounts.Email` or `Students.Email` (see "Working with the schema"). `StudentVerifications.Email` is a plain column, kept as it was at application time.

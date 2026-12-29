@@ -119,11 +119,15 @@ Every setting the backend reads, with its default. "Code" in the last column mea
 | `Email:Server`, `Email:Port` | empty, 587 | The mail server (D100). TLS is always required: STARTTLS on 587 and 2525, from the start on 465 | Without email nobody can register; a warning at startup |
 | `Email:Login`, `Email:Key` | none | The SMTP login and key | Secret |
 | `Email:SenderName`, `Email:SenderAddress` | `TalentBridge`, none | Who the emails come from. The address must belong to a domain that the mail service has authenticated | |
+| `Email:SiteAddress` | none; `http://localhost:5049` in Development | The website's address, for the links in the emails (D104), for example `https://app.talentbridge.example` | Counts as part of the email settings: without it nobody can register |
+| `Email:WaitingInterval` | `00:01:00` | How often the server sends the emails that wait for room (D104) | |
 | `Email:TimeoutSeconds` | 20 | How long sending one email may take | |
 | `Email:Folder` | `App_Data/emails` in Development | Emails are written to files there instead of being sent | Stops the startup outside Development |
 | `Email:TestFolder` | empty | Emails to addresses ending in `.test` are written there, for the script of a test site | Test sites only; a warning at startup |
 | `EmailCodes:LifetimeMinutes`, `WrongTries`, `ProofMinutes` | 15, 5, 60 | How long a code works, how often it can be tried, and how long a confirmed address can be used to register or apply (D100) | |
 | `EmailCodes:ResetAnswerMilliseconds` | 500 | The answer to "forgot password" never comes earlier than this, so that its time does not show whether the address has an account (D103) | Keep it above what the request needs without waiting |
+| `Notifications:KeepDays` | 90 | Days until a notification is deleted (D104). The page says 90, so change both | |
+| `Notifications:CheckInterval` | `00:05:00` | How often the server looks for challenges whose deadline has passed, and deletes old notifications | |
 | `Ai:BaseUrl`, `Ai:TimeoutSeconds` | empty, 10 | The text AI service (D38); empty means not used | |
 | `Ai:IndexSyncInterval`, `Ai:IndexSyncStartupDelay` | `06:00:00`, `00:00:30` | How often missing challenges are sent to the text AI again, and the wait before the first time (D58) | Code |
 | `IdVerificationAi:BaseUrl`, `IdVerificationAi:TimeoutSeconds` | empty, 30 | The ID verification AI service (D59) | |
@@ -140,7 +144,8 @@ Limits, all under `RateLimits` (D70, D77, D82, D86, D92). Over a limit the answe
 |---|---|---|
 | `EmailCodes:SecondsBetweenCodes`, `EmailCodes:PerEmailPerHour`, `EmailCodes:PerEmailPerDay` | 60, 5, 10 | Codes sent to one email address, for registration and forgotten passwords together (D100, D103). These, and the two rows below, are not under `RateLimits` |
 | `EmailCodes:PerIpPerDay`, `EmailCodes:PerTrustedIpPerDay` | 100, 1000 | Codes a day for one IP address, and for one in `TrustedNetworks` |
-| `EmailCodes:DailyTotal` | 270 | Emails with a code that the whole site sends in 24 hours. Keep it below what the mail service allows. A warning in the log from 80% on |
+| `EmailCodes:DailyTotal` | 270 | Emails of every kind that the whole site sends in 24 hours. Keep it below what the mail service allows. A warning in the log from 80% on |
+| `EmailCodes:KeptForCodes` | 100 | How many of them only codes may use (D104). The other emails wait until fewer than the total minus this number went out. Below 0, or not below `DailyTotal`, stops the startup |
 | `LoginPerIp`, `LoginPerIpWindowMinutes` | 60, 1 | Sign-in attempts per address |
 | `LoginFailuresPerEmailAndIp`, `LoginFailureWindowMinutes` | 10, 15 | Failed sign-ins per email and address; a success resets them |
 | `LoginFailuresPerEmail`, `LoginFailuresPerEmailWindowMinutes` | 50, 60 | Failed sign-ins per email from all addresses; above it attempts are slowed, not refused |

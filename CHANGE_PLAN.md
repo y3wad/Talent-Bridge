@@ -182,7 +182,7 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 7.1 Every API error in Arabic (D110) | **Done** 30 Dec 2026 (D110) |
 | 7.2 Forgot password (D103) | **Done** 30 Dec 2026 (D103) |
 | 7.3 Student skills, profile and walkthrough (D102) | **Done** 30 Dec 2026 (D102) |
-| 7.4 Notifications, and the email with the ID result (D104) | Not started |
+| 7.4 Notifications, and the email with the ID result (D104) | **Done** 30 Dec 2026 (D104) |
 | 7.5 The Admin's list of all accounts (D106) | Not started |
 | 7.6 Changing Admin profiles and representatives' names (D107) | Not started |
 | 7.7 AI models stored on the server (D111) | Not started |
@@ -332,6 +332,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
    - **Every API error in Arabic (D110), done 30 Dec 2026** (step 24).
    - **A forgotten password (D103), done 30 Dec 2026** (step 25).
    - **Student skills, profile and the setup (D102), done 30 Dec 2026** (step 26).
+   - **Notifications, and the email about an ID application (D104), done 30 Dec 2026** (step 27).
    - Next: part 7 of the current work order.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
@@ -372,6 +373,8 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 25. **A forgotten password (D103), done 30 Dec 2026** (backend and frontend). Every role can ask for a code by email on `/forgot-password` and choose a new password; every session of the account ends, and two-step verification stays on. The answer and its time are the same whether or not the address has an account. New: `POST /api/auth/password-reset` and `/confirm`, and the migration `EmailCodePurpose` (two columns in `EmailConfirmations`). Checked: all backend tests (283, 17 new) and frontend tests (1389, 16 new), and 18 checks in Edge against the real backend, in both languages, dark mode and phone width.
 26. **Student skills, profile and the setup (D102), done 30 Dec 2026** (backend and frontend). A student's first sign-in leads to `/welcome`: the major, the skills, done, or "Later". Skills are picked from a list of 253 common ones in Arabic and English, plus those of challenges once they have opened; students cannot type new ones, and nobody else sees theirs. The profile page shows and changes them, a card on the dashboard reminds, and the challenges page filters by skill. New: `GET /api/students/me/profile`, `PUT /api/students/me/skills`, `GET /api/students/me/skill-suggestions`, `POST /api/students/me/setup/finish`, `inUse` in `GET /api/skills`, `firstSignIn` in the answer to a sign-in. No migration. Checked: all backend tests (293, 10 new) and frontend tests (1419, 30 new), the text AI's test, and 28 checks in Edge against the real backend.
 
+27. **Notifications, and the email about an ID application (D104), done 30 Dec 2026** (backend and frontend). Students, representatives and evaluators have a bell with the number of unread notifications, and a list in which each one leads to its page. An applicant gets an email when an Admin has decided; it waits while the day's emails must stay free for codes. The old notification pages are gone, and with them the last sample data and the last pages in one language only. New: `GET /api/notifications`, `GET /api/notifications/unread`, `POST /api/notifications/{id}/read`, `POST /api/notifications/read`, `Language` in the ID application, the migration `NotificationsAndWaitingEmails` (two tables, one column), the settings `Email:SiteAddress`, `Email:WaitingInterval`, `EmailCodes:KeptForCodes` and `Notifications`. Checked: all backend tests (312, 19 new) and frontend tests (1491, 72 new), and 24 checks in Edge against the real backend, in both languages, three widths and dark mode.
+
 ## Documentation audit (26 Dec 2026)
 
 The backend code was compared with every document in `CLAUDE.md`, and the gaps were fixed: as-built lines and statuses in the decision log, two-factor authentication in the domain model, function and use case documents, an endpoint index in `SEQUENCE_DIAGRAMS.md`, all settings in `backend/Readme.md`, and the frontend plan in `PROJECT_PLAN.md`. Five sequence diagrams (3, 9, 10, 12, 14) did not show at all because of a semicolon in their text; every diagram now parses. The tables, columns and constraints of `DATABASE_V2.md` already matched. Open, for the user:
@@ -395,18 +398,18 @@ Once the frontend work is done, update `Documentation/TalentBridge Backend Chapt
 | 3 (Table 3) | New rows: Otp.NET and QRCoder, Data Protection, Docker, GitHub Actions, `age` for backups; the test project's row | D78–D80, D86 |
 | 4.1 (Table 4) | The client is Blazor Server: the frontend server calls the API, forwards each user's address and holds the live connection to the support hub; `/health` | D71, D77, D88, D120 |
 | 4.3 | Errors as ProblemDetails with a trace id; log redaction; configuration through environment variables; startup checks; forwarded headers; CORS; under "Races and transactions": new skills are added by one request at a time | D69, D71–D75, D85, D114 |
-| 5.2, 5.5 | `TwoFactorRecoveryCodes`, `TwoFactorEvents`, `EmailConfirmations`, the two-factor columns of `Accounts`; the migrations `TwoFactorAuthentication`, `EmailConfirmations` and `EmailCodePurpose`; migrations as a deploy step from a bundle | D76, D86, D100 |
+| 5.2, 5.5 | `TwoFactorRecoveryCodes`, `TwoFactorEvents`, `EmailConfirmations`, the two-factor columns of `Accounts`; `Notifications`, `OutgoingEmails` and `StudentVerifications.Language`; the migrations `TwoFactorAuthentication`, `EmailConfirmations`, `EmailCodePurpose` and `NotificationsAndWaitingEmails`; migrations as a deploy step from a bundle | D76, D86, D100, D104 |
 | 6.1 | The code that confirms the email address before a registration or an ID application, and its signed proof; two-factor sign-in, setup and recovery codes; changing the password, and choosing a new one with a code by email when it is forgotten; the grace window for a swapped refresh token, the successor computed from it, and one change at a time per account | D86, D87, D92, D94, D100 |
 | 6.3 | Admin reset of two-factor authentication and the server command | D86 |
 | 6.4 | Limits on login, registration, refresh, two-factor codes, email codes (per address, per network and for the whole site a day), password changes and `/health`; HSTS | D70, D74, D77, D82, D86, D92, D100 |
 | 6.5 | What never reaches the logs; the 30-day limit on ID images in the backups | D73, D79 |
-| 7.1 | Two-factor endpoints, password change, forgotten password, Admin reset, the email code; `emailProof` in the registration and the ID application; the major, its college and `mayChooseMajor` in `GET /api/auth/me`; a student's profile, skills and setup, and `firstSignIn` in the answer to a sign-in | D86, D87, D92, D100, D101, D102 |
+| 7.1 | Two-factor endpoints, password change, forgotten password, Admin reset, the email code; `emailProof` in the registration and the ID application; the major, its college and `mayChooseMajor` in `GET /api/auth/me`; a student's profile, skills and setup, and `firstSignIn` in the answer to a sign-in; `Language` in the ID application, and the email when there is a decision | D86, D87, D92, D100, D101, D102, D104 |
 | 7.3 | Only an open challenge can be closed; the list of skills starts with common ones of every field | D118, D102 |
-| 9.1, 9.2, Appendix A | Error format, 429 with `Retry-After`; the new endpoints: `/api/auth/2fa` (6), `/api/auth/password`, `/api/admin/accounts/{email}/2fa/reset`, `/health`, `/api/auth/email-code` and `/confirm`, `/api/auth/password-reset` and `/confirm`, `/api/statistics` (numbers for each role's home page, kept for one minute), `/api/students/me/profile`, `/skills`, `/skill-suggestions` and `/setup/finish` | D72, D77, D86, D92, D100, D102, D105 |
+| 9.1, 9.2, Appendix A | Error format, 429 with `Retry-After`; the new endpoints: `/api/auth/2fa` (6), `/api/auth/password`, `/api/admin/accounts/{email}/2fa/reset`, `/health`, `/api/auth/email-code` and `/confirm`, `/api/auth/password-reset` and `/confirm`, `/api/statistics` (numbers for each role's home page, kept for one minute), `/api/students/me/profile`, `/skills`, `/skill-suggestions` and `/setup/finish`, `/api/notifications` (4) | D72, D77, D86, D92, D100, D102, D105 |
 | New section after 9 | Deployment: Docker Compose with the website's container, the staging site, reverse proxy, health, migrations bundle, backups and restore, deployment checklist, sending emails (server, login, DNS records), what to do when the signing key leaks | D71, D74–D79, D85, D88, D94, D99, D100 |
 | 10 (Table 14) | The suites and totals (89 then), the faster test setup, CI | D61, D80, D83, D84 |
 | 11 (Table 15) | Step 6 (completion pass) and the frontend phase | CHANGE_PLAN |
-| 12 (Table 16) | Forgot password, installable PWA, in-app notifications, two-factor self-reset, AI models without internet at startup | D27, D86, D88, D93 |
+| 12 (Table 16) | Built since: forgot password, in-app notifications, two-factor self-reset, AI models without internet at startup. Still open: the installable PWA | D27, D86, D88, D93 |
 | Appendix B | Decisions from D69 on | DECISIONS |
 
 **TalentBridge AI Model.docx** (notes added 15 and 16 Dec 2026):

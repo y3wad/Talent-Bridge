@@ -22,7 +22,7 @@ public partial class ApiShapesTests
     public static TheoryData<Type> Enums() => new(
         typeof(ChallengeStatus), typeof(ChallengeVisibility), typeof(ChallengeDifficulty), typeof(MemberRole), typeof(TeamStage),
         typeof(RepresentationStatus), typeof(TeamInvitationStatus), typeof(SubmissionStatus), typeof(RewardType), typeof(OrganizationType),
-        typeof(VerificationMethod), typeof(VerificationStatus), typeof(MajorTransferStatus), typeof(JobOfferStatus), typeof(SupportThreadStatus));
+        typeof(VerificationMethod), typeof(VerificationStatus), typeof(MajorTransferStatus), typeof(JobOfferStatus), typeof(SupportThreadStatus), typeof(NotificationKind));
 
     public static TheoryData<Type> Records() => new(
         typeof(OrganizationRef), typeof(CategoryRef), typeof(CollegeRef), typeof(ChallengeResponse), typeof(RecommendationsResponse),
@@ -38,7 +38,8 @@ public partial class ApiShapesTests
         typeof(RepresentativeRef), typeof(StaffRef), typeof(ReportedStudentRef), typeof(ThreadSummaryResponse), typeof(MessageResponse), typeof(ThreadDetailResponse),
         typeof(TwoFactorStatusResponse), typeof(TwoFactorSetupResponse), typeof(TwoFactorEnabledResponse), typeof(RecoveryCodesResponse),
         typeof(StatisticsResponse), typeof(StudentStatistics), typeof(RepresentativeStatistics), typeof(JobOfferStatistics), typeof(UniversityStatistics),
-        typeof(EvaluatorStatistics), typeof(AdminStatistics), typeof(WaitingStatistics), typeof(TotalStatistics), typeof(WeekStatistics));
+        typeof(EvaluatorStatistics), typeof(AdminStatistics), typeof(WaitingStatistics), typeof(TotalStatistics), typeof(WeekStatistics),
+        typeof(NotificationResponse), typeof(UnreadNotificationsResponse));
 
     [Theory]
     [MemberData(nameof(Enums))]
@@ -81,6 +82,10 @@ public partial class ApiShapesTests
     [Fact]
     public void The_longest_note_to_an_applicant_is_the_backends() =>
         Assert.Contains($"public const int MaxReviewNoteLength = {VerificationResponse.MaxNoteLength};", Backend);
+
+    [Fact]
+    public void Notifications_are_kept_as_long_as_the_page_says() =>
+        Assert.Contains($"public int KeepDays {{ get; set; }} = {NotificationResponse.KeepDays};", Backend);
 
     /// <summary>Of a university's colleges, majors, students and transfers (D117).</summary>
     [Fact]

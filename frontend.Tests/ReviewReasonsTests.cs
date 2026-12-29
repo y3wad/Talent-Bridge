@@ -70,7 +70,6 @@ public partial class ReviewReasonsTests
     {
         using var rig = new AdminRig();
         rig.Answer("api/challenges", Samples.Page(rig.Sample.Waiting) with { Total = 3 });
-        rig.Rig.AddDesignData();
         var layout = rig.Rig.Render<AdminLayout>();
 
         layout.WaitForAssertion(() => Assert.Equal("3", layout.Find(".side-nav a[href='admin/challenges'] .nav-count").TextContent));
@@ -84,7 +83,6 @@ public partial class ReviewReasonsTests
     public void Another_account_never_asks_for_the_counts()
     {
         using var rig = new StudentRig();
-        rig.Rig.AddDesignData();
         rig.Rig.Render<AdminLayout>();
 
         Assert.Empty(rig.Calls("api/challenges"));

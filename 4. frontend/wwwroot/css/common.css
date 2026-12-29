@@ -283,7 +283,10 @@ html[dir="ltr"] .input-box:has(.eye) input[dir] { padding-right: 44px; }
   color: var(--text-light); cursor: pointer; transition: background .2s, color .2s;
 }
 .icon-btn:hover { background: var(--primary-soft); color: var(--primary); }
-.bell-dot { position: absolute; top: 9px; inset-inline-end: 10px; width: 8px; height: 8px; border-radius: 50%; background: #e5484d; border: 2px solid var(--surface); }
+.bell-count { /* on the corner of the bell, how many notifications are not read (D104) */
+  position: absolute; top: 2px; inset-inline-end: 0; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 99px;
+  display: grid; place-items: center; background: #d93a3f; border: 2px solid var(--surface); color: #fff; font-size: 11px; font-weight: 700; line-height: 1;
+}
 .user-chip { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 12px; color: var(--muted); }
 .user-chip:hover { background: var(--surface-2); }
 .user-avatar {

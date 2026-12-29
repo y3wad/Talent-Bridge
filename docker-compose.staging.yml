@@ -34,6 +34,7 @@ services:
       Ai__TimeoutSeconds: "30"
       # Staging and the real site share one account at the mail service, which allows 300 emails a day (D100).
       EmailCodes__DailyTotal: "20"
+      EmailCodes__KeptForCodes: "10"
       # Emails to the invented students, whose addresses end in .test: seed.py reads their codes there. In memory only.
       Email__TestFolder: /data/test-emails
     tmpfs:

@@ -67,7 +67,10 @@ services:
       Email__Key: ${EMAIL_KEY:-}
       Email__SenderName: ${EMAIL_SENDER_NAME:-TalentBridge}
       Email__SenderAddress: ${EMAIL_SENDER_ADDRESS:-noreply@talentbridge.company}
+      # The links in the emails (D104).
+      Email__SiteAddress: https://${SITE_HOST}
       EmailCodes__DailyTotal: ${EMAIL_CODES_DAILY_TOTAL:-270}
+      EmailCodes__KeptForCodes: ${EMAILS_KEPT_FOR_CODES:-100}
       # Set by the image: ASPNETCORE_HTTP_PORTS=8080, FileStorage__RootPath=/data/files, DataProtection__KeysPath=/data/keys.
     volumes:
       - id-files:/data/files

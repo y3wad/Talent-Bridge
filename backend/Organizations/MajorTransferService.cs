@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using backend.Common;
 using backend.Data;
 using backend.Models;
+using backend.Notifications;
 using backend.Support;
 using Microsoft.EntityFrameworkCore;
 
@@ -70,6 +71,7 @@ public class MajorTransferService(AppDbContext db)
         student.MajorId = majorId;
         var pending = await db.MajorTransfers.FirstOrDefaultAsync(t => t.StudentEmail == email && t.Status == MajorTransferStatus.Pending, ct);
         pending?.Cancel(viewer.Email, "The major was changed directly.");
+        db.Notify(student.Email, NotificationKind.MajorChanged, target.Name, target.College.Name);
         await db.SaveChangesAsync(ct);
         return new StudentMajorResponse(new MajorRef(target.Id, target.Name), new CollegeRef(target.College.Id, target.College.Name));
     }
@@ -104,6 +106,7 @@ public class MajorTransferService(AppDbContext db)
 
         var transfer = MajorTransfer.Request(email!, student.MajorId!.Value, target.Id, viewer.Email, request.Note);
         db.MajorTransfers.Add(transfer);
+        db.Notify(await db.RepresentativesFor(universityId, target.CollegeId).ToListAsync(ct), NotificationKind.MajorChangeRequested, target.Name, student.FullName);
         if (!await DbErrors.TrySaveAsync(db, ct))
             return Fail<MajorTransferResponse>(ServiceError.Conflict, "This student already has a pending transfer.");
         return (await ResponseAsync(transfer.Id, ct))!;
@@ -155,6 +158,7 @@ public class MajorTransferService(AppDbContext db)
         {
             transfer.Accept(viewer.Email);
             student.MajorId = transfer.ToMajorId;
+            db.Notify(student.Email, NotificationKind.MajorChanged, transfer.ToMajor.Name, transfer.ToMajor.College.Name);
         }
         await db.SaveChangesAsync(ct);
         return (await ResponseAsync(id, ct))!;
@@ -167,6 +171,7 @@ public class MajorTransferService(AppDbContext db)
         if (!loaded.Succeeded)
             return Fail<MajorTransferResponse>(loaded.Error, loaded.Message!);
         loaded.Value!.Decline(viewer.Email, note);
+        db.Notify(loaded.Value.StudentEmail, NotificationKind.MajorChangeDeclined, loaded.Value.ToMajor.Name, loaded.Value.ToMajor.College.Name);
         await db.SaveChangesAsync(ct);
         return (await ResponseAsync(id, ct))!;
     }

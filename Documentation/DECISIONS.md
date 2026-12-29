@@ -114,7 +114,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D101 | The student's pages, and the major in `GET /api/auth/me` | 29 Dec 2026 | Accepted |
 | D102 | Student skills, profile and the setup walkthrough | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D103 | Forgot password | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
-| D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D105 | Statistics on the dashboards | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D106 | A searchable list of all accounts for Admins | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D107 | Changing Admin profiles and representatives' names | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
@@ -344,6 +344,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Changed by the user on 29 December 2026:** email belongs to the release (D93): the confirmation of the email address at registration comes first, then designs for forgot password and for an email with the ID application result. Cloud object storage stays out.
 - **Details (as built, D100, 29 Dec 2026):** the backend sends email with MailKit through Brevo's mail server. So far only the code that confirms an address.
 - **Details (as built, D103, 30 Dec 2026):** also the code for a forgotten password.
+- **Details (as built, D104, 30 Dec 2026):** also the email that there is a decision about an ID application. Everything else is told on the site.
 
 ### D28. Local development database: PostgreSQL 18.7
 - **Decision:** Local development runs PostgreSQL 18.7 on port 5432 (Windows service `postgresql-x64-18`), with the `InitialSchema` migration applied to the `talentbridge` database. The connection string stays in user secrets.
@@ -1402,7 +1403,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **The solution is one link,** as in the backend. The design's fields for a repository, a video and a demo are gone. The link can be replaced until the deadline or the start of the review.
   - **Pictures:** challenges have none, so the site shows an icon and a colour for the main category.
   - **Taken out of the design** because nothing stands behind it: the box "Chat with AI", and searching for companies and universities. The search field at the top searches the challenges.
-  - `/profile` and `/notifications` still show the design's sample data; they come with parts 6 and 7.
+  - `/profile` and `/notifications` still show the design's sample data; they come with parts 6 and 7. (Built on 30 December 2026: D121, D104.)
   - **Tests:** the new fields in `backend.Tests`; 204 new tests in `frontend.Tests`. In Edge against the real backend: 39 checks from an empty list to a result with feedback, both languages, three widths and dark mode.
 
 ### D113. Pages for challenge checks, organizations, their people, and accounts
@@ -1509,7 +1510,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Transfers:** the notes that the backend writes itself are shown in Arabic too (`Data/TransferNotes.cs`).
   - **College representatives** are added, moved and disabled at `/university/people`, built with D113.
   - **Home page:** `/university` shows the requests and transfers that wait and the university's open challenges, instead of invented numbers. It was planned with part 6; statistics come with part 7 (D105). The sidebar shows how many requests and transfers wait, and scrolls on a low screen.
-  - Still with sample data until their parts: the university's profile (part 6) and notifications (part 7).
+  - Still with sample data until their parts: the university's profile (part 6) and notifications (part 7). (Built on 30 December 2026: D121, D104.)
   - **Tests:** 90 new ones in `frontend.Tests`. In Edge against the real backend: 35 checks as the lead, two college representatives, a student and an Admin, in both languages, three widths and dark mode.
 
 ### D118. Closing a challenge, its fields, and the rest of the Admin's work
@@ -1551,7 +1552,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - The page of a solution leads to an offer once the solution has a result, for the winner and for teams that were not selected, but not for a rejected solution. Such an offer can belong to one of the win's rewards (D51); an internship is proposed first. Without a reward it stands on its own.
   - Accepting and declining ask once more, because the answer is final. When the company withdrew the offer in the meantime, the student reads that.
   - An unknown email address is named, and what was typed stays.
-  - The form tells the company that the student gets no email about the offer. Notifications are part 7 (D104).
+  - The form tells the company that the student gets no email about the offer. Since D104 the student gets a notification on the site, and so does the sender when the student answers.
   - The list has tabs (all, waiting, accepted), a search for a job or a student, and for an Admin also for a company.
   - **Tests:** 83 new ones in `frontend.Tests`. In Edge against the real backend: 23 checks as an evaluator and a representative of a company, four students, an Admin and a university's evaluator, in both languages, three widths and dark mode.
 
@@ -1577,7 +1578,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - When an account's access changes (another college, the lead's role), the site learns it from the hub at once.
   - The connection carries the visitor's address, the API's host name and the access token as headers, like every other call. A token that the API refuses is renewed once.
   - New package: `Microsoft.AspNetCore.SignalR.Client` 10.0.16.
-  - Nobody gets an email about a new message. Notifications are part 7 (D104).
+  - Nobody gets an email about a new message, and no notification either (D104): the message itself appears at once.
   - **Tests:** 110 new ones in `frontend.Tests`, those of the connection against a real hub in memory. In Edge against the real backend: 29 checks as an Admin, a company, a university's lead and a college's representative, in both languages, three widths and dark mode; and 5 more with two tabs and the backend stopped and started again.
 
 ### D121. Settings, profiles and home pages for every role, unknown addresses, and a test that no endpoint is forgotten
@@ -1654,7 +1655,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Tests:** 17 new ones in `backend.Tests` and 16 for the page. In Edge against the real backend: 18 checks in both languages, dark mode and phone width.
 
 ### D104. Notifications on the site, and an email with the result of the ID application
-- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026: "as designed, with the bell, the notification list and the email with the ID application result". Built on 30 Dec 2026.
 - **What a user gets:** a bell with the number of unread notifications, and a list with a link to the page each one is about. It replaces the notification pages with sample data.
 
   | Role | Is told about |
@@ -1672,6 +1673,17 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - Result emails wait in a table and are sent only while fewer than 170 emails went out in the last 24 hours. So at least 100 always stay free for codes, however many applications are decided in one day.
   - What waits goes out as soon as there is room, for up to 7 days. The applicant sees the result at sign-in in any case.
 - **Not included:** emails for any other notification.
+- **Details (as built, 30 Dec 2026):**
+  - **Who exactly is told.** The answers to an invitation: the team's leader. The university's decision: every member of the team. A result: the members recorded in the submission (D46). A challenge that an Admin opened or blocked: whoever posted it, or, when that account is disabled, the representatives who manage it. An answer to a job offer: whoever sent the offer, so also an evaluator. A team's request and a transfer: the representatives who decide (D66, D56), at a university the lead and those of the college. Nobody is told about what they did themselves, and disabled accounts are left out.
+  - **Submissions to review:** a job looks every 5 minutes for challenges whose deadline has passed with submissions that wait for a score, and tells the evaluators once per deadline. When somebody closes a challenge early, its evaluators are told at once, except the one who closed it.
+  - **In the database:** `Notifications` holds the kind, the title (challenge, position or major), a name and the ID of the page, as they were then. It is written in the same save as the action. The text is on the site (`Data/NotificationTexts.cs`); a test compares its kinds with the backend's.
+  - **On the site:** `<NotificationBell>` stands in the top bar of students, representatives and evaluators, and `<NotificationList>` on `/notifications`, `/company/notifications`, `/university/notifications` and `/evaluator/notifications`, with a tab for the unread ones, grouped by day, 20 on a page. The evaluators' page is new. Opening one marks it as read and leads to its page. "Mark all as read" sends the newest one that is shown, so one that came in the meantime stays unread. A new notification appears in an open list by itself. The old pages with sample data, their side column with "preferences" and their state classes are removed; they were the last pages in one language only.
+  - **The email** says that there is a decision, neither which one nor why, so it is the same for both. It holds a link to the sign-in page (`Email:SiteAddress`), and the language is the one of the page used to apply (`StudentVerifications.Language`).
+  - **The total for the day** now counts every email. `EmailCodes:KeptForCodes` (100) is the part that only codes may use; on staging it is 10 of 20. A value that would never let another email out stops the startup.
+  - **At most once:** an email takes its place in the total before it is sent. When the server refuses it, it is tried again after 5, 10, 20 minutes and so on, up to 6 hours apart, for 7 days. When the answer was lost, it is not sent again, because it may have arrived.
+  - `GET /api/notifications` also takes `unread=true`, for the tab.
+  - Migration `NotificationsAndWaitingEmails`: two tables and one column.
+  - **Tests:** `NotificationTests` (10) and `OutgoingEmailTests` (9) in `backend.Tests`; `NotificationsTests` and others in `frontend.Tests` (72 new). In Edge against the real backend: 24 checks as a team leader, an invited student, an evaluator, a university's lead, a college's representative, a company and an Admin, in both languages, three widths and dark mode, with the emails for an accepted and a rejected application.
 
 ### D105. Statistics on the dashboards
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. **Built on 30 Dec 2026,** with the home pages (D121).
