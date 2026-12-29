@@ -22,7 +22,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D9 | ID proof route for non-partner universities | 15 Dec 2026 | Accepted; changed by D53 |
 | D10 | Only verified students get an account | 15 Dec 2026 | Accepted; changed by D53 |
 | D11 | ID images in private server file storage with retention | 15 Dec 2026 | Accepted; changed by D53 |
-| D12 | Student skills and profile setup | 15 Dec 2026 | Accepted; not built yet (after release, D93) |
+| D12 | Student skills and profile setup | 15 Dec 2026 | Accepted; not built yet (before the release, D93) |
 | D13 | Recommendations learn contributed categories | 15 Dec 2026 | Accepted |
 | D14 | Who posts challenges, visibility, and who evaluates | 15 Dec 2026 | Accepted; changed by D64 |
 | D15 | Several categories per challenge | 15 Dec 2026 | Accepted; changed by D58 |
@@ -103,10 +103,10 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D90 | Frontend sessions: refresh token in protected browser storage, access token in memory; persistent Data Protection keys | 26 Dec 2026 | Accepted; changed by D97 |
 | D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted; changed by D95 and D98 |
 | D92 | Change-password endpoint | 26 Dec 2026 | Accepted |
-| D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted; changed by D96 |
+| D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted; changed by D96, and on 29 Dec 2026: every feature before the release |
 | D94 | A short grace window for a refresh token that was just swapped | 26 Dec 2026 | Accepted; its known limitation solved by D97 |
 | D95 | The whole site in Arabic and English, with a switch in every header | 28 Dec 2026 | Accepted |
-| D96 | No page with sample data or only one language in the release | 28 Dec 2026 | Accepted; applied to home and Settings, the rest before the release |
+| D96 | No page with sample data or only one language in the release | 28 Dec 2026 | Accepted; changed on 29 Dec 2026: pages are finished, not taken out |
 | D97 | Duplicated tabs share one session on the frontend's server | 28 Dec 2026 | Accepted |
 | D98 | Student registration: one form, the chosen university decides the way | 28 Dec 2026 | Accepted |
 
@@ -199,7 +199,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** *(reconstructed)* recommendations and the skills a challenge asks for only work when students say what they can do; a walkthrough gets the profile filled in at the start.
 - **Source:** planning chat.
 - **Affects:** DATABASE_V2, UC3, UC29.
-- **Details (as built):** **not built yet.** The tables and the column exist, and recommendations read `StudentSkills`, but no endpoint writes a student's skills and `ProfileSetupCompleted` is always `false`. Student profile fields come after the release (D93).
+- **Details (as built):** **not built yet.** The tables and the column exist, and recommendations read `StudentSkills`, but no endpoint writes a student's skills and `ProfileSetupCompleted` is always `false`. Since 29 December 2026 it belongs to the release (D93): a design is proposed to the user first.
 
 ### D13. Recommendations learn contributed categories
 - **Decision:** AI recommendations learn which challenge categories each student actually contributes to (through team submissions) and recommend more like them. If the AI service is down, the backend falls back to open challenges visible to the student.
@@ -315,6 +315,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** Step 3 review.
 - **Affects:** DATABASE_V2, sequences 2 and 9, PROJECT_PLAN (future work).
 - **Details (as built):** Nothing sends email; `IFileStorage` has one implementation, `LocalFileStorage`.
+- **Changed by the user on 29 December 2026:** email belongs to the release (D93): the confirmation of the email address at registration comes first, then designs for forgot password and for an email with the ID application result. Cloud object storage stays out.
 
 ### D28. Local development database: PostgreSQL 18.7
 - **Decision:** Local development runs PostgreSQL 18.7 on port 5432 (Windows service `postgresql-x64-18`), with the `InitialSchema` migration applied to the `talentbridge` database. The connection string stays in user secrets.
@@ -1092,6 +1093,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Logs:** secrets, codes, recovery codes, `otpauth://` URIs and 2FA tokens never appear in logs. The redaction (D73) gains the field names `code`, `recoveryCode` and `twoFactorToken`, `otpauth://` URIs, Base32 secrets and the recovery code format; the log tests cover a full setup, login, verify and recovery-code use.
   - **First Admin:** the Admin seeded from configuration (D31) has no 2FA, so the first sign-in goes to setup.
   - **Lost authenticator and recovery codes:** there is no self-service reset in this release, since no email is sent yet (D27). A Representative is reset by an Admin after the Admin confirms the request with the organization's lead representative; Evaluators and Students are reset by an Admin. The procedure is in `backend/Readme.md`. Email self-reset is future work, for Students and Evaluators only: password plus an emailed link, taking effect after 48 to 72 hours, with a "cancel if this wasn't you" email. Never for Admins or Representatives.
+  - **Changed by the user on 29 December 2026:** the self-reset by email belongs to the release (D93); its design is sent to the user before anything is built (CHANGE_PLAN, part 7).
   - **Break-glass command:** for when the last Admin is locked out, `dotnet backend.dll reset-2fa <email>` run in a shell on the server, with the server's own environment, resets that account's 2FA, revokes its refresh tokens and writes an event record (marked as done by the server command), then exits without starting the web server. It is a command-line path only: no HTTP endpoint can trigger it. Documented in `backend/Readme.md` and tested.
 - **Details (as built):**
   - Endpoints: `POST /api/auth/2fa/setup`, `/confirm`, `/verify`, `/recovery-codes`, `/disable`, `GET /api/auth/2fa`, and `POST /api/admin/accounts/{email}/2fa/reset`. The 2FA and setup tokens are a second JWT bearer scheme (`TwoFactor`) with the audience `<Jwt:Audience>.two-factor` and a `tfa` claim (`verify` or `setup`); setup and confirm accept either a setup token or a normal access token, verify only a 2FA token.
@@ -1172,6 +1174,14 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** `FRONTEND_GAPS.md`, PROJECT_PLAN (future work), CHANGE_PLAN.
 - **Details (as built):** The foundation is built (D88 to D91); the pages follow one role at a time (CHANGE_PLAN, "Frontend phase"). Student registration and the ID application are built (D98). Students' skills and profile setup (D12) are among the fields after the release.
 - **Changed by D96 (28 Dec 2026):** a page that is not finished in time, or has only one language, is left out of the release instead of being shown with sample data.
+- **Changed by the user on 29 December 2026:**
+  - The release waits until every feature works on the site. The marks "1 January" and "after release", the cut list and "future work" for forgot password, notifications and the student profile no longer apply. Nothing is hidden or left for later.
+  - **In the core loop too:** the Admin lists and adds organizations and their representatives, adds and lists evaluators (representatives can too), works through the challenges waiting for manual review, unblocks a challenge the AI blocked, disables and enables accounts, and resets two-factor. The university representative's features follow: representation requests, colleges and majors, category links, college representatives, students, major changes and transfers.
+  - **After that:** the rest of the existing backend, then the features that need new backend work, each after the user has approved its design.
+  - **Not included:** the offline phone app (D88), cloud storage for ID pictures (D27), supervisors (evaluators do that work, D63), and company or university self-registration.
+  - A test compares every endpoint and support hub method with what the site calls, and fails when one has no page, unless it is on a short list with a reason.
+  - The order and the status are in CHANGE_PLAN, "Current work order". The new release date comes from the user; the date in D26 stands until then.
+  - **Why:** the user wants the first release to be the whole product, not a part of it.
 
 ### D94. A short grace window for a refresh token that was just swapped
 - **Decision:**
@@ -1223,6 +1233,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** a visitor cannot tell sample data from real data, and a page in one language breaks D95.
 - **Source:** the user, 28 Dec 2026.
 - **Changes:** D93 (what happens to a page that is not finished in time).
+- **Changed by the user on 29 December 2026:** the rule for the release stays: real data and both languages on every page. But no page is taken out or hidden to reach it: the release waits until every page is finished (D93). An old design page is removed only when its real replacement works.
 - **Affects:** `FRONTEND_GAPS.md` (the list of pages with their state), CHANGE_PLAN, PROJECT_PLAN.
 - **Details (as built, 28 Dec 2026):** applied to the two translated pages that had sample data. The home page cannot be removed, so its sample challenges and its zero counters are gone and the rest stays. Settings shows only what works: the account (name, email, account type), the appearance and the language. The other pages: before the release.
 
@@ -1238,6 +1249,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Not chosen:** one sign-in for all tabs that ends when the browser closes. On shared university computers, closing the tab must still end the sign-in.
 - **Known limitation:** a tab that slept through a renewal and then a restart of the frontend must sign in again, and this ends the account's other sessions.
 - **Found while testing, open:** closing the tab ends the sign-in for every new tab, but "Reopen closed tab" (Ctrl+Shift+T, tried in Edge) brings the tab back with its session storage, and it is signed in again. This comes from keeping the session in the browser's session storage (D90). On a shared computer the user has to sign out or close the browser.
+- **Changed by the user on 29 December 2026:** the reopened tab gets a design of its own, sent to the user before anything is built (CHANGE_PLAN, part 7). Until then it stays a known limitation.
 - **Source:** the user, 28 Dec 2026.
 - **Changes:** D90 (what is stored, and where the newest pair is), D94 (its known limitation).
 - **Affects:** the frontend, its README, CHANGE_PLAN, PROJECT_PLAN. No change in `backend/`.

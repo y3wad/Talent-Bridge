@@ -161,16 +161,24 @@ Apply with `git apply step1-entities.patch` from the repo root, then build. The 
 
 The user's list, complete, so that nothing is lost. It replaces the user's earlier messages about the staging VM and email. Work on branch `frontend`, in this order. Commit, push and wait for green CI after each part, then go on without asking. Stop and ask only if the code or the documents conflict with this list.
 
+**The scope, changed by the user on 29 Dec 2026:** the release waits until every feature works on the site. Nothing is hidden or left for later, unless it is listed under "Not included" below (D93, D96). The user will give the new release date; until then the date in D26 is not changed. An old design page is removed only when its real replacement works. **The status table is updated after every part.**
+
 | Part | Status |
 |---|---|
 | 1. The website on the staging VM | In progress: written, being tested on the VM |
 | 4 (first point). Two remembered accounts | Code and tests done, waits for part 1 |
 | 2. Email confirmation at registration | Next |
 | 3a. Student: challenges, team, submission, result | Pages and tests written, waits for part 2 |
-| 3b to 3e. The rest of the core loop | Not started |
+| 3b. Admin: organizations, evaluators, challenge checks, accounts | Not started |
+| 3c. Company: post a challenge, see its submissions | Not started |
+| 3d. Evaluator: review, score, reject, winner | Not started |
+| 3e. Admin: ID applications, and `check_university` | Not started |
+| 3f. University representative | Not started |
 | 4 and 5. Answers and documents | Each with its part |
+| 6. The rest of the existing backend | Not started |
+| 7. Features that need new backend work | The designs are written while 3 to 6 continue; nothing is built before the user approves them |
 
-Parts 2 and "two remembered accounts" both come before the core loop.
+Parts 2 and "two remembered accounts" both come before the core loop. Until its turn, unfinished work is backed up on the branch `frontend-wip`, which is never merged.
 
 ### 1. The website on the staging VM
 
@@ -215,27 +223,28 @@ Frontend (the form from D98 becomes two steps):
 - Show where the code was sent, a way to correct the address, a hint to check spam, and "send again" with a countdown.
 - Page and email in Arabic and English, in the student's language. The email has the code, how long it lasts and "ignore this if you didn't ask for it". No links.
 
-Staging: the invented students use addresses ending in `.test`. A staging-only setting writes those emails to a folder on the VM, so the script can read the codes. Add a second partner university with the domain of the user's real email, so the user can test the whole path. **Ask the user which domain** (never commit it).
+Staging: the invented students use addresses ending in `.test`. A staging-only setting writes those emails to a folder on the VM, so the script can read the codes. Add a second partner university with the domain of the user's real email, so the user can test the whole path. The user gave the domain on 29 Dec 2026; it is kept only on the VM, **never in the repository**.
 
 Tests: no account or application without a valid proof, or with a proof for another email; expired, reused and wrong codes; a code from another attempt; an old code after a new one; every limit; sending fails; email not set up; no code in any log; leaving the page for 5 minutes and continuing.
 
 ### 3. Core loop
 
-- **a. Student:** challenges, team, submission and result.
-- **b. Admin:** list and add organizations and their representatives; add and list evaluators (representatives can too); the queue of challenges waiting for manual review; unblock a challenge the AI blocked. Add these to D93.
-- **c. Company:** post a challenge and see its submissions.
+- **a. Student:** challenges, team, submission and result. With it: the major, the college and "may choose it" in `GET /api/auth/me`, so the home page can offer the first choice of a major (the user's answer of 29 Dec 2026).
+- **b. Admin:** list and add organizations and their representatives; add and list evaluators (representatives can too); the queue of challenges waiting for manual review; unblock a challenge the AI blocked. With it, from part 6: disable and enable accounts, and reset two-factor.
+- **c. Company:** post a challenge and see its submissions. With it: two new challenges that add the same new skill at the same moment both succeed; the second one uses the skill the first one just added. Tested with parallel requests (the user's answer of 29 Dec 2026).
 - **d. Evaluator:** review, score, reject, and pick the winner with a reward.
 - **e. Admin:** review the ID applications. Fix both faults in `check_university` (bilingual names, and names starting with "الجامعة") with tests here.
+- **f. University representative:** approve or decline teams that ask to represent the university; colleges and majors; link majors to categories; college representatives (add, move, disable); the student list; change a student's major; all major transfer actions.
 
 ### 4. Answers to the open questions
 
 - **Two remembered accounts:** fix it before the core loop. The tab switches to the new account, says so and opens its home page. An action started in the old account is cancelled, never sent as the new one, and the user is told.
 - **University names in both languages:** yes, no database change.
-- **Reopened tab:** after the release; keep it in D97 as a known limitation.
+- **Reopened tab:** a design in part 7 (it was "after the release"). Until then it stays in D97 as a known limitation.
 - **Optional major, and not signing in after registration:** both fine.
 - **An ID applicant's major:** D56 is right, the lead or an Admin sets it. Correct D67.
 - **Staff email domain:** not enforced in this release. Say so in D8.
-- **Editing Admin profiles, renaming representatives, Swagger examples:** after the release.
+- **Editing Admin profiles, renaming representatives, Swagger examples:** designs in part 7 (they were "after the release").
 - **D26:** the reason is "the user chose to keep 1 January".
 
 ### 5. Documents
@@ -247,21 +256,46 @@ As `CLAUDE.md` says, in the same commit as each part.
 - Deployment checklist: the real site is `https://talentbridge.company`, and `www` redirects to it. The server reaches the mail server. A test email reached a real address at a university before it is marked as a partner. **Don't set up the real server yet; the user will tell where it runs.**
 - Root `README.md`: correct the folder structure (`4. frontend/`, `TalentBridge.slnx`) and say Blazor Server.
 
-### Found on the way, for the user to decide
+### 6. The rest of the existing backend
 
-- **Two new challenges at the same moment:** when both add the same new skill, one of them gets a 500 error (unique index on `Skills.Name`). Found 29 Dec 2026 with parallel requests; the backend is not changed yet.
-- **The student's own major:** no endpoint tells a student whether their major is set, so the home page cannot offer the first choice of a major. Proposal: add the major, the college and "may choose it" to `GET /api/auth/me`.
+- **Everyone who posts, universities included:** edit and close a challenge, choose its categories.
+- **Admin:** edit organizations, change a university's lead, disable and enable accounts and reset two-factor (these two with 3b), add and list Admins, categories, edit or close any challenge, change or delete a reward, all job offers, AI index sync.
+- **Job offers:** company representatives and evaluators send, list and withdraw; students accept or decline.
+- **Live support chat** for representatives and Admins, with assign, close, reopen and scope.
+- **Every role:** a real dashboard, an organization or profile page, and Settings with the password and all two-factor actions its role allows.
+- **A test that compares every backend endpoint and support hub method with what the site calls.** It fails if one has no page, unless it is on a short list with a reason.
+
+### 7. Features that need new backend work
+
+A short design for each, as a proposed decision, sent to the user together while 3 to 6 continue. **Nothing is built before the user approves.**
+
+- Student skills, profile and setup walkthrough (D12), feeding the AI recommendations.
+- Forgot password, using the email service.
+- In-app notifications, and an email with the ID application result. With how these emails stay within Brevo's daily limit without blocking registration codes.
+- Dashboard statistics, and a searchable list of all accounts for Admins.
+- Editing Admin profiles, and renaming representatives.
+- Two-factor self-reset, and reopened tabs (D97).
+- API error titles in Arabic, AI models stored on the server so that they are not downloaded at the first start, and Swagger examples.
+
+### Not included
+
+The offline phone app, cloud storage for ID pictures, supervisors, and company or university self-registration. The Word documents come at the end.
+
+### Found on the way, decided by the user on 29 Dec 2026
+
+- **Two new challenges at the same moment:** when both add the same new skill, one of them gets a 500 error (unique index on `Skills.Name`). To be fixed with 3c.
+- **The student's own major:** no endpoint tells a student whether their major is set, so the home page cannot offer the first choice of a major. To be added to `GET /api/auth/me` with 3a.
 
 ## Frontend phase (from 26 Dec 2026)
 
-On branch `frontend`. Every backend feature gets a page, role by role, as listed in `Documentation/FRONTEND_GAPS.md` with its agreed scope (D93). Show each step before moving on.
+On branch `frontend`. Every backend feature gets a page before the release, role by role, as listed in `Documentation/FRONTEND_GAPS.md` (D93, changed on 29 Dec 2026). The order is in [Current work order](#current-work-order-29-dec-2026).
 
 1. **Done 26 Dec 2026:** the duplicate copy of the app in `4. frontend/Components/Pages/Company/` removed (D81); the frontend builds.
 2. **Done 26 Dec 2026:** `Documentation/FRONTEND_GAPS.md`; the user answered its questions (D88 to D91) and agreed the scope (D93).
 3. **Foundation, done 26 Dec 2026:** .NET 10 (D89); one typed API client (access token, automatic refresh, sign-out when refresh fails, `X-Forwarded-For` with the user's address on every request, D88); the shared error display (D91) and 429 handling; the full sign-in with two-factor authentication (Required, SetupRequired with the QR code and the recovery codes); sessions kept as D90; navigation by role; startup checks for the API address and the Data Protection keys folder; a `frontend.Tests` project and a frontend job in CI; READMEs and the deployment checklist.
 4. **Pages** (started after steps 7, 8 and 9), one role flow at a time, each in both languages from the start (D95) and tested against the real backend running locally. The core loop first (D93), starting with student registration; report after each flow.
    - **Student registration and the ID application (D98), done 28 Dec 2026** (frontend only). One form at `/register` and `/apply`: the chosen university decides between the university email and a picture of the ID. Found and fixed on the way, for sign-in too: fields that lost letters on a slow connection. Checked: 276 frontend tests (127 new) and 77 checks in Edge against the real backend. Open, for the user: names of universities in both languages (D98).
-   - Next: team, submission and result; a company posting a challenge and evaluating it; the Admin's ID review.
+   - Next: in the order of the current work order, from part 3a on.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
    - Refused with 400 when the current password is wrong, the code is wrong or missing with 2FA on, or the new password breaks the password rules or equals the current one. 400, not 401, so the frontend does not take a wrong password for an expired session. A disabled account gets 403.
@@ -277,7 +311,7 @@ On branch `frontend`. Every backend feature gets a page, role by role, as listed
    - Tested: 215 backend tests (27 new), 32 frontend tests (one new: two tabs renewing at once), and Edge against the real backend: restarting the browser with three tabs kept all of them signed in in 10 of 10 rounds, against 0 of 5 with the window turned off, and two refreshes in the same instant gave the same token 10 of 10 times.
 8. **Duplicated tab without "Remember me" (D97), done 28 Dec 2026** (frontend only). Duplicating a tab copied its refresh token, and when the second tab renewed with the old copy, the backend ended every session of the account. Now the copies share one session on the frontend's server, by a random session ID stored with the token and a cookie that ties it to the browser. They renew once, every open tab gets the new tokens, and signing out ends them all. Closing the tab still ends the sign-in. Tested: 36 new frontend tests, and Edge against the real backend with 1-minute access tokens, both tabs renewing in 10 of 10 rounds. The known limitation is in D97. Open, for the user: the browser's "Reopen closed tab" brings the sign-in back (D97); and with "Remember me", a tab acts as another account that signed in in a second tab while it still shows the old one (D90).
 9. **Arabic and English on the whole site (D95), done 28 Dec 2026** (frontend only). A switch in the header of every layout; the choice is kept in the browser and applied before the page is drawn; layouts, shared components, home, sign-in, registration and Settings in both languages; the other pages stay fully Arabic until they are built. Details in D95. Checked: 112 frontend tests (80 new) and 29 checks in Edge against the real backend, desktop and phone.
-10. **Before the release (D96):** go through the page list in `FRONTEND_GAPS.md`. A page that still shows sample data or has only one language is removed from the menus and cannot be opened by its address. Done for home and Settings on 28 Dec 2026: home without its sample challenges and zero counters, Settings with only the sections that work.
+10. **Before the release (D96):** go through the page list in `FRONTEND_GAPS.md`: every page shows real data in both languages. No page is taken out instead of being finished (the user, 29 Dec 2026); an old design page goes when its replacement works. Done for home and Settings on 28 Dec 2026: home without its sample challenges and zero counters, Settings with only the sections that work.
 
 ## Documentation audit (26 Dec 2026)
 

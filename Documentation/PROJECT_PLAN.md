@@ -43,7 +43,7 @@ gantt
     Arabic and English on the whole site  :done, fe7, 2026-12-28, 1d
     Duplicated tab without Remember me    :done, fe4, 2026-12-28, 1d
     Core loop pages (students, companies, Admin ID review) :active, fe5, 2026-12-28, 3d
-    Other pages marked 1 January          :fe6, 2026-12-29, 3d
+    Every other feature (parts 3 to 7)    :fe6, 2026-12-29, 3d
 
     section Integration and release
     Each page tested against the real backend :i1, 2026-12-28, 4d
@@ -76,7 +76,7 @@ gantt
 
 ### Frontend
 
-The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was replaced on 26 December: the pages that existed were a Blazor Server design prototype with mock data, so the first release builds on it (D88) with the scope agreed in [FRONTEND_GAPS.md](FRONTEND_GAPS.md) (D93). Steps and details: `CHANGE_PLAN.md`, "Frontend phase".
+The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was replaced on 26 December: the pages that existed were a Blazor Server design prototype with mock data, so the first release builds on it (D88). Since 29 December the release waits until every feature in [FRONTEND_GAPS.md](FRONTEND_GAPS.md) works on the site (D93). **The dates below, 1 January included, are the old ones: the user will give the new release date.** Order and status: `CHANGE_PLAN.md`, "Current work order".
 
 | Task | Dates | Status | Deliverable |
 |---|---|---|---|
@@ -86,9 +86,9 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 | Arabic and English | 28 Dec | Done | A language switch on every page; layouts, home, sign-in, registration and Settings in both languages; the other pages follow as they are built (D95) |
 | Duplicated tab without "Remember me" | 28 Dec | Done | Duplicated tabs share one session and no longer end the user's other sessions (D97) |
 | Core loop pages | from 28 Dec | In progress | Done: student registration and the ID application (D98). To do: team, submission and result; a company posting a challenge and evaluating it; the Admin's ID review |
-| Other pages marked 1 January | after that | To do | The rest of the agreed scope |
-| Unfinished pages taken out | before the release | To do | No page with sample data or only one language can be opened (D96) |
-| Installable PWA, offline shell | after release | Future work | Moved out of the first release (D88) |
+| Every other feature | after that | To do | Email confirmation, the university representative, everything else the backend can do, and the features that need new backend work, each after its design is approved (D93) |
+| Every page real and in both languages | before the release | To do | No page is taken out instead of being finished (D96) |
+| Installable PWA, offline shell | not included | Future work | Moved out of the first release (D88) |
 
 ### Integration and release
 
@@ -101,8 +101,8 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 
 ## Dependencies and assumptions
 
-- The pages depend on the backend API, which is finished. They started after the last session fix, the duplicated tab (D97).
-- If time runs short, the core loop comes first (D93).
+- The pages depend on the backend API. What is planned until 26 December is finished; email confirmation and the features of part 7 (`CHANGE_PLAN.md`) add to it. The pages started after the last session fix, the duplicated tab (D97).
+- The core loop comes first, then everything else; the release waits for all of it (D93).
 - Only an HTTPS site keeps passwords and tokens safe on the way, so the deployment includes certificates.
 - The plan assumes part-time work and includes some overlap between backend and frontend tasks.
 
@@ -113,7 +113,7 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 | Authentication takes longer than planned | Start it early and keep the first version simple (email and password with roles) |
 | The replanned backend schedule is tight (17 days to release) | Tasks overlap because the deadline cannot move. Build the rules from the V2 docs first; keep AI calls behind a client with a fallback, so the API works while the AI service is unfinished |
 | Blazor Server needs a steady connection, and every open page uses server memory | Test on a real phone on mobile data; the WebAssembly PWA stays future work (D88) |
-| Little time is left for the frontend pages | The core loop first, the cut list agreed (D93) |
+| The whole product before the release is much more work than the first plan | The core loop first, then part by part, each finished, tested and on the staging site; the release date follows from the user (D93) |
 | Schema changes during development | Keep `DATABASE_V2.md` and migrations in sync, commit each change separately |
 | Late deployment problems | Deploy a first test version to a hosted environment before December |
 | The AI services need memory | The text AI uses about 2.2 GB and the ID AI about 2.0 GB of RAM; on the 8 GB development PC they could not run at the same time as the rest. Host them on a server with at least 8 GB free, or on separate machines; the backend works without them (fallbacks, D38, D53) |
@@ -121,10 +121,8 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 
 ## Future work
 
-Out of budget for the first release (see D27 in [DECISIONS.md](DECISIONS.md)):
+Not in the first release (D27, D93). Notifications, forgot password, the student profile and the two-factor self-reset were on this list until 29 December 2026; they now belong to the release.
 
-- **Email notifications**, starting with application results for students of non-partner universities (shown at login until then). In-app notifications, forgot password (needs email) and the extra student profile fields (skills, links, student number, year) are future work too (D93).
 - **Installable PWA:** the frontend as a Blazor WebAssembly PWA, installable on Android with an offline shell (D88).
 - **Cloud object storage** for uploaded files, replacing the private server file storage behind `IFileStorage`.
-- **Email self-reset of two-factor authentication** for Students and Evaluators only: password plus an emailed link, taking effect after 48 to 72 hours, with a "cancel if this wasn't you" email. Never for Admins or Representatives, who are reset by an Admin (D86).
 - **AI calibration with real data:** the trained challenge classifier from the AI model design once labelled challenges exist, and the ID AI thresholds checked against real, consented student ID images and known AI-made or edited ones (D58, D59).

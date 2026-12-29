@@ -116,4 +116,4 @@ Pages with a form are tested with [bUnit](https://bunit.dev): `Infrastructure/Fo
 
 ## Pages and scope
 
-What each role needs and what is done: `Documentation/FRONTEND_GAPS.md`, with the languages and the data of each page. Before the release, a page that still shows sample data or has only one language is taken out of the menus and cannot be opened (D96). Pages still on the design prototype's mock data (`Data/Lists.cs`, `Services/*State.cs`) are replaced role by role.
+What each role needs and what is done: `Documentation/FRONTEND_GAPS.md`, with the languages and the data of each page. Before the release, every page shows real data in both languages; an old design page is removed when its real replacement works (D93, D96). Pages still on the design prototype's mock data (`Data/Lists.cs`, `Services/*State.cs`) are replaced role by role.
