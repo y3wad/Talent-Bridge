@@ -38,6 +38,7 @@ flowchart LR
             UC39(["Disable or enable account"])
             UC40(["Manage admin staff"])
             UC52(["Reset two-factor authentication"])
+            UC59(["See own numbers"])
         end
 
         subgraph G9["Student Verification"]
@@ -120,6 +121,7 @@ flowchart LR
     ST --- UC2
     ST --- UC49
     ST --- UC51
+    ST --- UC59
     ST --- UC3
     ST --- UC29
     ST --- UC30
@@ -140,6 +142,7 @@ flowchart LR
     RP --- UC2
     RP --- UC49
     RP --- UC51
+    RP --- UC59
     RP --- UC5
     RP --- UC6
     RP --- UC33
@@ -161,6 +164,7 @@ flowchart LR
     EV --- UC2
     EV --- UC49
     EV --- UC51
+    EV --- UC59
     EV --- UC7
     EV --- UC8
     EV --- UC9
@@ -175,6 +179,7 @@ flowchart LR
     AD --- UC2
     AD --- UC49
     AD --- UC51
+    AD --- UC59
     AD --- UC52
     AD --- UC4
     AD --- UC5
@@ -270,7 +275,7 @@ flowchart LR
 | UC5 | Manage representatives | Admin, Representative (university lead) | Add representatives to an organization, move them between colleges, disable or enable them. There is no endpoint to rename one (open question, audit of 26 Dec 2026). Admins add any representative and appoint or replace a university's lead; the lead adds college representatives, moves them between colleges and disables or enables them (D55). When replacing the lead, the Admin moves the old lead to a college or removes them: no lead role, no college and a disabled account, with their history kept (D56). | `Representative`, `Account`, `College` |
 | UC6 | Manage evaluators | Admin, Representative | Add, rename, disable or enable evaluators. A company's representatives manage their own company's evaluators. A university's evaluators belong to a college and are managed by that college's representatives; the lead manages them only for a college without a representative (D63, D64). | `Evaluator`, `Account` |
 | UC7 | Post challenge | Representative, Evaluator | Create a challenge for their organization from the template (description, deliverables, evaluation criteria, required skills), `Public` or through a partner university (`University`). | `Challenge`, `ChallengeCategory`, `ChallengeSkill` |
-| UC8 | Edit or close challenge | Representative, Evaluator, Admin | Change a challenge, or close it to new submissions. Every edit runs the AI checks again, except an Admin's edit, which opens the challenge directly; Admins can also edit a closed challenge (D62). | `Challenge` |
+| UC8 | Edit or close challenge | Representative, Evaluator, Admin | Change a challenge, or close it to new submissions while it is open (D118). Every edit runs the AI checks again, except an Admin's edit, which opens the challenge directly; Admins can also edit a closed challenge (D62). | `Challenge` |
 | UC9 | Browse challenges | Student, Representative, Evaluator, Admin | List the challenges the user may see. Students see running challenges, `University` ones only for students of that partner university; representatives and evaluators see `Open` and `Closed` ones for their audience and all of their own organization's; Admins see all (D36, D40). | `Challenge` |
 | UC10 | Search and filter challenges | Student, Representative, Evaluator, Admin | Narrow the list by keyword, category or other criteria. | `Challenge`, `ChallengeCategory` |
 | UC11 | View recommended challenges | Student | See challenges ranked for the student by the AI service. | `Challenge`, `Student` |
@@ -321,3 +326,4 @@ flowchart LR
 | UC56 | Decide representation request | Representative (university) | Approve or decline a team's request. The lead decides any request; a college representative those of teams whose leader's major is in their college (D66). | `Team`, `Major` |
 | UC57 | Re-send challenges to the text AI | Admin | Send the published challenges the text AI is missing at once, instead of waiting for the regular run (D58). | `Challenge` |
 | UC58 | Confirm email address | Student (applicant) | Give the 6-digit code that was sent to the address, before registering (UC1) or applying (UC30). It works once, for 15 minutes and 5 tries; a new one can be asked for after a minute (D100). | `EmailConfirmation` |
+| UC59 | See own numbers | Student, Representative, Evaluator, Admin | See numbers about the own work on the home page: what waits, what is open and what was reached. Each role gets its own, for exactly what it may see (a college's representatives and evaluators only their college); an Admin also gets registrations and submissions per week (D105). | `Challenge`, `Submission`, `Team`, `JobOfferRecipient`, `Student`, `StudentVerification`, `SupportThread` |

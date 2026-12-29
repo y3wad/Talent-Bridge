@@ -17,19 +17,16 @@
         </Found>
         <NotFound>
             <PageLanguage Translated="true">
-                <LayoutView Layout="typeof(Layout.PublicLayout)">
-                    <PageTitle>@L.T("الصفحة غير موجودة", "Page not found") | TalentBridge</PageTitle>
-                    <main class="container not-found">
-                        <h1>@L.T("الصفحة غير موجودة", "Page not found")</h1>
-                        <a href="" class="btn btn-primary">@L.T("العودة للرئيسية", "Back to the home page")</a>
-                    </main>
-                </LayoutView>
+                <RouteView RouteData="missing" DefaultLayout="typeof(Layout.PublicLayout)" />
             </PageLanguage>
         </NotFound>
     </Router>
 </SessionGate>
 
 @code {
+    // the page for an address that does not exist (D121)
+    private readonly RouteData missing = new(typeof(Pages.NotFound), new Dictionary<string, object?>());
+
     /// <summary>The user's IP address from the page request (App.razor), kept for the API client (D88).</summary>
     [Parameter] public string? ClientAddress { get; set; }
 

@@ -23,14 +23,14 @@ The first pages showed these, but the backend has no endpoint for them. Those of
 |---|---|---|---|
 | Notifications (bell, notification pages) | Student, company and university `Notifications`, the state classes | None. Email notifications are future work (D27). There are no in-app notifications. | **Part 7:** in-app notifications, and an email with the ID application result. |
 | "Forgot password?" | `Login` | No password reset (it would need email, D27) | **Part 7,** with the email service of part 2. |
-| Change password | `Settings` (all roles) | `POST /api/auth/password`, added on 26 December 2026 (D92): current password, new password, and a code with 2FA on; ends the other sessions | **Part 6:** a form in the Settings of every role. |
+| Change password | `Settings` (all roles) | `POST /api/auth/password`, added on 26 December 2026 (D92): current password, new password, and a code with 2FA on; ends the other sessions | **Done (D121):** a form in the Settings of every role. |
 | Company and university self-registration | `Register` (account type "company" and "university") | None. Admins add organizations and their representatives (`POST /api/organizations`, `/representatives`). | **Not included:** Admins add organizations. `Register` covers students only, done on 28 December 2026 (D98). |
 | Student number, year of study, skills, personal link at registration and in the profile | `Register`, `Profile` | `RegisterStudentRequest` has email, password, full name, university and major only. There is no student profile editing. | **Part 7:** skills, profile and the setup walkthrough (D12). Dropped from registration on 28 December 2026 (D98). |
 | "All users" list with search, join date and last activity | `AdminUsers` | No list of all accounts. `GET /api/admin/staff` lists Admins. Organizations list their representatives and evaluators; universities list their students. Disable and enable work by email. | **Done (D113):** disable, enable and 2FA reset by email. **Part 7:** the searchable list of all accounts (D106). |
 | Supervisors with "maximum teams" and assigning supervisors to teams | Removed (D113) | The backend has **evaluators** (D63, D64): accounts of a company, or of a university college, who evaluate submissions. There are no supervisors and no team assignment. | **Not included.** Evaluators do this work: an Evaluators page (part 3b). |
 | Companies sending challenge requests that a university approves and "publishes to students" | Removed (D117) | None. Universities and companies both post challenges themselves (`Visibility` `Public` or `University`). What a university approves is a **team's request to represent it** (`/api/representation-requests`). | **Done (D117):** the page `/university/requests` shows the teams that ask. |
 | "Account requests" with organization documents | Removed (D116) | What Admins review are **student ID applications** (`/api/verifications`, with the ID image). | **Done (D116):** the ID applications page. |
-| Dashboard statistics | Every dashboard | No statistics endpoint. | **Part 6:** dashboards with counts and short lists taken from the list endpoints. **Part 7:** real statistics. |
+| Dashboard statistics | Every dashboard | `GET /api/statistics`, added on 30 December 2026 (D105) | **Done (D105, D121).** |
 
 ## Language and data of each page (28 December 2026)
 
@@ -41,15 +41,15 @@ The rule for the release (D96): every page shows real data, in both languages. A
 | Home | `/` | Both | None needed: the sample challenges and counters were removed on 28 December |
 | Sign-in | `/login` | Both | **Real** |
 | Registration and ID application | `/register`, `/apply` | Both | **Real** (D98, D100) |
-| Settings (student) | `/settings` | Both | **Real**: the account, the appearance and the language. The other sections were removed on 28 December and come back when they work. |
+| Settings of every role | `/settings`, and `/settings` under `/company`, `/university`, `/evaluator`, `/admin` | Both | **Real** (D121) |
 | Student: dashboard, challenges, challenge details, team, solution and result, projects | `/dashboard`, `/challenges`, `/challenges/{id}`, `/team`, `/team/{id}`, `/team/{id}/solution`, `/projects` | Both | **Real** (D101) |
-| Student: profile, notifications | `/profile`, `/notifications` | Arabic | Sample |
+| Profile of every role | `/profile`, and `/profile` under `/company`, `/university`, `/evaluator`, `/admin` | Both | **Real** (D121) |
+| Student, company and university: notifications | `/notifications`, `/company/notifications`, `/university/notifications` | Arabic | Sample, until D104 |
 | Company: evaluators and representatives | `/company/people` | Both | **Real** (D113) |
 | Company and university: challenges, posting one, one challenge, one solution | `/company` and `/university`, each with `/challenges`, `/new-challenge`, `/challenges/{id}`, `/solutions/{id}` | Both | **Real** (D114) |
-| Company: dashboard, profile, settings, notifications | `/company` and below | Arabic | Sample |
+| Company: home | `/company` | Both | **Real** (D121) |
 | University: evaluators and representatives | `/university/people` | Both | **Real** (D113) |
 | University: home, team requests, students, transfers, colleges and majors | `/university`, `/university/requests`, `/students`, `/transfers`, `/colleges` | Both | **Real** (D117) |
-| University: profile, settings, notifications | `/university` and below | Arabic | Sample |
 | Evaluator: home, challenges, posting one, one challenge, one solution | `/evaluator`, `/evaluator/challenges`, `/new-challenge`, `/challenges/{id}`, `/solutions/{id}` | Both | **Real** (D115) |
 | Admin: challenges, organizations, accounts | `/admin/challenges`, `/admin/organizations`, both with `/{id}`, `/admin/users` | Both | **Real** (D113) |
 | Admin: the students of a university | `/admin/organizations/{id}/students` | Both | **Real** (D117) |
@@ -57,12 +57,12 @@ The rule for the release (D96): every page shows real data, in both languages. A
 | Support chat | `/company`, `/university` and `/admin`, each with `/support`, `/support/{id}`, `/support/new` | Both | **Real** (D120) |
 | Admin: the solutions of a challenge, the fields | `/admin/solutions/{id}`, `/admin/fields` | Both | **Real** (D118) |
 | Admin: home, ID applications | `/admin`, `/admin/applications`, `/admin/applications/{id}` | Both | **Real** (D116) |
-| Error page | `/Error` | English | The framework's default text |
-| An address that does not exist | any | None | The browser's own error page, because the site answers 404 without a page (found 29 Dec 2026; with part 6) |
+| Error page | any, when the server fails | Both | None needed (D121) |
+| An address that does not exist | any | Both | None needed: the page "not found", with the status 404 (D121) |
 
 ## Every role: foundation
 
-Built on 26 December 2026 (D88 to D91), except the 2FA settings section, which comes with the Settings pages. Tested with `frontend.Tests`, and in the browser against the real backend (CHANGE_PLAN, "Frontend phase", step 6).
+Built on 26 December 2026 (D88 to D91); the 2FA settings came with the Settings pages (D121). Tested with `frontend.Tests`, and in the browser against the real backend (CHANGE_PLAN, "Frontend phase", step 6).
 
 | Feature | Endpoints | Page now | Gap | Part |
 |---|---|---|---|---|
@@ -72,7 +72,7 @@ Built on 26 December 2026 (D88 to D91), except the 2FA settings section, which c
 | Sign-in: password, then **Required** (code or recovery code) or **SetupRequired** (QR code, manual key, confirm, show the 10 recovery codes once) | `POST /api/auth/login`, `/2fa/verify`, `/2fa/setup`, `/2fa/confirm` | `Login` (email and password only, plus a role picker) | Rewrite the form. Remove the role picker: the role comes from the account. Add the two 2FA steps and the 403 for a disabled account. | Done |
 | Who am I, and navigation by role | `GET /api/auth/me` | Separate layouts by URL (`/`, `/company`, `/university`, `/admin`) | One sign-in, then the menu for the role: Student, Representative (company or university; lead or college), Evaluator, Admin | Done |
 | Sign out | `POST /api/auth/logout` | Links only | Real sign-out | Done |
-| 2FA settings: status, turn it on (password needed, D87), new recovery codes, turn it off (not for Admins and Representatives) | `GET /api/auth/2fa`, `/2fa/setup` (with password), `/2fa/confirm`, `/2fa/recovery-codes`, `/2fa/disable` | `Settings` (language and mock options) | Add a security section | 6: all actions the role allows |
+| 2FA settings: status, turn it on (password needed, D87), new recovery codes, turn it off (not for Admins and Representatives) | `GET /api/auth/2fa`, `/2fa/setup` (with password), `/2fa/confirm`, `/2fa/recovery-codes`, `/2fa/disable` | The Settings of every role (D121) | None | Done |
 | Language switch: Arabic and English on every page, in the header of every layout (D95) | none | Built on 28 December 2026, with home, sign-in, registration and Settings in both languages | The other pages are written in both languages when they are built (list below) | Done; the other pages with their part |
 | The box shown when the connection to the server is lost | none | Our own, in both languages, since 28 December 2026 (`ReconnectBox`) | None | Done |
 | Installable PWA, offline shell | none | none | Depends on Q1 | Not included (D93) |
@@ -102,7 +102,7 @@ Built on 26 December 2026 (D88 to D91), except the 2FA settings section, which c
 | My submissions and results (won or not) | `GET /api/submissions/mine`, `GET /api/submissions/{id}` | `Projects` (`/projects`), with the teams that have not submitted yet | None | Done |
 | Feedback after the result (no scores or names) | `GET /api/submissions/{id}/feedback` | `SubmitSolution`, under the result | None | Done |
 | Job offers received: accept or decline | `GET /api/job-offers/received`, `PUT /api/job-offers/{id}/response` | `Offers` (`/offers`) and `Dashboard` (D119) | None | Done |
-| Profile: account, university, college, major, submissions and wins | `GET /api/auth/me`, `GET /api/submissions/mine` | `Profile` (mock, with fields the backend lacks) | Read-only profile from real data | 6; skills and setup: 7 |
+| Profile: account, university, college, major, submissions and wins | `GET /api/auth/me`, `GET /api/submissions/mine` | `Profile` (`/profile`) (D121) | None | Done; skills and setup: 7 |
 
 ## Representative
 
@@ -122,7 +122,7 @@ A representative belongs to a **company** or a **university**. A university has 
 | Feature | Endpoints | Page now | Gap | Part |
 |---|---|---|---|---|
 | Evaluators: add, rename, disable or enable. A company's representatives for the company; a college's representatives for their college; the lead for a college with no representative (D64). | `GET /api/organizations/{id}`, `POST .../evaluators`, `PUT .../evaluators/{id}`, `.../active` | `CompanyPeople` (`/company/people`), `UniversityPeople` (`/university/people`) (D113) | None | Done |
-| Organization details: representatives, colleges | `GET /api/organizations/{id}` | `CompanyProfile`, `UniversityProfile` (mock) | Read-only, from real data | 6 |
+| Organization details: representatives, colleges | `GET /api/organizations/{id}` | `CompanyProfile`, `UniversityProfile` (`/profile`) (D121) | None | Done |
 | Job offers (companies): send to one or more students, optionally for a win; list with each answer; withdraw | `POST /api/job-offers`, `GET /api/job-offers`, `GET /api/job-offers/{id}`, `/withdraw` | `CompanyOffers` (`/company/offers`), `CompanyNewOffer` (`/company/new-offer`), and a link on `CompanySolution` (D119) | None | Done |
 | Support chat with the Admins: threads, live messages | `/api/support/threads` and `/hubs/support` (SignalR) | `CompanySupport`, `UniversitySupport` (`/support`), each with a page for one conversation and one for a new one (D120) | None | Done |
 
@@ -166,8 +166,8 @@ An evaluator belongs to a company, or to a university college.
 | All job offers; withdraw | `GET /api/job-offers`, `/withdraw` | `AdminOffers` (`/admin/offers`) (D119) | None | Done |
 | Support threads: all threads, take or assign, reply live, close, reopen | `/api/support/threads...`, `/hubs/support` | `AdminSupport` (`/admin/support`), `AdminConversation` (`/admin/support/{id}`), `AdminNewConversation` (D120) | None | Done |
 | Re-sync the text AI's index | `POST /api/ai/index-sync` | `AdminFields`, "Recommendations" (D118) | None | Done |
-| Dashboard | the lists above | `AdminDashboard` (`/admin`), with both queues (D116) and the conversations that nobody took (D120) | None | Done; statistics: 7 |
+| Dashboard | the lists above, `GET /api/statistics` | `AdminDashboard` (`/admin`), with both queues (D116), the conversations that nobody took (D120), and numbers with two charts (D105) | None | Done |
 
 ## Nothing is forgotten
 
-A test compares every endpoint of the backend and every method of the support hub with what the site calls (part 6). It fails when one has no page, unless it is on a short list with a reason.
+`EndpointCoverageTests` in `frontend.Tests` compares every endpoint of the backend and every method of the support hub with what the pages of the site call (D121). It fails when one has no page, unless it is on a short list with a reason: `GET /health`, which is for hosts and monitoring, and the hub's `SendMessage`, because messages are sent through the REST API (D120).

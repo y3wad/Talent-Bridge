@@ -13,6 +13,7 @@ public sealed record Noun(string One, string Two, string Few, string Many, strin
     public static readonly Noun Member = new("عضو واحد", "عضوان", "أعضاء", "عضواً", "عضو", "member", "members");
     public static readonly Noun Student = new("طالب واحد", "طالبان", "طلاب", "طالباً", "طالب", "student", "students");
     public static readonly Noun Representative = new("ممثل واحد", "ممثلان", "ممثلين", "ممثلاً", "ممثل", "representative", "representatives");
+    public static readonly Noun Evaluator = new("مقيّم واحد", "مقيّمان", "مقيّمين", "مقيّماً", "مقيّم", "evaluator", "evaluators");
     public static readonly Noun Major = new("تخصص واحد", "تخصصان", "تخصصات", "تخصصاً", "تخصص", "major", "majors");
     public static readonly Noun Organization = new("جهة واحدة", "جهتان", "جهات", "جهة", "جهة", "organization", "organizations");
     public static readonly Noun Challenge = new("تحدٍ واحد", "تحديان", "تحديات", "تحدياً", "تحدٍ", "challenge", "challenges");
@@ -26,6 +27,7 @@ public sealed record Noun(string One, string Two, string Few, string Many, strin
     public static readonly Noun Solution = new("حل واحد", "حلان", "حلول", "حلاً", "حل", "solution", "solutions");
     public static readonly Noun Conversation = new("محادثة واحدة", "محادثتان", "محادثات", "محادثة", "محادثة", "conversation", "conversations");
     public static readonly Noun Message = new("رسالة واحدة", "رسالتان", "رسائل", "رسالة", "رسالة", "message", "messages");
+    public static readonly Noun RecoveryCode = new("رمز استرداد واحد", "رمزا استرداد", "رموز استرداد", "رمز استرداد", "رمز استرداد", "recovery code", "recovery codes");
 
     public string InArabic(long number) => number switch
     {

@@ -1,0 +1,16 @@
+@* An address that does not exist (D121): Program.cs answers with this page and the status 404, and Routes.razor shows it when somebody
+   goes to such an address inside the site. *@
+@page "/not-found"
+@attribute [Translated]
+@layout PublicLayout
+@inherits TranslatedComponent
+@using TalentBridge.Auth
+@inject AuthSession Session
+
+<PageTitle>@L.T("الصفحة غير موجودة", "Page not found") | TalentBridge</PageTitle>
+<main class="container not-found">
+  <Icon Name="search-x" />
+  <h1>@L.T("الصفحة غير موجودة", "Page not found")</h1>
+  <p>@L.T("لا توجد صفحة بهذا العنوان. تأكد من كتابته، أو ارجع إلى الصفحة الرئيسية.", "There is no page at this address. Check that it is typed correctly, or go back to the home page.")</p>
+  <a href="@(Session.Account?.HomePath ?? "")" class="btn btn-primary">@(Session.Account is null ? L.T("العودة للرئيسية", "Back to the home page") : L.T("العودة إلى حسابي", "Back to my account"))</a>
+</main>

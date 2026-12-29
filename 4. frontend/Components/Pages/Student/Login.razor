@@ -114,13 +114,7 @@
         case Step.RecoveryCodes:
             <h1>@L.T("رموز الاسترداد", "Recovery codes")</h1>
             <p class="login-sub">@L.T("احفظ هذه الرموز في مكان آمن. كل رمز يُستخدم مرة واحدة إذا فقدت الوصول إلى تطبيق المصادقة. لن تظهر مرة أخرى.", "Keep these codes in a safe place. Each one works once if you lose access to your authenticator app. They will not be shown again.")</p>
-            <ol class="recovery-codes" dir="ltr">
-              @foreach (var recovery in recoveryCodes)
-              {
-                  <li><code>@recovery</code></li>
-              }
-            </ol>
-            <label class="remember saved-check"><input type="checkbox" @bind="savedCodes"> @L.T("حفظت الرموز في مكان آمن", "I saved the codes in a safe place")</label>
+            <RecoveryCodeList Codes="recoveryCodes" @bind-Saved="savedCodes" />
             <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
             <button type="button" class="btn btn-primary btn-block btn-lg" disabled="@(!savedCodes || Busy)" @onclick="FinishSetup">@L.T("متابعة", "Continue") <Icon Name="arrow-left" /></button>
             break;

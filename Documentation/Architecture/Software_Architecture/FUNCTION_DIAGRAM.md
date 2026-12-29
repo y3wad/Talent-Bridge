@@ -40,6 +40,7 @@ flowchart TB
         F19["Reset a user's two-factor authentication (Admin); server command for a locked-out last Admin"]
         F1A["Limit sign-ins, registrations, refreshes, codes and password changes per address, email or account"]
         F1B["Health check of the database and the AI services (hosts and monitoring)"]
+        F1D["Numbers for the home page of each role; for Admins also registrations and submissions per week"]
     end
 
     subgraph M2["2. Organization Management"]
@@ -59,7 +60,7 @@ flowchart TB
     subgraph M3["3. Challenge Management"]
         direction TB
         F31["Create challenge from the template (Public, or University through a partner university)"]
-        F32["Edit, publish and close challenge (every edit is re-checked; template rules run in the backend; Admin edits are not checked)"]
+        F32["Edit, publish and close challenge (only an open one can be closed; every edit is re-checked; template rules run in the backend; Admin edits are not checked)"]
         F33["Browse, search and filter visible challenges"]
         F34["Mark challenge completed by the winning team"]
         F35["Unblock a blocked challenge (Admin)"]
@@ -157,7 +158,7 @@ flowchart TB
 
 | Module | Main entities | Functions |
 | :--- | :--- | :--- |
-| 1. Accounts and Access | `Account`, `EmailConfirmation`, `RefreshToken`, `TwoFactorRecoveryCode`, `TwoFactorEvent`, `Admin`, `Student`, `Skill`, `StudentSkill` | Confirm an email address with a code (D100), register, log in, refresh and log out, change the password (D92), two-factor authentication with recovery codes and resets (D86, D87), limits on attempts (D70, D82), authorize by `AccountRole`, disable accounts, add and list staff profiles, health check (D77). Not built yet: profile setup, managing profile and skills (D12) |
+| 1. Accounts and Access | `Account`, `EmailConfirmation`, `RefreshToken`, `TwoFactorRecoveryCode`, `TwoFactorEvent`, `Admin`, `Student`, `Skill`, `StudentSkill` | Confirm an email address with a code (D100), register, log in, refresh and log out, change the password (D92), two-factor authentication with recovery codes and resets (D86, D87), limits on attempts (D70, D82), authorize by `AccountRole`, disable accounts, add and list staff profiles, health check (D77), numbers for the home pages (D105). Not built yet: profile setup, managing profile and skills (D12) |
 | 2. Organization Management | `Organization`, `Representative`, `Evaluator`, `Student`, `College`, `Major`, `MajorTransfer` | Register organizations and set partner status, appoint a university's lead (moving or removing the old one), manage representatives, colleges, majors and evaluators, representative console, college-scoped read-only student list, students pick their major once, representatives change majors and transfer students between colleges. Future work: merge duplicate universities (D53) |
 | 3. Challenge Management | `Challenge`, `ChallengeCategory`, `ChallengeSkill` | Create from the template, edit with re-check, publish, close, search, mark completed, unblock, manual check by Admins when the AI service fails |
 | 4. Team Management | `Team`, `TeamMember`, `TeamInvitation` | Create a team per challenge, invite members (leader only) who accept or decline, remove members or leave while forming, view teams, ask to represent the university and have the university's lead or the college of the leader's major decide (D66) |
@@ -199,7 +200,7 @@ flowchart TB
 - A team submits once, to its own challenge, while it is `Open` and before the deadline, and can replace its link until then (D43). Every member must be eligible for the challenge and the team size must fit its optional limits (D44). Submitting records the members; a student's history comes from that record (D46).
 - Challenges are shown only to signed-in users. Students browse only running challenges: `Open`, deadline not passed, `Public` or targeting their own university. A challenge that is closed or past its deadline drops out of browsing and is reachable only by students recorded in a submission to it, from their profile (D40, D46). Representatives and evaluators see `Open` and `Closed` challenges for their audience and every challenge of their own organization, and Admins see all. Check results and moderation details are shown only to the posting organization (at a university, the challenge's college and the lead, D64) and to Admins; the check's Admin notes only to Admins (D60).
 - Representatives and evaluators of a company or university can post challenges using the challenge template. A university's college representatives and evaluators post for their own college; the lead chooses the college (D64). A company challenge is either `Public` or goes through one partner university (`University`). A `University` challenge is visible only to students of that partner university.
-- The AI service assigns one or more categories to every challenge, at most three, or marks it unclear so the poster chooses. Every post and every edit is checked for low effort; a failing challenge is blocked, not deleted, and an Admin can unblock it. Admins can edit, close and re-categorize any challenge, also a closed one; their edits are not checked and open the challenge (D62). If the AI service fails, the challenge waits in `PendingReview` until an Admin checks it by hand.
+- The AI service assigns one or more categories to every challenge, at most three, or marks it unclear so the poster chooses. Every post and every edit is checked for low effort; a failing challenge is blocked, not deleted, and an Admin can unblock it. Admins can edit and re-categorize any challenge, also a closed one; their edits are not checked and open the challenge (D62). The posting organization and Admins can close a challenge only while it is `Open` (D118). If the AI service fails, the challenge waits in `PendingReview` until an Admin checks it by hand.
 - A challenge is blocked as a copy only when it nearly matches another challenge of the same organization that is open now (at a university, of the same college, D65); re-running a closed challenge and fixing a blocked one are allowed. A near match with another organization's challenge only adds a note that Admins see (D60).
 - The text AI keeps each challenge's vector; the backend re-sends any published challenge it is missing, at startup, every 6 hours and when an Admin asks (D58).
 - Only the posting organization's evaluators evaluate its challenges. For company challenges, they are always the final evaluators. A university's challenge belongs to one of its colleges, and only that college's evaluators evaluate it; its representatives, the lead and Admins manage it (D64).

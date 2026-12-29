@@ -40,7 +40,7 @@ public sealed partial class PageRig : IAsyncDisposable
             .AddSingleton<VisitorClock>()
             .AddSingleton<ISupportLive>(new FakeSupportLive())
             .AddSingleton<NotificationState>().AddSingleton<CompanyNotificationState>().AddSingleton<UniversityNotificationState>()
-            .AddSingleton<UniversityRequestsState>().AddSingleton<UniversityCounts>().AddSingleton<AdminCounts>()
+            .AddSingleton<UniversityCounts>().AddSingleton<AdminCounts>()
             .BuildServiceProvider();
         renderer = new HtmlRenderer(services, NullLoggerFactory.Instance);
     }

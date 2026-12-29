@@ -17,6 +17,8 @@
     <a href="admin/organizations" class="btn btn-outline"><Icon Name="landmark" />@L.T("الشركات والجامعات", "Companies and universities")</a>
   </div>
 
+  <HomeNumbers />
+
   @if (applications is null || challenges is null || conversations is null)
   {
       <Loading Error="error" OnRetry="LoadAsync" />

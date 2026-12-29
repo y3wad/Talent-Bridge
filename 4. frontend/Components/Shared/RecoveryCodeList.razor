@@ -1,0 +1,36 @@
+@* The 10 recovery codes, which the API shows only once (D86), with ways to keep them. The page goes on when Saved is ticked. *@
+@inherits TranslatedComponent
+@inject IJSRuntime Js
+
+<ol class="recovery-codes" dir="ltr">
+  @foreach (var one in Codes)
+  {
+      <li><code>@one</code></li>
+  }
+</ol>
+<div class="recovery-keep">
+  <button type="button" class="mini-btn" @onclick="CopyAsync"><Icon Name="@(copied ? "check" : "copy")" />@(copied ? L.T("نُسخت", "Copied") : L.T("نسخ الرموز", "Copy the codes"))</button>
+  <a class="mini-btn" href="@File" download="talentbridge-recovery-codes.txt"><Icon Name="download" />@L.T("تنزيلها كملف", "Download as a file")</a>
+</div>
+@if (refused)
+{
+    <p class="field-problem"><Icon Name="circle-alert" />@L.T("لم يسمح المتصفح بالنسخ. نزّل الرموز كملف أو اكتبها.", "The browser did not allow copying. Download the codes or write them down.")</p>
+}
+<label class="tick saved-check"><input type="checkbox" checked="@Saved" @onchange="e => SavedChanged.InvokeAsync(e.Value is true)"> @L.T("حفظت الرموز في مكان آمن", "I saved the codes in a safe place")</label>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Codes { get; set; } = [];
+    [Parameter] public bool Saved { get; set; }
+    [Parameter] public EventCallback<bool> SavedChanged { get; set; }
+
+    private bool copied, refused;
+
+    // The file is in the link itself, so the codes are not kept anywhere on the server.
+    private string File => "data:text/plain;charset=utf-8," + Uri.EscapeDataString("TalentBridge\r\n" + string.Join("\r\n", Codes) + "\r\n");
+
+    private async Task CopyAsync()
+    {
+        copied = await Js.InvokeAsync<bool>("tb.copy", string.Join("\n", Codes));
+        refused = !copied;
+    }
+}

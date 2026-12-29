@@ -168,5 +168,17 @@ public sealed class Samples(string language)
         new(3, "left@site.example", T("سلمى رائد", "Salma Raed"), T("دعم", "Support"), false, Now.AddDays(-70)),
     ];
 
+    // the numbers of the home pages, each one different
+    private static StatisticsResponse Counted => new(Now, null, null, null, null);
+    public static StatisticsResponse OfStudent => Counted with { Student = new(12, 3, 2, 1, 4, 5) };
+    public static StatisticsResponse OfCompany => Counted with { Representative = new(12, 3, 45, 6, new(17, 8), null) };
+    public static StatisticsResponse OfUniversity => Counted with { Representative = new(12, 3, 45, 6, null, new(1200, 2, 1)) };
+    public static StatisticsResponse OfEvaluator => Counted with { Evaluator = new(6, 21, 2) };
+    public static StatisticsResponse OfAdmin => Counted with
+    {
+        Admin = new(new(4, 2, 1), new(1200, 14, 31, 88, 240),
+            [.. Enumerable.Range(0, 12).Select(week => new WeekStatistics(new DateOnly(2026, 10, 4).AddDays(7 * week), week == 0 ? 0 : 5 * week, week % 3))]),
+    };
+
     public static string Json(object answer) => JsonSerializer.Serialize(answer, ApiClient.Json);
 }

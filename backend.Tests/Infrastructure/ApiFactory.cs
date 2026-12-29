@@ -6,6 +6,7 @@ using backend.Email;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -100,6 +101,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Empties every table, seeds the Admin and the categories again, and resets the AI fakes.</summary>
     public async Task ResetAsync()
     {
+        ForgetKept();
         TextAi.Reset();
         IdAi.Reset();
         Emails.Reset();
@@ -127,6 +129,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await AdminSeeder.SeedAsync(Services, config, NullLogger.Instance);
         await CategorySeeder.SeedAsync(Services, NullLogger.Instance);
     }
+
+    /// <summary>Empties the server's memory of answers that it keeps for a while (D105).</summary>
+    public void ForgetKept() => ((MemoryCache)Services.GetRequiredService<IMemoryCache>()).Clear();
 
     private static string? _emptyTablesSql;
 

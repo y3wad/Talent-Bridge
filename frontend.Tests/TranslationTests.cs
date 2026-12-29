@@ -74,7 +74,9 @@ public partial class TranslationTests
             typeof(CompanyChallenges), typeof(CompanyNewChallenge), typeof(CompanyChallenge), typeof(CompanySolution),
             typeof(UniversityChallenges), typeof(UniversityNewChallenge), typeof(UniversityChallenge), typeof(UniversitySolution),
             typeof(UniversityDashboard), typeof(UniversityRequests), typeof(UniversityStudents), typeof(UniversityTransfers), typeof(UniversityColleges), typeof(AdminStudents),
-            typeof(EvaluatorDashboard), typeof(EvaluatorChallenges), typeof(EvaluatorNewChallenge), typeof(EvaluatorChallenge), typeof(EvaluatorSolution) }, PageRig.TranslatedPages.ToHashSet());
+            typeof(EvaluatorDashboard), typeof(EvaluatorChallenges), typeof(EvaluatorNewChallenge), typeof(EvaluatorChallenge), typeof(EvaluatorSolution),
+            typeof(Profile), typeof(CompanyProfile), typeof(UniversityProfile), typeof(EvaluatorProfile), typeof(AdminProfile), typeof(CompanyDashboard),
+            typeof(CompanySettings), typeof(UniversitySettings), typeof(EvaluatorSettings), typeof(AdminSettings), typeof(TalentBridge.Components.Pages.NotFound) }, PageRig.TranslatedPages.ToHashSet());
 
     [Theory]
     [InlineData("<h1>مرحباً</h1>", 1)]                                                     // text
@@ -132,7 +134,7 @@ public partial class TranslationTests
         await using var rig = new PageRig(LanguageState.English);
         await rig.Client.SignInAsync();
 
-        var html = await rig.DrawPageAsync(typeof(Profile));
+        var html = await rig.DrawPageAsync(typeof(Notifications));
 
         Assert.False(rig.Language.IsEnglish);
         Assert.Equal(LanguageState.English, rig.Language.Language); // the choice is kept for the pages that have it
@@ -170,6 +172,7 @@ public partial class TranslationTests
         if (page == typeof(Login) || page == typeof(Register) || page == typeof(Home))
             return rig;
         var role = page.Namespace == typeof(AdminUsers).Namespace ? Roles.Admin
+            : page.Namespace == typeof(EvaluatorDashboard).Namespace ? Roles.Evaluator
             : page.Namespace == typeof(CompanyPeople).Namespace || page.Namespace == typeof(UniversityPeople).Namespace ? Roles.Representative
             : Roles.Student;
         await rig.Client.SignInAsync(name: language == LanguageState.English ? "Sara Ahmad" : "سارة أحمد", role: role);

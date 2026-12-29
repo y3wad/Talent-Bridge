@@ -6,7 +6,7 @@ namespace TalentBridge.Api;
 /// The API's error titles in Arabic, for the pages that are built: sign-in, registration and the ID application (D91,
 /// D98, D100), a student's teams and solutions (D101), an Admin's organizations, accounts and reviews (D113), an
 /// organization's challenges (D114), and their evaluation (D115), an Admin's review of ID applications (D116), and the work of a
-/// university's representatives (D117), the rest of an Admin's (D118), job offers (D119) and support (D120). A title that is not here is shown in English, as the API sent it.
+/// university's representatives (D117), the rest of an Admin's (D118), job offers (D119), support (D120) and Settings (D121). A title that is not here is shown in English, as the API sent it.
 /// The keys are the backend's own texts, with a name in braces for a part that it fills in, such as an email;
 /// ApiTitlesTests fails when one of them is no longer in the backend.
 /// </summary>
@@ -20,6 +20,10 @@ public static class ApiTitles
     /// <summary>Two of the backend's titles that send the student back to the first step of the registration (D100).</summary>
     public const string EmailNotConfirmed = "Confirm your email address first.";
     public const string EmailProofExpired = "The confirmation of your email address has expired. Confirm it again.";
+
+    /// <summary>Two of the backend's titles for a password change (D92). The first is also shown for the password that turns on two-factor sign-in.</summary>
+    public const string WrongPassword = "The current password is not correct.";
+    public const string CodeMissing = "Enter the code from your authenticator app.";
 
     // What the backend adds to its 429 titles. The page counts the wait down itself (ApiProblem).
     private const string Wait = " Try again in ";
@@ -144,6 +148,7 @@ public static class ApiTitles
         ["You post and edit challenges for your own college only."] = "تنشر تحديات كليتك وتعدّلها فقط.",
         ["Only the posting organization can change this challenge."] = "تعدّل التحدي الجهة التي نشرته فقط.",
         ["Only the challenge's college and the university's lead can change this challenge."] = "تعدّل التحدي كليته وممثل الجامعة الرئيسي فقط.",
+        ["Only an open challenge can be closed."] = "يُغلق التحدي وهو مفتوح فقط، وهذا لم يعد مفتوحاً أو لم يُنشر بعد.",
         ["A closed or archived challenge cannot be changed."] = "أُغلق هذا التحدي، فلم يعد تعديله ممكناً.",
 
         // scoring the solutions (D115)
@@ -255,6 +260,17 @@ public static class ApiTitles
         ["Enter a valid student email."] = "اكتب بريداً صحيحاً للطالب.",
         ["No student of this university has that email."] = "لا طالب في الجامعة بهذا البريد.",
         ["A thread about a student belongs to the student's college."] = "المحادثة عن طالب تكون لكلية الطالب.",
+
+        // the own password and two-factor authentication (D86, D92)
+        [WrongPassword] = "كلمة المرور الحالية غير صحيحة.",
+        [CodeMissing] = "أدخل الرمز من تطبيق المصادقة.",
+        ["The current password or the code is not valid."] = "كلمة المرور الحالية أو الرمز غير صحيح. لا يُقبل الرمز نفسه مرتين.",
+        ["The new password must be different from the current one."] = "اختر كلمة مرور غير الحالية.",
+        ["The password or the code is not valid."] = "كلمة المرور أو الرمز غير صحيح. لا يُقبل الرمز نفسه مرتين.",
+        ["Two-factor authentication is not on."] = "التحقق بخطوتين غير مفعّل.",
+        ["Two-factor authentication is required for your role and cannot be turned off."] = "يتطلب حسابك التحقق بخطوتين، فلا يمكن إيقافه.",
+        ["Too many wrong passwords or codes for this account."] = "أُدخلت كلمة مرور أو رموز خاطئة كثيرة في هذا الحساب.",
+        ["Too many password changes from this network."] = "محاولات كثيرة لتغيير كلمة المرور من هذه الشبكة.",
     };
 
     private static readonly FilledTexts Texts = new(Arabic);

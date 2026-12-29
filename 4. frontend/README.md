@@ -136,7 +136,6 @@ The student's pages are the example (`Components/Pages/Student`).
 - `<StudentRow>` holds the form for another major. It decides between a direct change and a transfer request, and says so before saving. `MajorTransferResponse.MayBeDecidedBy(account)` and `MayBeCancelledBy(account)` hold the rules for a transfer. The API checks them all again.
 - `Data/TransferNotes.cs` has the Arabic of the notes that the backend writes into a transfer itself.
 - `UniversityCounts` holds the numbers in the sidebar. Read it again after an answer.
-- `UniversityRequestsState` is sample data and stays only until the university's profile page is real (part 6).
 
 ### Closing, fields and the Admin's other work (D118)
 
@@ -161,6 +160,15 @@ The student's pages are the example (`Components/Pages/Student`).
 - On `Missed` read everything again: it is raised after every connection, the first one included. `<SupportLost>` shows that the connection is gone.
 - Never send through the hub. `Api.PostAsync` protects against a changed account and shows the API's errors.
 - In tests, `rig.Live` (`Infrastructure/FakeSupportLive.cs`) raises the events. `SupportLiveTests` runs the connection itself against a hub in memory.
+
+### Settings, profiles, home pages and unknown addresses (D121, D105)
+
+- `<AccountSettings Address="…">` is the Settings page of every role. `<SecuritySettings>` reads whether two-step verification is on and shows `<PasswordSettings>` and `<TwoFactorSettings>`. What a role may not do comes from the API (`Required`).
+- `<ProfileHead>` is the head of every profile page; `<OrganizationProfile>` is the page for a company and a university.
+- `<HomeNumbers />` shows the numbers of `GET /api/statistics` for the signed-in role, and for an Admin `<WeeklyCharts>`. A new number needs a field in the backend's `StatisticsDtos.cs`, the same in `Api/StatisticsDtos.cs`, and a box here.
+- An address without a page shows `Pages/NotFound.razor`. `Program.cs` sends it with the status 404, only for a request that wants a page.
+- `Components/ErrorDocument.razor` is what the browser gets when the server fails. It holds both languages, and `common.css` shows one. In Development the framework's own page with the details appears instead.
+- **A new endpoint needs a page:** `EndpointCoverageTests` reads the calls from the source of the pages and compares them with the backend. Write the address in the call itself, or in a constant, so that it can be read. What has no page on purpose goes into its list, with the reason.
 
 ## Arabic and English (D95)
 

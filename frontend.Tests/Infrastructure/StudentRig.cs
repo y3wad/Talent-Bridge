@@ -61,11 +61,16 @@ public sealed class StudentRig : SignedInRig<StudentRig>
             .Answer("api/teams", Array.Empty<object>())
             .Answer("api/invitations", Array.Empty<object>())
             .Answer("api/submissions/mine", Array.Empty<object>())
-            .Answer("api/job-offers/received", Array.Empty<object>());
+            .Answer("api/job-offers/received", Array.Empty<object>())
+            .Answer("api/statistics", Samples.OfStudent);
     }
 }
 
-public sealed class AdminRig(string language = LanguageState.English) : SignedInRig<AdminRig>(language, Samples.Admin, "Admin", s => s.T("هدى سالم", "Huda Salem"));
+public sealed class AdminRig : SignedInRig<AdminRig>
+{
+    public AdminRig(string language = LanguageState.English) : base(language, Samples.Admin, "Admin", s => s.T("هدى سالم", "Huda Salem")) =>
+        Answer("api/statistics", Samples.OfAdmin);
+}
 
 /// <summary>A representative, signed in as one of those in <see cref="Samples.CompanyDetails"/> or <see cref="Samples.UniversityDetails"/>.</summary>
 public sealed class RepresentativeRig(string email, int organizationId, string language = LanguageState.English)
@@ -92,13 +97,29 @@ public sealed class UniversityRig : SignedInRig<UniversityRig>
         });
         Answer(Requests, new[] { Sample.Request }).Answer(Transfers, new[] { Sample.Transfer }).Answer(Students, new[] { Sample.Student, Sample.NewStudent })
             .Answer(Colleges, Sample.Colleges).Answer("api/categories", Samples.Categories).Answer(Details, Sample.UniversityDetails)
+            .Answer("api/statistics", Samples.OfUniversity)
             .Answer("api/challenges", Samples.Page(Sample.Challenge with { PostedByOrganization = Sample.University, College = Sample.Engineering }));
     }
 }
 
 /// <summary>An evaluator of a company: the one in <see cref="Samples.CompanyDetails"/>.</summary>
-public sealed class EvaluatorRig(string language = LanguageState.English)
-    : SignedInRig<EvaluatorRig>(language, "eva@company.example", "Evaluator", s => s.CompanyDetails.Evaluators[0].Name, 9);
+public sealed class EvaluatorRig : SignedInRig<EvaluatorRig>
+{
+    public EvaluatorRig(string language = LanguageState.English) : base(language, "eva@company.example", "Evaluator", s => s.CompanyDetails.Evaluators[0].Name, 9) =>
+        Answer("api/statistics", Samples.OfEvaluator);
+}
+
+/// <summary>A representative of <see cref="Samples.Company"/>.</summary>
+public sealed class CompanyRig : SignedInRig<CompanyRig>
+{
+    public CompanyRig(string language = LanguageState.English)
+        : base(language, "rep@company.example", "Representative", s => s.CompanyDetails.Representatives[0].Name, 9)
+    {
+        var session = Rig.Client.Session;
+        session.SetAccount(session.Account! with { OrganizationName = Sample.Company.Name, OrganizationType = OrganizationTypes.Company });
+        Answer("api/organizations/9", Sample.CompanyDetails).Answer("api/statistics", Samples.OfCompany).Answer("api/challenges", Samples.Page()).Answer("api/job-offers", Array.Empty<object>());
+    }
+}
 
 internal static class Shown
 {

@@ -26,12 +26,12 @@ public class FocusTitleTests
     [Fact]
     public void Every_page_is_inside_a_main_element()
     {
-        // js/app.js looks there for a field in use. Blazor's own error page has no form.
+        // js/app.js looks there for a field in use.
         var without = Directory.EnumerateFiles(Path.Combine(RazorText.Frontend, "Components", "Pages"), "*.razor", SearchOption.AllDirectories)
             .Where(file => File.ReadAllText(file) is var source && source.Contains("@page") && !source.Contains("<main"))
             .Select(file => Path.GetFileName(file));
 
-        Assert.Equal(["Error.razor"], without);
+        Assert.Empty(without);
     }
 
     private static RouteData Page<T>() => new(typeof(T), new Dictionary<string, object?>());

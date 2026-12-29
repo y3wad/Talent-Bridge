@@ -1,0 +1,180 @@
+@* The profile of the representative's own company or university (UC33, D121): what TalentBridge knows about it, its people, the
+   challenges it posted and the solutions that won. The TalentBridge team keeps its name, city and email domain. *@
+@inherits DataPage
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inject AuthSession Session
+
+@if (details is null)
+{
+    <Loading Error="error" OnRetry="LoadAsync" />
+}
+else
+{
+    var organization = details.Organization;
+    <ProfileHead Name="@organization.Name" Line="@Line" Facts="Facts" Numbers="Numbers" Mark="@(organization.IsPartner ? L.T("جامعة شريكة", "Partner university") : null)">
+      <a href="@($"{Path}/new-challenge")" class="btn btn-primary"><Icon Name="circle-plus" />@L.T("نشر تحدٍ جديد", "Post a challenge")</a>
+    </ProfileHead>
+
+    <div class="page-cols">
+      <div>
+        <section class="panel">
+          <div class="panel-head">
+            <h2><Icon Name="target" />@L.T("تحديات مفتوحة الآن", "Open challenges")</h2>
+            <a href="@($"{Path}/challenges")" class="btn btn-outline">@L.T("كل التحديات", "All challenges")</a>
+          </div>
+          @if (open is null)
+          {
+              <ApiProblem Error="error" />
+          }
+          else if (open.Items.Count == 0)
+          {
+              <p class="panel-empty">@L.T("لا تحدٍ مفتوح الآن.", "No challenge is open now.")</p>
+          }
+          <ul class="row-list">
+            @foreach (var challenge in open?.Items ?? [])
+            {
+                <li class="row-card" @key="challenge.Id">
+                  <div class="row-main">
+                    <h3><a href="@($"{Path}/challenges/{challenge.Id}")"><bdi>@challenge.Title</bdi></a></h3>
+                    <p class="row-facts">
+                      @if (challenge.College is { } own)
+                      {
+                          <span><Icon Name="graduation-cap" /><bdi>@own.Name</bdi></span>
+                      }
+                      <span class="@(IsUrgent(challenge.Deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(challenge.Deadline)</span>
+                    </p>
+                  </div>
+                </li>
+            }
+          </ul>
+        </section>
+
+        <section class="panel">
+          <h2><Icon Name="trophy" />@L.T("أحدث الحلول الفائزة", "Latest winning solutions")</h2>
+          @if (wins.Count == 0)
+          {
+              <p class="panel-empty">@L.T("يظهر هنا الفريق الفائز في كل تحدٍ بعد اختياره.", "The winning team of each challenge appears here once it is chosen.")</p>
+          }
+          <ul class="row-list">
+            @foreach (var win in wins)
+            {
+                <li class="row-card" @key="win.Id">
+                  <span class="tile orange" aria-hidden="true"><Icon Name="trophy" /></span>
+                  <div class="row-main">
+                    <h3><a href="@($"{Path}/solutions/{win.Id}")"><bdi>@win.Team.Name</bdi></a></h3>
+                    <p class="row-facts"><span><Icon Name="target" /><bdi>@win.Challenge.Title</bdi></span></p>
+                  </div>
+                </li>
+            }
+          </ul>
+        </section>
+      </div>
+
+      <div>
+        <section class="panel">
+          <h2><Icon Name="info" />@L.T("البيانات المسجلة", "Registered details")</h2>
+          <dl class="facts">
+            <dt>@L.T("الاسم", "Name")</dt><dd><bdi>@organization.Name</bdi></dd>
+            <dt>@L.T("النوع", "Type")</dt><dd>@L.Label(organization.Type)</dd>
+            <dt>@L.T("المدينة", "City")</dt><dd>@if (organization.City is { } city) {<bdi>@city</bdi>} else {@L.T("غير مسجلة", "Not given")}</dd>
+            @if (organization.EmailDomain is { } domain)
+            {
+                <dt>@L.T("نطاق البريد", "Email domain")</dt><dd dir="ltr">@domain</dd>
+            }
+            <dt>@L.T("على المنصة منذ", "Here since")</dt><dd>@Day(organization.CreatedAt)</dd>
+          </dl>
+          <p class="small-note">@L.T("يحدّث فريق المنصة هذه البيانات.", "The platform's team keeps these details up to date.") <a href="@($"{Path}/support/new")">@L.T("اكتب إليهم لتصحيحها", "Write to them to correct one")</a></p>
+        </section>
+
+        @if (organization.IsUniversity)
+        {
+            <section class="panel">
+              <h2><Icon Name="graduation-cap" />@L.T("الكليات", "Colleges")</h2>
+              @if (details.Colleges.Count == 0)
+              {
+                  <p class="panel-empty">@L.T("لا كليات بعد.", "No colleges yet.")</p>
+              }
+              <dl class="facts">
+                @foreach (var college in details.Colleges)
+                {
+                    <dt><bdi>@college.Name</bdi></dt><dd>@L.Count(college.StudentCount, Noun.Student)</dd>
+                }
+              </dl>
+              <a href="@($"{Path}/colleges")" class="btn btn-outline btn-block">@L.T("الكليات والتخصصات", "Colleges and majors")</a>
+            </section>
+        }
+
+        <section class="panel">
+          <h2><Icon Name="users-round" />@L.T("الممثلون", "Representatives")</h2>
+          <ul class="plain-list">
+            @foreach (var person in details.Representatives.Where(r => r.IsActive))
+            {
+                <li><strong><bdi>@person.Name</bdi></strong>@if (person.IsLead) {<small>@L.T("الممثل الرئيسي", "Lead representative")</small>} else if (person.College is { } theirs) {<small><bdi>@theirs.Name</bdi></small>}</li>
+            }
+          </ul>
+          <a href="@($"{Path}/people")" class="btn btn-outline btn-block">@L.T("المقيّمون والممثلون", "Evaluators and representatives")</a>
+        </section>
+      </div>
+    </div>
+}
+
+@code {
+    /// <summary>The start of the addresses of this account's pages: company or university.</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+
+    private const int Most = 5; // open challenges; the list of all of them has the rest
+
+    private OrganizationDetailResponse? details;
+    private RepresentativeStatistics? numbers;
+    private PagedResponse<ChallengeResponse>? open, closed;
+    private IReadOnlyList<SubmissionResponse> wins = [];
+    private ApiError? error;
+
+    private string Line => details!.Organization.City is { } city ? $"{L.Label(details.Organization.Type)} · {city}" : L.Label(details.Organization.Type);
+
+    private (string, string)[] Facts =>
+    [
+        ("calendar", L.T($"على المنصة منذ {Day(details!.Organization.CreatedAt)}", $"Here since {Day(details.Organization.CreatedAt)}")),
+        ("users-round", L.Count(details.Representatives.Count(r => r.IsActive), Noun.Representative)),
+        ("clipboard-check", L.Count(details.Evaluators.Count(e => e.IsActive), Noun.Evaluator)),
+    ];
+
+    private (string, string?)[] Numbers =>
+    [
+        (L.T("مفتوحة الآن", "Open challenges"), Shown(numbers?.OpenChallenges)),
+        (L.T("تحديات لها فائز", "With a winner"), Shown(numbers?.DecidedChallenges)),
+        (L.T("حلول وصلت", "Solutions received"), Shown(numbers?.Submissions)),
+        details!.Organization.IsUniversity
+            ? (Session.Account?.IsLead == true ? L.T("طلاب الجامعة", "Students") : L.T("طلاب كليتك", "Students of your college"), Shown(numbers?.University?.Students))
+            : (L.T("عروض عمل مقبولة", "Job offers accepted"), Shown(numbers?.JobOffers?.Accepted)),
+    ];
+
+    private string? Shown(int? number) => number is { } known ? L.Number(known) : null;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        if (Session.Account is not { OrganizationId: { } id })
+            return;
+        error = null;
+        var organization = Api.GetAsync<OrganizationDetailResponse>($"api/organizations/{id}", ct: Leaving);
+        var counted = Api.GetAsync<StatisticsResponse>("api/statistics", ct: Leaving);
+        var running = ListAsync(ChallengeStatus.Open, Most);
+        var over = ListAsync(ChallengeStatus.Closed, 20);
+        await Task.WhenAll(organization, counted, running, over);
+        (open, closed, numbers) = ((await running).Value, (await over).Value, (await counted).Value?.Representative);
+        error = (await organization).Error ?? (await running).Error;
+        if ((await organization).Value is not { } found)
+            return;
+
+        var solutions = await Task.WhenAll((closed?.Items ?? []).Where(c => c.CompletedByTeamId is not null && c.Moderation is not null).Take(3) // not another college's (D64)
+            .Select(c => Api.GetAsync<List<SubmissionResponse>>($"api/challenges/{c.Id}/submissions", ct: Leaving)));
+        wins = solutions.SelectMany(s => s.Value ?? []).Where(s => s.Status == SubmissionStatus.Winner).ToList();
+        details = found;
+    }
+
+    private Task<ApiResult<PagedResponse<ChallengeResponse>>> ListAsync(ChallengeStatus status, int most) =>
+        Api.GetAsync<PagedResponse<ChallengeResponse>>($"api/challenges?mine=true&status={status}&pageSize={most}", ct: Leaving);
+}

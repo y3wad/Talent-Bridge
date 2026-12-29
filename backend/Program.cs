@@ -6,6 +6,7 @@ using backend.Challenges;
 using backend.Email;
 using backend.Evaluations;
 using backend.JobOffers;
+using backend.Statistics;
 using backend.Submissions;
 using backend.Teams;
 using backend.Storage;
@@ -184,6 +185,10 @@ builder.Services.AddScoped<SubmissionService>();
 builder.Services.AddScoped<EvaluationService>();
 builder.Services.AddScoped<RewardService>();
 builder.Services.AddScoped<JobOfferService>();
+
+// ---------- Numbers for the home pages (D105), kept for a minute ----------
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<StatisticsService>();
 
 // ---------- Student ID verification (flow 9): private file storage, retention job, rate limit ----------
 builder.Services.Configure<FileStorageOptions>(builder.Configuration.GetSection(FileStorageOptions.SectionName));

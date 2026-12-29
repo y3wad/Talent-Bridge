@@ -334,7 +334,7 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
     /// college representative, those whose team leader studies a major of their college. A leader without a major
     /// goes to the lead only.
     /// </summary>
-    private IQueryable<Team> RepresentationRequestsFor(Viewer representative)
+    public IQueryable<Team> RepresentationRequestsFor(Viewer representative)
     {
         var universityId = representative.OrganizationId;
         var isLead = representative.IsLead;

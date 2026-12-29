@@ -1,7 +1,9 @@
 using System.Net;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 namespace frontend.Tests;
@@ -25,7 +27,20 @@ public sealed class StartupTests : IDisposable
             builder.UseEnvironment(Environments.Production);
             foreach (var (name, value) in settings)
                 builder.UseSetting(name, value);
+            builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, BrokenPage>());
         }
+    }
+
+    /// <summary>An address whose answer fails, as a page with a mistake in it does. It comes after everything that Program.cs sets up.</summary>
+    private sealed class BrokenPage : IStartupFilter
+    {
+        public const string Address = "/broken";
+
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            next(app);
+            app.Use((context, rest) => context.Request.Path == Address ? throw new InvalidOperationException("A secret detail.") : rest());
+        };
     }
 
     private ServerSite Start(params (string Name, string? Value)[] changes)
@@ -43,7 +58,7 @@ public sealed class StartupTests : IDisposable
     }
 
     /// <summary>A request as it arrives from the reverse proxy.</summary>
-    private static Task<HttpContext> GetAsync(ServerSite site, string path, string host = Site, string from = Proxy, string scheme = "https") =>
+    private static Task<HttpContext> GetAsync(ServerSite site, string path, string host = Site, string from = Proxy, string scheme = "https", string? accept = null) =>
         site.Server.SendAsync(context =>
         {
             context.Connection.RemoteIpAddress = IPAddress.Parse(from);
@@ -51,7 +66,14 @@ public sealed class StartupTests : IDisposable
             context.Request.Host = new HostString(host);
             context.Request.Headers["X-Forwarded-Proto"] = scheme;
             context.Request.Headers["X-Forwarded-For"] = "203.0.113.7";
+            if (accept is not null)
+                context.Request.Headers.Accept = accept;
         });
+
+    /// <summary>What a browser asks for when it opens a page.</summary>
+    private const string Page = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+
+    private static Task<string> TextAsync(HttpContext context) => new StreamReader(context.Response.Body).ReadToEndAsync();
 
     [Fact]
     public async Task Health_answers_the_sites_own_host_name_only()
@@ -91,6 +113,53 @@ public sealed class StartupTests : IDisposable
         Assert.Contains("; secure", cookie);
         Assert.Contains("; httponly", cookie);
         Assert.Contains("; samesite=lax", cookie);
+    }
+
+    [Theory]
+    [InlineData("/no-such-page")]
+    [InlineData("/company/no-such-page")]
+    [InlineData("/team/not-a-number")]
+    public async Task An_unknown_address_gets_the_sites_own_page_and_the_status_404(string address)
+    {
+        using var site = Start();
+
+        var answer = await GetAsync(site, address, accept: Page);
+
+        Assert.Equal(404, answer.Response.StatusCode);
+        Assert.StartsWith("text/html", answer.Response.ContentType);
+        Assert.Contains("_framework/blazor.web", await TextAsync(answer)); // the browser then shows Pages/NotFound.razor (ProfileTests)
+    }
+
+    /// <summary>A missing picture or script is not a page, and neither is the answer to something that sends.</summary>
+    [Theory]
+    [InlineData("/assets/missing.png", "image/avif,image/webp,*/*;q=0.8")]
+    [InlineData("/js/missing.js", "*/*")]
+    [InlineData("/no-such-page", null)]
+    public async Task A_missing_file_gets_no_page(string address, string? accept)
+    {
+        using var site = Start();
+
+        var answer = await GetAsync(site, address, accept: accept);
+
+        Assert.Equal((404, ""), (answer.Response.StatusCode, await TextAsync(answer)));
+    }
+
+    /// <summary>The page for a failure is a document of its own, in both languages, and says nothing about what happened.</summary>
+    [Fact]
+    public async Task A_failure_shows_the_error_page_in_both_languages()
+    {
+        using var site = Start();
+
+        var answer = await GetAsync(site, BrokenPage.Address, accept: Page);
+
+        Assert.Equal(500, answer.Response.StatusCode);
+        var html = WebUtility.HtmlDecode(await TextAsync(answer));
+        Assert.Contains("حدث خطأ غير متوقع", html);
+        Assert.Contains("Something went wrong", html);
+        Assert.Matches("Reference for support:</span> <code[^>]*>[0-9a-f]{32}</code>", html);
+        Assert.DoesNotContain("secret", html);
+        Assert.DoesNotContain("InvalidOperationException", html);
+        Assert.DoesNotContain("_framework/blazor", html); // its connection may be what has failed
     }
 
     [Theory]

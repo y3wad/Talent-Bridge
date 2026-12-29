@@ -436,7 +436,7 @@ public class JobOffersTests
     {
         using var rig = new StudentRig();
         var home = rig.Open<Dashboard>();
-        home.WaitForAssertion(() => Assert.True(home.Has(".dash-stats")));
+        home.WaitForAssertion(() => Assert.True(home.Has(".dash-grid .empty-box")));
         Assert.DoesNotContain("Job offers for you", home.Text());
 
         var page = rig.Open<Offers>();

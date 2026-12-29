@@ -1,4 +1,4 @@
-@* The student's home page: job offers and invitations that wait, the teams that still work, challenges for the student and the newest results (D101). *@
+@* The student's home page: job offers and invitations that wait, the teams that still work, challenges for the student and the newest results (D101), under the student's numbers (D105). *@
 @page "/dashboard"
 @attribute [Translated]
 @inherits DataPage
@@ -30,19 +30,11 @@
 
   <MajorCard OnSaved="LoadRecommendedAsync" />
 
+  <HomeNumbers />
+
   @if (teams is null)
   {
       <Loading Error="error" OnRetry="LoadAsync" />
-  }
-  else
-  {
-      <!-- ================= Numbers ================= -->
-      <section class="dash-stats" aria-label="@L.T("أرقامك", "Your numbers")">
-        <div class="dash-stat"><span class="tile blue"><Icon Name="folder-kanban" /></span><div><strong>@L.Number(Working.Count())</strong><span>@L.T("قيد العمل", "In progress")</span></div></div>
-        <div class="dash-stat"><span class="tile purple"><Icon Name="hourglass" /></span><div><strong>@L.Number(submissions.Count(s => !s.HasResult))</strong><span>@L.T("قيد التقييم", "Under review")</span></div></div>
-        <div class="dash-stat"><span class="tile green"><Icon Name="folder-check" /></span><div><strong>@L.Number(submissions.Count(s => s.HasResult))</strong><span>@L.T("ظهرت نتيجتها", "With a result")</span></div></div>
-        <div class="dash-stat"><span class="tile orange"><Icon Name="trophy" /></span><div><strong>@L.Number(submissions.Count(s => s.Status == SubmissionStatus.Winner))</strong><span>@L.T("مرات الفوز", "Wins")</span></div></div>
-      </section>
   }
 
   <div class="dash-grid">

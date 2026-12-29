@@ -454,12 +454,16 @@ html[dir="ltr"] .switch input:checked + span::after { transform: translateX(20px
 .reconnect.components-reconnect-failed .btn.reconnect-failed,
 .reconnect.components-reconnect-paused .btn.reconnect-paused, .reconnect.components-reconnect-resume-failed .btn.reconnect-paused { display: inline-flex; }
 
-/* these two are outside the interactive part, so they hold both languages */
-html[lang="ar"] :is(#blazor-error-ui, .reconnect) [lang="en"], html[lang="en"] :is(#blazor-error-ui, .reconnect) [lang="ar"] { display: none; }
+/* these are outside the interactive part, so they hold both languages */
+html[lang="ar"] :is(#blazor-error-ui, .reconnect, .both) [lang="en"], html[lang="en"] :is(#blazor-error-ui, .reconnect, .both) [lang="ar"] { display: none; }
 
-/* =================== Page not found (Components/Routes.razor) =================== */
-.not-found { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 90px 0; text-align: center; }
+/* =================== Page not found (Components/Pages/NotFound.razor), and an error (Components/ErrorDocument.razor) =================== */
+.not-found { min-height: 64vh; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 90px 0; text-align: center; }
+.not-found > svg.lucide { width: 60px; height: 60px; stroke-width: 1.4; color: var(--primary); }
 .not-found h1 { color: var(--navy); font-size: 28px; }
+.not-found p { max-width: 520px; color: var(--text-light); }
+.not-found .btn { margin-top: 8px; }
+.not-found code { font-size: 13px; overflow-wrap: anywhere; }
 
 /* =================== Company account (Layout/CompanyLayout.razor) =================== */
 .account-type {
@@ -513,7 +517,21 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect) [lang="en"], html[lang="en"] :
   border-radius: 12px; background: var(--surface-2); font-size: 15px;
 }
 .recovery-codes code { letter-spacing: .04em; white-space: nowrap; }
+.recovery-keep { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 16px; }
 .saved-check { margin-bottom: 14px; }
+
+/* the password and two-step verification (Shared/PasswordSettings.razor, Shared/TwoFactorSettings.razor) */
+.security-form { max-width: 440px; }
+.security-form .field { margin-bottom: 16px; }
+.security-form .api-problem { margin-bottom: 14px; }
+.two-step > * + * { margin-top: 12px; }
+.two-step h3 { font-size: 15.5px; color: var(--navy); }
+.two-step h3:focus { outline: none; } /* it gets the focus only to be read out */
+.two-step .notice { margin-bottom: 0; }
+.two-step .qr-box { align-items: flex-start; margin-bottom: 0; }
+.two-step .recovery-codes { max-width: 440px; margin-bottom: 0; }
+.two-step .recovery-keep { justify-content: flex-start; margin-bottom: 0; }
+.two-step .saved-check { margin-bottom: 0; }
 .login-note { margin-top: 6px; font-size: 13px; }
 
 .session-loading { min-height: 60vh; display: grid; place-items: center; color: var(--primary); }
@@ -661,6 +679,18 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect) [lang="en"], html[lang="en"] :
 .panel-head h2 { margin-bottom: 0; }
 .panel-empty, .panel-hint, .small-note { color: var(--text-light); font-size: 14px; }
 .panel-hint { margin: -6px 0 12px; }
+:is(.panel-empty, .small-note, .notice) a:not(.btn) { color: var(--primary); font-weight: 600; }
+.panel > .facts + .btn, .panel > .plain-list + .btn { margin-top: 16px; }
+.plain-list li { display: flex; flex-direction: column; padding: 8px 0; font-size: 14px; overflow-wrap: anywhere; }
+.plain-list li + li { border-top: 1px dashed var(--border); }
+.plain-list strong { color: var(--navy); font-weight: 600; }
+.plain-list small { color: var(--text-light); font-size: 13px; }
+/* a win on the student's profile */
+.win + .win { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); }
+.win h3 { margin: 0; font-size: 16px; }
+.win h3 a { color: var(--navy); }
+.win h3 a:hover { color: var(--primary); }
+.win .row-facts { margin-bottom: 10px; }
 
 /* the text of something and, beside it, what can be done */
 .page-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }

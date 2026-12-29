@@ -1,0 +1,83 @@
+@* An Admin's own profile (UC40, D121): the account, and the support conversations they took. *@
+@page "/admin/profile"
+@attribute [Translated]
+@layout AdminLayout
+@inherits DataPage
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inject AuthSession Session
+
+<PageTitle>@L.T("الملف الشخصي", "Profile") | TalentBridge</PageTitle>
+<main class="page">
+  @if (Session.Account is not { } account || taken is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else
+  {
+      var open = taken.Where(t => t.IsOpen).ToList();
+      <ProfileHead Name="@account.Name" Person="true" Line="@(me?.JobTitle ?? account.RoleLabel(L))"
+                   Facts="@([("mail", account.Email), .. me is null ? Array.Empty<(string, string)>() : [("calendar", L.T($"في الفريق منذ {Day(me.CreatedAt)}", $"On the team since {Day(me.CreatedAt)}"))]])"
+                   Numbers="@([(L.T("محادثات مفتوحة لديك", "Your open conversations"), L.Number(open.Count)), (L.T("محادثات أُغلقت", "Closed ones"), L.Number(taken.Count - open.Count)), (L.T("مسؤولو المنصة", "Admins"), L.Number(admins))])">
+        <a href="admin/settings" class="btn btn-outline"><Icon Name="settings" />@L.T("الإعدادات", "Settings")</a>
+      </ProfileHead>
+
+      <div class="page-cols">
+        <section class="panel">
+          <div class="panel-head">
+            <h2><Icon Name="message-circle" />@L.T("محادثاتك المفتوحة", "Your open conversations")</h2>
+            <a href="admin/support" class="btn btn-outline">@L.T("كل المحادثات", "All conversations")</a>
+          </div>
+          @if (open.Count == 0)
+          {
+              <p class="panel-empty">@L.T("لم تستلم محادثة مفتوحة.", "You have not taken an open conversation.")</p>
+          }
+          <ul class="row-list">
+            @foreach (var thread in open.Take(Most))
+            {
+                <SupportRow @key="thread.Id" Thread="thread" Address="admin/support" ForAdmin="true" UnderHeading="true" />
+            }
+          </ul>
+        </section>
+
+        <section class="panel">
+          <h2><Icon Name="id-card" />@L.T("بياناتي", "My details")</h2>
+          <dl class="facts">
+            <dt>@L.T("الاسم", "Name")</dt><dd><bdi>@account.Name</bdi></dd>
+            @if (me is not null)
+            {
+                <dt>@L.T("المسمى الوظيفي", "Job title")</dt><dd><bdi>@me.JobTitle</bdi></dd>
+            }
+            <dt>@L.T("البريد الإلكتروني", "Email")</dt><dd dir="ltr">@account.Email</dd>
+            <dt>@L.T("نوع الحساب", "Account type")</dt><dd>@account.RoleLabel(L)</dd>
+          </dl>
+          <a href="admin/users" class="btn btn-outline btn-block">@L.T("كل المسؤولين", "All Admins")</a>
+        </section>
+      </div>
+  }
+</main>
+
+@code {
+    private const int Most = 10; // the support page has the rest
+
+    private StaffResponse? me;
+    private int admins;
+    private IReadOnlyList<ThreadSummaryResponse>? taken;
+    private ApiError? error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        var staff = Api.GetAsync<List<StaffResponse>>("api/admin/staff", ct: Leaving);
+        var threads = Api.GetAsync<List<ThreadSummaryResponse>>(ThreadSummaryResponse.List, ct: Leaving);
+        await Task.WhenAll(staff, threads);
+        error = (await staff).Error ?? (await threads).Error;
+        if ((await staff).Value is not { } team || (await threads).Value is not { } all)
+            return;
+        me = team.FirstOrDefault(p => p.Email.Equals(Session.Account?.Email, StringComparison.OrdinalIgnoreCase));
+        admins = team.Count(p => p.IsActive);
+        taken = all.Where(t => t.AssignedAdmin is { } admin && admin.Id == me?.Id).ToList();
+    }
+}

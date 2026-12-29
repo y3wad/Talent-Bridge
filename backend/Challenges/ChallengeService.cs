@@ -199,6 +199,10 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         return await GetAfterChangeAsync(challenge.Id, editor, ct);
     }
 
+    /// <summary>
+    /// Ends an open challenge early. A blocked one, or one that waits for a review, cannot be closed: everybody in a company or a
+    /// university may read a closed Public challenge (D36), and nobody has approved its text (D118).
+    /// </summary>
     public async Task<ServiceResult<ChallengeResponse>> CloseAsync(Viewer editor, Guid id, CancellationToken ct)
     {
         var challenge = await db.Challenges.FirstOrDefaultAsync(c => c.Id == id, ct);
@@ -206,7 +210,10 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         if (denied is not null)
             return ServiceResult<ChallengeResponse>.Fail(denied.Value.Error, denied.Value.Message);
 
-        challenge!.Close();
+        if (challenge!.Status != ChallengeStatus.Open)
+            return ServiceResult<ChallengeResponse>.Fail(ServiceError.Conflict, "Only an open challenge can be closed.");
+
+        challenge.Close();
         await db.SaveChangesAsync(ct);
         return await GetAfterChangeAsync(id, editor, ct);
     }

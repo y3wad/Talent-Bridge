@@ -92,7 +92,7 @@ public class StudentHomeTests
         Assert.Contains("Hello, Sara Ahmad", page.Text(".welcome"));
         Assert.Contains("Saturday 26 December 2026", page.Text(".welcome"));
         Assert.Contains("Your next deadline: 27 December 2026, 7:00 pm", page.Text(".welcome"));
-        Assert.Equal(["2", "1", "1", "1"], page.FindAll(".dash-stat strong").Select(n => n.TextContent));
+        page.WaitForAssertion(() => Assert.Equal(["12", "3", "2", "1", "4", "5"], page.FindAll(".number strong").Select(n => n.TextContent))); // the API's numbers (D105)
         Assert.Contains("Urgent challenge", page.FindAll(".project")[0].TextContent); // the nearest deadline first
         Assert.Contains("urgent", page.FindAll(".project .due")[0].ClassName);
         Assert.Contains("Horizon", page.Text(".invitation"));
@@ -143,7 +143,6 @@ public class StudentHomeTests
 
         page.WaitForAssertion(() => Assert.Equal(3, page.FindAll(".empty-box").Count));
         Assert.Contains("Choose a challenge and form your team.", page.Text(".welcome"));
-        Assert.Equal(["0", "0", "0", "0"], page.FindAll(".dash-stat strong").Select(n => n.TextContent));
     }
 
     // ---------- the first major ----------

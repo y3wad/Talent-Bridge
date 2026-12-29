@@ -1,0 +1,46 @@
+@* The head of a profile page (D121): the name with its letter, what it is, and a row of numbers.
+   Use:  <ProfileHead Name="@name" Line="…" Facts="…" Numbers="…">buttons</ProfileHead> *@
+@inherits TranslatedComponent
+
+<section class="profile-head">
+  <div class="cover"></div>
+  <div class="head-body">
+    <div class="big-logo @(Person ? "person" : "")" aria-hidden="true">@Initial.Of(Name)</div>
+    <div class="head-info">
+      <h1><bdi>@Name</bdi>@if (Mark is not null) {<span class="verified"><Icon Name="badge-check" />@Mark</span>}</h1>
+      @if (Line is not null)
+      {
+          <p class="sector"><bdi>@Line</bdi></p>
+      }
+      <ul class="head-meta">
+        @foreach (var (icon, text) in Facts)
+        {
+            <li><Icon Name="@icon" /><bdi>@text</bdi></li>
+        }
+      </ul>
+    </div>
+    @if (ChildContent is not null)
+    {
+        <div class="head-actions">@ChildContent</div>
+    }
+  </div>
+  <dl class="head-numbers">
+    @foreach (var (label, number) in Numbers)
+    {
+        <div><dt>@label</dt><dd>@(number ?? "–")</dd></div>
+    }
+  </dl>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string? Name { get; set; }
+    /// <summary>A person: the letter is in a circle.</summary>
+    [Parameter] public bool Person { get; set; }
+    /// <summary>A mark beside the name, such as "Partner university".</summary>
+    [Parameter] public string? Mark { get; set; }
+    [Parameter] public string? Line { get; set; }
+    [Parameter] public IReadOnlyList<(string Icon, string Text)> Facts { get; set; } = [];
+    /// <summary>Null: it could not be read.</summary>
+    [Parameter] public IReadOnlyList<(string Label, string? Number)> Numbers { get; set; } = [];
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

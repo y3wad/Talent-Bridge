@@ -3,7 +3,6 @@
 @attribute [Translated]
 @layout EvaluatorLayout
 @inherits DataPage
-@using TalentBridge.Api
 @using TalentBridge.Auth
 @inject AuthSession Session
 
@@ -17,95 +16,7 @@
     <a href="evaluator/new-challenge" class="btn btn-primary"><Icon Name="circle-plus" />@L.T("نشر تحدٍ جديد", "Post a challenge")</a>
   </div>
 
-  @if (over is null)
-  {
-      <Loading Error="error" OnRetry="LoadAsync" />
-  }
-  else
-  {
-      <section class="panel">
-        <h2><Icon Name="scale" />@L.T("للتقييم الآن", "To score now")</h2>
-        @if (over.Count == 0)
-        {
-            <p class="panel-empty">@L.T("لا شيء ينتظرك. تظهر هنا التحديات التي انتهت مهلتها ووصلتها حلول.", "Nothing waits for you. Challenges whose deadline has passed appear here with their solutions.")</p>
-        }
-        <ul class="row-list">
-          @foreach (var (challenge, solutions) in over)
-          {
-              var waiting = solutions.Count(s => s.IsWaiting);
-              <li class="row-card" @key="challenge.Id">
-                <div class="row-main">
-                  <h3><a href="@($"evaluator/challenges/{challenge.Id}")"><bdi>@challenge.Title</bdi></a></h3>
-                  <p class="row-facts">
-                    <span><Icon Name="inbox" />@L.Count(solutions.Count, Noun.Solution)</span>
-                    <span><Icon Name="clock" />@L.T("انتهت المهلة في", "The deadline was") @Day(challenge.Deadline)</span>
-                  </p>
-                </div>
-                <span class="stage @(waiting > 0 ? "orange" : "green")">@(waiting > 0
-                    ? L.T($"ينتظر التقييم: {L.Number(waiting)}", $"{L.Number(waiting)} to score")
-                    : L.T("جاهز لاختيار الفائز", "Ready for the winner"))</span>
-              </li>
-          }
-        </ul>
-      </section>
+  <HomeNumbers />
 
-      <section class="panel">
-        <h2><Icon Name="target" />@L.T("مفتوحة للطلاب", "Open to students")</h2>
-        @if (running.Count == 0)
-        {
-            <p class="panel-empty">@L.T("لا تحديات مفتوحة الآن.", "No challenge is open now.")</p>
-        }
-        <ul class="row-list">
-          @foreach (var challenge in running)
-          {
-              <li class="row-card" @key="challenge.Id">
-                <div class="row-main">
-                  <h3><a href="@($"evaluator/challenges/{challenge.Id}")"><bdi>@challenge.Title</bdi></a></h3>
-                  <p class="row-facts"><span class="@(IsUrgent(challenge.Deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(challenge.Deadline)</span></p>
-                </div>
-              </li>
-          }
-        </ul>
-      </section>
-      <a href="evaluator/challenges" class="btn btn-outline"><Icon Name="target" />@L.T("كل التحديات", "All challenges")</a>
-  }
+  <ChallengeOverview Path="evaluator" Scores="true" />
 </main>
-
-@code {
-    private const int Most = 10; // of each list; the page with all challenges has the rest
-
-    private IReadOnlyList<(ChallengeResponse Challenge, IReadOnlyList<SubmissionResponse> Solutions)>? over;
-    private IReadOnlyList<ChallengeResponse> running = [];
-    private ApiError? error;
-
-    protected override Task OnInitializedAsync() => LoadAsync();
-
-    private async Task LoadAsync()
-    {
-        (over, error) = (null, null);
-        var open = ListAsync(ChallengeStatus.Open);
-        var closed = ListAsync(ChallengeStatus.Closed);
-        await Task.WhenAll(open, closed);
-        error = (await open).Error ?? (await closed).Error;
-        if (error is not null)
-            return;
-
-        var mine = (await open).Value!.Items.Where(Manages).ToList();
-        running = mine.Where(c => c.IsRunning(Clock.UtcNow)).OrderBy(c => c.Deadline).Take(Most).ToList();
-
-        // Open ones whose deadline has passed, the oldest first, then those that were closed without a winner.
-        var ended = mine.Where(c => !c.IsRunning(Clock.UtcNow)).OrderBy(c => c.Deadline)
-            .Concat((await closed).Value!.Items.Where(c => Manages(c) && c.CompletedByTeamId is null).OrderByDescending(c => c.Deadline))
-            .Take(Most).ToList();
-        var solutions = await Task.WhenAll(ended.Select(c => Api.GetAsync<List<SubmissionResponse>>($"api/challenges/{c.Id}/submissions", ct: Leaving)));
-        error = solutions.FirstOrDefault(s => s.Error is not null)?.Error;
-        if (error is null)
-            over = ended.Zip(solutions, (c, s) => (c, (IReadOnlyList<SubmissionResponse>)s.Value!)).Where(e => e.Item2.Any(s => !s.HasResult)).ToList();
-    }
-
-    private Task<ApiResult<PagedResponse<ChallengeResponse>>> ListAsync(ChallengeStatus status) =>
-        Api.GetAsync<PagedResponse<ChallengeResponse>>(Query.Of("api/challenges", new() { ["mine"] = "true", ["status"] = status.ToString(), ["pageSize"] = "100" }), ct: Leaving);
-
-    /// <summary>Not a challenge of another college: the API shows the result of the check only to those who manage it (D64).</summary>
-    private static bool Manages(ChallengeResponse challenge) => challenge.Moderation is not null;
-}

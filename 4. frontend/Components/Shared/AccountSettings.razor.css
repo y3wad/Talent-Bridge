@@ -1,14 +1,8 @@
 /* =========================================================
-   TalentBridge — Settings.razor.css (isolated: only for this page)
-   Settings page only (Settings.razor). Uses common.css for the shared parts
-   (colors, buttons, form fields, sidebar, top bar, dark mode colors).
+   TalentBridge — AccountSettings.razor.css (isolated: only for this component)
+   The Settings page of every role. The boxes are SettingsCard.razor.
+   Uses common.css for the shared parts (colors, form fields, dark mode colors).
    ========================================================= */
-
-/* =================== Page title =================== */
-.page-title { margin-bottom: 22px; }
-.page-title ::deep h1 { display: flex; align-items: center; gap: 10px; font-size: clamp(22px, 2.4vw, 28px); color: var(--navy); }
-.page-title ::deep h1 svg { width: 28px; height: 28px; color: var(--primary); }
-.page-title ::deep p { color: var(--text-light); }
 
 /* =================== Layout: content + settings menu =================== */
 .settings-layout { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 20px; align-items: start; }
@@ -27,19 +21,6 @@
 }
 .settings-menu ::deep a:hover { background: var(--surface-2); color: var(--primary); }
 .settings-menu ::deep a.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
-
-/* =================== Cards =================== */
-.s-card {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 22px;
-  scroll-margin-top: 92px; /* so the top bar does not cover it when a menu link is clicked */
-}
-.s-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
-.s-icon {
-  width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
-  display: grid; place-items: center; background: var(--primary-soft); color: var(--primary);
-}
-.s-head ::deep h2 { font-size: 17px; color: var(--navy); line-height: 1.5; }
-.s-head ::deep p { font-size: 13px; color: var(--muted); }
 
 /* =================== Account =================== */
 .details ::deep li {
@@ -105,9 +86,6 @@
 }
 @media (max-width: 1100px) {
   .s-row { grid-template-columns: 1fr; }
-}
-@media (max-width: 560px) {
-  .s-card { padding: 18px 14px; }
 }
 @media (max-width: 400px) {
   .choice-grid { grid-template-columns: 1fr; }

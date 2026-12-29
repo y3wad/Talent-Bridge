@@ -115,7 +115,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D102 | Student skills, profile and the setup walkthrough | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D103 | Forgot password | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
-| D105 | Statistics on the dashboards | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D105 | Statistics on the dashboards | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D106 | A searchable list of all accounts for Admins | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D107 | Changing Admin profiles and representatives' names | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D108 | Two-factor self-reset for students and evaluators | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
@@ -131,6 +131,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D118 | Closing a challenge, its fields, and the rest of the Admin's work | 30 Dec 2026 | Accepted |
 | D119 | Pages for job offers | 30 Dec 2026 | Accepted |
 | D120 | Pages for the support chat | 30 Dec 2026 | Accepted |
+| D121 | Settings, profiles and home pages for every role, unknown addresses, and a test that no endpoint is forgotten | 30 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1520,10 +1521,10 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** the backend could do all of this, but no page offered it (D93).
 - **Source:** the user's work order of 29 Dec 2026, part 6. The details of the pages were chosen while building them, for the user to review.
 - **Changes:** no earlier decision.
-- **Affects:** the frontend and its README, `FRONTEND_GAPS.md`, CHANGE_PLAN, PROJECT_PLAN. No change in `backend/`.
+- **Affects:** the frontend and its README, `FRONTEND_GAPS.md`, CHANGE_PLAN, PROJECT_PLAN. No change in `backend/` at first; the rule for closing came with D121 (`Challenge`, `ChallengeService`, DOMAIN_MODEL_V2, SEQUENCE_DIAGRAMS flow 10, USE_CASE_DIAGRAM UC8, FUNCTION_DIAGRAM).
 - **Details (as built, 30 Dec 2026):**
   - **"Close" is offered only while a challenge is open,** and asks once more, because a closed challenge never opens again. Solutions that were sent can be scored at once.
-  - **Decided by the user on 30 Dec 2026: the API refuses this too** (built with part 6d). Until then the API would also close a challenge that is blocked or still waits for a review. A closed public challenge can be read by every representative and evaluator of the platform (D36), so closing a blocked one would show them a text that nobody approved. The website never offered it.
+  - **Decided by the user on 30 Dec 2026: the API refuses this too.** Built with part 6d (D121): `Challenge.Close()` works only on an open challenge, and `POST /api/challenges/{id}/close` answers 409 otherwise, to an Admin as well (`ChallengesTests`). Until then the API would also close a challenge that is blocked or still waits for a review. A closed public challenge can be read by every representative and evaluator of the platform (D36), so closing a blocked one would show them a text that nobody approved. The website never offered it.
   - **Fields:** the page asks for them when the check was not sure. The hint says that the check may choose again when the text of the challenge changes later.
   - **An Admin's change to a challenge is not checked** and opens the challenge, as before; a closed one stays closed (D62). The form says so before saving.
   - **Rewards:** the last one can be removed too. A job offer that belongs to a removed reward stays.
@@ -1575,6 +1576,29 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - Nobody gets an email about a new message. Notifications are part 7 (D104).
   - **Tests:** 110 new ones in `frontend.Tests`, those of the connection against a real hub in memory. In Edge against the real backend: 29 checks as an Admin, a company, a university's lead and a college's representative, in both languages, three widths and dark mode; and 5 more with two tabs and the backend stopped and started again.
 
+### D121. Settings, profiles and home pages for every role, unknown addresses, and a test that no endpoint is forgotten
+- **Decision:**
+  - **Settings** (`/settings`, and `/settings` under `/company`, `/university`, `/evaluator` and `/admin`) are the same page for every role: the account, the password (D92), two-step verification (D86, D87), the look and the language.
+  - **Two-step verification** can be turned on and gives new recovery codes for every role. Students and evaluators can turn it off; representatives and Admins cannot, and read what to do for a new phone.
+  - **A profile page for every role.** A student sees the account, the major, the solutions and the rewards; a representative the company or university with its people, open challenges and winning solutions; an evaluator and an Admin their account and their work.
+  - **Every home page starts with numbers** (D105). A company's home page shows real data: challenges that students cannot see, offers without an answer, solutions that wait, open challenges.
+  - **An address that does not exist** shows a page of the site, in both languages, with the status 404. A failure of the server shows a page in both languages with a reference for support, with the status 500.
+  - **A test compares every endpoint of the backend and every method of the support hub with what the site calls.** It fails when no page uses one, unless it is on a short list with a reason. The list has two entries: `GET /health` (for hosts and monitoring) and the hub's `SendMessage` (messages go through the REST API, D120).
+- **Why:** the backend could do all of this, but these pages were still samples (D93, D96). The test keeps a new endpoint from being forgotten.
+- **Source:** the user's work order of 29 Dec 2026, part 6, and the approval of 30 Dec 2026 ("If the home pages in 6d aren't finished yet, build D105 together with them, so they aren't made twice"). The details of the pages were chosen while building them, for the user to review.
+- **Changes:** no earlier decision.
+- **Affects:** the frontend and its README, `FRONTEND_GAPS.md`, CHANGE_PLAN, PROJECT_PLAN. In the backend: `GET /api/statistics` (D105) and the rule for closing (D118).
+- **Details (as built, 30 Dec 2026):**
+  - **Password:** the page goes on in all tabs of the browser. Other devices end at their next renewal, within 15 minutes (D92). When two-step verification was turned on in another tab, the field for the code appears.
+  - **New recovery codes** are shown once, can be copied or saved as a file, and leave the screen only after "I saved the codes". The page warns when three or fewer are left.
+  - **Names and an organization's details are read-only here.** Admin profiles and representatives' names follow with D107; an organization is changed by an Admin. The page links to the support chat.
+  - **An evaluator reads the organization's name only with its challenges,** because the API tells it nowhere else. Before the first challenge the profile leaves it out.
+  - **A student's profile has no skills yet;** they come with D102.
+  - **The error page** is a document of its own, without Blazor's connection, which may be what has failed. It says nothing about the error, only the trace id that is also in the server's log.
+  - **A missing file** (a picture, a script) still gets an empty 404: only an address that a browser opens as a page gets the page.
+  - **Still samples:** the notification pages of students, companies and universities, until D104.
+  - **Tests:** 161 new ones in `frontend.Tests` (`SettingsTests`, `ProfileTests`, `HomeNumbersTests`, `EndpointCoverageTests`, `StartupTests`). In Edge against the real backend: 49 checks as a student, a university's lead, two companies, an evaluator and an Admin, in both languages, three widths and dark mode.
+
 ## Accepted designs (part 7 of the work order)
 
 Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the changes noted under D102, D103 and D108. They are built in the order given in CHANGE_PLAN.md, "Current work order". Each one says whether it is built; when it is, "Details (as built)" follows.
@@ -1623,7 +1647,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
 - **Not included:** emails for any other notification.
 
 ### D105. Statistics on the dashboards
-- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. **Built on 30 Dec 2026,** with the home pages (D121).
 - **What each role sees,** for exactly what it may see already (a college's representatives only their college):
   - Student: open challenges, own teams, submissions that wait for a result, wins, invitations and offers to answer.
   - Representative: open and decided challenges, submissions, how many wait for an evaluation, job offers sent and accepted; at a university also its students and the requests that wait.
@@ -1631,6 +1655,13 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - Admin: what waits (ID applications, challenges, support threads nobody took); totals of students, universities, companies, challenges and submissions; registrations and submissions per week for the last 12 weeks.
 - **How:** one endpoint, `GET /api/statistics`, whose answer depends on the role. It counts in the database when asked and keeps the answer for one minute. No new table.
 - **Not included:** numbers on the public home page (D96).
+- **Details (as built, 30 Dec 2026):**
+  - `Statistics/StatisticsService.cs` behind `GET /api/statistics` (UC59). The answer has a part for each role, and only the own one is filled. It counts with the same scope rules as the lists (D64, D55, D66).
+  - **Kept for one minute in memory:** one answer per account, and one for all Admins. After an action a number can be up to a minute old; the page says when it was counted.
+  - **"To score"** counts submissions that nobody has scored, once the deadline has passed or the challenge is closed (D48). **Team requests** count only while they can still be answered (D47). **Job offers sent** leaves out withdrawn ones.
+  - **A week** starts on Sunday, in UTC. The last one is the current week, so its bar still grows.
+  - **On the page** (`HomeNumbers`, `WeeklyCharts`): each number links to its page. Registrations and submissions have a chart each, because the two can be of very different size; a table has every value. When the numbers cannot be read, the rest of the home page still works.
+  - Tests: `StatisticsTests` in `backend.Tests` (5), `HomeNumbersTests` in `frontend.Tests`.
 
 ### D106. A searchable list of all accounts for Admins
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.

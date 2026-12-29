@@ -1,0 +1,23 @@
+@* One box of the Settings page: an icon, a title and what can be set. *@
+<section class="s-card" id="@Id">
+  <div class="s-head">
+    <span class="s-icon"><Icon Name="@Icon" /></span>
+    <div>
+      <h2>@Title</h2>
+      @if (Hint is not null)
+      {
+          <p>@Hint</p>
+      }
+    </div>
+  </div>
+  @ChildContent
+</section>
+
+@code {
+    /// <summary>Its place in the address: settings#password.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Icon { get; set; } = "";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

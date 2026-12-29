@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Diagnostics;
 using TalentBridge.Api;
 using TalentBridge.Auth;
 using TalentBridge.Components;
@@ -57,7 +58,6 @@ builder.Services.AddScoped<ISupportLive, SupportLive>(); // news about support c
 // replaced page by page with the API.
 builder.Services.AddScoped<NotificationState>();         // student: which notifications are read
 builder.Services.AddScoped<CompanyNotificationState>();  // company: which notifications are read
-builder.Services.AddScoped<UniversityRequestsState>();   // university: challenge requests from companies
 builder.Services.AddScoped<UniversityNotificationState>(); // university: which notifications are read
 builder.Services.AddScoped<UniversityCounts>();           // university: the numbers in the sidebar (D117)
 builder.Services.AddScoped<AdminCounts>();                // admin: the numbers in the sidebar (D113, D116)
@@ -68,9 +68,19 @@ app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    // Written without the pages and their connection, which may be what has failed (D121).
+    app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = ErrorDocument.WriteAsync, CreateScopeForErrors = true });
     app.UseHsts();
 }
+// An address that does not exist shows the site's own page, still with the status 404. Only when a browser opens it as a page:
+// a missing picture or script gets no page (D121). Not with UseWhen: a branch has no routes of its own, so the answer would be empty.
+app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.Use((context, next) =>
+{
+    if (!HttpMethods.IsGet(context.Request.Method) || !context.Request.Headers.Accept.ToString().Contains("text/html"))
+        context.Features.Get<IStatusCodePagesFeature>()!.Enabled = false;
+    return next(context);
+});
 
 app.UseHttpsRedirection();
 // Files in wwwroot (css, images, icons.svg, js/app.js). Their addresses stay the same with every release, so the browser

@@ -858,7 +858,7 @@ sequenceDiagram
     P->>C: Close the challenge
     C->>A: POST /api/challenges/{id}/close
     A->>SV: Close(id, editorEmail)
-    alt Not the posting organization or an Admin, or already Closed or Archived
+    alt Not the posting organization or an Admin, or not Open (D118)
         A-->>C: 403 Forbidden or 409 Conflict
     else Allowed
         SV->>SV: Challenge.Close()
@@ -1587,7 +1587,7 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `GET /api/challenges/{id}` | Any signed-in user | 3, 10 | One challenge |
 | `POST /api/challenges` | Representative, Evaluator | 3 | Post a challenge |
 | `PUT /api/challenges/{id}` | Representative, Evaluator, Admin | 10 | Edit a challenge |
-| `POST /api/challenges/{id}/close` | Representative, Evaluator, Admin | 10 | Close it to new submissions |
+| `POST /api/challenges/{id}/close` | Representative, Evaluator, Admin | 10 | Close an open one to new submissions; 409 when it is not open (D118) |
 | `PUT /api/challenges/{id}/categories` | Representative, Evaluator, Admin | 3, 10 | Choose its categories |
 | `POST /api/challenges/{id}/unblock` | Admin | 10 | Open a blocked challenge |
 | `PUT /api/challenges/{id}/manual-review` | Admin | 10 | Open or block a challenge that waits for review |
@@ -1656,6 +1656,12 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `PUT /api/support/threads/{id}/close` | Admin | 11 | Close it |
 | `PUT /api/support/threads/{id}/reopen` | Admin | 11 | Reopen it |
 | `PUT /api/support/threads/{id}/scope` | Representative, Admin | 11 | Move it between a college and university-wide |
+
+### Numbers
+
+| Endpoint | Who | Flow | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET /api/statistics` | Any signed-in user | none | The numbers for the home page of the own role, kept for one minute (D105) |
 
 ### Outside the API routes
 

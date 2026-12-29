@@ -66,9 +66,10 @@ window.tb = {
     });
   },
 
-  // ---- copy text (team invite code) ----
+  // ---- copy text (the recovery codes). False: the browser did not let us ----
   copy: function (text) {
-    if (navigator.clipboard) return navigator.clipboard.writeText(text).catch(function () {});
+    if (!navigator.clipboard) return false;
+    return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
   },
 
   // ---- after a move to another page: the focus goes to its title (Components/Shared/FocusTitle.razor), unless the

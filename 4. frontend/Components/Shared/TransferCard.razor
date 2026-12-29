@@ -48,17 +48,17 @@
   {
       <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
   }
-  @if (closing is { } way)
+  @if (declining is { } decline)
   {
-      <form class="decision-form" @onsubmit="() => CloseAsync(way)">
+      <form class="decision-form" @onsubmit="() => CloseAsync(decline)">
         <div class="field">
-          <label for="t-note-@Transfer.Id">@(way == Decline ? L.T("سبب الرفض", "Why you decline") : L.T("سبب الإلغاء", "Why you cancel")) <span class="optional">@L.T("(اختياري)", "(optional)")</span></label>
+          <label for="t-note-@Transfer.Id">@(decline ? L.T("سبب الرفض", "Why you decline") : L.T("سبب الإلغاء", "Why you cancel")) <span class="optional">@L.T("(اختياري)", "(optional)")</span></label>
           <div class="input-box textarea-box"><Icon Name="message-square" /><textarea id="t-note-@Transfer.Id" dir="auto" rows="3" maxlength="@MajorTransferResponse.MaxNoteLength" @bind="note"></textarea></div>
           <p class="hint">@L.T("تراه الكليتان وممثل الجامعة الرئيسي.", "Both colleges and the university's lead see it.")</p>
         </div>
         <div class="form-buttons">
-          <button type="submit" class="btn btn-primary" disabled="@working"><Icon Name="x" />@(way == Decline ? L.T("رفض النقل", "Decline the transfer") : L.T("إلغاء الطلب", "Cancel the request"))</button>
-          <button type="button" class="btn btn-outline" disabled="@working" @onclick="() => closing = null">@L.T("رجوع", "Back")</button>
+          <button type="submit" class="btn btn-primary" disabled="@working"><Icon Name="x" />@(decline ? L.T("رفض النقل", "Decline the transfer") : L.T("إلغاء الطلب", "Cancel the request"))</button>
+          <button type="button" class="btn btn-outline" disabled="@working" @onclick="() => declining = null">@L.T("رجوع", "Back")</button>
         </div>
       </form>
   }
@@ -68,35 +68,34 @@
         @if (MayDecide)
         {
             <button type="button" class="btn btn-primary" disabled="@working" @onclick="@(() => SendAsync("accept", null))"><Icon Name="check" />@L.T("قبول النقل", "Accept")</button>
-            <button type="button" class="btn btn-outline" disabled="@working" @onclick="() => Ask(Decline)"><Icon Name="x" />@L.T("رفض", "Decline")</button>
+            <button type="button" class="btn btn-outline" disabled="@working" @onclick="() => Ask(true)"><Icon Name="x" />@L.T("رفض", "Decline")</button>
         }
         @if (MayCancel)
         {
-            <button type="button" class="btn btn-outline" disabled="@working" @onclick="() => Ask(Cancel)"><Icon Name="rotate-ccw" />@L.T("إلغاء الطلب", "Cancel the request")</button>
+            <button type="button" class="btn btn-outline" disabled="@working" @onclick="() => Ask(false)"><Icon Name="rotate-ccw" />@L.T("إلغاء الطلب", "Cancel the request")</button>
         }
       </div>
   }
 </li>
 
 @code {
-    private const string Decline = "decline", Cancel = "cancel"; // as in the API's addresses
-
     [Parameter, EditorRequired] public MajorTransferResponse Transfer { get; set; } = default!;
     /// <summary>The transfer has an answer now, so the counts change. The card stays and shows it.</summary>
     [Parameter] public EventCallback OnAnswered { get; set; }
 
     private MajorTransferResponse? answered;
     private ApiError? error;
-    private string? closing, note; // what the open form sends
+    private bool? declining; // the form is open: to decline the transfer, or to cancel it
+    private string? note;
     private bool working;
 
     private MajorTransferResponse Shown => answered ?? Transfer;
     private bool MayDecide => Shown.MayBeDecidedBy(Session.Account);
     private bool MayCancel => Shown.MayBeCancelledBy(Session.Account);
 
-    private void Ask(string way) => (closing, note, error) = (way, null, null);
+    private void Ask(bool decline) => (declining, note, error) = (decline, null, null);
 
-    private Task CloseAsync(string way) => SendAsync(way, new { note = string.IsNullOrWhiteSpace(note) ? null : note.Trim() });
+    private Task CloseAsync(bool decline) => SendAsync(decline ? "decline" : "cancel", new { note = string.IsNullOrWhiteSpace(note) ? null : note.Trim() });
 
     // Accepting answers "Cancelled" when the student's major changed since the request: the card then shows the backend's note about it.
     private async Task SendAsync(string way, object? body)
@@ -107,7 +106,7 @@
         var result = await Api.PutAsync<MajorTransferResponse>($"api/universities/{university}/major-transfers/{Transfer.Id}/{way}", body);
         (working, error, answered) = (false, result.Error, result.Value ?? answered);
         if (result.Succeeded)
-            closing = null;
+            declining = null;
         await OnAnswered.InvokeAsync(); // also after a refusal: somebody else may have answered
     }
 }

@@ -132,8 +132,8 @@
             return;
         working = true;
         var body = new { name = name.Trim() };
-        var result = editing is { } id
-            ? await Api.PutAsync<NamedOption>($"api/categories/{id}", body)
+        var result = editing is { } renamed
+            ? await Api.PutAsync<NamedOption>($"api/categories/{renamed}", body)
             : await Api.PostAsync<NamedOption>("api/categories", body);
         (working, problem) = (false, result.Error);
         if (result.Value is not { } saved)
