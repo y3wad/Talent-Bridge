@@ -1,6 +1,6 @@
 # TalentBridge backend: agreed change plan
 
-This file hands off the decisions made in a planning chat on 15 Dec 2026, updated with the decisions made while reviewing Step 3 the same day. Read it fully before changing anything.
+This file hands off the decisions made in a planning chat on 15 Dec 2026, updated with the decisions made while reviewing Step 3 the same day. Read it fully before changing anything. **What is being done now, in which order: [Current work order](#current-work-order-29-dec-2026).**
 
 ## Ground rules
 
@@ -156,6 +156,101 @@ Apply with `git apply step1-entities.patch` from the repo root, then build. The 
 3. Update the V2 docs to this plan (show the user the doc changes first), and record the decisions in `Documentation/DECISIONS.md`.
 4. Update entities and `AppDbContext` to match, then create the migration.
 5. Continue with `PROJECT_PLAN.md`: authentication and roles (JWT), then the challenges, teams/submissions, evaluations/rewards/job offers, verification and support APIs, then the two AI services (`ai/`), then tests and Swagger.
+
+## Current work order (29 Dec 2026)
+
+The user's list, complete, so that nothing is lost. It replaces the user's earlier messages about the staging VM and email. Work on branch `frontend`, in this order. Commit, push and wait for green CI after each part, then go on without asking. Stop and ask only if the code or the documents conflict with this list.
+
+| Part | Status |
+|---|---|
+| 1. The website on the staging VM | In progress: written, being tested on the VM |
+| 4 (first point). Two remembered accounts | Code and tests done, waits for part 1 |
+| 2. Email confirmation at registration | Next |
+| 3a. Student: challenges, team, submission, result | Pages and tests written, waits for part 2 |
+| 3b to 3e. The rest of the core loop | Not started |
+| 4 and 5. Answers and documents | Each with its part |
+
+Parts 2 and "two remembered accounts" both come before the core loop.
+
+### 1. The website on the staging VM
+
+Connect as before: `ssh tb-staging` through Windows OpenSSH, batch mode, no sudo. If something needs sudo, give the user the command.
+
+- A Dockerfile for the frontend (non-root, health check) and a frontend service in `docker-compose.yml`. Its Data Protection keys get their own volume and go into the backup and restore scripts. The image is built in CI.
+- `docker-compose.staging.yml` with an nginx container, the only service with public ports: 443 for the site, 80 only redirects. Address: `https://10.0.20.5` with a self-signed certificate made on the VM. It must be HTTPS because the `tb-browser` cookie (D97) is Secure. nginx passes WebSockets and the user's address; check that two devices get separate per-IP limits.
+- Production mode with the real startup checks and both AI services. Build one image at a time.
+- Its own folder (`~/talentbridge-staging`) and Compose project name, secrets generated on the VM, `.env` chmod 600. **Never delete its volumes unless the user asks.**
+- A script makes test data through the API: a partner university with a college and majors, a non-partner university, a company with a representative and an evaluator, two students, one open challenge, and one closed challenge with two submissions. A reset command. Only invented people and a made-up ID picture.
+- An Admin account for the user and a separate one for the scripts. The test accounts are written to `~/talentbridge-staging-accounts.txt` on the VM (chmod 600). **Never print the passwords or commit them.**
+- One command updates the VM to a commit: back up the database, build, migrate, start, check the home page, sign-in and `/health`. If a check fails, restore the previous version and its database.
+- After every finished part, update the VM and tell the user what to test and with which account.
+
+### 2. Email confirmation at registration
+
+Changes D8, D9, D27 and D98. Rule: **nobody gets an account or sends an ID application without proving the email is theirs.**
+
+Backend:
+
+- `POST /api/auth/email-code` takes the email, the chosen university (if listed) and the language. It makes today's checks, sends a 6-digit code and returns a random attempt ID. A rejected applicant can still apply again.
+- `POST /api/auth/email-code/confirm` takes the attempt ID and the code. It returns a signed proof for that email, valid for 1 hour, with its own audience like the two-factor tokens.
+- Register and the ID application require that proof for the same email and keep all their own checks.
+- A code works only with its own attempt, lasts 15 minutes and allows 5 wrong tries. Use a secure random generator, store only a keyed hash, never log codes. A new code cancels the old one. Delete attempts after 24 hours.
+- Limits: 60 seconds between codes, 5 per email per hour and 10 per day; per IP as for registration, plus a daily limit; and a daily total for the whole site. All configurable, with the usual 429 and Retry-After. Log a warning at 80% of the total.
+- Daily total: 270 by default and 20 on staging. Both use the same Brevo account, which allows 300 a day.
+- Send with MailKit behind an interface. Server, port, login, key, sender name and sender address are separate settings, so another mail service needs only new settings.
+- If sending fails, tell the student and let them try again. If email isn't set up, refuse registration clearly and log a warning at startup. **Never skip the check.**
+- Development writes emails to a git-ignored folder. Tests use a fake sender. A server command sends a test email.
+
+Brevo:
+
+- `smtp-relay.brevo.com`, port 587, STARTTLS required; 2525 if 587 is blocked. Sender: `TalentBridge <noreply@talentbridge.company>`.
+- The user has the SMTP login and key. Give the user one command to run on the VM that asks for both without showing them or saving them in the shell history, and writes them to `.env`. **Never ask for them in the chat, and never print or copy that file.**
+- "450 Your SMTP account is not yet activated" means Brevo hasn't approved the request yet. Tell the user and carry on.
+- Brevo's IP blocking for SMTP keys stays off, because the address it is used from now is not fixed. Document it: turn it on only when every server that sends has a fixed IP.
+
+Frontend (the form from D98 becomes two steps):
+
+- Step 1: university and email, then the code. Step 2: name, password, major, and the ID picture if needed.
+- Keep the attempt ID and the proof in protected session storage, so a reload or lost connection continues at the same step.
+- Show where the code was sent, a way to correct the address, a hint to check spam, and "send again" with a countdown.
+- Page and email in Arabic and English, in the student's language. The email has the code, how long it lasts and "ignore this if you didn't ask for it". No links.
+
+Staging: the invented students use addresses ending in `.test`. A staging-only setting writes those emails to a folder on the VM, so the script can read the codes. Add a second partner university with the domain of the user's real email, so the user can test the whole path. **Ask the user which domain** (never commit it).
+
+Tests: no account or application without a valid proof, or with a proof for another email; expired, reused and wrong codes; a code from another attempt; an old code after a new one; every limit; sending fails; email not set up; no code in any log; leaving the page for 5 minutes and continuing.
+
+### 3. Core loop
+
+- **a. Student:** challenges, team, submission and result.
+- **b. Admin:** list and add organizations and their representatives; add and list evaluators (representatives can too); the queue of challenges waiting for manual review; unblock a challenge the AI blocked. Add these to D93.
+- **c. Company:** post a challenge and see its submissions.
+- **d. Evaluator:** review, score, reject, and pick the winner with a reward.
+- **e. Admin:** review the ID applications. Fix both faults in `check_university` (bilingual names, and names starting with "الجامعة") with tests here.
+
+### 4. Answers to the open questions
+
+- **Two remembered accounts:** fix it before the core loop. The tab switches to the new account, says so and opens its home page. An action started in the old account is cancelled, never sent as the new one, and the user is told.
+- **University names in both languages:** yes, no database change.
+- **Reopened tab:** after the release; keep it in D97 as a known limitation.
+- **Optional major, and not signing in after registration:** both fine.
+- **An ID applicant's major:** D56 is right, the lead or an Admin sets it. Correct D67.
+- **Staff email domain:** not enforced in this release. Say so in D8.
+- **Editing Admin profiles, renaming representatives, Swagger examples:** after the release.
+- **D26:** the reason is "the user chose to keep 1 January".
+
+### 5. Documents
+
+As `CLAUDE.md` says, in the same commit as each part.
+
+- New decisions for the staging site and for email confirmation.
+- `backend/Readme.md`: the Brevo set-up, the DNS records it needs (Brevo code, two DKIM, DMARC, three branding) and the new settings.
+- Deployment checklist: the real site is `https://talentbridge.company`, and `www` redirects to it. The server reaches the mail server. A test email reached a real address at a university before it is marked as a partner. **Don't set up the real server yet; the user will tell where it runs.**
+- Root `README.md`: correct the folder structure (`4. frontend/`, `TalentBridge.slnx`) and say Blazor Server.
+
+### Found on the way, for the user to decide
+
+- **Two new challenges at the same moment:** when both add the same new skill, one of them gets a 500 error (unique index on `Skills.Name`). Found 29 Dec 2026 with parallel requests; the backend is not changed yet.
+- **The student's own major:** no endpoint tells a student whether their major is set, so the home page cannot offer the first choice of a major. Proposal: add the major, the college and "may choose it" to `GET /api/auth/me`.
 
 ## Frontend phase (from 26 Dec 2026)
 
