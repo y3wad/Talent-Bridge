@@ -10,8 +10,8 @@ namespace frontend.Tests;
 /// <summary>The API's error titles in Arabic (D91, D98).</summary>
 public partial class ApiTitlesTests
 {
-    // {email}, or a list: {string.Join(", ", emails)}
-    [GeneratedRegex("""\{(?:string\.Join\(", ", )?\w+\)?\}""")]
+    // {email}, a call on it: {type.ToString().ToLowerInvariant()}, or a list: {string.Join(", ", emails)}
+    [GeneratedRegex("""\{(?:string\.Join\(", ", \w+\)|\w+(?:\.\w+\(\))*)\}""")]
     private static partial Regex FilledIn();
 
     [Fact]

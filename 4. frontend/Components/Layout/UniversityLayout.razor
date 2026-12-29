@@ -26,7 +26,7 @@
             <NavLink href="university" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>@L.T("لوحة التحكم", "Dashboard")</span></NavLink>
             <NavLink href="university/requests"><Icon Name="inbox" /><span>@L.T("طلبات التحديات", "Challenge requests")</span> @if (Requests.Pending > 0) { <span class="nav-count">@L.Number(Requests.Pending)</span> }</NavLink>
             <NavLink href="university/students"><Icon Name="graduation-cap" /><span>@L.T("طلاب الجامعة", "Students")</span></NavLink>
-            <NavLink href="university/supervisors"><Icon Name="user-check" /><span>@L.T("المشرفون", "Supervisors")</span></NavLink>
+            <NavLink href="university/people"><Icon Name="users-round" /><span>@L.T("المقيّمون والممثلون", "Evaluators")</span></NavLink>
             <NavLink href="university/profile"><Icon Name="landmark" /><span>@L.T("ملف الجامعة", "University profile")</span></NavLink>
             <NavLink href="university/settings"><Icon Name="settings" /><span>@L.T("الإعدادات", "Settings")</span></NavLink>
         </nav>

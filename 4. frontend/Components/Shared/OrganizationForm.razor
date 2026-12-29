@@ -1,0 +1,78 @@
+@* The fields of an organization: to add one, and to change one (then its type is fixed). For Admins only (UC33). *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject ApiClient Api
+
+<form class="account-form" @onsubmit="SendAsync">
+  @if (Existing is null)
+  {
+      <fieldset class="choices">
+        <legend>@L.T("نوع الجهة", "Kind of organization") <span class="req">*</span></legend>
+        <label class="@(University ? "" : "on")"><input type="radio" name="o-type" value="company" checked="@(!University)" @onchange="() => type = OrganizationType.Company"><Icon Name="building-2" />@L.T("شركة", "Company")</label>
+        <label class="@(University ? "on" : "")"><input type="radio" name="o-type" value="university" checked="@University" @onchange="() => type = OrganizationType.University"><Icon Name="landmark" />@L.T("جامعة", "University")</label>
+      </fieldset>
+  }
+  <div class="field">
+    <label for="o-name">@L.T("الاسم", "Name") <span class="req">*</span></label>
+    <div class="input-box"><Icon Name="@(University ? "landmark" : "building-2")" /><input id="o-name" type="text" dir="auto" maxlength="200" required autocomplete="off" @bind="name"></div>
+  </div>
+  <div class="field">
+    <label for="o-city">@L.T("المدينة", "City") <span class="optional">@L.T("(اختياري)", "(optional)")</span></label>
+    <div class="input-box"><Icon Name="map-pin" /><input id="o-city" type="text" dir="auto" maxlength="100" autocomplete="off" @bind="city"></div>
+  </div>
+  @if (University)
+  {
+      <div class="field">
+        <label for="o-domain">@L.T("نطاق البريد الجامعي", "Email domain of its students") <span class="@(partner ? "req" : "optional")">@(partner ? "*" : L.T("(اختياري)", "(optional)"))</span></label>
+        <div class="input-box"><Icon Name="mail" /><input id="o-domain" type="text" dir="ltr" maxlength="253" placeholder="example.edu.jo" required="@partner" autocomplete="off" spellcheck="false" aria-describedby="o-domain-hint" @bind="domain"></div>
+        <p class="hint" id="o-domain-hint">@L.T("ما يأتي بعد @ في بريد طلابها.", "What comes after the @ in its students' addresses.")</p>
+      </div>
+      <div class="field wide">
+        <label class="tick"><input type="checkbox" @bind="partner" aria-describedby="o-partner-hint"><span>@L.T("جامعة شريكة: يسجّل طلابها ببريدهم الجامعي دون صورة بطاقة", "Partner university: its students register with their university email, without a picture of their ID")</span></label>
+        <p class="hint" id="o-partner-hint">@L.T("فعّلها بعد أن تصل رسالة تجريبية إلى بريد حقيقي في هذه الجامعة.", "Turn it on only after a test email has reached a real address at this university.")</p>
+      </div>
+  }
+  @if (error is not null)
+  {
+      <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+  }
+  <div class="account-form-end">
+    <button type="submit" class="btn btn-primary" disabled="@working"><Icon Name="@(Existing is null ? "plus" : "save")" />@(Existing is null ? L.T("إضافة الجهة", "Add the organization") : L.T("حفظ", "Save"))</button>
+    <button type="button" class="btn btn-outline" disabled="@working" @onclick="OnCancelled">@L.T("إلغاء", "Cancel")</button>
+  </div>
+</form>
+
+@code {
+    /// <summary>The organization to change; null to add one.</summary>
+    [Parameter] public OrganizationSummaryResponse? Existing { get; set; }
+    [Parameter, EditorRequired] public EventCallback<OrganizationSummaryResponse> OnSaved { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnCancelled { get; set; }
+
+    private OrganizationType type;
+    private string? name, city, domain;
+    private bool partner, working;
+    private ApiError? error;
+
+    private bool University => type == OrganizationType.University;
+
+    protected override void OnInitialized()
+    {
+        if (Existing is { } o)
+            (type, name, city, domain, partner) = (o.Type, o.Name, o.City, o.EmailDomain, o.IsPartner);
+    }
+
+    private async Task SendAsync()
+    {
+        if (working)
+            return;
+        working = true;
+        // A company has neither: what was typed before the kind was changed is not sent.
+        var (isPartner, emailDomain) = University ? (partner, domain) : (false, null);
+        var result = Existing is { } o
+            ? await Api.PutAsync<OrganizationSummaryResponse>($"api/organizations/{o.Id}", new { name, city, isPartner, emailDomain })
+            : await Api.PostAsync<OrganizationSummaryResponse>("api/organizations", new { name, type = type.ToString(), city, isPartner, emailDomain });
+        (working, error) = (false, result.Error);
+        if (result.Value is { } saved)
+            await OnSaved.InvokeAsync(saved);
+    }
+}

@@ -26,8 +26,8 @@ The first pages showed these, but the backend has no endpoint for them. Those of
 | Change password | `Settings` (all roles) | `POST /api/auth/password`, added on 26 December 2026 (D92): current password, new password, and a code with 2FA on; ends the other sessions | **Part 6:** a form in the Settings of every role. |
 | Company and university self-registration | `Register` (account type "company" and "university") | None. Admins add organizations and their representatives (`POST /api/organizations`, `/representatives`). | **Not included:** Admins add organizations. `Register` covers students only, done on 28 December 2026 (D98). |
 | Student number, year of study, skills, personal link at registration and in the profile | `Register`, `Profile` | `RegisterStudentRequest` has email, password, full name, university and major only. There is no student profile editing. | **Part 7:** skills, profile and the setup walkthrough (D12). Dropped from registration on 28 December 2026 (D98). |
-| "All users" list with search, join date and last activity | `AdminUsers` | No list of all accounts. `GET /api/admin/staff` lists Admins. Organizations list their representatives and evaluators; universities list their students. Disable and enable work by email. | **Part 3b:** disable, enable and 2FA reset by email. **Part 7:** the searchable list of all accounts. |
-| Supervisors with "maximum teams" and assigning supervisors to teams | `UniversitySupervisors` | The backend has **evaluators** (D63, D64): accounts of a company, or of a university college, who evaluate submissions. There are no supervisors and no team assignment. | **Not included.** Evaluators do this work: an Evaluators page (part 3b). |
+| "All users" list with search, join date and last activity | `AdminUsers` | No list of all accounts. `GET /api/admin/staff` lists Admins. Organizations list their representatives and evaluators; universities list their students. Disable and enable work by email. | **Done (D113):** disable, enable and 2FA reset by email. **Part 7:** the searchable list of all accounts (D106). |
+| Supervisors with "maximum teams" and assigning supervisors to teams | Removed (D113) | The backend has **evaluators** (D63, D64): accounts of a company, or of a university college, who evaluate submissions. There are no supervisors and no team assignment. | **Not included.** Evaluators do this work: an Evaluators page (part 3b). |
 | Companies sending challenge requests that a university approves and "publishes to students" | `UniversityRequests`, `UniversityRequestsState` | None. Universities and companies both post challenges themselves (`Visibility` `Public` or `University`). What a university approves is a **team's request to represent it** (`/api/representation-requests`). | **Outdated.** Replaced by a Representation requests page (part 3f). |
 | "Account requests" with organization documents | `AdminAccounts` | What Admins review are **student ID applications** (`/api/verifications`, with the ID image). | **Outdated.** Replaced by an ID applications page (part 3e). |
 | Dashboard statistics | Every dashboard | No statistics endpoint. | **Part 6:** dashboards with counts and short lists taken from the list endpoints. **Part 7:** real statistics. |
@@ -44,10 +44,13 @@ The rule for the release (D96): every page shows real data, in both languages. A
 | Settings (student) | `/settings` | Both | **Real**: the account, the appearance and the language. The other sections were removed on 28 December and come back when they work. |
 | Student: dashboard, challenges, challenge details, team, solution and result, projects | `/dashboard`, `/challenges`, `/challenges/{id}`, `/team`, `/team/{id}`, `/team/{id}/solution`, `/projects` | Both | **Real** (D101) |
 | Student: profile, notifications | `/profile`, `/notifications` | Arabic | Sample |
+| Company: evaluators and representatives | `/company/people` | Both | **Real** (D113) |
 | Company: dashboard, challenges, new challenge, solutions, profile, settings, notifications | `/company` and below | Arabic | Sample |
-| University: dashboard, requests, students, supervisors, profile, settings, notifications | `/university` and below | Arabic | Sample |
+| University: evaluators and representatives | `/university/people` | Both | **Real** (D113) |
+| University: dashboard, requests, students, profile, settings, notifications | `/university` and below | Arabic | Sample |
 | Evaluator: dashboard | `/evaluator` | Arabic | A placeholder text |
-| Admin: dashboard, accounts, challenges, users | `/admin` and below | Arabic | Sample |
+| Admin: challenges, organizations, accounts | `/admin/challenges`, `/admin/organizations`, both with `/{id}`, `/admin/users` | Both | **Real** (D113) |
+| Admin: dashboard, account requests | `/admin`, `/admin/accounts` | Arabic | Sample |
 | Error page | `/Error` | English | The framework's default text |
 
 ## Every role: foundation
@@ -111,7 +114,7 @@ A representative belongs to a **company** or a **university**. A university has 
 
 | Feature | Endpoints | Page now | Gap | Part |
 |---|---|---|---|---|
-| Evaluators: add, rename, disable or enable. A company's representatives for the company; a college's representatives for their college; the lead for a college with no representative (D64). | `GET /api/organizations/{id}`, `POST .../evaluators`, `PUT .../evaluators/{id}`, `.../active` | `UniversitySupervisors` (**outdated**); none for companies | New Evaluators page for both | 3b |
+| Evaluators: add, rename, disable or enable. A company's representatives for the company; a college's representatives for their college; the lead for a college with no representative (D64). | `GET /api/organizations/{id}`, `POST .../evaluators`, `PUT .../evaluators/{id}`, `.../active` | `CompanyPeople` (`/company/people`), `UniversityPeople` (`/university/people`) (D113) | None | Done |
 | Organization details: representatives, colleges | `GET /api/organizations/{id}` | `CompanyProfile`, `UniversityProfile` (mock) | Read-only, from real data | 6 |
 | Job offers (companies): send to one or more students, optionally for a win; list with each answer; withdraw | `POST /api/job-offers`, `GET /api/job-offers`, `GET /api/job-offers/{id}`, `/withdraw` | None | New page | 6 |
 | Support chat with the Admins: threads, live messages | `/api/support/threads` and `/hubs/support` (SignalR) | None | New page with the live hub | 6 |
@@ -145,12 +148,12 @@ No page exists for this role today. An evaluator belongs to a company, or to a u
 | Feature | Endpoints | Page now | Gap | Part |
 |---|---|---|---|---|
 | ID applications: list by status, details with the AI flag and earlier attempts, the ID image, approve (with a listed university and the major) or reject with a note | `GET /api/verifications`, `GET /api/verifications/{id}`, `/proof`, `PUT .../review`, `GET /api/universities` | `AdminAccounts` (**outdated**: organization account requests) | Rewrite as ID applications | 3e |
-| Challenge moderation: the PendingReview queue, open or block by hand, unblock what the AI blocked, edit any challenge | `GET /api/challenges?status=PendingReview` (and Blocked), `PUT .../manual-review`, `POST .../unblock`, `PUT /api/challenges/{id}` | `AdminChallenges` (mock) | Real queue and actions | 3b; edit or close any challenge: 6 |
-| Organizations: list, add, edit (partner flag, email domain), details | `GET/POST/PUT /api/organizations` | None | New | 3b; edit: 6 |
-| Representatives: add (including a university's lead), move, disable; change the lead | `POST .../representatives`, `.../college`, `.../active`, `PUT .../lead` | None | New, on the organization | 3b; changing the lead: 6 |
-| Evaluators of any organization | As for representatives | None | Reuse | 3b |
+| Challenge moderation: the PendingReview queue, open or block by hand, unblock what the AI blocked, edit any challenge | `GET /api/challenges?status=PendingReview` (and Blocked), `PUT .../manual-review`, `POST .../unblock`, `PUT /api/challenges/{id}` | `AdminChallenges` (`/admin/challenges`) and `AdminChallenge` (`/admin/challenges/{id}`) (D113) | Change or close any challenge | Done; changing or closing: 6 |
+| Organizations: list, add, edit (partner flag, email domain), details | `GET/POST/PUT /api/organizations` | `AdminOrganizations` (`/admin/organizations`), `AdminOrganization` (`/admin/organizations/{id}`) | Change an organization | Done; changing: 6 |
+| Representatives: add (including a university's lead), move, disable; change the lead | `POST .../representatives`, `.../college`, `.../active`, `PUT .../lead` | `AdminOrganization` | Change the lead | Done; changing the lead: 6 |
+| Evaluators of any organization | As for representatives | `AdminOrganization` | None | Done |
 | Admins (staff): list, add | `GET/POST /api/admin/staff` | None | New | 6 |
-| Accounts: disable, enable, reset 2FA (by email) | `POST /api/admin/accounts/{email}/disable`, `/enable`, `/2fa/reset` | `AdminUsers` (mock list; see "no endpoint") | Rewrite as an action form | 3b |
+| Accounts: disable, enable, reset 2FA (by email) | `POST /api/admin/accounts/{email}/disable`, `/enable`, `/2fa/reset` | `AdminUsers` (`/admin/users`), and on each person of an organization | None | Done |
 | Categories: add, rename | `GET/POST/PUT /api/categories` | None | New | 6 |
 | Rewards override: change or delete a reward | `PUT/DELETE /api/rewards/{id}` | None | New, on the submission | 6 |
 | All job offers; withdraw | `GET /api/job-offers`, `/withdraw` | None | New | 6 |

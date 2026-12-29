@@ -5,7 +5,10 @@
 *@
 @inherits TranslatedLayout
 @using TalentBridge.Api
+@using TalentBridge.Auth
 @inject NavigationManager Nav
+@inject AuthSession Session
+@inject AdminCounts Counts
 @inject AdminState Admin
 
 <div class="app">
@@ -24,8 +27,9 @@
         <nav class="side-nav">
             <NavLink href="admin" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>@L.T("لوحة التحكم", "Dashboard")</span></NavLink>
             <NavLink href="admin/accounts"><Icon Name="badge-check" /><span>@L.T("طلبات الحسابات", "Account requests")</span> @if (Admin.PendingAccounts > 0) { <span class="nav-count">@L.Number(Admin.PendingAccounts)</span> }</NavLink>
-            <NavLink href="admin/challenges"><Icon Name="clipboard-check" /><span>@L.T("مراجعة التحديات", "Challenge review")</span> @if (Admin.PendingChallenges > 0) { <span class="nav-count">@L.Number(Admin.PendingChallenges)</span> }</NavLink>
-            <NavLink href="admin/users"><Icon Name="users" /><span>@L.T("المستخدمون", "Users")</span></NavLink>
+            <NavLink href="admin/challenges"><Icon Name="clipboard-check" /><span>@L.T("مراجعة التحديات", "Challenge review")</span> @if (Counts.Challenges > 0) { <span class="nav-count">@L.Number(Counts.Challenges)</span> }</NavLink>
+            <NavLink href="admin/organizations"><Icon Name="landmark" /><span>@L.T("الجهات", "Organizations")</span></NavLink>
+            <NavLink href="admin/users"><Icon Name="users" /><span>@L.T("الحسابات", "Accounts")</span></NavLink>
             <a href=""><Icon Name="globe" /><span>@L.T("عرض الموقع", "View the site")</span></a>
         </nav>
 
@@ -45,9 +49,9 @@
         <header class="topbar">
             <button class="icon-btn menu-toggle" aria-label="@L.T("القائمة", "Menu")" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
 
-            <form class="topbar-search" @onsubmit:preventDefault>
+            <form class="topbar-search" role="search" @onsubmit="Search">
                 <Icon Name="search" />
-                <input type="search" placeholder="@L.T("ابحث عن مستخدم، شركة، جامعة، تحدٍ...", "Search users, companies, universities, challenges...")">
+                <input type="search" dir="auto" maxlength="200" aria-label="@L.T("البحث في الجهات", "Search the organizations")" placeholder="@L.T("ابحث عن شركة أو جامعة...", "Search companies and universities...")" @bind="searched">
             </form>
 
             <div class="topbar-actions">
@@ -62,11 +66,23 @@
 
 @code {
     private bool sidebarOpen; // the sidebar on small screens
+    private string? searched;
 
     protected override void OnInitialized()
     {
         Nav.LocationChanged += OnPageChanged;   // close the sidebar after moving to another page
         Admin.Changed += Redraw;                // the counts follow the reviews
+        Counts.Changed += Redraw;
+        _ = LoadCountsAsync();
+    }
+
+    // Only for an Admin: another account that opens an address of these pages is on its way out (RoleGuard).
+    private Task LoadCountsAsync() => Session.Account?.Role == Roles.Admin ? Counts.LoadAsync() : Task.CompletedTask;
+
+    private void Search()
+    {
+        Nav.NavigateTo(Query.Of("admin/organizations", new() { ["search"] = searched?.Trim() }));
+        searched = null;
     }
 
     private void Redraw() => InvokeAsync(StateHasChanged);
@@ -74,12 +90,13 @@
     private void OnPageChanged(object? sender, LocationChangedEventArgs e)
     {
         sidebarOpen = false;
-        InvokeAsync(StateHasChanged);
+        InvokeAsync(async () => { StateHasChanged(); await LoadCountsAsync(); });
     }
 
     protected override void OnDispose()
     {
         Nav.LocationChanged -= OnPageChanged;
         Admin.Changed -= Redraw;
+        Counts.Changed -= Redraw;
     }
 }

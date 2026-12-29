@@ -123,6 +123,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D110 | The API's error titles in Arabic | 29 Dec 2026 | **Proposed** |
 | D111 | AI models stored on the server | 29 Dec 2026 | **Proposed** |
 | D112 | Swagger: a summary and an example everywhere | 29 Dec 2026 | **Proposed** |
+| D113 | Pages for challenge checks, organizations, their people, and accounts | 29 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1389,6 +1390,26 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Taken out of the design** because nothing stands behind it: the box "Chat with AI", and searching for companies and universities. The search field at the top searches the challenges.
   - `/profile` and `/notifications` still show the design's sample data; they come with parts 6 and 7.
   - **Tests:** the new fields in `backend.Tests`; 204 new tests in `frontend.Tests`. In Edge against the real backend: 39 checks from an empty list to a result with feedback, both languages, three widths and dark mode.
+
+### D113. Pages for challenge checks, organizations, their people, and accounts
+- **Decision:**
+  - `/admin/challenges` shows the challenges that wait for a person, because the automatic check did not work, and the blocked ones. `/admin/challenges/{id}` opens or blocks one by hand, with a reason, or unblocks it.
+  - `/admin/organizations` lists and adds companies and universities. `/admin/organizations/{id}` adds representatives and evaluators, moves a college's representative, renames an evaluator, and disables, enables or resets the two-factor authentication of each of them.
+  - `/admin/users` ("Accounts") does the last three for any account by its email, students included.
+  - The Admin's menu shows how many challenges wait. The search field at the top searches the organizations.
+  - `/company/people` and `/university/people` show representatives the people of their own organization. A company's representatives manage all of its evaluators. A college's representatives manage those of their college, and the lead those of a college without an active representative (D64), and the colleges' representatives (D55).
+- **Why:** companies and universities can only be added by an Admin, and a challenge that could not be checked stays invisible until a person decides (D16).
+- **Source:** the user's work order of 29 Dec 2026, part 3b. The details below were chosen while building it, for the user to review.
+- **Affects:** the frontend and its README, `FRONTEND_GAPS.md`, CHANGE_PLAN, PROJECT_PLAN. No change in `backend/`.
+- **Details (as built, 29 Dec 2026):**
+  - **First passwords:** the Admin gives the new account a first password, and the page suggests one (four groups of four letters and digits from a secure random generator, none that look alike). It is shown once, after the account was made, because the platform sends no email about it.
+  - **The reasons** of the automatic check are shown in the language of the page (`Data/ReviewReasons.cs`). A test compares them with the backend's rules and the text AI's notes. What an Admin wrote is shown as written.
+  - **A university** can be a partner only with an email domain, as in the backend. The page says that a test email must have reached a real address there first (D100).
+  - **The own account** cannot be disabled or reset on the Accounts page.
+  - **No list of all accounts:** the API has none. It is one of the designs that wait for approval (D106).
+  - The representatives' pages offer only what the API allows, and the design's page for supervisors is gone: evaluators do that work (D93).
+  - Changing an organization, naming a new lead and changing a challenge's text come with part 6.
+  - **Tests:** 97 new ones in `frontend.Tests`. In Edge against the real backend: 20 steps from an empty queue to a disabled student, both languages, three widths and dark mode; and 8 steps on the representatives' pages, as a company's representative, a university's lead and a college's representative.
 
 ## Proposed decisions (29 Dec 2026)
 

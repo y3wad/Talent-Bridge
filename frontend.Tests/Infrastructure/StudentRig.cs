@@ -6,48 +6,68 @@ using TalentBridge.Services;
 
 namespace frontend.Tests.Infrastructure;
 
-/// <summary>A page of a signed-in student (bUnit), with the API's answers. A path without an answer gives a 404.</summary>
-public sealed class StudentRig : IDisposable
+/// <summary>A page of a signed-in account (bUnit), with the API's answers. A path without an answer gives a 404.</summary>
+public abstract class SignedInRig<TRig> : IDisposable where TRig : SignedInRig<TRig>
 {
     public FormRig Rig { get; }
     public Samples Sample { get; }
     public NavigationManager Nav => Rig.Nav;
     public string Address => Nav.ToBaseRelativePath(Nav.Uri);
 
-    public StudentRig(string language = LanguageState.English)
+    protected SignedInRig(string language, string email, string role, Func<Samples, string> name, int organizationId = 1)
     {
         Rig = new FormRig(language);
         Sample = new Samples(language);
-        Rig.Client.SignInAsync(expiresIn: TimeSpan.FromHours(8), name: Sample.Leader.FullName).GetAwaiter().GetResult();
+        Rig.Client.SignInAsync(expiresIn: TimeSpan.FromHours(8), name: name(Sample), email: email, role: role, organizationId: organizationId).GetAwaiter().GetResult();
+    }
+
+    public TRig Answer(string path, object answer) => On(path, _ => FakeApi.Json(HttpStatusCode.OK, Samples.Json(answer)));
+    public TRig Refuse(string path, HttpStatusCode status, string title) => On(path, _ => FakeApi.Problem(status, title));
+
+    public TRig On(string path, Func<SeenRequest, HttpResponseMessage> answer)
+    {
+        Rig.Api.On(path, answer);
+        return (TRig)this;
+    }
+
+    public List<SeenRequest> Calls(string path) => Rig.Api.Calls(path);
+
+    /// <summary>A field of the last JSON that was sent to this path; null when it was not in it.</summary>
+    public string? Sent(string path, string field)
+    {
+        using var body = JsonDocument.Parse(Calls(path).Last(c => c.Body.Length > 0).Body);
+        return body.RootElement.TryGetProperty(field, out var value) && value.ValueKind != JsonValueKind.Null ? value.ToString() : null;
+    }
+
+    public IRenderedComponent<T> Open<T>(object? id = null) where T : IComponent =>
+        Rig.Render<T>(p => { if (id is not null) Assert.True(p.TryAdd("Id", id)); });
+
+    /// <summary>Opens the page at an address with a query.</summary>
+    public IRenderedComponent<T> OpenAt<T>(string address) where T : IComponent
+    {
+        Nav.NavigateTo(address);
+        return Rig.Render<T>();
+    }
+
+    public void Dispose() => Rig.Dispose();
+}
+
+public sealed class StudentRig : SignedInRig<StudentRig>
+{
+    public StudentRig(string language = LanguageState.English) : base(language, Samples.Me, "Student", s => s.Leader.FullName)
+    {
         Answer("api/categories", new[] { new { id = 4, name = "Data Science and Artificial Intelligence" }, new { id = 15, name = "Marketing" } })
             .Answer("api/teams", Array.Empty<object>())
             .Answer("api/invitations", Array.Empty<object>())
             .Answer("api/submissions/mine", Array.Empty<object>());
     }
-
-    public StudentRig Answer(string path, object answer) => On(path, _ => FakeApi.Json(HttpStatusCode.OK, Samples.Json(answer)));
-    public StudentRig Refuse(string path, HttpStatusCode status, string title) => On(path, _ => FakeApi.Problem(status, title));
-
-    public StudentRig On(string path, Func<SeenRequest, HttpResponseMessage> answer)
-    {
-        Rig.Api.On(path, answer);
-        return this;
-    }
-
-    public List<SeenRequest> Calls(string path) => Rig.Api.Calls(path);
-
-    /// <summary>A field of the last JSON that was sent to this path.</summary>
-    public string? Sent(string path, string field)
-    {
-        using var body = JsonDocument.Parse(Calls(path)[^1].Body);
-        return body.RootElement.GetProperty(field).ToString();
-    }
-
-    public IRenderedComponent<T> Open<T>(Guid? id = null) where T : IComponent =>
-        Rig.Render<T>(p => { if (id is { } value) Assert.True(p.TryAdd("Id", value)); });
-
-    public void Dispose() => Rig.Dispose();
 }
+
+public sealed class AdminRig(string language = LanguageState.English) : SignedInRig<AdminRig>(language, Samples.Admin, "Admin", s => s.T("هدى سالم", "Huda Salem"));
+
+/// <summary>A representative, signed in as one of those in <see cref="Samples.CompanyDetails"/> or <see cref="Samples.UniversityDetails"/>.</summary>
+public sealed class RepresentativeRig(string email, int organizationId, string language = LanguageState.English)
+    : SignedInRig<RepresentativeRig>(language, email, "Representative", s => s.T("ممثل", "Representative"), organizationId);
 
 internal static class Shown
 {

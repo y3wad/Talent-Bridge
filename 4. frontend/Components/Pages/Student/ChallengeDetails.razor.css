@@ -46,20 +46,6 @@
 .cd-card h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; color: var(--navy); margin-bottom: 14px; }
 .cd-card h2 ::deep svg { color: var(--primary); }
 
-/* goals */
-.goals { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
-.goals li { display: flex; align-items: flex-start; gap: 12px; color: var(--text); overflow-wrap: anywhere; }
-.goals li > bdi { padding-top: 2px; }
-.goals span {
-  width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
-  display: grid; place-items: center; background: var(--primary-soft); color: var(--blue-ink); font-weight: 700; font-size: 14px;
-}
-
-/* what to hand in + how it is evaluated */
-.two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.checks li { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; font-size: 14px; color: var(--text-light); overflow-wrap: anywhere; }
-.checks ::deep svg { width: 17px; height: 17px; margin-top: 4px; color: #16a34a; }
-
 /* timeline */
 .timeline { position: relative; display: flex; flex-direction: column; gap: 18px; }
 .timeline::before { content: ""; position: absolute; top: 12px; bottom: 12px; inset-inline-start: 11px; width: 2px; background: var(--border); }
@@ -101,7 +87,6 @@
   .cd-numbers { grid-template-columns: 1fr 1fr; }
   .cd-numbers > div:nth-child(3) { border-inline-start: 0; }
   .cd-numbers > div:nth-child(n+3) { border-top: 1px solid var(--border); }
-  .two-cols { grid-template-columns: 1fr; gap: 10px; }
 }
 @media (max-width: 560px) {
   .cd-cover { height: 110px; }

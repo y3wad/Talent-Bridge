@@ -12,6 +12,29 @@ public static class Labels
         _ => l.T("متقدم", "Advanced"),
     };
 
+    /// <summary>As the organization and the Admins see it.</summary>
+    public static string Label(this LanguageState l, ChallengeStatus status) => status switch
+    {
+        ChallengeStatus.Draft => l.T("مسودة", "Draft"),
+        ChallengeStatus.PendingReview => l.T("بانتظار المراجعة", "Waiting for review"),
+        ChallengeStatus.Open => l.T("مفتوح", "Open"),
+        ChallengeStatus.Blocked => l.T("محجوب", "Blocked"),
+        ChallengeStatus.Closed => l.T("مغلق", "Closed"),
+        _ => l.T("مؤرشف", "Archived"),
+    };
+
+    /// <summary>The colour of the status, for the class "stage" (common.css).</summary>
+    public static string Color(this ChallengeStatus status) => status switch
+    {
+        ChallengeStatus.PendingReview => "orange",
+        ChallengeStatus.Open => "green",
+        ChallengeStatus.Blocked => "red",
+        _ => "gray",
+    };
+
+    public static string Label(this LanguageState l, OrganizationType type) =>
+        type == OrganizationType.University ? l.T("جامعة", "University") : l.T("شركة", "Company");
+
     public static string Label(this LanguageState l, TeamStage stage) => stage switch
     {
         TeamStage.Forming => l.T("قيد العمل", "In progress"),

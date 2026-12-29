@@ -1,8 +1,12 @@
 using System.Text.RegularExpressions;
 using frontend.Tests.Infrastructure;
 using Microsoft.AspNetCore.Components;
+using TalentBridge.Api;
 using TalentBridge.Components.Layout;
+using TalentBridge.Components.Pages.Admin;
+using TalentBridge.Components.Pages.Company;
 using TalentBridge.Components.Pages.Student;
+using TalentBridge.Components.Pages.University;
 using TalentBridge.Components.Shared;
 using TalentBridge.Data;
 using TalentBridge.Services;
@@ -64,7 +68,8 @@ public partial class TranslationTests
 
     [Fact]
     public void The_first_translated_pages_are_marked() =>
-        Assert.Superset(new HashSet<Type> { typeof(Home), typeof(Login), typeof(Register), typeof(Settings), typeof(Dashboard), typeof(Challenges), typeof(ChallengeDetails), typeof(Projects), typeof(Team), typeof(SubmitSolution) }, PageRig.TranslatedPages.ToHashSet());
+        Assert.Superset(new HashSet<Type> { typeof(Home), typeof(Login), typeof(Register), typeof(Settings), typeof(Dashboard), typeof(Challenges), typeof(ChallengeDetails), typeof(Projects), typeof(Team), typeof(SubmitSolution),
+            typeof(AdminChallenges), typeof(AdminChallenge), typeof(AdminOrganizations), typeof(AdminOrganization), typeof(AdminUsers), typeof(CompanyPeople), typeof(UniversityPeople) }, PageRig.TranslatedPages.ToHashSet());
 
     [Theory]
     [InlineData("<h1>مرحباً</h1>", 1)]                                                     // text
@@ -159,7 +164,10 @@ public partial class TranslationTests
         var rig = new PageRig(language);
         if (page == typeof(Login) || page == typeof(Register) || page == typeof(Home))
             return rig;
-        await rig.Client.SignInAsync(name: language == LanguageState.English ? "Sara Ahmad" : "سارة أحمد");
+        var role = page.Namespace == typeof(AdminUsers).Namespace ? Roles.Admin
+            : page.Namespace == typeof(CompanyPeople).Namespace || page.Namespace == typeof(UniversityPeople).Namespace ? Roles.Representative
+            : Roles.Student;
+        await rig.Client.SignInAsync(name: language == LanguageState.English ? "Sara Ahmad" : "سارة أحمد", role: role);
         return rig;
     }
 

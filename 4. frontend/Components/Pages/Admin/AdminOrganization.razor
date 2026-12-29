@@ -1,0 +1,104 @@
+@* One company or university, with its representatives and evaluators (UC33, D55, D63, D113). *@
+@page "/admin/organizations/{Id:int}"
+@attribute [Translated]
+@layout AdminLayout
+@inherits DataPage
+@using TalentBridge.Api
+
+<PageTitle>@(details?.Organization.Name ?? L.T("جهة", "Organization")) | TalentBridge</PageTitle>
+<main class="page">
+  <nav class="crumbs" aria-label="@L.T("مكان الصفحة", "Where this page is")">
+    <a href="admin/organizations"><Icon Name="landmark" />@L.T("الجهات", "Organizations")</a>
+    <Icon Name="chevron-left" />
+    <bdi>@(details?.Organization.Name ?? "…")</bdi>
+  </nav>
+
+  @if (error?.Status == 404)
+  {
+      <section class="empty-box"><Icon Name="search-x" /><h1>@L.T("لم نجد هذه الجهة", "This organization was not found")</h1></section>
+  }
+  else if (details is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else
+  {
+      var organization = details.Organization;
+      <section class="panel review-head">
+        <span class="tile @Initial.Color(organization.Name)" aria-hidden="true">@Initial.Of(organization.Name)</span>
+        <div>
+          <h1><bdi>@organization.Name</bdi></h1>
+          <p class="row-facts">
+            <span><Icon Name="@(organization.IsUniversity ? "landmark" : "building-2")" />@L.Label(organization.Type)</span>
+            @if (organization.City is not null)
+            {
+                <span><Icon Name="map-pin" /><bdi>@organization.City</bdi></span>
+            }
+            @if (organization.EmailDomain is not null)
+            {
+                <span><Icon Name="mail" /><bdi dir="ltr">@("@" + organization.EmailDomain)</bdi></span>
+            }
+            <span><Icon Name="calendar" />@L.T("أُضيفت في", "Added on") @Day(organization.CreatedAt)</span>
+          </p>
+        </div>
+        @if (organization.IsPartner)
+        {
+            <span class="stage green"><Icon Name="handshake" />@L.T("شريكة", "Partner")</span>
+        }
+      </section>
+
+      <RepresentativesCard Details="details" CanManage="true" ByAdmin="true" OnChanged="ReloadAsync" />
+
+      <EvaluatorsCard OrganizationId="organization.Id" Evaluators="details.Evaluators" Colleges="@(organization.IsUniversity ? details.Colleges : null)" CanManage="true" ByAdmin="true" OnChanged="ReloadAsync" />
+
+      @if (organization.IsUniversity)
+      {
+          <section class="panel">
+            <h2><Icon Name="graduation-cap" />@L.T("الكليات", "Colleges")</h2>
+            @if (details.Colleges.Count == 0)
+            {
+                <p class="panel-empty">@L.T("لا توجد كليات بعد. يضيفها الممثل الرئيسي للجامعة.", "There are no colleges yet. The university's lead adds them.")</p>
+            }
+            <ul class="people">
+              @foreach (var college in details.Colleges)
+              {
+                  <li class="person" @key="college.Id">
+                    <span class="tile @Initial.Color(college.Name)" aria-hidden="true">@Initial.Of(college.Name)</span>
+                    <div class="person-who"><strong><bdi>@college.Name</bdi></strong>
+                      <small>@L.Count(college.MajorCount, Noun.Major) · @L.Count(college.RepresentativeCount, Noun.Representative) · @L.Count(college.StudentCount, Noun.Student)</small></div>
+                  </li>
+              }
+            </ul>
+          </section>
+      }
+  }
+</main>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private OrganizationDetailResponse? details;
+    private ApiError? error;
+    private int? shownFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (shownFor == Id)
+            return;
+        shownFor = Id;
+        await LoadAsync();
+    }
+
+    private Task LoadAsync()
+    {
+        (details, error) = (null, null);
+        return ReloadAsync();
+    }
+
+    // After a change the page stays as it is until the answer is there.
+    private async Task ReloadAsync()
+    {
+        var result = await Api.GetAsync<OrganizationDetailResponse>($"api/organizations/{Id}", ct: Leaving);
+        (details, error) = (result.Value ?? details, result.Error);
+    }
+}

@@ -39,7 +39,7 @@ public sealed partial class PageRig : IAsyncDisposable
             .AddSingleton<IRegistrationStore>(new MemoryRegistrationStore())
             .AddSingleton<VisitorClock>()
             .AddSingleton<NotificationState>().AddSingleton<CompanyNotificationState>().AddSingleton<UniversityNotificationState>()
-            .AddSingleton<UniversityRequestsState>().AddSingleton<AdminState>()
+            .AddSingleton<UniversityRequestsState>().AddSingleton<AdminState>().AddSingleton<AdminCounts>()
             .BuildServiceProvider();
         renderer = new HtmlRenderer(services, NullLoggerFactory.Instance);
     }

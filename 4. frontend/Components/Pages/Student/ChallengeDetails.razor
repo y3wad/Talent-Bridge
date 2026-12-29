@@ -80,42 +80,7 @@
 
         <!-- ================= Main column ================= -->
         <div class="cd-main">
-          <section class="cd-card">
-            <h2><Icon Name="file-text" />@L.T("وصف التحدي", "The challenge")</h2>
-            <p class="long-text" dir="auto">@challenge.Description</p>
-          </section>
-
-          <section class="cd-card">
-            <h2><Icon Name="crosshair" />@L.T("أهداف التحدي", "Goals")</h2>
-            <p class="long-text" dir="auto">@challenge.Goals</p>
-            <ol class="goals">
-              @foreach (var (objective, index) in challenge.Objectives.Select((text, i) => (text, i + 1)))
-              {
-                  <li><span aria-hidden="true">@index</span><bdi>@objective</bdi></li>
-              }
-            </ol>
-          </section>
-
-          <section class="cd-card two-cols">
-            <div>
-              <h2><Icon Name="list-checks" />@L.T("المطلوب تسليمه", "What to hand in")</h2>
-              <ul class="checks">
-                @foreach (var item in challenge.Deliverables)
-                {
-                    <li><Icon Name="check" /><bdi>@item</bdi></li>
-                }
-              </ul>
-            </div>
-            <div>
-              <h2><Icon Name="scale" />@L.T("معايير التقييم", "How it is evaluated")</h2>
-              <ul class="checks">
-                @foreach (var item in challenge.EvaluationCriteria)
-                {
-                    <li><Icon Name="check" /><bdi>@item</bdi></li>
-                }
-              </ul>
-            </div>
-          </section>
+          <ChallengeText Challenge="challenge" />
 
           <section class="cd-card">
             <h2><Icon Name="calendar-range" />@L.T("الجدول الزمني", "Timeline")</h2>

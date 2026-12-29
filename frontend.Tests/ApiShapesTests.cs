@@ -18,13 +18,15 @@ public partial class ApiShapesTests
 
     public static TheoryData<Type> Enums() => new(
         typeof(ChallengeStatus), typeof(ChallengeVisibility), typeof(ChallengeDifficulty), typeof(MemberRole), typeof(TeamStage),
-        typeof(RepresentationStatus), typeof(TeamInvitationStatus), typeof(SubmissionStatus), typeof(RewardType));
+        typeof(RepresentationStatus), typeof(TeamInvitationStatus), typeof(SubmissionStatus), typeof(RewardType), typeof(OrganizationType));
 
     public static TheoryData<Type> Records() => new(
         typeof(OrganizationRef), typeof(CategoryRef), typeof(CollegeRef), typeof(ChallengeResponse), typeof(RecommendationsResponse),
         typeof(TeamChallengeRef), typeof(TeamMemberResponse), typeof(InvitationResponse), typeof(RepresentationResponse), typeof(TeamResponse),
         typeof(ChallengeSummary), typeof(SubmissionMemberResponse), typeof(TeamSummary), typeof(RewardResponse), typeof(SubmissionResponse),
-        typeof(FeedbackItem), typeof(TeamFeedbackResponse), typeof(MeResponse), typeof(MajorRef), typeof(StudentMajorResponse));
+        typeof(FeedbackItem), typeof(TeamFeedbackResponse), typeof(MeResponse), typeof(MajorRef), typeof(StudentMajorResponse),
+        typeof(ModerationInfo), typeof(OrganizationSummaryResponse), typeof(RepresentativeResponse), typeof(EvaluatorResponse),
+        typeof(CollegeSummaryResponse), typeof(OrganizationDetailResponse), typeof(AccountStatusResponse));
 
     [Theory]
     [MemberData(nameof(Enums))]

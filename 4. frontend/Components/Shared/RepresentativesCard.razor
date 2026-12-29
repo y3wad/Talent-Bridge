@@ -1,0 +1,106 @@
+@* The representatives of an organization: add, move to another college, disable and enable (D55). For Admins, and for a
+   university's lead, who manages the representatives of the colleges but not the lead. *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject ApiClient Api
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><Icon Name="users-round" />@L.T("الممثلون", "Representatives")</h2>
+    @if (CanManage && !adding && (LeadPossible || CollegesToChoose is null or { Count: > 0 }))
+    {
+        <button type="button" class="mini-btn" @onclick="() => (adding, added) = (true, null)"><Icon Name="user-plus" />@L.T("إضافة ممثل", "Add a representative")</button>
+    }
+  </div>
+  @if (added is { } account)
+  {
+      <AddedAccount Account="account" OnClosed="() => added = null" />
+  }
+  @if (adding)
+  {
+      <NewAccountForm TPerson="RepresentativeResponse" Id="new-representative" Path="@Path" Colleges="CollegesToChoose" LeadPossible="LeadPossible"
+                      OnAdded="AddedAsync" OnCancelled="() => adding = false" />
+  }
+  @if (Details.Representatives.Count == 0)
+  {
+      <p class="panel-empty">@(University
+          ? L.T("لا يوجد ممثل بعد. أضف الممثل الرئيسي أولاً: يدير الكليات وممثليها.", "Nobody yet. Add the lead first: the lead manages the colleges and their representatives.")
+          : L.T("لا يوجد ممثل بعد. ينشر الممثلون تحديات الجهة ويديرون مقيّميها.", "Nobody yet. Representatives post the organization's challenges and manage its evaluators."))</p>
+  }
+  <ul class="people">
+    @foreach (var person in Details.Representatives)
+    {
+        <PersonRow @key="person.Id" Person="person" Path="@($"{Path}/{person.Id}")" ByAdmin="ByAdmin" CanManage="CanManage && (ByAdmin || !person.IsLead)" OnChanged="OnChanged"
+                   Mark="@(person.IsLead ? L.T("الممثل الرئيسي", "Lead") : person.College?.Name)">
+          <Actions>
+            @if (!person.IsLead && Details.Colleges.Any(c => c.Id != person.College?.Id) && University)
+            {
+                <button type="button" class="mini-btn" aria-expanded="@(moving == person.Id ? "true" : "false")" @onclick="() => StartMoving(person)"><Icon Name="landmark" />@L.T("نقل", "Move")</button>
+            }
+          </Actions>
+          <Below>
+            @if (moving == person.Id)
+            {
+                <form class="inline-form" @onsubmit="() => MoveAsync(person)">
+                  <label for="move-@person.Id">@L.T("الكلية الجديدة", "New college")</label>
+                  <div class="input-box"><Icon Name="landmark" />
+                    <select id="move-@person.Id" required @bind="target">
+                      <option value="">@L.T("اختر...", "Choose...")</option>
+                      @foreach (var college in Details.Colleges.Where(c => c.Id != person.College?.Id))
+                      {
+                          <option value="@college.Id">@college.Name</option>
+                      }
+                    </select>
+                  </div>
+                  <button type="submit" class="mini-btn" disabled="@working">@L.T("نقل", "Move")</button>
+                  <button type="button" class="mini-btn plain" @onclick="() => moving = null">@L.T("إلغاء", "Cancel")</button>
+                </form>
+                @if (error is not null)
+                {
+                    <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+                }
+            }
+          </Below>
+        </PersonRow>
+    }
+  </ul>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public OrganizationDetailResponse Details { get; set; } = default!;
+    [Parameter] public bool CanManage { get; set; }
+    [Parameter] public bool ByAdmin { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool adding, working;
+    private (string Email, string Password)? added;
+    private int? moving;
+    private string? target;
+    private ApiError? error;
+
+    private bool University => Details.Organization.IsUniversity;
+    private string Path => $"api/organizations/{Details.Organization.Id}/representatives";
+    private IReadOnlyList<CollegeSummaryResponse>? CollegesToChoose => University ? Details.Colleges : null;
+    private bool LeadPossible => ByAdmin && University && !Details.Representatives.Any(r => r.IsLead);
+
+    private async Task AddedAsync((string, string) account)
+    {
+        (adding, added) = (false, account);
+        await OnChanged.InvokeAsync();
+    }
+
+    private void StartMoving(RepresentativeResponse person) => (moving, target, error) = (moving == person.Id ? null : person.Id, null, null);
+
+    private async Task MoveAsync(RepresentativeResponse person)
+    {
+        if (working || !int.TryParse(target, out var college))
+            return;
+        working = true;
+        var result = await Api.PutAsync<RepresentativeResponse>($"{Path}/{person.Id}/college", new { collegeId = college });
+        (working, error) = (false, result.Error);
+        if (!result.Succeeded)
+            return;
+        moving = null;
+        await OnChanged.InvokeAsync();
+    }
+}

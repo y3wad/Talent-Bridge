@@ -27,6 +27,10 @@ public sealed class FormRig : BunitContext
             .AddSingleton(Client.Client)
             .AddSingleton<SignInService>()
             .AddSingleton<IRegistrationStore>(Kept)
-            .AddSingleton<VisitorClock>();
+            .AddSingleton<VisitorClock>()
+            .AddSingleton<AdminCounts>();
     }
+
+    /// <summary>The sample data that the Admin's sidebar still needs for the pages that are designs.</summary>
+    public void AddDesignData() => Services.AddSingleton<AdminState>();
 }

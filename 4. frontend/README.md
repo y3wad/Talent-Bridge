@@ -107,6 +107,13 @@ The student's pages are the example (`Components/Pages/Student`).
 - When the API refuses an action, read the data again: it is no longer what the page showed.
 - `frontend.Tests/Infrastructure/StudentRig.cs` shows a page with a faked API and `Samples.cs` has the answers. `ApiShapesTests` compares the records in `Api/` with those of the backend, so a renamed field fails a test instead of staying empty on the page.
 
+### Lists and people of an organization (D113)
+
+- The styles of these pages are in `wwwroot/css/common.css`, "Lists and boxes": `.page-title`, `.panel`, `.pill-tabs`, `.row-card`, `.review-head`, `.facts`, `.account-form`.
+- `<RepresentativesCard>` and `<EvaluatorsCard>` show and change the people of an organization, for an Admin, a company or a university. `<NewAccountForm>` adds one, and `<AddedAccount>` shows the first password once.
+- `<ChallengeText>` shows what a challenge says, for every role.
+- `Data/ReviewReasons.cs` has the Arabic of the automatic check's reasons. When a rule in the backend or a note in `ai/text-service` changes, `ReviewReasonsTests` fails until its Arabic is there.
+
 ## Arabic and English (D95)
 
 Every header has the switch (`Components/Shared/LanguageSwitch.razor`). It works without a reload and keeps what was typed. The choice is kept in the browser (`tb-language` in local storage); the default is Arabic.

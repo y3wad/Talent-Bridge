@@ -58,7 +58,8 @@ builder.Services.AddScoped<NotificationState>();         // student: which notif
 builder.Services.AddScoped<CompanyNotificationState>();  // company: which notifications are read
 builder.Services.AddScoped<UniversityRequestsState>();   // university: challenge requests from companies
 builder.Services.AddScoped<UniversityNotificationState>(); // university: which notifications are read
-builder.Services.AddScoped<AdminState>();                 // admin: account requests + challenges to review
+builder.Services.AddScoped<AdminState>();                 // admin: the sample data of the pages that are still designs
+builder.Services.AddScoped<AdminCounts>();                // admin: the numbers in the sidebar (D113)
 
 var app = builder.Build();
 

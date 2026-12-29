@@ -1,0 +1,192 @@
+@* One challenge as an Admin checks it (UC35, D113): what it says, what the automatic check found, and the decision. *@
+@page "/admin/challenges/{Id:guid}"
+@attribute [Translated]
+@layout AdminLayout
+@inherits DataPage
+@using TalentBridge.Api
+@inject AdminCounts Counts
+
+<PageTitle>@(challenge?.Title ?? L.T("مراجعة تحدٍ", "Review a challenge")) | TalentBridge</PageTitle>
+<main class="page">
+  <nav class="crumbs" aria-label="@L.T("مكان الصفحة", "Where this page is")">
+    <a href="admin/challenges"><Icon Name="clipboard-check" />@L.T("مراجعة التحديات", "Challenge review")</a>
+    <Icon Name="chevron-left" />
+    <bdi>@(challenge?.Title ?? "…")</bdi>
+  </nav>
+
+  @if (error?.Status == 404)
+  {
+      <section class="empty-box"><Icon Name="search-x" /><h1>@L.T("لم نجد هذا التحدي", "This challenge was not found")</h1></section>
+  }
+  else if (challenge is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else
+  {
+      <section class="panel review-head">
+        <span class="tile @Initial.Color(challenge.PostedByOrganization.Name)" aria-hidden="true">@Initial.Of(challenge.PostedByOrganization.Name)</span>
+        <div>
+          <h1><bdi>@challenge.Title</bdi></h1>
+          <p class="row-facts">
+            <span><Icon Name="landmark" /><a href="@($"admin/organizations/{challenge.PostedByOrganization.Id}")"><bdi>@challenge.PostedByOrganization.Name</bdi></a></span>
+            @if (challenge.College is { } college)
+            {
+                <span><Icon Name="graduation-cap" /><bdi>@college.Name</bdi></span>
+            }
+            <span><Icon Name="mail" /><bdi>@challenge.PostedByEmail</bdi></span>
+          </p>
+        </div>
+        <span class="stage @challenge.Status.Color()">@L.Label(challenge.Status)</span>
+      </section>
+
+      @if (done is not null)
+      {
+          <p class="notice" role="status"><Icon Name="circle-check" /><span>@done</span></p>
+      }
+
+      <div class="page-cols">
+        <div>
+          <ChallengeText Challenge="challenge" />
+        </div>
+
+        <aside>
+          <section class="panel">
+            <h2><Icon Name="shield-check" />@L.T("نتيجة الفحص", "Result of the check")</h2>
+            @if (challenge.Moderation is { QualityScore: { } score, QualityCheckedAt: { } checkedAt })
+            {
+                <p class="score"><strong>@L.Number((int)Math.Round(score * 100))%</strong> <span>@L.T("درجة الجودة", "Quality score")</span></p>
+                <p class="small-note">@L.T("فُحص في", "Checked on") @When(checkedAt)</p>
+            }
+            else
+            {
+                <p class="small-note">@L.T("لم يعمل الفحص التلقائي عند نشر هذا التحدي، فلا بد أن يراجعه شخص.", "The automatic check did not work when this challenge was posted, so a person has to review it.")</p>
+            }
+            @if (Reasons is { Count: > 0 } reasons)
+            {
+                <h3>@L.T("الملاحظات", "What it noticed")</h3>
+                <ul class="reasons">
+                  @foreach (var reason in reasons)
+                  {
+                      <li><Icon Name="circle-alert" /><bdi>@reason</bdi></li>
+                  }
+                </ul>
+            }
+            @if (ReviewReasons.Of(challenge.Moderation?.AdminNotes, L.IsEnglish) is { Count: > 0 } notes)
+            {
+                <h3>@L.T("للإدارة فقط", "For Admins only")</h3>
+                <ul class="reasons">
+                  @foreach (var note in notes)
+                  {
+                      <li><Icon Name="info" /><bdi>@note</bdi></li>
+                  }
+                </ul>
+            }
+            @if (challenge.Moderation?.ModeratedAt is { } moderated)
+            {
+                <p class="small-note">@L.T("قررت الإدارة في", "Decided by an Admin on") @When(moderated)</p>
+            }
+          </section>
+
+          @if (challenge.Status == ChallengeStatus.PendingReview)
+          {
+              <section class="panel decision">
+                <h2><Icon Name="scale" />@L.T("القرار", "Your decision")</h2>
+                @if (challenge.Deadline <= Clock.UtcNow)
+                {
+                    <p class="notice error"><Icon Name="circle-alert" /><span>@L.T("انتهى موعد هذا التحدي، فلن يراه الطلاب وإن فتحته.", "The deadline has passed, so students will not see this challenge even if you open it.")</span></p>
+                }
+                <button type="button" class="btn btn-primary btn-block" disabled="@working" @onclick="OpenAsync"><Icon Name="check" />@L.T("فتح التحدي", "Open the challenge")</button>
+                <form @onsubmit="BlockAsync">
+                  <div class="field">
+                    <label for="block-reason">@L.T("أو احجبه، واكتب السبب", "Or block it, and say why") <span class="req">*</span></label>
+                    <div class="input-box textarea-box"><Icon Name="message-square" /><textarea id="block-reason" dir="auto" rows="4" maxlength="2000" required aria-describedby="block-hint" @bind="reason"></textarea></div>
+                    <p class="hint" id="block-hint">@L.T("تقرأ الجهة هذا النص، وتستطيع بعده تعديل التحدي.", "The organization reads this, and can then change the challenge.")</p>
+                  </div>
+                  <button type="submit" class="btn btn-outline btn-block" disabled="@working"><Icon Name="ban" />@L.T("حجب التحدي", "Block the challenge")</button>
+                </form>
+                <ApiProblem Error="problem" OnRetryAllowed="StateHasChanged" />
+              </section>
+          }
+          else if (challenge.Status == ChallengeStatus.Blocked)
+          {
+              <section class="panel decision">
+                <h2><Icon Name="scale" />@L.T("القرار", "Your decision")</h2>
+                <p class="small-note">@L.T("إن كان الحجب خطأ، فافتح التحدي للطلاب. وإلا فعلى الجهة تعديله أولاً.", "If blocking it was a mistake, open the challenge to students. Otherwise the organization has to change it first.")</p>
+                <ConfirmButton Class="btn btn-primary btn-block" Disabled="working" Question="@L.T("فتح التحدي للطلاب؟", "Open it to students?")" Answer="@L.T("فتح", "Open")" OnConfirmed="UnblockAsync"><Icon Name="check" />@L.T("إلغاء الحجب", "Unblock")</ConfirmButton>
+                <ApiProblem Error="problem" OnRetryAllowed="StateHasChanged" />
+              </section>
+          }
+
+          <section class="panel">
+            <h2><Icon Name="info" />@L.T("تفاصيل", "Details")</h2>
+            <dl class="facts">
+              <dt>@L.T("نُشر في", "Posted on")</dt><dd>@When(challenge.CreatedAt)</dd>
+              <dt>@L.T("آخر موعد", "Deadline")</dt><dd>@When(challenge.Deadline)</dd>
+              <dt>@L.T("لمن", "For")</dt><dd>@if (challenge.Visibility == ChallengeVisibility.University) {<bdi>@challenge.TargetUniversity?.Name</bdi>} else {@L.T("جميع الطلاب", "All students")}</dd>
+              <dt>@L.T("المجال", "Field")</dt><dd>@(challenge.Categories.Count == 0 ? L.T("غير محدد", "Not given") : string.Join(L.T("، ", ", "), challenge.Categories.Select(c => L.Category(c.Name))))</dd>
+              <dt>@L.T("المهارات", "Skills")</dt><dd><bdi>@string.Join(", ", challenge.Skills)</bdi></dd>
+              <dt>@L.T("المستوى", "Level")</dt><dd>@(challenge.Difficulty is { } level ? L.Label(level) : L.T("غير محدد", "Not given"))</dd>
+              <dt>@L.T("حجم الفريق", "Team size")</dt><dd>@L.TeamSize(challenge.MinTeamSize, challenge.MaxTeamSize)</dd>
+              <dt>@L.T("العمل المتوقع", "Expected work")</dt><dd>@(challenge.EstimatedHours is { } hours ? L.Count(hours, Noun.Hour) : L.T("غير محدد", "Not given"))</dd>
+            </dl>
+          </section>
+        </aside>
+      </div>
+  }
+</main>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private ChallengeResponse? challenge;
+    private ApiError? error, problem;
+    private bool working;
+    private string? reason, done;
+    private Guid? shownFor;
+
+    private IReadOnlyList<string> Reasons => ReviewReasons.Of(challenge?.Moderation?.QualityReasons, L.IsEnglish);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (shownFor == Id)
+            return;
+        shownFor = Id;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        (challenge, error, problem, done, reason) = (null, null, null, null, null);
+        var result = await Api.GetAsync<ChallengeResponse>($"api/challenges/{Id}", ct: Leaving);
+        (challenge, error) = (result.Value, result.Error);
+    }
+
+    private Task OpenAsync() => DecideAsync(() => Api.PutAsync<ChallengeResponse>($"api/challenges/{Id}/manual-review", new { approve = true }));
+    private Task UnblockAsync() => DecideAsync(() => Api.PostAsync<ChallengeResponse>($"api/challenges/{Id}/unblock"));
+
+    private async Task BlockAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(reason))
+            await DecideAsync(() => Api.PutAsync<ChallengeResponse>($"api/challenges/{Id}/manual-review", new { approve = false, reasons = reason.Trim() }));
+    }
+
+    private async Task DecideAsync(Func<Task<ApiResult<ChallengeResponse>>> decide)
+    {
+        if (working)
+            return;
+        working = true;
+        var result = await decide();
+        (working, problem) = (false, result.Error);
+        if (result.Value is { } changed)
+        {
+            challenge = changed;
+            done = changed.Status == ChallengeStatus.Open
+                ? L.T("التحدي مفتوح الآن ويراه الطلاب.", "The challenge is open now, and students can see it.")
+                : L.T("حُجب التحدي، وترى الجهة السبب.", "The challenge is blocked, and the organization sees why.");
+        }
+        else if (await Api.GetAsync<ChallengeResponse>($"api/challenges/{Id}", ct: Leaving) is { Value: { } now })
+            challenge = now; // another Admin may have decided already
+        await Counts.LoadAsync();
+    }
+}

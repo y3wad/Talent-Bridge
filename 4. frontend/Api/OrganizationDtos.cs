@@ -1,0 +1,40 @@
+using TalentBridge.Auth;
+
+namespace TalentBridge.Api;
+
+// The backend's answers for organizations and their people (backend/Organizations/OrganizationDtos.cs) and for an
+// Admin's changes to accounts (backend/Auth/StaffService.cs). A test compares them with the backend's.
+
+public enum OrganizationType { Company, University }
+
+public sealed record OrganizationSummaryResponse(
+    int Id, string Name, OrganizationType Type, bool IsPartner, string? City, string? EmailDomain,
+    int RepresentativeCount, int CollegeCount, DateTime CreatedAt)
+{
+    public bool IsUniversity => Type == OrganizationType.University;
+}
+
+/// <summary>Somebody who works for an organization: a representative or an evaluator.</summary>
+public interface IOrganizationPerson
+{
+    int Id { get; }
+    string Email { get; }
+    string Name { get; }
+    CollegeRef? College { get; }
+    bool IsActive { get; }
+}
+
+/// <summary>A university has one lead; its other representatives are in a college. A company's have neither (D55).</summary>
+public sealed record RepresentativeResponse(int Id, string Email, string Name, bool IsLead, CollegeRef? College, bool IsActive) : IOrganizationPerson;
+
+public sealed record EvaluatorResponse(int Id, string Email, string Name, CollegeRef? College, bool IsActive) : IOrganizationPerson;
+
+public sealed record CollegeSummaryResponse(int Id, string Name, int MajorCount, int RepresentativeCount, int StudentCount);
+
+public sealed record OrganizationDetailResponse(
+    OrganizationSummaryResponse Organization,
+    IReadOnlyList<RepresentativeResponse> Representatives,
+    IReadOnlyList<CollegeSummaryResponse> Colleges,
+    IReadOnlyList<EvaluatorResponse> Evaluators);
+
+public sealed record AccountStatusResponse(string Email, string Role, bool IsActive);

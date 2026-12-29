@@ -11,7 +11,7 @@ public sealed class Samples(string language)
     /// <summary>The time on <see cref="ClientRig"/>'s clock.</summary>
     public static readonly DateTime Now = new(2026, 12, 26, 10, 0, 0, DateTimeKind.Utc);
 
-    public const string Me = "s@uni.example", Friend = "friend@uni.example";
+    public const string Me = "s@uni.example", Friend = "friend@uni.example", Admin = "admin@site.example";
     public static readonly Guid ChallengeId = new("11111111-1111-1111-1111-111111111111");
     public static readonly Guid TeamId = new("22222222-2222-2222-2222-222222222222");
     public static readonly Guid OtherTeamId = new("33333333-3333-3333-3333-333333333333");
@@ -32,7 +32,7 @@ public sealed class Samples(string language)
         ChallengeDifficulty.Intermediate, 40, 2, 4,
         ChallengeVisibility.Public, ChallengeStatus.Open,
         Now.AddDays(10), Now.AddDays(-2),
-        Company, null, null,
+        Company, "r@company.example", null, null,
         [new CategoryRef(4, "Data Science and Artificial Intelligence", 0.9)],
         ["Python"]);
 
@@ -66,6 +66,35 @@ public sealed class Samples(string language)
 
     public TeamResponse SubmittedTeam => Team with { Stage = TeamStage.Submitted, SubmissionId = Solution.Id };
     public TeamResponse FinishedTeam => Team with { Stage = TeamStage.Finished, SubmissionId = Solution.Id };
+
+    /// <summary>A challenge that the automatic check could not check.</summary>
+    public ChallengeResponse Waiting => Challenge with { Status = ChallengeStatus.PendingReview, Moderation = new(null, null, null, null, null, null) };
+
+    public ChallengeResponse Blocked => Challenge with
+    {
+        Status = ChallengeStatus.Blocked,
+        Moderation = new(0.31, "The description is vague or does not seem to match the title.; At least 2 objectives", Now.AddDays(-1), null, null,
+            "Nearly identical to challenge 5f3c of another organization."),
+    };
+
+    public static PagedResponse<ChallengeResponse> Page(params ChallengeResponse[] challenges) => new(challenges, challenges.Length, 1, 20);
+
+    public CollegeRef Engineering => new(11, T("كلية الهندسة", "Engineering"));
+    public CollegeRef Science => new(12, T("كلية العلوم", "Science"));
+
+    public OrganizationDetailResponse CompanyDetails => new(
+        new OrganizationSummaryResponse(9, Company.Name, OrganizationType.Company, false, T("عمّان", "Amman"), null, 1, 0, Now.AddDays(-30)),
+        [new RepresentativeResponse(21, "rep@company.example", T("سامر علي", "Samer Ali"), false, null, true)], [],
+        [new EvaluatorResponse(31, "eva@company.example", T("دانا فارس", "Dana Faris"), null, true)]);
+
+    public OrganizationDetailResponse UniversityDetails => new(
+        new OrganizationSummaryResponse(1, University.Name, OrganizationType.University, true, T("إربد", "Irbid"), "uni.example", 2, 2, Now.AddDays(-60)),
+        [
+            new RepresentativeResponse(22, "lead@uni.example", T("نور حسن", "Nour Hasan"), true, null, true),
+            new RepresentativeResponse(23, "eng@uni.example", T("رامي زيد", "Rami Zaid"), false, Engineering, false),
+        ],
+        [new CollegeSummaryResponse(11, Engineering.Name, 3, 1, 25), new CollegeSummaryResponse(12, Science.Name, 2, 0, 1)],
+        [new EvaluatorResponse(32, "judge@uni.example", T("لينا سعد", "Lina Saad"), Engineering, true)]);
 
     public static string Json(object answer) => JsonSerializer.Serialize(answer, ApiClient.Json);
 }

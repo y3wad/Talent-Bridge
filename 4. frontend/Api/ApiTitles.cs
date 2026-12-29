@@ -1,14 +1,14 @@
-using System.Text.RegularExpressions;
+using TalentBridge.Data;
 
 namespace TalentBridge.Api;
 
 /// <summary>
 /// The API's error titles in Arabic, for the pages that are built: sign-in, registration and the ID application (D91,
-/// D98, D100), and a student's teams and solutions (D101). A title that is not here is shown in English, as the API sent it.
+/// D98, D100), a student's teams and solutions (D101), and an Admin's organizations, accounts and reviews (D113). A title that is not here is shown in English, as the API sent it.
 /// The keys are the backend's own texts, with a name in braces for a part that it fills in, such as an email;
 /// ApiTitlesTests fails when one of them is no longer in the backend.
 /// </summary>
-public static partial class ApiTitles
+public static class ApiTitles
 {
     /// <summary>The titles this frontend writes itself.</summary>
     public const string SessionEnded = "Your session has ended. Sign in again.";
@@ -119,19 +119,45 @@ public static partial class ApiTitles
         ["This challenge needs a team of at least {min} members."] = "أقل عدد لأعضاء الفريق في هذا التحدي {min}.",
         ["This challenge allows at most {max} team members."] = "أقصى عدد لأعضاء الفريق في هذا التحدي {max}.",
         ["This challenge is only for students of its university. Not eligible: {emails}."] = "هذا التحدي لطلاب جامعته فقط. من جامعات أخرى: {emails}.",
+
+        // checking challenges (UC35)
+        ["Only a blocked challenge can be unblocked."] = "هذا التحدي ليس محجوباً. ربما قرر مشرف آخر قبلك.",
+        ["Only a challenge waiting for review can be checked by hand."] = "لم يعد هذا التحدي بانتظار المراجعة. ربما قرر مشرف آخر قبلك.",
+        ["Reasons are required to block a challenge."] = "اكتب سبب الحجب.",
+
+        // organizations and their people (UC33, D55, D63)
+        ["Organization not found."] = "لم نجد هذه الجهة.",
+        ["Enter the organization's name."] = "اكتب اسم الجهة.",
+        ["Enter an email domain such as example.edu.jo."] = "اكتب نطاق البريد، مثل example.edu.jo.",
+        ["A partner university needs its email domain."] = "تحتاج الجامعة الشريكة إلى نطاق بريدها.",
+        ["Another partner university uses this email domain."] = "تستخدم جامعة شريكة أخرى نطاق البريد هذا.",
+        ["A {type} with this name already exists."] = "توجد جهة من النوع نفسه بهذا الاسم.",
+        ["A university representative is either its lead or in one of its colleges."] = "ممثل الجامعة إما ممثلها الرئيسي وإما في إحدى كلياتها.",
+        ["This university already has a lead. Appoint a new one to replace them."] = "لهذه الجامعة ممثل رئيسي من قبل.",
+        ["College not found at this university."] = "لم نجد هذه الكلية في هذه الجامعة.",
+        ["Enter the representative's name."] = "اكتب اسم الممثل.",
+        ["Enter a valid email."] = "اكتب بريداً إلكترونياً صحيحاً.",
+        ["This email is already registered, or the university already has a lead."] = "هذا البريد مسجّل من قبل، أو للجامعة ممثل رئيسي.",
+        ["Representative not found."] = "لم نجد هذا الممثل.",
+        ["The representative is already in that college."] = "هذا الممثل في تلك الكلية من قبل.",
+        ["Choose the evaluator's college."] = "اختر كلية المقيّم.",
+        ["Enter the evaluator's name."] = "اكتب اسم المقيّم.",
+        ["Evaluator not found."] = "لم نجد هذا المقيّم.",
+
+        // accounts (UC39, D86)
+        ["Account not found."] = "لا يوجد حساب بهذا البريد.",
+        ["You cannot disable or enable your own account."] = "لا تستطيع إيقاف حسابك أو تفعيله.",
+        ["You cannot reset your own two-factor authentication."] = "لا تستطيع إلغاء التحقق بخطوتين لحسابك أنت.",
     };
 
-    // The titles with a part that the backend fills in: how to recognize them.
-    private static readonly List<(Regex English, string Arabic)> Patterns = Arabic.Where(t => FilledIn().IsMatch(t.Key))
-        .Select(t => (new Regex($"^{EscapedFilledIn().Replace(Regex.Escape(t.Key), "(?<$1>.+)")}$", RegexOptions.CultureInvariant), t.Value))
-        .ToList();
+    private static readonly FilledTexts Texts = new(Arabic);
 
     /// <summary>The titles that have an Arabic text.</summary>
     public static IEnumerable<string> Known => Arabic.Keys;
 
     /// <summary>The title in Arabic, or null when it is not known.</summary>
     public static string? InArabic(string? title) =>
-        title is null ? null : Arabic.GetValueOrDefault(title) ?? Arabic.GetValueOrDefault(WithoutWait(title)) ?? Filled(title);
+        title is null ? null : Texts.InArabic(title) ?? Texts.InArabic(WithoutWait(title));
 
     /// <summary>True for a title that needs no message by status above it.</summary>
     public static bool SaysItAll(string? title) => title is not null && EmailCodes.ContainsKey(WithoutWait(title));
@@ -139,21 +165,4 @@ public static partial class ApiTitles
     /// <summary>The title without "Try again in 4 minutes."</summary>
     public static string WithoutWait(string title) =>
         title.IndexOf(Wait, StringComparison.Ordinal) is > 0 and var wait ? title[..wait] : title;
-
-    /// <summary>The Arabic text with the email or the number of this title. The two marks keep an email's own direction.</summary>
-    private static string? Filled(string title)
-    {
-        foreach (var (english, arabic) in Patterns)
-        {
-            if (english.Match(title) is { Success: true } match)
-                return FilledIn().Replace(arabic, part => $"\u2068{match.Groups[part.Groups[1].Value].Value}\u2069");
-        }
-        return null;
-    }
-
-    [GeneratedRegex(@"\{(\w+)}")]
-    private static partial Regex FilledIn();
-
-    [GeneratedRegex(@"\\\{(\w+)}")]
-    private static partial Regex EscapedFilledIn();
 }

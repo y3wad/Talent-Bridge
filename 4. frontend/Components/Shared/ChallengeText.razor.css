@@ -1,0 +1,22 @@
+/* =========================================================
+   TalentBridge — ChallengeText.razor.css (isolated: only for this component)
+   The texts of a challenge. The boxes are .panel in common.css.
+   ========================================================= */
+
+/* goals */
+.goals { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.goals li { display: flex; align-items: flex-start; gap: 12px; color: var(--text); overflow-wrap: anywhere; }
+.goals li > bdi { padding-top: 2px; }
+.goals span {
+  width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
+  display: grid; place-items: center; background: var(--primary-soft); color: var(--blue-ink); font-weight: 700; font-size: 14px;
+}
+
+/* what to hand in + how it is evaluated */
+.two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.checks li { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; font-size: 14px; color: var(--text-light); overflow-wrap: anywhere; }
+.checks ::deep svg { width: 17px; height: 17px; margin-top: 4px; color: #16a34a; }
+
+@media (max-width: 760px) {
+  .two-cols { grid-template-columns: 1fr; gap: 10px; }
+}

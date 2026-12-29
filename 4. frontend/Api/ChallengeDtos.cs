@@ -17,6 +17,12 @@ public sealed record CategoryRef(int Id, string Name, double? Score);
 /// <summary>A category or a skill to choose from.</summary>
 public sealed record NamedOption(int Id, string Name);
 
+/// <summary>
+/// What the last check found: only for the organization that posted the challenge and for Admins. The notes are for Admins (D60).
+/// </summary>
+public sealed record ModerationInfo(double? QualityScore, string? QualityReasons, DateTime? QualityCheckedAt, int? ModeratedByAdminId,
+    DateTime? ModeratedAt, string? AdminNotes);
+
 public sealed record ChallengeResponse(
     Guid Id,
     string Title,
@@ -34,10 +40,12 @@ public sealed record ChallengeResponse(
     DateTime Deadline,
     DateTime CreatedAt,
     OrganizationRef PostedByOrganization,
+    string PostedByEmail,
     OrganizationRef? TargetUniversity,
     CollegeRef? College,
     IReadOnlyList<CategoryRef> Categories,
-    IReadOnlyList<string> Skills)
+    IReadOnlyList<string> Skills,
+    ModerationInfo? Moderation = null)
 {
     /// <summary>Teams can still be formed and solutions sent.</summary>
     public bool IsRunning(DateTime utcNow) => Status == ChallengeStatus.Open && Deadline > utcNow;

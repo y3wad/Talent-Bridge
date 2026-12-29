@@ -169,7 +169,7 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 4 (first point). Two remembered accounts | **Done** 29 Dec 2026 (D90) |
 | 2. Email confirmation at registration | **Done** 29 Dec 2026 (D100). To do by the user: the mail service's login and key on the VM |
 | 3a. Student: challenges, team, submission, result | **Done** 29 Dec 2026 (D101) |
-| 3b. Admin: organizations, evaluators, challenge checks, accounts | In progress: pages and tests written |
+| 3b. Admin: organizations, evaluators, challenge checks, accounts | **Done** 29 Dec 2026 (D113) |
 | 3c. Company: post a challenge, see its submissions | Not started |
 | 3d. Evaluator: review, score, reject, winner | Not started |
 | 3e. Admin: ID applications, and `check_university` | Not started |
@@ -296,7 +296,8 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 4. **Pages** (started after steps 7, 8 and 9), one role flow at a time, each in both languages from the start (D95) and tested against the real backend running locally. The core loop first (D93), starting with student registration; report after each flow.
    - **Student registration and the ID application (D98), done 28 Dec 2026** (frontend only). One form at `/register` and `/apply`: the chosen university decides between the university email and a picture of the ID. Found and fixed on the way, for sign-in too: fields that lost letters on a slow connection. Checked: 276 frontend tests (127 new) and 77 checks in Edge against the real backend. Names of universities in both languages: approved on 29 Dec 2026, to be built with the Admin's ID review (D98).
    - **The student's challenges, team, solution and result (D101), done 29 Dec 2026** (step 14).
-   - Next: in the order of the current work order, from part 3b on.
+   - **The Admin's challenges, organizations and accounts (D113), done 29 Dec 2026** (step 15).
+   - Next: in the order of the current work order, from part 3c on.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
    - Refused with 400 when the current password is wrong, the code is wrong or missing with 2FA on, or the new password breaks the password rules or equals the current one. 400, not 401, so the frontend does not take a wrong password for an expired session. A disabled account gets 403.
@@ -320,6 +321,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 12. **Two remembered accounts in one browser (D90), done 29 Dec 2026** (frontend only). When another account signs in with "Remember me" in a second tab, the first tab goes over to it, opens its home page and says so. What the old account had started is cancelled, never sent as the new one, and the user is told. Tested: 25 new frontend tests and 14 checks in Edge against the real backend.
 13. **Email confirmation (D100), done 29 Dec 2026** (backend, frontend, deployment). Nobody gets an account or sends an ID application before a 6-digit code has confirmed the email address. Registration has two steps, and a reload goes on at the same one. New: the table `EmailConfirmations`, `POST /api/auth/email-code` and `/confirm`, sending through any SMTP server (MailKit), the settings `Email` and `EmailCodes`, and the commands `email`, `test-email` and `real-email` on the staging site. Checked: all 259 backend and 330 frontend tests, and in Edge against the real backend 19 checks of the registration and 16 of requests sent at the same moment.
 14. **The student's pages (D101), done 29 Dec 2026** (frontend, and three fields in `GET /api/auth/me`). A student finds a challenge, forms a team, invites others, asks to represent the university, sends the link to the solution, and reads the result and its feedback. The home page shows invitations, teams that still work, recommended challenges and the newest results, and offers the choice of the major while none is set. Shared parts for the next pages: `DataPage`, `Loading`, `Pager`, `ConfirmButton`, `VisitorClock`, `Noun`. Checked: all backend and frontend tests, and 39 checks in Edge against the real backend, in both languages, three widths and dark mode.
+15. **The Admin's pages and the evaluators of an organization (D113), done 29 Dec 2026** (frontend only). An Admin reviews the challenges that could not be checked, unblocks one, adds companies and universities with their representatives and evaluators, and disables, enables or resets the two-factor authentication of any account. Representatives manage their evaluators at `/company/people` and `/university/people`; the page for supervisors is gone. Checked: all frontend tests (97 new) and 28 steps in Edge against the real backend, in both languages, three widths and dark mode.
 
 ## Documentation audit (26 Dec 2026)
 
