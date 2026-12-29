@@ -64,7 +64,7 @@ public abstract class ApiTest(ApiFactory api) : IAsyncLifetime
         return await Read(response);
     }
 
-    protected static async Task<Answer> Read(HttpResponseMessage response)
+    internal static async Task<Answer> Read(HttpResponseMessage response)
     {
         var text = await response.Content.ReadAsStringAsync();
         var json = default(JsonElement);
@@ -76,13 +76,13 @@ public abstract class ApiTest(ApiFactory api) : IAsyncLifetime
         return new Answer(response.StatusCode, json, text);
     }
 
-    protected static void Expect(Answer answer, int code)
+    internal static void Expect(Answer answer, int code)
     {
         if (answer.Code != code)
             throw new Xunit.Sdk.XunitException($"Expected HTTP {code} but got {answer}");
     }
 
-    protected static void Expect(Answer answer, int code, string titleContains)
+    internal static void Expect(Answer answer, int code, string titleContains)
     {
         Expect(answer, code);
         Assert.Contains(titleContains, answer.Title ?? answer.Text, StringComparison.OrdinalIgnoreCase);
@@ -112,7 +112,7 @@ public abstract class ApiTest(ApiFactory api) : IAsyncLifetime
 
     protected Task<Session> Admin() => Login(ApiFactory.AdminEmail, ApiFactory.AdminPassword);
 
-    protected const string Password = "Test-Passw0rd!";
+    internal const string Password = "Test-Passw0rd!";
 
     private static readonly EmailProofs Proofs = new(
         Options.Create(new JwtOptions { Issuer = "TalentBridge", Audience = "TalentBridge", SigningKey = ApiFactory.SigningKey }),

@@ -83,6 +83,13 @@ Some titles say everything: `ApiTitles.SaysItAll`, for now those about the email
 - `Components/Shared/WaitButton.razor` is a button that works again only after a wait, which it counts down.
 - In Development the backend writes the emails to its folder `App_Data/emails`; read the code there.
 
+## A forgotten password (D103)
+
+`/forgot-password` asks for the email address, then for the code from the email and the new password. The page never says whether the address has an account, because the API does not say it either; it tells what to check when no email comes.
+
+- `Auth/TabStore.cs` keeps an object in the tab's session storage, encrypted. The registration (`StartedRegistration`) and the new password (`StartedPasswordReset`) use it, so a reload goes on at the same step. Passwords and codes are never kept.
+- The styles of `.one-card` in `wwwroot/css/common.css` are for a page with one small form in the middle.
+
 ## Forms (D98)
 
 - **Text fields use `@bind`**, or `@bind` with `@bind:event="oninput"` where the page must react to every key. Never `value="@text"` with `@oninput`: over a real network the server's answer is older than what the field holds by then, and letters get lost. On localhost it looks fine. `InputTests` fails on such a field.

@@ -27,11 +27,11 @@ public sealed class MemorySessionStore : ISessionStore
 }
 
 /// <summary>A started registration, in memory.</summary>
-public sealed class MemoryRegistrationStore : IRegistrationStore
+public sealed class MemoryTabStore<T> : ITabStore<T> where T : class, IKeptInTab
 {
-    public StartedRegistration? Stored { get; set; }
-    public Task<StartedRegistration?> LoadAsync() => Task.FromResult(Stored);
-    public Task SaveAsync(StartedRegistration started) { Stored = started; return Task.CompletedTask; }
+    public T? Stored { get; set; }
+    public Task<T?> LoadAsync() => Task.FromResult(Stored);
+    public Task SaveAsync(T started) { Stored = started; return Task.CompletedTask; }
     public Task ClearAsync() { Stored = null; return Task.CompletedTask; }
 }
 

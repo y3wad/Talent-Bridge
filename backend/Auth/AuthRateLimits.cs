@@ -79,6 +79,9 @@ public static class AuthRateLimitPolicies
     /// <summary>Asking for an email code and sending one in (D100): the numbers of registration, counted on their own.</summary>
     public const string EmailCode = "auth-email-code";
     public const string EmailCodeConfirm = "auth-email-code-confirm";
+    /// <summary>The same two steps for a forgotten password (D103), again with the numbers of registration.</summary>
+    public const string PasswordReset = "auth-password-reset";
+    public const string PasswordResetConfirm = "auth-password-reset-confirm";
     public const string Refresh = "auth-refresh";
     public const string Password = "auth-password";
 
@@ -186,6 +189,7 @@ public static class RateLimitAnswers
     {
         AuthRateLimitPolicies.Login => "Too many sign-in attempts from this network. " + TryAgainIn(retryAfter),
         AuthRateLimitPolicies.Register or AuthRateLimitPolicies.EmailCode or AuthRateLimitPolicies.EmailCodeConfirm => "Too many registrations from this network. " + TryAgainIn(retryAfter),
+        AuthRateLimitPolicies.PasswordReset or AuthRateLimitPolicies.PasswordResetConfirm => "Too many password resets from this network. " + TryAgainIn(retryAfter),
         AuthRateLimitPolicies.Refresh => "Too many session refreshes from this network. " + TryAgainIn(retryAfter),
         AuthRateLimitPolicies.Password => "Too many password changes from this network. " + TryAgainIn(retryAfter),
         HealthEndpoint.RateLimitPolicy => "Too many health checks from this address. " + TryAgainIn(retryAfter),

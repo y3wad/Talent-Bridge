@@ -303,6 +303,14 @@ namespace backend.Migrations
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("SendsEmail")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("Tries")
                         .HasColumnType("integer");
 

@@ -123,6 +123,7 @@ Every setting the backend reads, with its default. "Code" in the last column mea
 | `Email:Folder` | `App_Data/emails` in Development | Emails are written to files there instead of being sent | Stops the startup outside Development |
 | `Email:TestFolder` | empty | Emails to addresses ending in `.test` are written there, for the script of a test site | Test sites only; a warning at startup |
 | `EmailCodes:LifetimeMinutes`, `WrongTries`, `ProofMinutes` | 15, 5, 60 | How long a code works, how often it can be tried, and how long a confirmed address can be used to register or apply (D100) | |
+| `EmailCodes:ResetAnswerMilliseconds` | 500 | The answer to "forgot password" never comes earlier than this, so that its time does not show whether the address has an account (D103) | Keep it above what the request needs without waiting |
 | `Ai:BaseUrl`, `Ai:TimeoutSeconds` | empty, 10 | The text AI service (D38); empty means not used | |
 | `Ai:IndexSyncInterval`, `Ai:IndexSyncStartupDelay` | `06:00:00`, `00:00:30` | How often missing challenges are sent to the text AI again, and the wait before the first time (D58) | Code |
 | `IdVerificationAi:BaseUrl`, `IdVerificationAi:TimeoutSeconds` | empty, 30 | The ID verification AI service (D59) | |
@@ -137,9 +138,9 @@ Limits, all under `RateLimits` (D70, D77, D82, D86, D92). Over a limit the answe
 
 | Setting | Default | What it limits |
 |---|---|---|
-| `EmailCodes:SecondsBetweenCodes`, `EmailCodes:PerEmailPerHour`, `EmailCodes:PerEmailPerDay` | 60, 5, 10 | Codes sent to one email address (D100). These, and the two rows below, are not under `RateLimits` |
+| `EmailCodes:SecondsBetweenCodes`, `EmailCodes:PerEmailPerHour`, `EmailCodes:PerEmailPerDay` | 60, 5, 10 | Codes sent to one email address, for registration and forgotten passwords together (D100, D103). These, and the two rows below, are not under `RateLimits` |
 | `EmailCodes:PerIpPerDay`, `EmailCodes:PerTrustedIpPerDay` | 100, 1000 | Codes a day for one IP address, and for one in `TrustedNetworks` |
-| `EmailCodes:DailyTotal` | 270 | Codes the whole site sends in 24 hours. Keep it below what the mail service allows. A warning in the log from 80% on |
+| `EmailCodes:DailyTotal` | 270 | Emails with a code that the whole site sends in 24 hours. Keep it below what the mail service allows. A warning in the log from 80% on |
 | `LoginPerIp`, `LoginPerIpWindowMinutes` | 60, 1 | Sign-in attempts per address |
 | `LoginFailuresPerEmailAndIp`, `LoginFailureWindowMinutes` | 10, 15 | Failed sign-ins per email and address; a success resets them |
 | `LoginFailuresPerEmail`, `LoginFailuresPerEmailWindowMinutes` | 50, 60 | Failed sign-ins per email from all addresses; above it attempts are slowed, not refused |
@@ -319,7 +320,7 @@ The backend believes `X-Forwarded-For` and `X-Forwarded-Proto` only from the pro
 
 ## Email
 
-The backend sends one kind of email so far: the 6-digit code that confirms an address before a registration or an ID application (D100). **Without a working mail server nobody can register or apply;** the backend starts, and warns in the log.
+The backend sends 6-digit codes: to confirm an address before a registration or an ID application (D100), and for a forgotten password (D103). **Without a working mail server nobody can register, apply or replace a forgotten password;** the backend starts, and warns in the log.
 
 In Development nothing is sent: each email is written to `App_Data/emails` (git-ignored) as a `.txt` and an `.html` file. Open the newest one for the code.
 
@@ -357,7 +358,9 @@ It sends a test email in Arabic (`ar`, the default) or English and prints what t
 
 ## Changing the password
 
-`POST /api/auth/password` with the access token and `{ "currentPassword": "…", "newPassword": "…" }`, plus `"code": "123456"` from the authenticator app when two-factor authentication is on (D92). It answers 200 with a new token pair and revokes every refresh token of the account, so every other session ends within 15 minutes (the access token's lifetime). Anything wrong answers 400 and changes nothing. A sign-in still in progress with the old password is refused, also one that waits for its two-factor code (D94). There is no forgot-password yet, because no email is sent (D27).
+`POST /api/auth/password` with the access token and `{ "currentPassword": "…", "newPassword": "…" }`, plus `"code": "123456"` from the authenticator app when two-factor authentication is on (D92). It answers 200 with a new token pair and revokes every refresh token of the account, so every other session ends within 15 minutes (the access token's lifetime). Anything wrong answers 400 and changes nothing. A sign-in still in progress with the old password is refused, also one that waits for its two-factor code (D94).
+
+**A forgotten password (D103):** `POST /api/auth/password-reset` with `{ "email": "…", "language": "en" }` sends a code, and `POST /api/auth/password-reset/confirm` with `{ "attemptId": "…", "code": "123456", "newPassword": "…" }` sets the new password, ends every session of the account and answers 204. The first call answers the same, after the same time, for an address without an account. If somebody says that no email comes, look in the log for "An email with a password code was not sent": the answer cannot say it.
 
 ## If the signing key leaks
 

@@ -42,6 +42,7 @@
 
               <div class="login-row">
                 <label class="remember"><input type="checkbox" @bind="remember"> @L.T("تذكرني", "Remember me")</label>
+                <a class="forgot" href="forgot-password" @onclick="Forgotten" @onclick:preventDefault>@L.T("نسيت كلمة المرور؟", "Forgot your password?")</a>
               </div>
 
               <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
@@ -195,6 +196,13 @@
         if (Session.Account is { } account)
             Nav.NavigateTo(LoginPaths.SafeReturn(ReturnUrl) ?? account.HomePath);
         (email, SignIn.NewEmail) = (SignIn.NewEmail, null); // coming from the registration page
+    }
+
+    // the next page fills in what was typed here
+    private void Forgotten()
+    {
+        SignIn.NewEmail = email?.Trim();
+        Nav.NavigateTo("forgot-password");
     }
 
     private async Task SubmitPassword()

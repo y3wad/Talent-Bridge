@@ -49,6 +49,7 @@ public class AppDbContext : DbContext
     {
         // Every enum is stored as text, same as HasConversion<string>() on each property.
         configurationBuilder.Properties<AccountRole>().HaveConversion<string>();
+        configurationBuilder.Properties<EmailCodePurpose>().HaveConversion<string>();
         configurationBuilder.Properties<OrganizationType>().HaveConversion<string>();
         configurationBuilder.Properties<VerificationMethod>().HaveConversion<string>();
         configurationBuilder.Properties<VerificationStatus>().HaveConversion<string>();
@@ -93,13 +94,14 @@ public class AppDbContext : DbContext
             e.HasOne(v => v.Account).WithMany().HasForeignKey(v => v.AccountEmail).OnDelete(DeleteBehavior.Restrict);
         });
 
-        // ---------- EmailConfirmations (D100): codes sent to new addresses, kept 24 hours; no account exists yet ----------
+        // ---------- EmailConfirmations (D100, D103): codes sent to an address, kept 24 hours; most have no account yet ----------
         modelBuilder.Entity<EmailConfirmation>(e =>
         {
             e.HasKey(c => c.Id);
             e.Property(c => c.Id).ValueGeneratedNever();
             e.Property(c => c.Email).HasMaxLength(256);
             e.Property(c => c.CodeHash).HasMaxLength(64);
+            e.Property(c => c.Purpose).HasMaxLength(20);
             e.HasIndex(c => new { c.Email, c.CreatedAt });
             e.HasIndex(c => c.CreatedAt);
         });

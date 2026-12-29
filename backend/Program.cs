@@ -70,7 +70,7 @@ builder.Services.AddSingleton<TwoFactorAttemptLimiter>();
 builder.Services.AddScoped<TwoFactorService>();
 builder.Services.AddScoped<PasswordChangeService>(); // D92
 
-// ---------- Email, and the codes that confirm a new address (D100) ----------
+// ---------- Email, and the codes that confirm a new address (D100) or allow a new password (D103) ----------
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.SectionName));
 builder.Services.Configure<EmailCodeOptions>(builder.Configuration.GetSection(EmailCodeOptions.SectionName));
 builder.Services.AddSingleton<IEmailSender, EmailSender>();
@@ -78,6 +78,9 @@ builder.Services.AddSingleton<EmailProofs>();
 builder.Services.AddSingleton<EmailCodeLimiter>();
 builder.Services.AddScoped<EmailCodeService>();
 builder.Services.AddHostedService<EmailCodeCleanup>();
+builder.Services.AddSingleton<BackgroundEmails>();
+builder.Services.AddHostedService(services => services.GetRequiredService<BackgroundEmails>());
+builder.Services.AddScoped<PasswordResetService>(); // D103
 
 // The keys that encrypt the 2FA secrets. Outside Development they must be in a writable, persistent folder that is
 // backed up: losing it makes every stored secret unreadable and locks every user out of 2FA.
@@ -239,8 +242,9 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy(AuthRateLimitPolicies.Login, context => PerAddress(context, authLimits.LoginPerIp, authLimits.LoginPerIpWindowMinutes));
     // Addresses in a trusted network (for example a partner campus) register with their own, higher limit.
-    // The email code before it has the same numbers, each step with a counter of its own (D100).
-    foreach (var policy in new[] { AuthRateLimitPolicies.Register, AuthRateLimitPolicies.EmailCode, AuthRateLimitPolicies.EmailCodeConfirm })
+    // The email code before it and a forgotten password have the same numbers, each step with a counter of its own (D100, D103).
+    foreach (var policy in new[] { AuthRateLimitPolicies.Register, AuthRateLimitPolicies.EmailCode, AuthRateLimitPolicies.EmailCodeConfirm,
+                 AuthRateLimitPolicies.PasswordReset, AuthRateLimitPolicies.PasswordResetConfirm })
         options.AddPolicy(policy, context =>
             AuthRateLimitPolicies.ClientAddress(context) is { } address && trustedNetworks.Any(n => n.Contains(address))
                 ? PerAddress(context, authLimits.RegisterPerTrustedIp, authLimits.RegisterWindowMinutes)

@@ -18,6 +18,17 @@ public static class EmailTexts
             $"مدة صلاحية الرمز {minutes} دقيقة.",
             "تجاهل هذه الرسالة إن لم تطلبها. لا يستطيع أحد فتح حساب ببريدك دون هذا الرمز.");
 
+    /// <summary>The code for a forgotten password (D103).</summary>
+    public static EmailMessage PasswordCode(string to, string code, int minutes, string language) => language == English
+        ? Build(to, language, "Your TalentBridge password code",
+            "Enter this code on the TalentBridge page where you asked for it, and choose a new password:", code,
+            $"The code works for {minutes} minutes.",
+            "Ignore this email if you didn't ask for it. Your password stays as it is. Never give this code to anybody.")
+        : Build(to, language, "رمز كلمة المرور في TalentBridge",
+            "أدخل هذا الرمز في صفحة TalentBridge التي طلبته منها، واختر كلمة مرور جديدة:", code,
+            $"مدة صلاحية الرمز {minutes} دقيقة.",
+            "تجاهل هذه الرسالة إن لم تطلبها. تبقى كلمة مرورك كما هي. لا تعطِ هذا الرمز لأحد.");
+
     /// <summary>What the server's test command sends.</summary>
     public static EmailMessage Test(string to, string language) => language == English
         ? Build(to, language, "TalentBridge test email", "This is a test email from the TalentBridge server.", null, "Email is set up.", "You don't need to do anything.")

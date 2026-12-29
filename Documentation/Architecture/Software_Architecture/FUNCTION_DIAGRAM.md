@@ -40,6 +40,7 @@ flowchart TB
         F19["Reset a user's two-factor authentication (Admin); server command for a locked-out last Admin"]
         F1A["Limit sign-ins, registrations, refreshes, codes and password changes per address, email or account"]
         F1B["Health check of the database and the AI services (hosts and monitoring)"]
+        F1E["Choose a new password with a code by email (forgotten password)"]
         F1D["Numbers for the home page of each role; for Admins also registrations and submissions per week"]
     end
 
@@ -158,7 +159,7 @@ flowchart TB
 
 | Module | Main entities | Functions |
 | :--- | :--- | :--- |
-| 1. Accounts and Access | `Account`, `EmailConfirmation`, `RefreshToken`, `TwoFactorRecoveryCode`, `TwoFactorEvent`, `Admin`, `Student`, `Skill`, `StudentSkill` | Confirm an email address with a code (D100), register, log in, refresh and log out, change the password (D92), two-factor authentication with recovery codes and resets (D86, D87), limits on attempts (D70, D82), authorize by `AccountRole`, disable accounts, add and list staff profiles, health check (D77), numbers for the home pages (D105). Not built yet: profile setup, managing profile and skills (D12) |
+| 1. Accounts and Access | `Account`, `EmailConfirmation`, `RefreshToken`, `TwoFactorRecoveryCode`, `TwoFactorEvent`, `Admin`, `Student`, `Skill`, `StudentSkill` | Confirm an email address with a code (D100), register, log in, refresh and log out, change the password (D92), choose a new one when it is forgotten (D103), two-factor authentication with recovery codes and resets (D86, D87), limits on attempts (D70, D82), authorize by `AccountRole`, disable accounts, add and list staff profiles, health check (D77), numbers for the home pages (D105). Not built yet: profile setup, managing profile and skills (D12) |
 | 2. Organization Management | `Organization`, `Representative`, `Evaluator`, `Student`, `College`, `Major`, `MajorTransfer` | Register organizations and set partner status, appoint a university's lead (moving or removing the old one), manage representatives, colleges, majors and evaluators, representative console, college-scoped read-only student list, students pick their major once, representatives change majors and transfer students between colleges. Future work: merge duplicate universities (D53) |
 | 3. Challenge Management | `Challenge`, `ChallengeCategory`, `ChallengeSkill` | Create from the template, edit with re-check, publish, close, search, mark completed, unblock, manual check by Admins when the AI service fails |
 | 4. Team Management | `Team`, `TeamMember`, `TeamInvitation` | Create a team per challenge, invite members (leader only) who accept or decline, remove members or leave while forming, view teams, ask to represent the university and have the university's lead or the college of the leader's major decide (D66) |
@@ -188,6 +189,7 @@ flowchart TB
 - Every login is one `Account`, identified by its normalized email, with one `AccountRole` and one matching profile. Admins have a staff profile (name, job title). A disabled account cannot log in, and its open sessions stop working at once. A session uses a short-lived access token and a refresh token that is replaced on every use. A replaced token used again ends every session of the account, except within 10 seconds, when several tabs renewing together get the same new one (D94).
 - Admins and Representatives must use two-factor authentication with an authenticator app; Evaluators and Students may (D86). A code works once, 10 one-time recovery codes replace a lost app, and an Admin can reset another account. Turning it on needs the password (D87).
 - Changing the password needs the current one, and a code with two-factor authentication on. It ends every other session of the account (D92) and every sign-in still in progress with the old password (D94).
+- A forgotten password is replaced with a code sent to the account's email address (D103). The answer never shows whether an address has an account, and takes the same time. Every session ends, and two-factor authentication stays on.
 - Sign-ins, registrations, refreshes, codes, password changes, ID applications and health checks are limited per address, email or account; over a limit the answer is 429 with the time to wait (D70, D82, D86, D92). Behind the frontend server the address is the user's own, which the frontend forwards (D71, D88).
 - Only verified students get an account.
 - Nobody registers or applies with an ID without confirming the email address with a code sent to it (D100).

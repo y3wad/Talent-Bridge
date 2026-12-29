@@ -110,10 +110,10 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D97 | Duplicated tabs share one session on the frontend's server | 28 Dec 2026 | Accepted |
 | D98 | Student registration: one form, the chosen university decides the way | 28 Dec 2026 | Accepted |
 | D99 | The website as a container, and a staging site on the test VM | 29 Dec 2026 | Accepted |
-| D100 | A code confirms the email address before a registration or an ID application | 29 Dec 2026 | Accepted |
+| D100 | A code confirms the email address before a registration or an ID application | 29 Dec 2026 | Accepted; extended by D103 |
 | D101 | The student's pages, and the major in `GET /api/auth/me` | 29 Dec 2026 | Accepted |
 | D102 | Student skills, profile and the setup walkthrough | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
-| D103 | Forgot password | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D103 | Forgot password | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D105 | Statistics on the dashboards | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D106 | A searchable list of all accounts for Admins | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
@@ -343,6 +343,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Details (as built):** Nothing sends email; `IFileStorage` has one implementation, `LocalFileStorage`.
 - **Changed by the user on 29 December 2026:** email belongs to the release (D93): the confirmation of the email address at registration comes first, then designs for forgot password and for an email with the ID application result. Cloud object storage stays out.
 - **Details (as built, D100, 29 Dec 2026):** the backend sends email with MailKit through Brevo's mail server. So far only the code that confirms an address.
+- **Details (as built, D103, 30 Dec 2026):** also the code for a forgotten password.
 
 ### D28. Local development database: PostgreSQL 18.7
 - **Decision:** Local development runs PostgreSQL 18.7 on port 5432 (Windows service `postgresql-x64-18`), with the `InitialSchema` migration applied to the `talentbridge` database. The connection string stays in user secrets.
@@ -1200,6 +1201,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Refused with 400, not 401,** so a client does not take a wrong password for an ended session: a wrong current password, a wrong or missing code, a new password that breaks the rules (8 to 128 characters) or equals the current one. Nothing changes then.
   - **Limits:** 10 changes per IP address in 15 minutes (`RateLimits:PasswordPerIp`, `PasswordWindowMinutes`), and 5 wrong passwords or codes per account in 15 minutes; both 429 with `Retry-After`.
 - **Why:** the pages offer a password change and the backend has none; forgot-password needs email and stays future work (D27).
+- **Added by D103 (30 Dec 2026):** a forgotten password can be replaced with a code by email.
 - **Source:** frontend phase, backend gaps in `FRONTEND_GAPS.md`; the user approved the design before it was coded.
 - **Affects:** `AuthController`, `PasswordChangeService` (new), `TwoFactorAttemptLimiter`, `AuthRateLimits`, sequence 12, FUNCTION_DIAGRAM module 1, DOMAIN_MODEL_V2, DATABASE_V2 (when a token is revoked; no migration), backend README, `FRONTEND_GAPS.md`. The page itself comes with Settings.
 - **Details (as built):**
@@ -1382,6 +1384,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Without a mail server:** in Development emails go to files in `App_Data/emails`; outside Development that setting stops the startup. A test site can have `Email:TestFolder`: only for addresses ending in `.test`, which cannot exist, so its script can read the codes of its invented students.
   - **Page:** what was confirmed is kept in the tab's session storage, encrypted (as in D90). The name, the passwords and the picture are not kept there. A proof that ran out leads back to the first step, with everything typed still there. The API's titles about the code stand alone, without the message by status above them (D91).
   - **Tests:** 44 new ones in `backend.Tests` against a fake mail server and a real SMTP conversation, and 29 for the page. In Edge against the real backend: both ways in both languages, reloads in both steps, a wrong code, an address corrected, Arabic digits, phone width and dark mode. Together 19 checks in Edge, and 16 with requests sent at the same moment. All 259 backend and 330 frontend tests pass.
+- **Extended by D103 (30 Dec 2026):** the same codes also let somebody choose a new password. A code works only for what it was sent for.
 
 ### D101. The student's pages, and the major in `GET /api/auth/me`
 - **Decision:**
@@ -1619,13 +1622,24 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - Companies do not see students' skills. Only the student does.
 
 ### D103. Forgot password
-- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026, built on 30 Dec 2026.
 - **What a user gets:** "Forgot your password?" on the sign-in page. They enter the email, get a 6-digit code, enter it and choose a new password. It works for every role.
 - **How:** the same code service as at registration (D100): 15 minutes, 5 wrong tries, the same limits per email, per network and per day. `POST /api/auth/password-reset` sends the code, `POST /api/auth/password-reset/confirm` takes the code and the new password. The table `EmailConfirmations` gets a column for the purpose, so a code for one thing never works for another.
 - **Safety:**
   - The answer is always the same, whether the address has an account or not, so nobody can find out who is registered. An unknown or disabled address gets no email. **Added by the user when accepting it (30 Dec 2026):** the answer also takes the same time in both cases.
   - The new password ends every session of the account (as D92). Two-factor authentication stays on: a reset password alone does not open an account that has it.
 - **Limit:** somebody who only has an ID application under review has no account yet. They sign in with the password of the application, or wait for the decision.
+- **Affects:** DATABASE_V2 and DOMAIN_MODEL_V2 (`EmailConfirmations`), SEQUENCE_DIAGRAMS (flow 16), FUNCTION_DIAGRAM, USE_CASE_DIAGRAM (UC60), `backend/Readme.md`, Swagger, the frontend and its README, FRONTEND_GAPS, CHANGE_PLAN, PROJECT_PLAN.
+- **Details (as built, 30 Dec 2026):**
+  - **The table** `EmailConfirmations` has two new columns (migration `EmailCodePurpose`): what the code is for, and whether an email goes out for it.
+  - **An address without an active account** gets a row too, but with the hash of a random value that is no code, and without an email. So the 60 seconds between codes, the limits, a wrong code and an old code all answer the same for every address. These rows do not count in the site's 270 emails a day; otherwise anybody could use them up with invented addresses.
+  - **The same time:** both ways do the same work, the email goes out after the answer, and the answer never comes before half a second has passed (`EmailCodes:ResetAnswerMilliseconds`). Measured in Edge: 0.51 to 0.52 seconds with and without an account. What the visitor pays for this: if the mail server refuses an email, the page cannot say so. The failure is in the log, and the page tells what to do when no email comes.
+  - **Limits:** counted together with the codes of registration, per address, per network and per day.
+  - **The new password** is stored together with the use of the code and the end of all sessions, while the account's row is held (D94). It does not sign in. It also clears the failed sign-ins of this address from this network, so that somebody who tried too often can sign in at once.
+  - **An account that was disabled** after the email was sent: "This code no longer works. Ask for a new one."
+  - **Without a mail server** the answer is 503: "A new password cannot be set yet: this site cannot send emails."
+  - **The page** `/forgot-password` takes over the email typed on the sign-in page. A reload or a lost connection goes on at the same step; the new password is never kept.
+  - **Tests:** 17 new ones in `backend.Tests` and 16 for the page. In Edge against the real backend: 18 checks in both languages, dark mode and phone width.
 
 ### D104. Notifications on the site, and an email with the result of the ID application
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.

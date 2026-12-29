@@ -31,7 +31,7 @@ builder.Services.AddScoped<BrowserKey>();
 builder.Services.AddScoped<ISessionStore, BrowserSessionStore>();
 builder.Services.AddScoped<AuthSession>();
 builder.Services.AddScoped<SignInService>();
-builder.Services.AddScoped<IRegistrationStore, BrowserRegistrationStore>(); // a registration that waits for its email code (D100)
+builder.Services.AddScoped(typeof(ITabStore<>), typeof(BrowserTabStore<>)); // what waits for an email code (D100, D103)
 // ... and one list for the whole server, by which duplicated tabs share a sign-in without "Remember me" (D97)
 builder.Services.AddTabSessionsFromConfiguration(builder.Configuration);
 

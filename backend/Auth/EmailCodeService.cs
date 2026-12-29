@@ -12,6 +12,7 @@ namespace backend.Auth;
 /// <summary>
 /// Confirms that an email address belongs to the person who wants to register or apply (D100): sends a code to it, and
 /// gives a signed proof for the right code. Nobody gets an account or sends an ID application without that proof.
+/// The codes themselves, with their limits, are also those of a forgotten password (D103, <see cref="PasswordResetService"/>).
 /// </summary>
 public class EmailCodeService(
     AppDbContext db, IEmailSender sender, EmailProofs proofs, EmailCodeLimiter limiter,
@@ -35,7 +36,7 @@ public class EmailCodeService(
             return Fail<EmailCodeResponse>(ServiceError.Unavailable, "Registration is not possible yet: this site cannot send emails.");
 
         var code = EmailProofs.NewCode();
-        var (attempt, limit) = await ReserveAsync(email, code, address, ct);
+        var (attempt, limit) = await ReserveAsync(email, code, EmailCodePurpose.Registration, sendsEmail: true, address, ct);
         if (attempt is null)
             return limit!;
 
@@ -56,39 +57,66 @@ public class EmailCodeService(
         }
 
         // Only now: when the new email could not be sent, the last code still works.
-        await db.EmailConfirmations
-            .Where(c => c.Email == email && c.Id != attempt.Id && c.CreatedAt <= attempt.CreatedAt && c.ConfirmedAt == null && c.CancelledAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(c => c.CancelledAt, Now), CancellationToken.None);
-        return new EmailCodeResponse(attempt.Id, email, attempt.ExpiresAt, attempt.CreatedAt.AddSeconds(Math.Max(0, _o.SecondsBetweenCodes)));
+        await CancelOlderAsync(attempt, CancellationToken.None);
+        return AnswerFor(attempt);
     }
 
+    /// <summary>What the browser gets for an attempt.</summary>
+    internal EmailCodeResponse AnswerFor(EmailConfirmation attempt) =>
+        new(attempt.Id, attempt.Email, attempt.ExpiresAt, attempt.CreatedAt.AddSeconds(Math.Max(0, _o.SecondsBetweenCodes)));
+
+    /// <summary>A newer code for the same address and purpose takes the place of the ones before it.</summary>
+    internal Task CancelOlderAsync(EmailConfirmation attempt, CancellationToken ct) => db.EmailConfirmations
+        .Where(c => c.Email == attempt.Email && c.Purpose == attempt.Purpose && c.Id != attempt.Id && c.CreatedAt <= attempt.CreatedAt
+            && c.ConfirmedAt == null && c.CancelledAt == null)
+        .ExecuteUpdateAsync(s => s.SetProperty(c => c.CancelledAt, Now), ct);
+
     public async Task<ServiceResult<EmailProofResponse>> ConfirmAsync(Guid attemptId, string code, CancellationToken ct)
+    {
+        var (attempt, refusal) = await CheckAsync(attemptId, EmailCodePurpose.Registration, code, ct);
+        refusal ??= await UseAsync(attempt!, ct);
+        if (refusal is { } no)
+            return Fail<EmailProofResponse>(no.Error, no.Message);
+        var (token, expiresAt) = proofs.Create(attempt!.Email);
+        return new EmailProofResponse(token, attempt.Email, expiresAt);
+    }
+
+    /// <summary>
+    /// Counts a try and compares the code. Returns the attempt when it is the right one, which still has to be used with
+    /// <see cref="UseAsync"/>, or why it is refused. An attempt for another purpose is one that does not exist.
+    /// </summary>
+    internal async Task<(EmailConfirmation? Attempt, (ServiceError Error, string Message)? Refusal)> CheckAsync(
+        Guid attemptId, EmailCodePurpose purpose, string code, CancellationToken ct)
     {
         var now = Now;
         var tries = Math.Max(1, _o.WrongTries);
         // Counted before the code is looked at, in one statement: requests at the same moment get no extra tries.
         var counted = await db.EmailConfirmations
-            .Where(c => c.Id == attemptId && c.ConfirmedAt == null && c.CancelledAt == null && c.ExpiresAt > now && c.Tries < tries)
+            .Where(c => c.Id == attemptId && c.Purpose == purpose && c.ConfirmedAt == null && c.CancelledAt == null && c.ExpiresAt > now && c.Tries < tries)
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.Tries, c => c.Tries + 1), ct);
-        var attempt = await db.EmailConfirmations.AsNoTracking().FirstOrDefaultAsync(c => c.Id == attemptId, ct);
+        var attempt = await db.EmailConfirmations.AsNoTracking().FirstOrDefaultAsync(c => c.Id == attemptId && c.Purpose == purpose, ct);
         if (attempt is null)
-            return Fail<EmailProofResponse>(ServiceError.NotFound, "This code no longer works. Ask for a new one.");
+            return (null, (ServiceError.NotFound, NoLongerWorks));
         if (counted == 0)
-            return Refuse(attempt, now);
+            return (null, Refuse(attempt, now));
         if (!proofs.IsCode(attempt, DigitsOf(code)))
-            return attempt.Tries >= tries ? Refuse(attempt, now) : Fail<EmailProofResponse>(ServiceError.Validation, "The code is not correct. Check it and try again.");
-
-        var confirmed = await db.EmailConfirmations
-            .Where(c => c.Id == attemptId && c.ConfirmedAt == null && c.CancelledAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(c => c.ConfirmedAt, now), ct);
-        if (confirmed == 0) // at the same moment the code was used, or a newer one was sent
-            return Refuse(await db.EmailConfirmations.AsNoTracking().FirstOrDefaultAsync(c => c.Id == attemptId, ct) ?? attempt, now);
-
-        var (token, expiresAt) = proofs.Create(attempt.Email);
-        return new EmailProofResponse(token, attempt.Email, expiresAt);
+            return (null, attempt.Tries >= tries ? Refuse(attempt, now) : (ServiceError.Validation, "The code is not correct. Check it and try again."));
+        return (attempt, null);
     }
 
-    private static ServiceResult<EmailProofResponse> Refuse(EmailConfirmation attempt, DateTime now) => Fail<EmailProofResponse>(ServiceError.Validation,
+    /// <summary>Uses the code up. Refused when it was used, or a newer one was sent, at the same moment.</summary>
+    internal async Task<(ServiceError Error, string Message)?> UseAsync(EmailConfirmation attempt, CancellationToken ct)
+    {
+        var now = Now;
+        var used = await db.EmailConfirmations
+            .Where(c => c.Id == attempt.Id && c.ConfirmedAt == null && c.CancelledAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.ConfirmedAt, now), ct);
+        return used > 0 ? null : Refuse(await db.EmailConfirmations.AsNoTracking().FirstOrDefaultAsync(c => c.Id == attempt.Id, ct) ?? attempt, now);
+    }
+
+    internal const string NoLongerWorks = "This code no longer works. Ask for a new one.";
+
+    private static (ServiceError, string) Refuse(EmailConfirmation attempt, DateTime now) => (ServiceError.Validation,
         attempt.ConfirmedAt is not null ? "This code was already used. Ask for a new one."
         : attempt.CancelledAt is not null ? "A newer code was sent. Use the one in the newest email."
         : attempt.ExpiresAt <= now ? "This code has expired. Ask for a new one."
@@ -120,9 +148,12 @@ public class EmailCodeService(
         return null; // a rejected applicant may try again
     }
 
-    /// <summary>Checks every limit and takes a place in them for this code, before anything is sent.</summary>
-    private async Task<(EmailConfirmation? Attempt, ServiceResult<EmailCodeResponse>? Limit)> ReserveAsync(
-        string email, string code, IPAddress? address, CancellationToken ct)
+    /// <summary>
+    /// Checks every limit and takes a place in them for this code, before anything is sent. When no email will go out
+    /// (<paramref name="sendsEmail"/>, D103), the attempt has a code that nobody can know, and leaves the day's total alone.
+    /// </summary>
+    internal async Task<(EmailConfirmation? Attempt, ServiceResult<EmailCodeResponse>? Limit)> ReserveAsync(
+        string email, string code, EmailCodePurpose purpose, bool sendsEmail, IPAddress? address, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({CountingLock})", ct);
@@ -139,11 +170,11 @@ public class EmailCodeService(
             return (null, TooMany("Too many codes requested from this network.", addressWait));
 
         var total = Math.Max(1, _o.DailyTotal);
-        var sent = await db.EmailConfirmations.CountAsync(c => c.CreatedAt > since, ct);
+        var sent = await db.EmailConfirmations.CountAsync(c => c.SendsEmail && c.CreatedAt > since, ct);
         if (sent >= total)
         {
             limiter.WarnAboutTotal(sent, total);
-            var frees = await db.EmailConfirmations.Where(c => c.CreatedAt > since).OrderBy(c => c.CreatedAt)
+            var frees = await db.EmailConfirmations.Where(c => c.SendsEmail && c.CreatedAt > since).OrderBy(c => c.CreatedAt)
                 .Skip(sent - total).Select(c => c.CreatedAt).FirstAsync(ct);
             return (null, TooMany("The site has sent all the emails it can send today.", frees + Keep - now));
         }
@@ -152,6 +183,8 @@ public class EmailCodeService(
         {
             Id = new Guid(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)),
             Email = email,
+            Purpose = purpose,
+            SendsEmail = sendsEmail,
             CreatedAt = now,
             ExpiresAt = now.AddMinutes(Math.Max(1, _o.LifetimeMinutes))
         };
@@ -160,7 +193,7 @@ public class EmailCodeService(
         await db.SaveChangesAsync(ct);
         limiter.Take(address); // still inside the lock, so two requests cannot take the last place
         await transaction.CommitAsync(ct);
-        if (sent + 1 >= Math.Ceiling(total * 0.8))
+        if (sendsEmail && sent + 1 >= Math.Ceiling(total * 0.8))
             limiter.WarnAboutTotal(sent + 1, total);
         return (attempt, null);
     }
@@ -224,7 +257,7 @@ public sealed class EmailCodeLimiter(
                 return;
             _warnedAt = now;
         }
-        logger.LogWarning("{Sent} of the {Total} confirmation emails allowed in 24 hours are sent (EmailCodes:DailyTotal). At {Total} nobody can register until older ones leave the count.",
+        logger.LogWarning("{Sent} of the {Total} emails with a code allowed in 24 hours are sent (EmailCodes:DailyTotal). At {Total} nobody can register or get a password code until older ones leave the count.",
             sent, total, total);
     }
 

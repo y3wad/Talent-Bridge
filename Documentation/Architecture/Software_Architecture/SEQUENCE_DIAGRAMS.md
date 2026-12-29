@@ -1487,6 +1487,62 @@ sequenceDiagram
 
 ---
 
+## 16. A Forgotten Password
+
+Every role can choose a new password with a code sent to the account's email address (D103). The code comes from the same service as in flow 15, with the same lifetime, tries and limits; the limits are counted together.
+
+- **Nobody learns who has an account.** For an address without an active account the answer, the limits and the time are the same (at least half a second, `EmailCodes:ResetAnswerMilliseconds`), but no email is sent and no code fits. The email goes out after the answer, so sending does not make it slower.
+- **A code works only for its purpose:** one from a registration does not set a password, and the other way round.
+- **The new password ends every session** of the account and every sign-in still in progress with the old one. It signs nobody in, and two-factor authentication stays on.
+- An applicant whose ID application is still under review has no account yet, and gets no email.
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant C as Client
+    participant A as API
+    participant SV as PasswordResetService
+    participant DB as DbContext
+    participant M as Mail server
+
+    U->>C: Forgot your password? Type the email
+    C->>A: POST /api/auth/password-reset (email, language)
+    A->>SV: Send(request)
+    alt Email is not set up
+        A-->>C: 503 Service Unavailable
+    else Set up
+        SV->>DB: Is there an active account?
+        SV->>DB: Take the lock, count the codes of the address and of the site
+        alt Over a limit
+            A-->>C: 429 Too Many Requests (after the same time)
+        else Within the limits
+            SV->>DB: Add EmailConfirmation (PasswordReset), cancel the older ones
+            Note over SV,DB: Without an account: SendsEmail is false, and no code fits
+            SV->>SV: Wait until half a second has passed
+            A-->>C: 200 OK (attempt ID, until when it works, when to ask again)
+            opt The address has an active account
+                SV->>M: The email with the code, in the background
+                M-->>U: Email with the code
+            end
+        end
+    end
+    U->>C: Type the code and the new password
+    C->>A: POST /api/auth/password-reset/confirm (attempt ID, code, new password)
+    A->>SV: Confirm(request)
+    SV->>DB: Count the try, then read the attempt
+    alt Unknown attempt, or a code for something else
+        A-->>C: 404 Not Found
+    else Wrong, expired, used, replaced or tried too often, or the account was disabled
+        A-->>C: 400 Bad Request (says which)
+    else Right
+        SV->>DB: Hold the account's row, set ConfirmedAt and the new hash, revoke every refresh token
+        A-->>C: 204 No Content
+        U->>C: Sign in with the new password (flow 2)
+    end
+```
+
+---
+
 ## Flow Summary
 
 | # | Flow | Main actor | Entities touched |
@@ -1506,6 +1562,7 @@ sequenceDiagram
 | 13 | Set up a university: organization, lead, colleges, college representatives, majors, students' first pick, changing majors and transfers between colleges, the student list, moving representatives, replacing the lead (moving or removing the old one) | Admin, university lead, college representatives, student | `Organization`, `Representative`, `Account`, `College`, `Major`, `Student`, `MajorTransfer` |
 | 14 | Two-factor authentication: setup with a QR code, sign-in with a code or a recovery code, replay protection, new recovery codes, turning it off, Admin reset, break-glass server command | All roles (required for Admins and Representatives), Admin, server operator | `Account`, `TwoFactorRecoveryCode`, `TwoFactorEvent`, `RefreshToken` |
 | 15 | Confirm an email address with a code, before a registration or an ID application | Student, applicant, mail server | `EmailConfirmation`, `Organization`, `Account`, `StudentVerification` |
+| 16 | Choose a new password with a code by email | All roles, mail server | `EmailConfirmation`, `Account`, `RefreshToken` |
 
 ---
 
@@ -1519,6 +1576,8 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | :--- | :--- | :--- | :--- |
 | `POST /api/auth/email-code` | Anyone | 15 | Send a code to an email address, before registering or applying |
 | `POST /api/auth/email-code/confirm` | Anyone | 15 | Give the code and get the email proof |
+| `POST /api/auth/password-reset` | Anyone | 16 | Send a code for a new password; the same answer for every address |
+| `POST /api/auth/password-reset/confirm` | Anyone | 16 | Set the new password with the code; ends every session of the account |
 | `POST /api/auth/register` | Anyone | 1 | Register a student of a partner university |
 | `POST /api/auth/login` | Anyone | 2 | Sign in; answers with tokens, a two-factor step, or the state of an ID application |
 | `POST /api/auth/refresh` | Anyone with a refresh token | 12 | Swap a refresh token for a new pair; within 10 seconds of the swap, the same new one again |

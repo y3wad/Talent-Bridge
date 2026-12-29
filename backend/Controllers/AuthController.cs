@@ -10,7 +10,7 @@ namespace backend.Controllers;
 [ApiController]
 [Route("api/auth")]
 public class AuthController(AuthService auth, AuthAttemptLimiter limits, PasswordChangeService passwordChange, TwoFactorAttemptLimiter twoFactorLimits,
-    EmailCodeService emailCodes) : ControllerBase
+    EmailCodeService emailCodes, PasswordResetService passwordReset) : ControllerBase
 {
     /// <summary>
     /// Sends a 6-digit code to the email address a student wants to register or apply with (D100), in Arabic or
@@ -142,6 +142,35 @@ public class AuthController(AuthService auth, AuthAttemptLimiter limits, Passwor
                 return Problem(statusCode: 403, title: "This account is disabled.");
         }
     }
+
+    /// <summary>
+    /// Sends a 6-digit code for a forgotten password (D103), in Arabic or English, and returns the attempt that it belongs
+    /// to. The answer is the same and takes the same time when the address has no active account; no email goes out then.
+    /// Limited per email, per address and for the whole site, together with the codes of registration.
+    /// </summary>
+    [HttpPost("password-reset")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimitPolicies.PasswordReset)]
+    [ProducesResponseType<EmailCodeResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SendPasswordCode(PasswordResetRequest request, CancellationToken ct) =>
+        this.ToActionResult(await passwordReset.SendAsync(request, AuthRateLimitPolicies.ClientAddress(HttpContext), ct), Ok);
+
+    /// <summary>
+    /// Sets a new password with the code from the email (D103). The code works once, for 15 minutes, with its own attempt,
+    /// and allows 5 wrong tries. Every session of the account ends; two-factor authentication stays on, so the next
+    /// sign-in still asks for its code.
+    /// </summary>
+    [HttpPost("password-reset/confirm")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimitPolicies.PasswordResetConfirm)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ConfirmPasswordReset(ConfirmPasswordResetRequest request, CancellationToken ct) =>
+        this.ToActionResult(await passwordReset.ConfirmAsync(request, ct), email =>
+        {
+            // Whoever forgot the password has often used up the wrong tries: the new one works at once.
+            limits.LoginSucceeded(email, AuthRateLimitPolicies.ClientAddress(HttpContext)?.ToString() ?? "unknown");
+            return NoContent();
+        });
 
     /// <summary>
     /// The logged-in account and its profile summary. A student also gets the major, its college, and whether they may

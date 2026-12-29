@@ -8,7 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace backend.Auth;
 
-/// <summary>Settings of the codes sent to a new email address (D100), from the <c>EmailCodes</c> section.</summary>
+/// <summary>Settings of the codes sent to an email address (D100, D103), from the <c>EmailCodes</c> section.</summary>
 public class EmailCodeOptions
 {
     public const string SectionName = "EmailCodes";
@@ -31,6 +31,12 @@ public class EmailCodeOptions
 
     /// <summary>The same for an address in <c>RateLimits:TrustedNetworks</c>, for example a partner's campus.</summary>
     public int PerTrustedIpPerDay { get; set; } = 1000;
+
+    /// <summary>
+    /// The shortest time the answer to a forgotten password takes (D103), with or without an account behind the address.
+    /// More than the database needs for it.
+    /// </summary>
+    public int ResetAnswerMilliseconds { get; set; } = 500;
 
     /// <summary>Codes the whole site sends in any 24 hours. Below what the mail service allows a day.</summary>
     public int DailyTotal { get; set; } = 270;

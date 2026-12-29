@@ -89,6 +89,8 @@ erDiagram
     }
     EmailConfirmations {
         Guid Id PK
+        EmailCodePurpose Purpose
+        bool SendsEmail
         string Email
         string CodeHash
         DateTime CreatedAt
@@ -400,11 +402,13 @@ One row for every refresh token issued at login or refresh. Only a hash of the t
 
 ### EmailConfirmations
 
-The codes that confirm an email address before a registration or an ID application (D100). One row per code sent. Rows are deleted 24 hours after they were made; until then the limits per address and for the whole site are counted from them. The table has no relationship: there is no account yet.
+The codes sent to an email address: before a registration or an ID application (D100), and for a forgotten password (D103). One row per code. Rows are deleted 24 hours after they were made; until then the limits per address and for the whole site are counted from them. The table has no relationship: most of these addresses have no account.
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
 | Id | Guid | uuid | PK | The attempt's ID, from the secure random generator. Only the browser that asked for the code gets it |
+| Purpose | EmailCodePurpose | varchar(20) | | `Registration` (also for an ID application) or `PasswordReset`. A code for one never works for the other |
+| SendsEmail | bool | boolean | | False when a new password was asked for with an address that has no active account: no email goes out and no code fits the row, but it counts in the limits of the address. Not counted in the site's emails of the day |
 | Email | string | varchar(256) | | The address, trimmed and lowercase. Not a foreign key. Indexed with `CreatedAt` |
 | CodeHash | string | varchar(64) | | HMAC-SHA-256 of the ID and the code, hex encoded. The code itself is never stored |
 | CreatedAt | DateTime | timestamptz | | When it was sent (UTC). Indexed |
@@ -899,6 +903,7 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 - **Accounts:** every login has one `Accounts` row keyed by email and one profile row (`Admins`, `Students`, `Representatives` or `Evaluators`) that matches `Accounts.Role`. Accounts that have history are disabled (`IsActive = false`), not deleted.
 - **Sessions:** access tokens are short-lived JWTs (`Jwt:AccessTokenMinutes`, default 15) and are not stored. Refresh tokens live in `RefreshTokens`, stored only as a SHA-256 hash. Every authenticated request checks `Accounts.IsActive`, so disabling an account takes effect at once. Everything that starts, renews or ends a session first locks the account's row in `Accounts` (`SELECT … FOR UPDATE`), so these changes run one after another for one account (D94). The JWT signing key is a secret kept in user secrets or an environment variable.
 - **Email confirmation (D100):** `EmailConfirmations` keeps a keyed hash of each code, never the code. The key is derived from `Jwt:SigningKey`, so a database backup alone gives no code away. The proof of a confirmed address is a signed token and is not stored.
+- **Forgotten password (D103):** an address without an active account gets a row too, with `SendsEmail` false and the hash of a random value that is no code. So the limits, the answers and the time they take are the same for every address, and nobody can find out who has an account. The migration `EmailCodePurpose` gives the rows that exist `Registration` and `true`.
 - **Two-factor authentication (D86):** TOTP secrets are kept in `Accounts`, encrypted with ASP.NET Core Data Protection, whose keys live in a folder outside the database (`DataProtection:KeysPath`). A database backup without that folder cannot decrypt the secrets, so both are backed up together. Recovery codes are stored hashed; the history of changes is in `TwoFactorEvents`.
 - **Primary key types:** `Challenges.Id` and `Teams.Id` are `Guid` (`uuid` in PostgreSQL), generated in the application. `Accounts.Email` and `Students.Email` are email keys, so every reference to a student (`Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `TeamInvitations.StudentEmail`, `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`) is an email.
 - **Email keys:** always trim and lowercase emails before saving, so the key stays consistent across tables. A changed email must propagate from `Accounts` to every referencing table, including through `Students`. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it in the migration SQL for every foreign key that references `Accounts.Email` or `Students.Email` (see "Working with the schema"). `StudentVerifications.Email` is a plain column, kept as it was at application time.

@@ -180,7 +180,7 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 6c. Support chat | **Done** 30 Dec 2026 (D120) |
 | 6d. Home pages with statistics (D105), profiles, Settings with password and two-factor for every role, "not found" and error pages, and the test that compares the backend with the site | **Done** 30 Dec 2026 (D105, D121; closing: D118) |
 | 7.1 Every API error in Arabic (D110) | **Done** 30 Dec 2026 (D110) |
-| 7.2 Forgot password (D103) | Not started |
+| 7.2 Forgot password (D103) | **Done** 30 Dec 2026 (D103) |
 | 7.3 Student skills, profile and walkthrough (D102) | Not started |
 | 7.4 Notifications, and the email with the ID result (D104) | Not started |
 | 7.5 The Admin's list of all accounts (D106) | Not started |
@@ -330,6 +330,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
    - **The support chat (D120), done 30 Dec 2026** (step 22).
    - **Settings, profiles and home pages with numbers for every role (D121, D105), done 30 Dec 2026** (step 23).
    - **Every API error in Arabic (D110), done 30 Dec 2026** (step 24).
+   - **A forgotten password (D103), done 30 Dec 2026** (step 25).
    - Next: part 7 of the current work order.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
@@ -367,6 +368,8 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 
 24. **Every API error in Arabic (D110), done 30 Dec 2026** (frontend only). All titles that the API can answer with have an Arabic text, and the messages on single fields are in plain words in both languages. A test reads the backend's source and fails when a new error has no text. Checked: all frontend tests (25 new), and refused forms in Edge against the real backend in both languages.
 
+25. **A forgotten password (D103), done 30 Dec 2026** (backend and frontend). Every role can ask for a code by email on `/forgot-password` and choose a new password; every session of the account ends, and two-step verification stays on. The answer and its time are the same whether or not the address has an account. New: `POST /api/auth/password-reset` and `/confirm`, and the migration `EmailCodePurpose` (two columns in `EmailConfirmations`). Checked: all backend tests (283, 17 new) and frontend tests (1389, 16 new), and 18 checks in Edge against the real backend, in both languages, dark mode and phone width.
+
 ## Documentation audit (26 Dec 2026)
 
 The backend code was compared with every document in `CLAUDE.md`, and the gaps were fixed: as-built lines and statuses in the decision log, two-factor authentication in the domain model, function and use case documents, an endpoint index in `SEQUENCE_DIAGRAMS.md`, all settings in `backend/Readme.md`, and the frontend plan in `PROJECT_PLAN.md`. Five sequence diagrams (3, 9, 10, 12, 14) did not show at all because of a semicolon in their text; every diagram now parses. The tables, columns and constraints of `DATABASE_V2.md` already matched. Open, for the user:
@@ -390,14 +393,14 @@ Once the frontend work is done, update `Documentation/TalentBridge Backend Chapt
 | 3 (Table 3) | New rows: Otp.NET and QRCoder, Data Protection, Docker, GitHub Actions, `age` for backups; the test project's row | D78–D80, D86 |
 | 4.1 (Table 4) | The client is Blazor Server: the frontend server calls the API, forwards each user's address and holds the live connection to the support hub; `/health` | D71, D77, D88, D120 |
 | 4.3 | Errors as ProblemDetails with a trace id; log redaction; configuration through environment variables; startup checks; forwarded headers; CORS; under "Races and transactions": new skills are added by one request at a time | D69, D71–D75, D85, D114 |
-| 5.2, 5.5 | `TwoFactorRecoveryCodes`, `TwoFactorEvents`, `EmailConfirmations`, the two-factor columns of `Accounts`; the migrations `TwoFactorAuthentication` and `EmailConfirmations`; migrations as a deploy step from a bundle | D76, D86, D100 |
-| 6.1 | The code that confirms the email address before a registration or an ID application, and its signed proof; two-factor sign-in, setup and recovery codes; changing the password; the grace window for a swapped refresh token, the successor computed from it, and one change at a time per account | D86, D87, D92, D94, D100 |
+| 5.2, 5.5 | `TwoFactorRecoveryCodes`, `TwoFactorEvents`, `EmailConfirmations`, the two-factor columns of `Accounts`; the migrations `TwoFactorAuthentication`, `EmailConfirmations` and `EmailCodePurpose`; migrations as a deploy step from a bundle | D76, D86, D100 |
+| 6.1 | The code that confirms the email address before a registration or an ID application, and its signed proof; two-factor sign-in, setup and recovery codes; changing the password, and choosing a new one with a code by email when it is forgotten; the grace window for a swapped refresh token, the successor computed from it, and one change at a time per account | D86, D87, D92, D94, D100 |
 | 6.3 | Admin reset of two-factor authentication and the server command | D86 |
 | 6.4 | Limits on login, registration, refresh, two-factor codes, email codes (per address, per network and for the whole site a day), password changes and `/health`; HSTS | D70, D74, D77, D82, D86, D92, D100 |
 | 6.5 | What never reaches the logs; the 30-day limit on ID images in the backups | D73, D79 |
-| 7.1 | Two-factor endpoints, password change, Admin reset, the email code; `emailProof` in the registration and the ID application; the major, its college and `mayChooseMajor` in `GET /api/auth/me` | D86, D87, D92, D100, D101 |
+| 7.1 | Two-factor endpoints, password change, forgotten password, Admin reset, the email code; `emailProof` in the registration and the ID application; the major, its college and `mayChooseMajor` in `GET /api/auth/me` | D86, D87, D92, D100, D101 |
 | 7.3 | Only an open challenge can be closed | D118 |
-| 9.1, 9.2, Appendix A | Error format, 429 with `Retry-After`; the new endpoints: `/api/auth/2fa` (6), `/api/auth/password`, `/api/admin/accounts/{email}/2fa/reset`, `/health`, `/api/auth/email-code` and `/confirm`, `/api/statistics` (numbers for each role's home page, kept for one minute) | D72, D77, D86, D92, D100, D105 |
+| 9.1, 9.2, Appendix A | Error format, 429 with `Retry-After`; the new endpoints: `/api/auth/2fa` (6), `/api/auth/password`, `/api/admin/accounts/{email}/2fa/reset`, `/health`, `/api/auth/email-code` and `/confirm`, `/api/auth/password-reset` and `/confirm`, `/api/statistics` (numbers for each role's home page, kept for one minute) | D72, D77, D86, D92, D100, D105 |
 | New section after 9 | Deployment: Docker Compose with the website's container, the staging site, reverse proxy, health, migrations bundle, backups and restore, deployment checklist, sending emails (server, login, DNS records), what to do when the signing key leaks | D71, D74–D79, D85, D88, D94, D99, D100 |
 | 10 (Table 14) | The suites and totals (89 then), the faster test setup, CI | D61, D80, D83, D84 |
 | 11 (Table 15) | Step 6 (completion pass) and the frontend phase | CHANGE_PLAN |

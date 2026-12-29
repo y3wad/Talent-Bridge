@@ -35,6 +35,7 @@ flowchart LR
             UC49(["Use two-factor authentication"])
             UC50(["Enter two-factor code"])
             UC51(["Change password"])
+            UC60(["Set a new password with an email code"])
             UC39(["Disable or enable account"])
             UC40(["Manage admin staff"])
             UC52(["Reset two-factor authentication"])
@@ -121,6 +122,7 @@ flowchart LR
     ST --- UC2
     ST --- UC49
     ST --- UC51
+    ST --- UC60
     ST --- UC59
     ST --- UC3
     ST --- UC29
@@ -142,6 +144,7 @@ flowchart LR
     RP --- UC2
     RP --- UC49
     RP --- UC51
+    RP --- UC60
     RP --- UC59
     RP --- UC5
     RP --- UC6
@@ -164,6 +167,7 @@ flowchart LR
     EV --- UC2
     EV --- UC49
     EV --- UC51
+    EV --- UC60
     EV --- UC59
     EV --- UC7
     EV --- UC8
@@ -179,6 +183,7 @@ flowchart LR
     AD --- UC2
     AD --- UC49
     AD --- UC51
+    AD --- UC60
     AD --- UC59
     AD --- UC52
     AD --- UC4
@@ -236,7 +241,7 @@ flowchart LR
 ```
 
 **How to read it**
-- Every use case except "Register account" and "Apply with student ID proof" requires the actor to be logged in. That dependency is not drawn on each use case, to keep the diagram readable.
+- Every use case except "Register account", "Apply with student ID proof" and "Set a new password with an email code" requires the actor to be logged in. That dependency is not drawn on each use case, to keep the diagram readable.
 - "Confirm email address" is part of both ways to join: without the code from the email there is no account and no application (D100).
 - "Register account" is for students of partner universities. "Apply with student ID proof" is for applicants from non-partner universities: it always runs the AI image check, and no account exists until an Admin approves. An applicant who logs in before having an account sees the application result instead (an extension of "Log in").
 - "Post challenge" and "Edit or close challenge" always run the AI classification and the low-effort check, except an Admin's edit, which opens the challenge directly (D62). If the AI service fails, the challenge waits for an Admin to check it by hand.
@@ -327,3 +332,4 @@ flowchart LR
 | UC57 | Re-send challenges to the text AI | Admin | Send the published challenges the text AI is missing at once, instead of waiting for the regular run (D58). | `Challenge` |
 | UC58 | Confirm email address | Student (applicant) | Give the 6-digit code that was sent to the address, before registering (UC1) or applying (UC30). It works once, for 15 minutes and 5 tries; a new one can be asked for after a minute (D100). | `EmailConfirmation` |
 | UC59 | See own numbers | Student, Representative, Evaluator, Admin | See numbers about the own work on the home page: what waits, what is open and what was reached. Each role gets its own, for exactly what it may see (a college's representatives and evaluators only their college); an Admin also gets registrations and submissions per week (D105). | `Challenge`, `Submission`, `Team`, `JobOfferRecipient`, `Student`, `StudentVerification`, `SupportThread` |
+| UC60 | Set a new password with an email code | Student, Representative, Evaluator, Admin | For a forgotten password: ask for a code, then give it with a new password. The answer is the same for an address without an account, which gets no email. Every session of the account ends; two-factor authentication stays on (D103). | `EmailConfirmation`, `Account`, `RefreshToken` |

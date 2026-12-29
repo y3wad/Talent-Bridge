@@ -22,7 +22,7 @@ The first pages showed these, but the backend has no endpoint for them. Those of
 | Feature on a page today | Where | Backend | What happens |
 |---|---|---|---|
 | Notifications (bell, notification pages) | Student, company and university `Notifications`, the state classes | None. Email notifications are future work (D27). There are no in-app notifications. | **Part 7:** in-app notifications, and an email with the ID application result. |
-| "Forgot password?" | `Login` | No password reset (it would need email, D27) | **Part 7,** with the email service of part 2. |
+| "Forgot password?" | `Login` | `POST /api/auth/password-reset` and `/confirm`, added on 30 December 2026 (D103) | **Done (D103):** `/forgot-password`, for every role. |
 | Change password | `Settings` (all roles) | `POST /api/auth/password`, added on 26 December 2026 (D92): current password, new password, and a code with 2FA on; ends the other sessions | **Done (D121):** a form in the Settings of every role. |
 | Company and university self-registration | `Register` (account type "company" and "university") | None. Admins add organizations and their representatives (`POST /api/organizations`, `/representatives`). | **Not included:** Admins add organizations. `Register` covers students only, done on 28 December 2026 (D98). |
 | Student number, year of study, skills, personal link at registration and in the profile | `Register`, `Profile` | `RegisterStudentRequest` has email, password, full name, university and major only. There is no student profile editing. | **Part 7:** skills, profile and the setup walkthrough (D12). Dropped from registration on 28 December 2026 (D98). |
@@ -41,6 +41,7 @@ The rule for the release (D96): every page shows real data, in both languages. A
 | Home | `/` | Both | None needed: the sample challenges and counters were removed on 28 December |
 | Sign-in | `/login` | Both | **Real** |
 | Registration and ID application | `/register`, `/apply` | Both | **Real** (D98, D100) |
+| Forgotten password | `/forgot-password` | Both | **Real** (D103) |
 | Settings of every role | `/settings`, and `/settings` under `/company`, `/university`, `/evaluator`, `/admin` | Both | **Real** (D121) |
 | Student: dashboard, challenges, challenge details, team, solution and result, projects | `/dashboard`, `/challenges`, `/challenges/{id}`, `/team`, `/team/{id}`, `/team/{id}/solution`, `/projects` | Both | **Real** (D101) |
 | Profile of every role | `/profile`, and `/profile` under `/company`, `/university`, `/evaluator`, `/admin` | Both | **Real** (D121) |
@@ -85,6 +86,7 @@ Built on 26 December 2026 (D88 to D91); the 2FA settings came with the Settings 
 | Partner university registration (university email) | `GET /api/universities`, `GET /api/universities/{id}/colleges` (majors), `POST /api/auth/register` | Built on 28 December 2026: `Register` (`/register`, D98) | None | Done, with the email code (D100) |
 | ID application for other universities: pick a listed university or type one, major, ID image (JPEG, PNG or WebP, 5 MB) | `GET /api/universities?search=`, `GET .../colleges`, `POST /api/verifications` (multipart) | Built on 28 December 2026: the same page, also at `/apply` (D98) | None | Done, with the email code (D100) |
 | Confirming the email address before both: a 6-digit code | `POST /api/auth/email-code`, `/email-code/confirm` | The first step of `Register` (D100) | None | Done |
+| A forgotten password, for every role: a code by email, then a new password | `POST /api/auth/password-reset`, `/password-reset/confirm` | `ForgotPassword` (`/forgot-password`), from the sign-in page (D103) | None | Done |
 | Application result at login: Pending, Rejected (with the note), Approved (then signs in) | `POST /api/auth/login` (403 with the application) | None | Handled in the sign-in flow | Done; an email with the result: 7 |
 
 ## Student

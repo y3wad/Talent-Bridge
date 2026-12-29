@@ -30,7 +30,7 @@ public static class ApiTitles
     // What the backend adds to its 429 titles. The page counts the wait down itself (ApiProblem).
     private static readonly string[] Waits = [" Try again in ", " Try again later."];
 
-    // The code that confirms the email address (D100). These say everything: they are shown without the message by status.
+    // The code that confirms the email address (D100) or allows a new password (D103). These say everything: they are shown without the message by status.
     private static readonly Dictionary<string, string> EmailCodes = new()
     {
         [EmailNotConfirmed] = "أكّد بريدك الإلكتروني أولاً.",
@@ -47,6 +47,7 @@ public static class ApiTitles
         ["The site has sent all the emails it can send today."] = "أرسل الموقع كل الرسائل التي يستطيع إرسالها اليوم.",
         ["We could not send the email. Check the address and try again."] = "تعذّر إرسال الرسالة. تأكد من البريد وحاول مرة أخرى.",
         ["Registration is not possible yet: this site cannot send emails."] = "التسجيل غير متاح بعد: لا يستطيع الموقع إرسال الرسائل.",
+        ["A new password cannot be set yet: this site cannot send emails."] = "لا يمكن اختيار كلمة مرور جديدة بعد: لا يستطيع الموقع إرسال الرسائل.",
     };
 
     private static readonly Dictionary<string, string> Arabic = new(EmailCodes)
@@ -340,6 +341,7 @@ public static class ApiTitles
         ["Enter your password to set up two-factor authentication."] = "أدخل كلمة مرورك لتفعيل التحقق بخطوتين.",
         ["Two-factor authentication is required for your role and cannot be turned off."] = "يتطلب حسابك التحقق بخطوتين، فلا يمكن إيقافه.",
         ["Too many wrong passwords or codes for this account."] = "أُدخلت كلمة مرور أو رموز خاطئة كثيرة في هذا الحساب.",
+        ["Too many password resets from this network."] = "طلبات كثيرة لكلمة مرور جديدة من هذه الشبكة.",
         ["Too many password changes from this network."] = "محاولات كثيرة لتغيير كلمة المرور من هذه الشبكة.",
 
         // asked by a monitoring tool, not by a page

@@ -137,6 +137,12 @@ classDiagram
         Cancelled
     }
 
+    class EmailCodePurpose {
+        <<enumeration>>
+        Registration
+        PasswordReset
+    }
+
     class TwoFactorEventKind {
         <<enumeration>>
         Enabled
@@ -183,6 +189,8 @@ classDiagram
 
     class EmailConfirmation {
         +Guid Id
+        +EmailCodePurpose Purpose
+        +bool SendsEmail
         +string Email
         +string CodeHash
         +DateTime CreatedAt
@@ -755,7 +763,7 @@ classDiagram
 | :--- | :--- | :--- | :--- |
 | `Account` | `Accounts` | `Email` (string) | One login for every user: email, password hash, `AccountRole`, `IsActive`, and with two-factor authentication the encrypted secret, when it was turned on and the last accepted time step (D86). |
 | `RefreshToken` | `RefreshTokens` | `Id` (int) | One signed-in session's refresh token, stored only as a SHA-256 hash. Replaced on every refresh and revoked on logout, when the password is changed (D92), or when the account is disabled or its two-factor authentication is reset. |
-| `EmailConfirmation` | `EmailConfirmations` | `Id` (Guid) | One code sent to an address before a registration or an ID application, stored only as a keyed hash. Works once, with its own attempt, for 15 minutes and 5 tries; deleted after 24 hours. No relationship: there is no account yet (D100). |
+| `EmailConfirmation` | `EmailConfirmations` | `Id` (Guid) | One code sent to an address, stored only as a keyed hash: before a registration or an ID application (D100), or for a forgotten password (D103). Works once, for its own purpose and with its own attempt, for 15 minutes and 5 tries; deleted after 24 hours. `SendsEmail` is false for an address without an active account: the row only counts in the limits. No relationship: most of these addresses have no account. |
 | `TwoFactorRecoveryCode` | `TwoFactorRecoveryCodes` | `Id` (int) | One of an account's 10 one-time recovery codes, stored only as a SHA-256 hash; `UsedAt` marks a used one (D86). |
 | `TwoFactorEvent` | `TwoFactorEvents` | `Id` (int) | The history of an account's two-factor authentication: turned on or off, a recovery code used, codes replaced, reset by an Admin or by the server command (D86). |
 | `Admin` | `Admins` | `Id` (int) | Profile of a TalentBridge staff member (site moderator or manager), with name and job title. |
@@ -881,5 +889,6 @@ Login returns a short-lived access token (JWT with the email and role, not store
 - **Grace window (D94):** a token presented again less than 10 seconds after its swap (`Jwt:RefreshReuseGraceSeconds`, 0 to 60) gets the same successor and a new access token, as long as that successor is active. This keeps several tabs signed in when they renew together. The successor is computed from the used token (HMAC with a key derived from the signing key), so it can be given again although only its hash is stored. The window counts from `RevokedAt` and is never extended.
 - **One change at a time (D94):** sign-in, refresh, logout, password change, disabling and a two-factor reset hold the account's row (`AccountLock`) while they read and change its sessions. A sign-in is refused when the password changed since it was checked.
 - **Changing the password (D92):** needs the current password, and a code when two-factor authentication is on. It stores the new hash, revokes every refresh token of the account and issues one new pair, in one save. Anything wrong changes nothing.
+- **A forgotten password (D103):** a code by email, then a new password, for every role. The answer and the time it takes are the same whether or not the address has an active account; without one no email is sent. The right code stores the new hash and revokes every refresh token of the account, in one save, and signs nobody in. Two-factor authentication stays on.
 - **Two-factor authentication (D86, D87):** the roles in `TwoFactor:RequiredRoles` (Admin and Representative) must use it; the others may. `Account.TwoFactorSecret` holds the TOTP secret, encrypted with Data Protection, from the moment setup starts; `TwoFactorEnabledAt` is set only when the first code is confirmed. A code is accepted only when its time step is later than `TwoFactorLastTimeStep`, checked and stored in one statement, so a code works once. The 10 recovery codes are stored as hashes and work once each. Between the password and the code the user holds only a short-lived two-factor or setup token, which nothing else accepts and which stops working when the password changes (D94). A code or recovery code is used up even if the sign-in is then refused. Until a required role has set it up, its access tokens are refused and its refresh tokens end.
 - **Resets:** an Admin resets another account's two-factor authentication, never their own; `reset-2fa` on the server does it for a locked-out last Admin. Both clear the secret and the codes, revoke the account's refresh tokens and write a `TwoFactorEvent`.

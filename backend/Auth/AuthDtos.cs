@@ -21,6 +21,16 @@ public record ConfirmEmailCodeRequest([Required] Guid? AttemptId, [Required, Max
 /// <summary>The proof that this address was confirmed: registration and the ID application ask for it.</summary>
 public record EmailProofResponse(string EmailProof, string Email, DateTime ExpiresAt);
 
+/// <summary>Asks for a code to choose a new password (D103): the account's address and the language of the email, <c>ar</c> or <c>en</c>.</summary>
+public record PasswordResetRequest(
+    [Required, EmailAddress, MaxLength(256)] string Email,
+    [Required, AllowedValues("ar", "en")] string Language);
+
+public record ConfirmPasswordResetRequest(
+    [Required] Guid? AttemptId,
+    [Required, MaxLength(32)] string Code,
+    [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string NewPassword);
+
 public record RegisterStudentRequest(
     [Required, EmailAddress, MaxLength(256)] string Email,
     [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string Password,
