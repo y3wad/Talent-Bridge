@@ -9,6 +9,7 @@ public static class ApiTitles
 {
     /// <summary>The titles this frontend writes itself.</summary>
     public const string SessionEnded = "Your session has ended. Sign in again.";
+    public const string OtherAccount = "Cancelled: another account signed in in this browser.";
     public const string StepExpired = "The sign-in step expired. Sign in again.";
 
     // What the backend adds to its 429 titles. The page counts the wait down itself (ApiProblem).
@@ -17,6 +18,7 @@ public static class ApiTitles
     private static readonly Dictionary<string, string> Arabic = new()
     {
         [SessionEnded] = "انتهت الجلسة. سجّل الدخول من جديد.",
+        [OtherAccount] = "أُلغي الإجراء: سُجّل الدخول بحساب آخر في هذا المتصفح.",
         [StepExpired] = "انتهت مهلة هذه الخطوة. سجّل الدخول من جديد.",
 
         // sign-in

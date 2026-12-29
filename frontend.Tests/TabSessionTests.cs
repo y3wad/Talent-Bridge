@@ -413,11 +413,11 @@ public class TabSessionTests
     }
 
     [Fact]
-    public async Task Remember_me_stays_outside_the_list_and_keeps_only_the_token()
+    public async Task Remember_me_stays_outside_the_list_and_keeps_only_the_token_and_the_email()
     {
         var tab = await Tab.SignedInAsync(server, browser, remember: true);
 
-        Assert.Equal(new StoredSession(tab.RefreshToken!, Remember: true), tab.Stored);
+        Assert.Equal(new StoredSession(tab.RefreshToken!, Remember: true, Email: One), tab.Stored);
         Assert.Equal(0, server.Sessions.Count);
         Assert.Equal(One, await (await Tab.OpenAsync(server, browser, tab.Storage.NewTab())).WhoAmIAsync());
     }

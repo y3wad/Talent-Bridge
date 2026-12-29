@@ -31,12 +31,22 @@ public sealed class StrictBackend
 
     public HttpStatusCode? RefreshFailsWith { get; set; }
 
+    /// <summary>The accounts that something was done as: a POST or PUT to api/actions.</summary>
+    public List<string> Done { get; } = [];
+
     public StrictBackend()
     {
         Api.On("api/auth/login", r => Pair(Field(r, "email")))
            .On("api/auth/refresh", r => { DuringRefresh(); return Refresh(Field(r, "refreshToken")); })
            .On("api/auth/logout", r => { lock (gate) Revoke(Field(r, "refreshToken")); return new HttpResponseMessage(HttpStatusCode.NoContent); })
            .On("api/auth/password", r => Bearer(r) is { } email ? ChangePassword(email) : new HttpResponseMessage(HttpStatusCode.Unauthorized))
+           .On("api/actions", r =>
+           {
+               if (Bearer(r) is not { } email)
+                   return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+               Done.Add(email);
+               return new HttpResponseMessage(HttpStatusCode.NoContent);
+           })
            .On("api/auth/me", r => Bearer(r) is { } email
                 ? FakeApi.Json(HttpStatusCode.OK, $$"""{"email":"{{email}}","role":"Student","name":"{{email}}","organizationId":1}""")
                 : new HttpResponseMessage(HttpStatusCode.Unauthorized));
@@ -82,7 +92,7 @@ public sealed class StrictBackend
             var (access, refresh) = ($"access-token-{++issued}", $"refresh-token-{issued}");
             refreshTokens[refresh] = (email, false, false);
             accessTokens[access] = email;
-            return FakeApi.Json(HttpStatusCode.OK, FakeApi.Tokens(access, refresh, Time.Now.AddMinutes(15)));
+            return FakeApi.Json(HttpStatusCode.OK, FakeApi.Tokens(access, refresh, Time.Now.AddMinutes(15), email));
         }
     }
 
@@ -130,6 +140,9 @@ public sealed class Tab
     /// <summary>Set when the tab was sent to sign in again.</summary>
     public bool SentToSignIn { get; private set; }
 
+    /// <summary>The page load found another account than the tab showed before (D90).</summary>
+    public bool Switched { get; private set; }
+
     private Tab(FrontendServer server, Browser browser, FakeBrowserStorage storage)
     {
         (Server, Browser, Storage) = (server, browser, storage);
@@ -147,10 +160,13 @@ public sealed class Tab
     /// <summary>Opens a page: the stored session, if any, signs back in.</summary>
     public static async Task<Tab> OpenAsync(FrontendServer server, Browser browser, FakeBrowserStorage? storage = null)
     {
-        var tab = new Tab(server, browser, storage ?? new FakeBrowserStorage());
-        await tab.SignIn.RestoreAsync();
+        var tab = Loading(server, browser, storage ?? new FakeBrowserStorage());
+        tab.Switched = await tab.SignIn.RestoreAsync();
         return tab;
     }
+
+    /// <summary>A page before its stored session is read, for SessionGate.</summary>
+    public static Tab Loading(FrontendServer server, Browser browser, FakeBrowserStorage storage) => new(server, browser, storage);
 
     /// <summary>A new tab, signed in.</summary>
     public static async Task<Tab> SignedInAsync(FrontendServer server, Browser browser, string email = "one@uni.example", bool remember = false)
@@ -174,6 +190,9 @@ public sealed class Tab
 
     /// <summary>A call from a page, as the account that the tab is signed in with.</summary>
     public async Task<string?> WhoAmIAsync() => (await Api.GetAsync<MeResponse>("api/auth/me")).Value?.Email;
+
+    /// <summary>The user sends something. Null: it was carried out (see <see cref="StrictBackend.Done"/>).</summary>
+    public async Task<string?> ActAsync() => (await Api.PostAsync<NoContent>("api/actions", new { text = "from the page" })).Error?.Title;
 
     public string? RefreshToken => Session.Tokens?.RefreshToken;
     public StoredSession? Stored => Storage.Store.LoadAsync().Result;

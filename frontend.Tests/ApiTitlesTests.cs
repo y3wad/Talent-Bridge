@@ -16,7 +16,7 @@ public class ApiTitlesTests
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
             .Select(File.ReadAllText));
 
-        var gone = ApiTitles.Known.Except([ApiTitles.SessionEnded, ApiTitles.StepExpired]).Where(title => !backend.Contains('"' + title)).ToList();
+        var gone = ApiTitles.Known.Except([ApiTitles.SessionEnded, ApiTitles.OtherAccount, ApiTitles.StepExpired]).Where(title => !backend.Contains('"' + title)).ToList();
 
         Assert.True(gone.Count == 0, "No longer in the backend:\n" + string.Join('\n', gone));
     }

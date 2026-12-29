@@ -86,6 +86,7 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 | Foundation | 26 Dec | Done | .NET 10; one API client that forwards the user's address; sessions; error display; sign-in with two-factor authentication; navigation by role; `frontend.Tests` and a CI job (D88 to D91); browser smoke test against the real backend |
 | Arabic and English | 28 Dec | Done | A language switch on every page; layouts, home, sign-in, registration and Settings in both languages; the other pages follow as they are built (D95) |
 | Duplicated tab without "Remember me" | 28 Dec | Done | Duplicated tabs share one session and no longer end the user's other sessions (D97) |
+| Two remembered accounts in one browser | 29 Dec | Done | The older tab goes over to the account that signed in last and says so; nothing is sent as the wrong account (D90) |
 | Core loop pages | from 28 Dec | In progress | Done: student registration and the ID application (D98). To do: team, submission and result; a company posting a challenge and evaluating it; the Admin's ID review |
 | Every other feature | after that | To do | Email confirmation, the university representative, everything else the backend can do, and the features that need new backend work, each after its design is approved (D93) |
 | Every page real and in both languages | before the release | To do | No page is taken out instead of being finished (D96) |
