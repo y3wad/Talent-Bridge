@@ -96,6 +96,8 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 1.9; flex-shrink: 0; }
 .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
 .btn-outline { background: var(--surface); color: var(--navy); border-color: var(--border-strong); }
 .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+.btn-danger { background: #c62a2f; color: #fff; }
+.btn-danger:hover { background: #a92126; }
 .btn-lg { height: 50px; padding: 0 28px; font-size: 15px; }
 .btn-block { width: 100%; }
 
@@ -685,9 +687,9 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect) [lang="en"], html[lang="en"] :
 .row-card:hover { border-color: var(--border-strong); }
 .row-card > .stage { align-self: center; }
 .row-main { flex: 1; min-width: 0; }
-.row-main h2 { font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
-.row-main h2 a { color: var(--navy); }
-.row-main h2 a:hover { color: var(--primary); }
+.row-main :is(h2, h3) { margin: 0; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.row-main :is(h2, h3) a { color: var(--navy); }
+.row-main :is(h2, h3) a:hover { color: var(--primary); }
 .row-facts { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; color: var(--text-light); }
 .row-facts > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
 .row-facts svg.lucide { flex: none; width: 15px; height: 15px; }
@@ -762,6 +764,27 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect) [lang="en"], html[lang="en"] :
 .solution-link { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .solution-link a { min-width: 0; color: var(--primary); font-weight: 600; overflow-wrap: anywhere; }
 .solution-link svg.lucide { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.own-score { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 14px; color: var(--text-light); font-size: 14px; }
+.own-score strong { font-size: 24px; color: var(--navy); }
+.decision-form .field { margin-bottom: 16px; }
+.score-field { max-width: 240px; }
+.criteria { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 18px; font-size: 14px; color: var(--text); }
+.criteria li { display: flex; align-items: flex-start; gap: 8px; }
+.criteria bdi { min-width: 0; overflow-wrap: anywhere; }
+.criteria svg.lucide { flex: none; width: 16px; height: 16px; margin-top: 4px; color: var(--primary); }
+.form-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.panel .small-note + .btn, .long-text + .btn, .panel-empty + .btn { margin-top: 14px; }
+.long-text + .decision-form { margin-top: 18px; }
+.waiting { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.waiting a { display: inline-block; padding: 6px 14px; border: 1px solid var(--border-strong); border-radius: 99px; font-size: 14px; font-weight: 600; color: var(--primary); overflow-wrap: anywhere; }
+.waiting a:hover { border-color: var(--primary); background: var(--primary-soft); }
+.reward-line { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; margin-bottom: 14px; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: 14px; }
+.reward-line legend { padding: 0 6px; font-size: 13.5px; font-weight: 700; color: var(--navy); }
+.reward-line .field { margin-bottom: 0; min-width: 0; }
+.reward-line .wide { grid-column: 1 / -1; }
+.reward-line .line-remove { position: absolute; inset-block-start: -6px; inset-inline-end: 8px; background: var(--surface); }
+.decision-form .line-add { margin-bottom: 14px; }
+.decision-form .notice { margin-bottom: 14px; }
 .evaluation + .evaluation { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
 .evaluation header { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 12px; }
 .evaluation header strong { color: var(--navy); overflow-wrap: anywhere; }
@@ -829,7 +852,7 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect) [lang="en"], html[lang="en"] :
   .panel { padding: 16px; }
   .page-title .btn { width: 100%; }
   .account-form { grid-template-columns: minmax(0, 1fr); padding: 14px; }
-  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .form-grid, .reward-line { grid-template-columns: minmax(0, 1fr); }
   .row-card { flex-wrap: wrap; align-items: flex-start; }
   .row-main { flex-basis: calc(100% - 70px); }
   .review-head { flex-wrap: wrap; align-items: flex-start; }

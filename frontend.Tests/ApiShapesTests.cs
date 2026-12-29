@@ -28,7 +28,7 @@ public partial class ApiShapesTests
         typeof(FeedbackItem), typeof(TeamFeedbackResponse), typeof(MeResponse), typeof(MajorRef), typeof(StudentMajorResponse),
         typeof(ModerationInfo), typeof(OrganizationSummaryResponse), typeof(RepresentativeResponse), typeof(EvaluatorResponse),
         typeof(CollegeSummaryResponse), typeof(OrganizationDetailResponse), typeof(AccountStatusResponse),
-        typeof(ReviewSummary), typeof(EvaluatorRef), typeof(EvaluationResponse));
+        typeof(ReviewSummary), typeof(EvaluatorRef), typeof(EvaluationResponse), typeof(WinnerResponse));
 
     [Theory]
     [MemberData(nameof(Enums))]

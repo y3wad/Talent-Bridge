@@ -121,6 +121,7 @@ The student's pages are the example (`Components/Pages/Student`).
 - `<TextList>` is a list of single lines (objectives, deliverables, criteria). `<SkillPicker>` finds skills and adds new ones.
 - `<RewardList>`, `<SolutionMembers>` and `<FeedbackTexts>` show the parts of a result, for students too.
 - `Api.SendCheckedAsync` is for calls that wait for the AI: it has the longer time limit of an upload.
+- **Evaluators (D115)** get the same parts with one more parameter: `Evaluates` on `<PostedChallenge>`, `SolutionsAddress` on `<SolutionDetails>`. The latter then shows `<ScoreSolution>`, `<RejectSolution>` and `<ChooseWinner>`. After an action it reads the solution again in place, so that what is typed elsewhere on the page stays.
 
 ## Arabic and English (D95)
 

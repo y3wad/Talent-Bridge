@@ -100,7 +100,10 @@ public sealed class SignInService(ApiClient api, AuthSession session)
         return await session.SwitchedAsync();
     }
 
-    /// <summary>The account and, for a representative, its organization's type and their lead or college scope.</summary>
+    /// <summary>
+    /// The account and, for a representative, its organization's type and their lead or college scope. An evaluator may not read
+    /// the organization, only whether it is a university: those have a public list of colleges.
+    /// </summary>
     public async Task<ApiResult<AccountInfo>> LoadAccountAsync(CancellationToken ct = default)
     {
         var me = await api.GetAsync<MeResponse>("api/auth/me", ct: ct);
@@ -124,6 +127,13 @@ public sealed class SignInService(ApiClient api, AuthSession session)
                 CollegeId = self?.College?.Id,
                 CollegeName = self?.College?.Name,
             };
+        }
+        else if (m.Role == Roles.Evaluator && m.OrganizationId is { } employer)
+        {
+            var colleges = await api.GetAsync<List<CollegeRef>>($"api/universities/{employer}/colleges", ApiAuth.None, ct);
+            if (colleges.Error is { Status: not 404 } error)
+                return ApiResult<AccountInfo>.Fail(error);
+            account = account with { OrganizationType = colleges.Succeeded ? OrganizationTypes.University : OrganizationTypes.Company };
         }
         return ApiResult<AccountInfo>.Ok(account);
     }

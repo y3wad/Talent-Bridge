@@ -16,6 +16,7 @@ public sealed record Noun(string One, string Two, string Few, string Many, strin
     public static readonly Noun Major = new("تخصص واحد", "تخصصان", "تخصصات", "تخصصاً", "تخصص", "major", "majors");
     public static readonly Noun Organization = new("جهة واحدة", "جهتان", "جهات", "جهة", "جهة", "organization", "organizations");
     public static readonly Noun Challenge = new("تحدٍ واحد", "تحديان", "تحديات", "تحدياً", "تحدٍ", "challenge", "challenges");
+    public static readonly Noun Solution = new("حل واحد", "حلان", "حلول", "حلاً", "حل", "solution", "solutions");
 
     public string InArabic(long number) => number switch
     {

@@ -171,7 +171,7 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 3a. Student: challenges, team, submission, result | **Done** 29 Dec 2026 (D101) |
 | 3b. Admin: organizations, evaluators, challenge checks, accounts | **Done** 29 Dec 2026 (D113) |
 | 3c. Company and university: post a challenge, change it, see its submissions | **Done** 29 Dec 2026 (D114) |
-| 3d. Evaluator: review, score, reject, winner | Not started |
+| 3d. Evaluator: review, score, reject, winner | **Done** 29 Dec 2026 (D115) |
 | 3e. Admin: ID applications, and `check_university` | Not started |
 | 3f. University representative | Not started |
 | 4 and 5. Answers and documents | Each with its part |
@@ -298,7 +298,8 @@ On branch `frontend`. Every backend feature gets a page before the release, role
    - **The student's challenges, team, solution and result (D101), done 29 Dec 2026** (step 14).
    - **The Admin's challenges, organizations and accounts (D113), done 29 Dec 2026** (step 15).
    - **Posting a challenge and following it (D114), done 29 Dec 2026** (step 16).
-   - Next: in the order of the current work order, from part 3d on.
+   - **The evaluators' pages (D115), done 29 Dec 2026** (step 17).
+   - Next: in the order of the current work order, from part 3e on.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
    - Refused with 400 when the current password is wrong, the code is wrong or missing with 2FA on, or the new password breaks the password rules or equals the current one. 400, not 401, so the frontend does not take a wrong password for an expired session. A disabled account gets 403.
@@ -324,6 +325,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 14. **The student's pages (D101), done 29 Dec 2026** (frontend, and three fields in `GET /api/auth/me`). A student finds a challenge, forms a team, invites others, asks to represent the university, sends the link to the solution, and reads the result and its feedback. The home page shows invitations, teams that still work, recommended challenges and the newest results, and offers the choice of the major while none is set. Shared parts for the next pages: `DataPage`, `Loading`, `Pager`, `ConfirmButton`, `VisitorClock`, `Noun`. Checked: all backend and frontend tests, and 39 checks in Edge against the real backend, in both languages, three widths and dark mode.
 15. **The Admin's pages and the evaluators of an organization (D113), done 29 Dec 2026** (frontend only). An Admin reviews the challenges that could not be checked, unblocks one, adds companies and universities with their representatives and evaluators, and disables, enables or resets the two-factor authentication of any account. Representatives manage their evaluators at `/company/people` and `/university/people`; the page for supervisors is gone. Checked: all frontend tests (97 new) and 28 steps in Edge against the real backend, in both languages, three widths and dark mode.
 16. **Posting a challenge and following it (D114), done 29 Dec 2026** (frontend, and one fix in the backend). Representatives of companies and universities post a challenge, read why one was blocked, change it, and see the solutions with their scores and the winner. In the backend, two challenges that bring the same new skill at the same moment now both succeed. Checked: all backend and frontend tests (1 and 94 new), and 22 checks in Edge against the real backend, in both languages, three widths and dark mode.
+17. **The evaluators' pages (D115), done 29 Dec 2026** (frontend only). An evaluator sees what waits for a score, scores solutions with feedback for the team, rejects the ones that are not valid, and chooses the winner with its rewards. Evaluators also post challenges, on the pages of step 16. Checked: all frontend tests (50 new) and 25 checks in Edge against the real backend, in both languages, three widths and dark mode.
 
 ## Documentation audit (26 Dec 2026)
 

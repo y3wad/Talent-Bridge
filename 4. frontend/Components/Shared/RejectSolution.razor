@@ -1,0 +1,64 @@
+@* An evaluator rejects a solution that is not valid, with a reason for the team if they like, and can change that reason later
+   (UC38, D19, D49). Part of Shared/SolutionDetails.razor. *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject ApiClient Api
+@inject TimeProvider Time
+
+@if (!open)
+{
+    <button type="button" class="btn btn-outline" @onclick="Open"><Icon Name="@(Rejected ? "pencil" : "circle-x")" />@(Rejected ? L.T("تعديل السبب", "Change the reason") : L.T("رفض الحل", "Reject the solution"))</button>
+}
+else
+{
+    <form class="decision-form" @onsubmit="SendAsync">
+      <div class="field">
+        <label for="r-reason">@L.T("السبب", "The reason") <span class="optional">@L.T("(اختياري)", "(optional)")</span></label>
+        <div class="input-box textarea-box"><Icon Name="message-square" /><textarea id="r-reason" dir="auto" rows="3" maxlength="4000" aria-describedby="r-hint" @bind="reason"></textarea></div>
+        <p class="hint" id="r-hint">@(Rejected
+            ? L.T("يقرأ الفريق هذا النص مع النتيجة.", "The team reads this with the result.")
+            : L.T("يقرأ الفريق هذا النص، وتستطيع تعديله لاحقاً. أما الرفض نفسه فلا يمكن التراجع عنه.", "The team reads this, and you can change it later. The rejection itself cannot be undone."))</p>
+      </div>
+      <div class="form-buttons">
+        <button type="submit" class="btn @(Rejected ? "btn-primary" : "btn-danger")" disabled="@(working || ApiProblem.Blocks(problem, Time))">
+          @if (Rejected)
+          {
+              <Icon Name="save" />@L.T("حفظ السبب", "Save the reason")
+          }
+          else
+          {
+              <Icon Name="circle-x" />@L.T("رفض هذا الحل", "Reject this solution")
+          }
+        </button>
+        <button type="button" class="btn btn-outline" disabled="@working" @onclick="() => open = false">@L.T("إلغاء", "Cancel")</button>
+      </div>
+    </form>
+}
+<ApiProblem Error="problem" OnRetryAllowed="StateHasChanged" />
+
+@code {
+    [Parameter, EditorRequired] public SubmissionResponse Solution { get; set; } = default!;
+    [Parameter, EditorRequired] public EventCallback OnChanged { get; set; }
+
+    private bool open, working;
+    private string? reason;
+    private ApiError? problem;
+
+    private bool Rejected => Solution.Status == SubmissionStatus.Rejected;
+
+    private void Open() => (open, problem, reason) = (true, null, Solution.RejectionFeedback);
+
+    private async Task SendAsync()
+    {
+        if (working)
+            return;
+        (working, problem) = (true, null);
+        var feedback = new { feedback = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim() };
+        problem = Rejected
+            ? (await Api.PutAsync<SubmissionResponse>($"api/submissions/{Solution.Id}/rejection-feedback", feedback)).Error
+            : (await Api.PostAsync<SubmissionResponse>($"api/submissions/{Solution.Id}/reject", feedback)).Error;
+        open = problem is not null;
+        await OnChanged.InvokeAsync();
+        working = false;
+    }
+}

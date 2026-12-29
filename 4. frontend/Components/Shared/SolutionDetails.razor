@@ -1,7 +1,9 @@
 @* A team's solution as the organization that posted the challenge sees it (UC16, D48): the link, who worked on it, the scores with
-   their texts, and the result. The pages: /company/solutions/{id} and /university/solutions/{id}. *@
+   their texts, and the result. Evaluators also score it here, reject it, or choose it as the winner (D115). The pages:
+   /company/solutions/{id}, /university/solutions/{id} and /evaluator/solutions/{id}. *@
 @using TalentBridge.Api
 @inherits DataPage
+@inject IJSRuntime Js
 
 <PageTitle>@(solution?.Team.Name ?? L.T("حل", "Solution")) | TalentBridge</PageTitle>
 <nav class="crumbs" aria-label="@L.T("مكان الصفحة", "Where this page is")">
@@ -28,7 +30,7 @@ else
     <section class="panel review-head">
       <span class="tile @Initial.Color(solution.Team.Name)" aria-hidden="true">@Initial.Of(solution.Team.Name)</span>
       <div>
-        <h1><bdi>@solution.Team.Name</bdi></h1>
+        <h1 @ref="title" tabindex="-1"><bdi>@solution.Team.Name</bdi></h1>
         <p class="row-facts">
           <span><Icon Name="target" /><a href="@ChallengeAddress"><bdi>@solution.Challenge.Title</bdi></a></span>
           <span><Icon Name="calendar" />@L.T("سُلّم في", "Sent on") @When(solution.SubmittedAt)</span>
@@ -57,7 +59,19 @@ else
               {
                   <p class="long-text" dir="auto">@solution.RejectionFeedback</p>
               }
+              @if (Evaluates)
+              {
+                  <RejectSolution Solution="solution" OnChanged="RefreshAsync" />
+              }
             </section>
+        }
+        else if (Evaluates && !solution.HasResult && !CanReview)
+        {
+            <p class="notice"><Icon Name="clock" /><span>@L.T("يبدأ التقييم بعد آخر موعد للتسليم:", "Scoring starts after the deadline:") @When(solution.Challenge.Deadline)</span></p>
+        }
+        else if (Evaluates && !solution.HasResult && evaluations is not null)
+        {
+            <ScoreSolution Solution="solution" Evaluations="evaluations" Criteria="criteria" OnChanged="RefreshAsync" />
         }
 
         <section class="panel">
@@ -93,6 +107,19 @@ else
               }
           }
         </section>
+
+        @if (Evaluates && !solution.HasResult && CanReview)
+        {
+            @if (solution.Status == SubmissionStatus.Evaluated)
+            {
+                <ChooseWinner Solution="solution" SolutionsAddress="@SolutionsAddress" OnChosen="DecidedAsync" />
+            }
+            <section class="panel">
+              <h2><Icon Name="circle-x" />@L.T("الحل غير صالح؟", "Is this solution not valid?")</h2>
+              <p class="small-note">@L.T("ارفضه إن كان الرابط لا يعمل، أو كان الحل لشيء آخر. الحل الضعيف يأخذ درجة منخفضة، ولا يُرفض.", "Reject it when the link does not work or it solves something else. A weak solution gets a low score instead.")</p>
+              <RejectSolution Solution="solution" OnChanged="DecidedAsync" />
+            </section>
+        }
       </div>
 
       <aside>
@@ -115,11 +142,18 @@ else
     [Parameter, EditorRequired] public int Id { get; set; }
     /// <summary>The page with the challenges, such as "company/challenges".</summary>
     [Parameter, EditorRequired] public string Address { get; set; } = "";
+    /// <summary>For an evaluator, who scores it: the address of a solution without its number, such as "evaluator/solutions".</summary>
+    [Parameter] public string? SolutionsAddress { get; set; }
 
     private SubmissionResponse? solution;
     private IReadOnlyList<EvaluationResponse>? evaluations;
+    private IReadOnlyList<string> criteria = []; // of the challenge, for an evaluator
     private ApiError? error, evaluationsError;
     private int shownFor;
+    private ElementReference title;
+
+    private bool Evaluates => SolutionsAddress is not null;
+    private bool CanReview => solution!.Challenge.IsOver(Clock.UtcNow);
 
     private string ChallengeAddress => $"{Address}/{solution!.Challenge.Id}";
 
@@ -136,8 +170,11 @@ else
         (solution, evaluations, error, evaluationsError) = (null, null, null, null);
         var result = await Api.GetAsync<SubmissionResponse>($"api/submissions/{Id}", ct: Leaving);
         (solution, error) = (result.Value, result.Error);
-        if (solution is not null)
-            await LoadEvaluationsAsync();
+        if (solution is null)
+            return;
+        var challenge = Evaluates && !solution.HasResult ? Api.GetAsync<ChallengeResponse>($"api/challenges/{solution.Challenge.Id}", ct: Leaving) : null;
+        await LoadEvaluationsAsync();
+        criteria = challenge is null ? [] : (await challenge).Value?.EvaluationCriteria ?? []; // without them the score can still be given
     }
 
     private async Task LoadEvaluationsAsync()
@@ -145,5 +182,22 @@ else
         evaluationsError = null;
         var result = await Api.GetAsync<List<EvaluationResponse>>($"api/submissions/{Id}/evaluations", ct: Leaving);
         (evaluations, evaluationsError) = (result.Value, result.Error);
+    }
+
+    /// <summary>After an action, or one that the API refused: another evaluator may have changed the solution. What is typed stays.</summary>
+    private async Task RefreshAsync()
+    {
+        var fresh = Api.GetAsync<SubmissionResponse>($"api/submissions/{Id}", ct: Leaving);
+        var scores = Api.GetAsync<List<EvaluationResponse>>($"api/submissions/{Id}/evaluations", ct: Leaving);
+        await Task.WhenAll(fresh, scores);
+        solution = (await fresh).Value ?? solution;
+        evaluations = (await scores).Value ?? evaluations;
+    }
+
+    private async Task DecidedAsync()
+    {
+        await RefreshAsync();
+        if (solution!.HasResult)
+            await Js.InvokeVoidAsync("tb.showResult", title);
     }
 }

@@ -43,6 +43,7 @@ public sealed record ChallengeResponse(
     string PostedByEmail,
     OrganizationRef? TargetUniversity,
     CollegeRef? College,
+    Guid? CompletedByTeamId,
     IReadOnlyList<CategoryRef> Categories,
     IReadOnlyList<string> Skills,
     ModerationInfo? Moderation = null)

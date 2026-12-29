@@ -69,6 +69,10 @@ public sealed class AdminRig(string language = LanguageState.English) : SignedIn
 public sealed class RepresentativeRig(string email, int organizationId, string language = LanguageState.English)
     : SignedInRig<RepresentativeRig>(language, email, "Representative", s => s.T("ممثل", "Representative"), organizationId);
 
+/// <summary>An evaluator of a company: the one in <see cref="Samples.CompanyDetails"/>.</summary>
+public sealed class EvaluatorRig(string language = LanguageState.English)
+    : SignedInRig<EvaluatorRig>(language, "eva@company.example", "Evaluator", s => s.CompanyDetails.Evaluators[0].Name, 9);
+
 internal static class Shown
 {
     /// <summary>The text on the screen, with one space between words and without the marks around names.</summary>

@@ -49,7 +49,7 @@ The rule for the release (D96): every page shows real data, in both languages. A
 | Company: dashboard, profile, settings, notifications | `/company` and below | Arabic | Sample |
 | University: evaluators and representatives | `/university/people` | Both | **Real** (D113) |
 | University: dashboard, requests, students, profile, settings, notifications | `/university` and below | Arabic | Sample |
-| Evaluator: dashboard | `/evaluator` | Arabic | A placeholder text |
+| Evaluator: home, challenges, posting one, one challenge, one solution | `/evaluator`, `/evaluator/challenges`, `/new-challenge`, `/challenges/{id}`, `/solutions/{id}` | Both | **Real** (D115) |
 | Admin: challenges, organizations, accounts | `/admin/challenges`, `/admin/organizations`, both with `/{id}`, `/admin/users` | Both | **Real** (D113) |
 | Admin: dashboard, account requests | `/admin`, `/admin/accounts` | Arabic | Sample |
 | Error page | `/Error` | English | The framework's default text |
@@ -133,15 +133,15 @@ A representative belongs to a **company** or a **university**. A university has 
 
 ## Evaluator
 
-No page exists for this role today. An evaluator belongs to a company, or to a university college.
+An evaluator belongs to a company, or to a university college.
 
 | Feature | Endpoints | Page now | Gap | Part |
 |---|---|---|---|---|
-| Dashboard: their organization's challenges and the submissions waiting | `GET /api/challenges?mine=true`, `GET /api/challenges/{id}/submissions` | None | New | 3d |
-| Post and manage challenges (evaluators are posters too) | As for representatives | None | Reuse the representatives' challenge pages | 3d; close and categories: 6 |
-| Review a submission: start reviewing after the deadline, score 0–100 with "what worked well" and "what to improve", edit their own evaluation | `POST /api/submissions/{id}/review`, `POST .../evaluations`, `PUT /api/evaluations/{id}`, `GET .../evaluations` | None | New | 3d |
-| Reject an invalid submission, with feedback; change that feedback | `POST /api/submissions/{id}/reject`, `PUT .../rejection-feedback` | None | New | 3d |
-| Select the winner with at least one reward (Cash, Internship, Certificate, Prize); the challenge closes | `POST /api/submissions/{id}/winner` | None | New | 3d |
+| Dashboard: their organization's challenges and the submissions waiting | `GET /api/challenges?mine=true`, `GET /api/challenges/{id}/submissions` | `EvaluatorDashboard` (`/evaluator`) (D115) | None | Done |
+| Post and manage challenges (evaluators are posters too) | As for representatives | `EvaluatorChallenges`, `EvaluatorNewChallenge`, `EvaluatorChallenge` | Close, choose the categories | Done; the rest: 6 |
+| Review a submission: start reviewing after the deadline, score 0–100 with "what worked well" and "what to improve", edit their own evaluation | `POST /api/submissions/{id}/review`, `POST .../evaluations`, `PUT /api/evaluations/{id}`, `GET .../evaluations` | `EvaluatorSolution` (`/evaluator/solutions/{id}`) | None | Done |
+| Reject an invalid submission, with feedback; change that feedback | `POST /api/submissions/{id}/reject`, `PUT .../rejection-feedback` | `EvaluatorSolution` | None | Done |
+| Select the winner with at least one reward (Cash, Internship, Certificate, Prize); the challenge closes | `POST /api/submissions/{id}/winner` | `EvaluatorSolution` | None | Done |
 | Job offers (company evaluators) | As for representatives | None | Reuse the representatives' offers page | 6 |
 
 ## Admin

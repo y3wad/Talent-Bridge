@@ -5,6 +5,7 @@ using TalentBridge.Api;
 using TalentBridge.Components.Layout;
 using TalentBridge.Components.Pages.Admin;
 using TalentBridge.Components.Pages.Company;
+using TalentBridge.Components.Pages.Evaluator;
 using TalentBridge.Components.Pages.Student;
 using TalentBridge.Components.Pages.University;
 using TalentBridge.Components.Shared;
@@ -71,7 +72,8 @@ public partial class TranslationTests
         Assert.Superset(new HashSet<Type> { typeof(Home), typeof(Login), typeof(Register), typeof(Settings), typeof(Dashboard), typeof(Challenges), typeof(ChallengeDetails), typeof(Projects), typeof(Team), typeof(SubmitSolution),
             typeof(AdminChallenges), typeof(AdminChallenge), typeof(AdminOrganizations), typeof(AdminOrganization), typeof(AdminUsers), typeof(CompanyPeople), typeof(UniversityPeople),
             typeof(CompanyChallenges), typeof(CompanyNewChallenge), typeof(CompanyChallenge), typeof(CompanySolution),
-            typeof(UniversityChallenges), typeof(UniversityNewChallenge), typeof(UniversityChallenge), typeof(UniversitySolution) }, PageRig.TranslatedPages.ToHashSet());
+            typeof(UniversityChallenges), typeof(UniversityNewChallenge), typeof(UniversityChallenge), typeof(UniversitySolution),
+            typeof(EvaluatorDashboard), typeof(EvaluatorChallenges), typeof(EvaluatorNewChallenge), typeof(EvaluatorChallenge), typeof(EvaluatorSolution) }, PageRig.TranslatedPages.ToHashSet());
 
     [Theory]
     [InlineData("<h1>مرحباً</h1>", 1)]                                                     // text

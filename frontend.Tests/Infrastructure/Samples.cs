@@ -32,7 +32,7 @@ public sealed class Samples(string language)
         ChallengeDifficulty.Intermediate, 40, 2, 4,
         ChallengeVisibility.Public, ChallengeStatus.Open,
         Now.AddDays(10), Now.AddDays(-2),
-        Company, "r@company.example", null, null,
+        Company, "r@company.example", null, null, null,
         [new CategoryRef(4, "Data Science and Artificial Intelligence", 0.9)],
         ["Python"]);
 

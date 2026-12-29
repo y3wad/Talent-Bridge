@@ -4,8 +4,8 @@ namespace TalentBridge.Api;
 
 /// <summary>
 /// The API's error titles in Arabic, for the pages that are built: sign-in, registration and the ID application (D91,
-/// D98, D100), a student's teams and solutions (D101), an Admin's organizations, accounts and reviews (D113), and an
-/// organization's challenges (D114). A title that is not here is shown in English, as the API sent it.
+/// D98, D100), a student's teams and solutions (D101), an Admin's organizations, accounts and reviews (D113), an
+/// organization's challenges (D114), and their evaluation (D115). A title that is not here is shown in English, as the API sent it.
 /// The keys are the backend's own texts, with a name in braces for a part that it fills in, such as an email;
 /// ApiTitlesTests fails when one of them is no longer in the backend.
 /// </summary>
@@ -133,6 +133,22 @@ public static class ApiTitles
         ["Only the posting organization can change this challenge."] = "تعدّل التحدي الجهة التي نشرته فقط.",
         ["Only the challenge's college and the university's lead can change this challenge."] = "تعدّل التحدي كليته وممثل الجامعة الرئيسي فقط.",
         ["A closed or archived challenge cannot be changed."] = "أُغلق هذا التحدي، فلم يعد تعديله ممكناً.",
+
+        // scoring the solutions (D115)
+        ["Only a submitted submission can be put under review."] = "بدأ مقيّم آخر مراجعة هذا الحل قبلك.",
+        ["Start the review before evaluating."] = "ابدأ المراجعة قبل التقييم.",
+        ["This submission already has its result."] = "ظهرت نتيجة هذا الحل من قبل.",
+        ["The submission already has its result."] = "ظهرت نتيجة هذا الحل، فلم يعد تعديل التقييم ممكناً.",
+        ["You already evaluated this submission. Change your evaluation instead."] = "قيّمت هذا الحل من قبل. عدّل تقييمك بدلاً من ذلك.",
+        ["Evaluation not found."] = "لم نجد هذا التقييم.",
+        ["Only the evaluator who wrote it can change an evaluation."] = "هذا تقييم زميل لك بالاسم نفسه. احفظ تقييمك أنت.",
+        ["Only a rejected submission has rejection feedback."] = "هذا الحل ليس مرفوضاً.",
+        ["This challenge already has a winner."] = "اختار مقيّم آخر فائز هذا التحدي قبلك.",
+        ["Only an evaluated submission can be selected as the winner."] = "يجب تقييم الحل قبل اختياره فائزاً.",
+        ["Evaluate or reject every other submission first. Still waiting: {ids}."] = "قيّم الحلول الأخرى أو ارفضها أولاً.",
+        ["Only evaluators of the posting organization can do this."] = "يقيّم الحلول مقيّمو الجهة التي نشرت التحدي فقط.",
+        ["Only evaluators of the challenge's college can do this."] = "يقيّم الحلول مقيّمو كلية التحدي فقط.",
+        ["Review starts after the deadline, or once the challenge is closed."] = "يبدأ التقييم بعد آخر موعد، أو بعد إغلاق التحدي.",
 
         // checking challenges (UC35)
         ["Only a blocked challenge can be unblocked."] = "هذا التحدي ليس محجوباً. ربما قرر مشرف آخر قبلك.",

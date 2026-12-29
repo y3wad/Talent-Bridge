@@ -125,6 +125,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D112 | Swagger: a summary and an example everywhere | 29 Dec 2026 | **Proposed** |
 | D113 | Pages for challenge checks, organizations, their people, and accounts | 29 Dec 2026 | Accepted |
 | D114 | Pages to post a challenge and follow it, and the same new skill twice | 29 Dec 2026 | Accepted |
+| D115 | Pages for evaluators: score, reject and choose the winner | 29 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1431,6 +1432,25 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **The lock** is a PostgreSQL advisory lock that ends with the transaction. It is taken only when a skill is new, and after the AI has answered, so a slow check holds up nobody.
   - **Removed:** the design's pages for posting and for solutions, with their sample data, and what only they used. Fields without anything behind them in the backend are gone: attached files, a start date, a date for the results, and prizes before there is a winner. What a winner gets can be written in the text; the reward is recorded with the winner.
   - **Tests:** one new test in `backend.Tests` saves challenges with the same new skill at the same moment; without the change it fails with 500. 94 more tests in `frontend.Tests`. In Edge against the real backend: 22 checks from an empty list to a winner with a reward, as a company, a university's lead and a college's representative, in both languages, three widths and dark mode.
+
+### D115. Pages for evaluators: score, reject and choose the winner
+- **Decision:**
+  - `/evaluator` shows the challenges whose solutions can be scored now, with how many still wait or that the winner can be chosen, and the challenges that are still running.
+  - Evaluators post challenges and follow them on the same pages as representatives (D114), at `/evaluator/challenges`, `/evaluator/new-challenge` and `/evaluator/challenges/{id}`.
+  - `/evaluator/solutions/{id}` is where they work: start the review, score from 0 to 100 with "what worked well" and "what to improve", change the own score until the result is out, reject a solution that is not valid and change the reason later, and choose the winner with one to ten rewards.
+- **Why:** this closes the core loop (D93): only evaluators score and choose the winner (D14, D48 to D50), and they had no page at all.
+- **Source:** the user's work order of 29 Dec 2026, part 3d. The details below were chosen while building it, for the user to review.
+- **Affects:** the frontend and its README, `FRONTEND_GAPS.md`, CHANGE_PLAN, PROJECT_PLAN. No change in `backend/`.
+- **Details (as built, 29 Dec 2026):**
+  - **Order:** on a challenge, the solutions without a score come first. The winner can be chosen only when every other solution has a score or is rejected (D49); the page lists those that still wait, with links. It also says when another solution has a higher average, but does not prevent the choice.
+  - **While scoring**, the challenge's evaluation criteria are listed above the form. The form has one score for the whole solution, as in the API.
+  - **What cannot be undone** (rejecting, the winner) opens a small form first, which says so.
+  - **Rewards:** a cash reward needs an amount, a prize may have one, and the others have none, as in the backend. There is no currency field, so the example in the description names it.
+  - **Two evaluators at the same time:** after every action, and after every one that the API refused, the page reads the solution again. What was typed stays.
+  - **The own score:** the API names the evaluator of each score but does not say which one is signed in. The page finds it by the name. With two evaluators of the same name, the API's refusal tells them apart, and the typed texts are kept for the own score. An ID in `GET /api/auth/me` would make this simpler; that would be a change of the backend, so it was not made.
+  - **Company or university:** an evaluator may not read the organization. The sign-in asks for the public list of colleges instead, which only universities have.
+  - Closing a challenge, its categories and an evaluator's Settings come with part 6.
+  - **Tests:** 50 new ones in `frontend.Tests`. In Edge against the real backend: 25 checks from the deadline to the winner, with two evaluators at the same time and with evaluators of two colleges, in both languages, three widths and dark mode.
 
 ## Proposed decisions (29 Dec 2026)
 

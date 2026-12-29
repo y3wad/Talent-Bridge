@@ -1,0 +1,134 @@
+@* An evaluator's own score for a solution, with the two texts for the team (UC36, UC37, D48). It can be changed until the solution
+   has its result. Part of Shared/SolutionDetails.razor. *@
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inherits TranslatedComponent
+@inject ApiClient Api
+@inject TimeProvider Time
+@inject AuthSession Session
+@inject IJSRuntime Js
+
+<section class="panel">
+  <h2><Icon Name="clipboard-check" />@L.T("تقييمك", "Your score")</h2>
+  @if (Solution.Status == SubmissionStatus.Submitted)
+  {
+      <p class="small-note">@L.T("افتح الحل وابدأ المراجعة. يرى الفريق عندها أن حله قيد التقييم.", "Open the solution and start the review. The team then sees that it is under review.")</p>
+      <button type="button" class="btn btn-primary" disabled="@working" @onclick="StartAsync"><Icon Name="circle-play" />@L.T("بدء المراجعة", "Start the review")</button>
+  }
+  else if (Mine is { } mine && !editing)
+  {
+      <p class="own-score"><strong>@L.Score(mine.Score)</strong> <span>@L.T("تستطيع تعديل تقييمك حتى تظهر النتيجة.", "You can change your score until the result is out.")</span></p>
+      <button type="button" class="btn btn-outline" @onclick="() => Edit(mine)"><Icon Name="pencil" />@L.T("تعديل تقييمي", "Change my score")</button>
+  }
+  else
+  {
+      @if (Criteria.Count > 0)
+      {
+          <p class="field-name">@L.T("معايير هذا التحدي:", "The criteria of this challenge:")</p>
+          <ul class="criteria">
+            @foreach (var criterion in Criteria)
+            {
+                <li><Icon Name="scale" /><bdi>@criterion</bdi></li>
+            }
+          </ul>
+      }
+      <form class="decision-form" @onsubmit="SaveAsync">
+        <div class="field score-field">
+          <label for="s-score">@L.T("الدرجة من 100", "Score out of 100") <span class="req">*</span></label>
+          <div class="input-box"><Icon Name="gauge" /><input id="s-score" type="number" dir="ltr" min="0" max="100" step="1" required @bind="score"></div>
+        </div>
+        <div class="field">
+          <label for="s-worked">@L.T("ما نجح", "What worked well") <span class="req">*</span></label>
+          <div class="input-box textarea-box"><Icon Name="circle-check" /><textarea id="s-worked" dir="auto" rows="4" maxlength="@MaxText" required aria-invalid="@(Missing(worked) ? "true" : null)" aria-describedby="s-hint" @bind="worked"></textarea></div>
+        </div>
+        <div class="field">
+          <label for="s-improve">@L.T("ما يمكن تحسينه", "What to improve") <span class="req">*</span></label>
+          <div class="input-box textarea-box"><Icon Name="trending-up" /><textarea id="s-improve" dir="auto" rows="4" maxlength="@MaxText" required aria-invalid="@(Missing(improve) ? "true" : null)" aria-describedby="s-hint" @bind="improve"></textarea></div>
+          <p class="hint" id="s-hint">@L.T("يقرأ الفريق النصين بعد ظهور النتيجة، دون الدرجة ودون اسمك.", "The team reads both texts once the result is out, without the score and without your name.")</p>
+        </div>
+        <div class="form-buttons">
+          <button type="submit" class="btn btn-primary" disabled="@(working || ApiProblem.Blocks(problem, Time))"><Icon Name="save" />@L.T("حفظ التقييم", "Save the score")</button>
+          @if (editing)
+          {
+              <button type="button" class="btn btn-outline" disabled="@working" @onclick="() => editing = false">@L.T("إلغاء", "Cancel")</button>
+          }
+        </div>
+      </form>
+  }
+  <ApiProblem Error="problem" OnRetryAllowed="StateHasChanged" />
+</section>
+
+@code {
+    private const int MaxText = 4000; // EvaluationLimits.MaxFeedbackLength in the backend
+
+    [Parameter, EditorRequired] public SubmissionResponse Solution { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<EvaluationResponse> Evaluations { get; set; } = [];
+    /// <summary>What the challenge says about how solutions are scored.</summary>
+    [Parameter] public IReadOnlyList<string> Criteria { get; set; } = [];
+    /// <summary>Something changed: read the solution and its scores again, and keep this form.</summary>
+    [Parameter, EditorRequired] public EventCallback OnChanged { get; set; }
+
+    private int? score;
+    private string? worked, improve;
+    private bool editing, working, tried, toProblem;
+    private ApiError? problem;
+
+    // The API names the evaluator of a score, but does not say which one is signed in. So the own score is found by the name, until
+    // the API has said more: the ID, in the answer to a saved score, or a 403 for that of a colleague with the same name.
+    private string? name;
+    private int? myId;
+    private readonly HashSet<int> colleagues = [];
+
+    private EvaluationResponse? Mine => Evaluations.FirstOrDefault(e => myId is { } id ? e.Evaluator.Id == id : e.Evaluator.Name == name && !colleagues.Contains(e.Evaluator.Id));
+
+    private bool Missing(string? text) => tried && string.IsNullOrWhiteSpace(text);
+
+    protected override void OnInitialized() => name = Session.Account?.Name;
+
+    private async Task StartAsync()
+    {
+        (working, problem) = (true, null);
+        problem = (await Api.PostAsync<SubmissionResponse>($"api/submissions/{Solution.Id}/review")).Error;
+        await OnChanged.InvokeAsync();
+        working = false;
+    }
+
+    private void Edit(EvaluationResponse mine) =>
+        (editing, tried, problem, score, worked, improve) = (true, false, null, mine.Score, mine.WhatWorkedWell, mine.WhatToImprove);
+
+    private async Task SaveAsync()
+    {
+        if (working)
+            return;
+        (tried, problem) = (true, null);
+        if (Missing(worked) || Missing(improve)) // only spaces, which the browser lets through
+        {
+            toProblem = true;
+            return;
+        }
+
+        working = true;
+        var texts = new { score, whatWorkedWell = worked!.Trim(), whatToImprove = improve!.Trim() };
+        var own = editing ? Mine : null;
+        var result = own is not null
+            ? await Api.PutAsync<EvaluationResponse>($"api/evaluations/{own.Id}", texts)
+            : await Api.PostAsync<EvaluationResponse>($"api/submissions/{Solution.Id}/evaluations", texts);
+        problem = result.Error;
+        if (result.Value is { } saved)
+            (myId, editing, tried) = (saved.Evaluator.Id, false, false);
+        else if (problem?.Status == 403 && own is not null)
+            (editing, _) = (false, colleagues.Add(own.Evaluator.Id)); // the typed texts stay, for an own score
+        else if (problem?.Status == 409 && own is null)
+            name = (await Api.GetAsync<MeResponse>("api/auth/me")).Value?.Name ?? name; // renamed since the sign-in: the own score has the new name
+        await OnChanged.InvokeAsync();
+        working = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!toProblem)
+            return;
+        toProblem = false;
+        await Js.InvokeVoidAsync("tb.focusProblem");
+    }
+}
