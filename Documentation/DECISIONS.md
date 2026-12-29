@@ -110,6 +110,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D97 | Duplicated tabs share one session on the frontend's server | 28 Dec 2026 | Accepted |
 | D98 | Student registration: one form, the chosen university decides the way | 28 Dec 2026 | Accepted |
 | D99 | The website as a container, and a staging site on the test VM | 29 Dec 2026 | Accepted |
+| D100 | A code confirms the email address before a registration or an ID application | 29 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -170,6 +171,8 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Source:** planning chat.
 - **Affects:** DATABASE_V2, sequence 1, UC1.
 - **Details (as built):** `AuthService.RegisterStudentAsync`: the exact domain after the `@` is compared, ignoring case; a `Verified` row with method `EmailDomain` is written as history (`AuthTests`). **Open question (audit, 26 Dec 2026):** this decision says a partner university's representatives and evaluators use university emails, but `POST /api/organizations/{id}/representatives` and `/evaluators` accept any email address. The user decides whether the API should refuse another domain.
+- **Changed by D100 (29 Dec 2026):** the email must also be confirmed with a code. Until then anybody could register with an address of a partner university that was not theirs.
+- **Decided by the user (29 Dec 2026):** the email domain of representatives and evaluators is not enforced in this release: the API accepts any address for them.
 
 ### D9. ID proof route for non-partner universities
 - **Decision:** Students of a non-partner university apply with proof (a student ID). The route is refused when the email domain matches a partner university. An Admin reviews every proof. The AI service only adds a suspicious flag (score and reasons from metadata, content-credential checks and a detector model) and never rejects on its own. A rejected applicant can apply again; every attempt is kept in `StudentVerifications`. Students of non-partner universities can use the whole site except `University` challenges.
@@ -178,6 +181,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** DATABASE_V2, sequence 9, UC30–UC32.
 - **Changed by:** D53 (image types and size, limits per email and per IP, a separate ID verification AI, a searchable university list, partner universities also refused when picked or typed).
 - **Details (as built):** `Verification/VerificationService.cs` and `Ai/IdVerificationAi.cs` (`VerificationTests`); the rules in full are in D53.
+- **Changed by D100 (29 Dec 2026):** the applicant's email must be confirmed with a code before the application is accepted.
 
 ### D10. Only verified students get an account
 - **Decision:** No account or student row exists for a pending or rejected applicant. The application row in `StudentVerifications` holds the applicant's data (name, email, university, password hash, proof, AI flag). On approval, the backend creates the account, the student, and the university if the applicant typed in a new one (`IsPartner = false`), and moves the password hash to the account. The applicant sees the result by logging in with the email and password used to apply: login finds no account but a pending or rejected application, and shows its status and the Admin's note. A rejected application keeps its password hash only until the retention period ends (see D11).
@@ -317,6 +321,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** DATABASE_V2, sequences 2 and 9, PROJECT_PLAN (future work).
 - **Details (as built):** Nothing sends email; `IFileStorage` has one implementation, `LocalFileStorage`.
 - **Changed by the user on 29 December 2026:** email belongs to the release (D93): the confirmation of the email address at registration comes first, then designs for forgot password and for an email with the ID application result. Cloud object storage stays out.
+- **Details (as built, D100, 29 Dec 2026):** the backend sends email with MailKit through Brevo's mail server. So far only the code that confirms an address.
 
 ### D28. Local development database: PostgreSQL 18.7
 - **Decision:** Local development runs PostgreSQL 18.7 on port 5432 (Windows service `postgresql-x64-18`), with the `InitialSchema` migration applied to the `talentbridge` database. The connection string stays in user secrets.
@@ -911,6 +916,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** CHANGE_PLAN. No database change.
 - **Changed by:** D73. The logged exception's message (and those of its inner exceptions) is redacted before it is written; the type, trace id and stack frames stay.
 - **Details (as built):** `Common/ErrorHandling.cs` (`ErrorHandlingTests`).
+- **Changed by D100 (29 Dec 2026):** a 503 keeps its own title, because the student has to know that the email could not be sent. The other 5xx answers stay as decided.
 
 ### D73. Tokens, ID data and file paths are kept out of the logs
 - **Decision:**
@@ -1296,6 +1302,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Tests:** 127 new ones in `frontend.Tests`. bUnit (MIT, only in the test project) fills in and sends the pages' forms without a browser. 49 faults planted in the code were all noticed. In Edge against the real backend, 77 checks: both ways up to the Admin's decision, the keyboard alone, refused pictures, a slow connection, an ID check that does not answer, three widths, both languages.
   - **Approved by the user (29 Dec 2026):** the major stays optional, and registering does not sign in by itself.
   - **University names in both languages, approved by the user (29 Dec 2026), to be built with the Admin's ID review page:** a university's name is stored in one language, so a student who types it in the other language does not find it. A name in both languages, for example "الجامعة الأردنية - University of Jordan", would solve it without a change in `backend/`, but the ID check has to learn it first. `check_university` in `ai/id-service` compares the card with one language only, the one with more letters in the name, so an Arabic card with a little English on it would get the note "The university's name was not found on the card", which is wrong. The same function has another gap: when the name begins with "الجامعة", an Arabic card of another university gets no note. Both were tried on 28 Dec 2026. They are only notes; the Admin decides.
+- **Changed by D100 (29 Dec 2026):** the form has two steps: the university and the email address with its code, then the name, the password, the major and the picture of the ID.
 
 ### D99. The website as a container, and a staging site on the test VM
 - **Decision (the user's):**
@@ -1327,3 +1334,25 @@ This log records every design decision for **TalentBridge**: what was decided, w
     - A version that cannot be built, and one that does not contain the installed version: refused, nothing changed.
     - The update ended by force in the middle of the start: every other command refused, and `rollback` put the old version back.
     - A restore with a wrong key: it stopped before anything was stopped or deleted.
+
+### D100. A code confirms the email address before a registration or an ID application
+- **Decision (the user's):** nobody gets an account or sends an ID application without proving that the email address is theirs.
+  - `POST /api/auth/email-code` makes the checks of a registration, sends a 6-digit code and answers with a random attempt ID. `POST /api/auth/email-code/confirm` takes that ID and the code, and gives a signed proof for the address, valid for 1 hour. `POST /api/auth/register` and `POST /api/verifications` require it and keep all their own checks.
+  - A code works only with its own attempt, once, for 15 minutes and with at most 5 tries. A new code cancels the old one. Attempts are deleted after 24 hours.
+  - Limits: 60 seconds between two codes, 5 per address in an hour and 10 in a day; per IP address as for registrations, and 100 in a day; for the whole site 270 in a day. Brevo allows 300, and the staging site, which uses the same account, is limited to 20.
+  - If the email cannot be sent, the student is told and can try again. If email is not set up, registration is refused and the backend says so at startup. The check is never skipped.
+  - The page has two steps, and a reload or a lost connection goes on at the same one.
+- **Why:** with only the domain checked, anybody could open an account with an address of a partner university that belongs to somebody else, or block a real student's address (D8). And a decision about an ID application is worth nothing if the address is not the applicant's.
+- **Source:** the user's instructions of 29 Dec 2026. The details below were chosen while building it.
+- **Changes:** D8, D9, D27, D72 and D98.
+- **Affects:** DATABASE_V2 (`EmailConfirmations`), DOMAIN_MODEL_V2, SEQUENCE_DIAGRAMS (flows 1, 9 and 15), FUNCTION_DIAGRAM, USE_CASE_DIAGRAM (UC58), `backend/Readme.md`, Swagger, the frontend and its README, CHANGE_PLAN, PROJECT_PLAN.
+- **Details (as built, 29 Dec 2026):**
+  - **Code:** six digits from the secure random generator. Only an HMAC-SHA-256 of the attempt ID and the code is stored, with a key derived from `Jwt:SigningKey`, so a copy of the database does not give the codes away. A try is counted before the code is compared, in one statement, so requests at the same moment get no extra tries. Digits from an Arabic keyboard, spaces and dashes are accepted. Codes are in no log at any level; a test reads them all.
+  - **Proof:** a JWT with its own audience (`<Audience>.email-proof`), like the two-factor tokens: the rest of the API refuses it, and it takes no other token. The answers "Confirm your email address first." and "The confirmation of your email address has expired. Confirm it again." are 403.
+  - **Exact limits:** codes are counted from the table while a lock in the database is held, so requests at the same moment cannot pass a limit together, also with several servers. The count per IP address is in memory. An address in `RateLimits:TrustedNetworks` gets 1,000 a day instead of 100. From 80% of the site's total on, the log has a warning.
+  - **An email that was certainly not sent** does not count and leaves the last code working. One that may have arrived (the connection broke while it was on its way) counts.
+  - **Sending:** MailKit, behind `IEmailSender`. TLS is required: a server that does not offer it gets neither the login nor the email. Server, port, login, key, sender name and address are settings, so another mail service needs no code. `dotnet backend.dll send-test-email <address> [ar|en]` sends a test email and shows what the mail server said.
+  - **The email** is in the language of the page, as text and HTML: the code, how long it lasts, and what to do if one did not ask for it. No link and no picture.
+  - **Without a mail server:** in Development emails go to files in `App_Data/emails`; outside Development that setting stops the startup. A test site can have `Email:TestFolder`: only for addresses ending in `.test`, which cannot exist, so its script can read the codes of its invented students.
+  - **Page:** what was confirmed is kept in the tab's session storage, encrypted (as in D90). The name, the passwords and the picture are not kept there. A proof that ran out leads back to the first step, with everything typed still there. The API's titles about the code stand alone, without the message by status above them (D91).
+  - **Tests:** 44 new ones in `backend.Tests` against a fake mail server and a real SMTP conversation, and 29 for the page. In Edge against the real backend: both ways in both languages, reloads in both steps, a wrong code, an address corrected, Arabic digits, phone width and dark mode. Together 19 checks in Edge, and 16 with requests sent at the same moment. All 259 backend and 330 frontend tests pass.

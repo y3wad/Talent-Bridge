@@ -58,7 +58,9 @@ public static class OpenApiSetup
         {
             [typeof(LoginRequest)] = """{"email":"rep@acme.example","password":"Your-Passw0rd"}""",
             [typeof(RegisterStudentRequest)] =
-                """{"email":"lina.haddad@north.example.edu","password":"Your-Passw0rd","fullName":"Lina Haddad","organizationId":1,"majorId":null}""",
+                """{"email":"lina.haddad@north.example.edu","password":"Your-Passw0rd","fullName":"Lina Haddad","organizationId":1,"emailProof":"<emailProof from /api/auth/email-code/confirm>","majorId":null}""",
+            [typeof(EmailCodeRequest)] = """{"email":"lina.haddad@north.example.edu","universityId":1,"language":"en"}""",
+            [typeof(ConfirmEmailCodeRequest)] = """{"attemptId":"3fa85f64-5717-4562-b3fc-2c963f66afa6","code":"123456"}""",
             [typeof(ChallengeRequest)] = """
                 {"title":"Inventory dashboard",
                  "description":"Build a web dashboard that shows the stock of our three warehouses in real time, warns the team when an item runs low, and lets managers export weekly reports. The current spreadsheets are updated by hand and often wrong, so the team needs one reliable place to see what is in stock and what to order.",

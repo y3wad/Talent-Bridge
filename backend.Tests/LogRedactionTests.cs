@@ -139,6 +139,7 @@ public class LogRedactionTests(ApiFactory api) : ApiTest(api)
         var applied = await Call(HttpMethod.Post, "/api/verifications", new MultipartFormDataContent
         {
             { new StringContent(email), "email" },
+            { new StringContent(ProofOf(email)), "emailProof" },
             { new StringContent(Password), "password" },
             { new StringContent(fullName), "fullName" },
             { new StringContent(university.ToString()), "universityId" },

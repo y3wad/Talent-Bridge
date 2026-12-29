@@ -3,7 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using backend.Auth;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace backend.Tests.Infrastructure;
 
@@ -112,6 +114,16 @@ public abstract class ApiTest(ApiFactory api) : IAsyncLifetime
 
     protected const string Password = "Test-Passw0rd!";
 
+    private static readonly EmailProofs Proofs = new(
+        Options.Create(new JwtOptions { Issuer = "TalentBridge", Audience = "TalentBridge", SigningKey = ApiFactory.SigningKey }),
+        Options.Create(new EmailCodeOptions()), TimeProvider.System);
+
+    /// <summary>
+    /// The proof that an address was confirmed (D100), without the code: for the tests of everything after it.
+    /// EmailConfirmationTests goes the whole way, email and code included.
+    /// </summary>
+    protected static string ProofOf(string email) => Proofs.Create(email).Token;
+
     /// <summary>Creates an organization as the seeded Admin and returns its id.</summary>
     protected async Task<int> CreateOrganization(string type = "Company", bool isPartner = false, string? emailDomain = null, string? name = null)
     {
@@ -163,7 +175,7 @@ public abstract class ApiTest(ApiFactory api) : IAsyncLifetime
     protected async Task<Session> RegisterStudent(int universityId, string domain, string? name = null, int? majorId = null)
     {
         var email = $"{Unique("student")}@{domain}";
-        var answer = await Post("/api/auth/register", new { email, password = Password, fullName = name ?? "Student " + email, organizationId = universityId, majorId });
+        var answer = await Post("/api/auth/register", new { email, password = Password, fullName = name ?? "Student " + email, organizationId = universityId, emailProof = ProofOf(email), majorId });
         Expect(answer, 201);
         return await Login(email, Password);
     }

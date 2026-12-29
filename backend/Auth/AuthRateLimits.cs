@@ -76,6 +76,9 @@ public static class AuthRateLimitPolicies
 {
     public const string Login = "auth-login";
     public const string Register = "auth-register";
+    /// <summary>Asking for an email code and sending one in (D100): the numbers of registration, counted on their own.</summary>
+    public const string EmailCode = "auth-email-code";
+    public const string EmailCodeConfirm = "auth-email-code-confirm";
     public const string Refresh = "auth-refresh";
     public const string Password = "auth-password";
 
@@ -158,13 +161,18 @@ public sealed class AuthAttemptLimiter(IOptions<AuthRateLimitOptions> options, I
 /// <summary>Plain-language 429 answers with a Retry-After header (D53, D70).</summary>
 public static class RateLimitAnswers
 {
-    /// <summary>"Try again in a minute." or "Try again in 12 minutes."</summary>
+    /// <summary>"Try again in a minute.", "Try again in 12 minutes." or, from an hour and a half on, "Try again in 5 hours."</summary>
     public static string TryAgainIn(TimeSpan? retryAfter)
     {
         if (retryAfter is not { } wait)
             return "Try again later.";
         var minutes = (int)Math.Ceiling(Math.Max(1, wait.TotalSeconds) / 60);
-        return minutes <= 1 ? "Try again in a minute." : $"Try again in {minutes} minutes.";
+        return minutes switch
+        {
+            <= 1 => "Try again in a minute.",
+            < 90 => $"Try again in {minutes} minutes.",
+            _ => $"Try again in {(int)Math.Ceiling(wait.TotalHours)} hours."
+        };
     }
 
     public static void SetRetryAfter(HttpResponse response, TimeSpan? retryAfter)
@@ -177,7 +185,7 @@ public static class RateLimitAnswers
     public static string ForAddress(string? policy, TimeSpan? retryAfter) => policy switch
     {
         AuthRateLimitPolicies.Login => "Too many sign-in attempts from this network. " + TryAgainIn(retryAfter),
-        AuthRateLimitPolicies.Register => "Too many registrations from this network. " + TryAgainIn(retryAfter),
+        AuthRateLimitPolicies.Register or AuthRateLimitPolicies.EmailCode or AuthRateLimitPolicies.EmailCodeConfirm => "Too many registrations from this network. " + TryAgainIn(retryAfter),
         AuthRateLimitPolicies.Refresh => "Too many session refreshes from this network. " + TryAgainIn(retryAfter),
         AuthRateLimitPolicies.Password => "Too many password changes from this network. " + TryAgainIn(retryAfter),
         HealthEndpoint.RateLimitPolicy => "Too many health checks from this address. " + TryAgainIn(retryAfter),

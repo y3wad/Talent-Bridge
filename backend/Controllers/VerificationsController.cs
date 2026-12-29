@@ -17,7 +17,7 @@ public class VerificationsController(VerificationService verifications, ViewerRe
 
     /// <summary>
     /// Anyone: apply with a student ID image (JPEG, PNG or WebP, at most 5 MB). Partner universities' students register
-    /// with their university email instead. The result is shown at login with the same email and password.
+    /// with their university email instead. The email address must be confirmed first (D100). The result is shown at login with the same email and password.
     /// </summary>
     [HttpPost("api/verifications")]
     [AllowAnonymous]

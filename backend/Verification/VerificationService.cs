@@ -16,7 +16,7 @@ namespace backend.Verification;
 /// </summary>
 public class VerificationService(
     AppDbContext db, PasswordService passwords, IFileStorage files, IIdVerificationAi idAi,
-    ApplicationRateLimiter limiter, ILogger<VerificationService> logger)
+    ApplicationRateLimiter limiter, EmailProofs emailProofs, ILogger<VerificationService> logger)
 {
     private const string UsePartnerRegistration =
         "This university is a TalentBridge partner. Register with your university email address instead.";
@@ -33,14 +33,16 @@ public class VerificationService(
             return Fail<ApplicationReceivedResponse>(ServiceError.TooManyRequests,
                 "Too many attempts for this email address. Try again later.");
 
+        if (RegistrationProblems.Of(await emailProofs.CheckAsync(request.EmailProof, email)) is { } notConfirmed)
+            return Fail<ApplicationReceivedResponse>(ServiceError.Forbidden, notConfirmed);
+
         if (string.IsNullOrWhiteSpace(request.FullName))
             return Fail<ApplicationReceivedResponse>(ServiceError.Validation, "A full name is required.");
 
         // The ID route is only for non-partner universities (D9).
         var domain = email[(email.LastIndexOf('@') + 1)..];
         if (await db.Organizations.AnyAsync(o => o.IsPartner && o.EmailDomain != null && o.EmailDomain.ToLower() == domain, ct))
-            return Fail<ApplicationReceivedResponse>(ServiceError.Validation,
-                "This email belongs to a TalentBridge partner university. Register with it instead of applying with an ID.");
+            return Fail<ApplicationReceivedResponse>(ServiceError.Validation, RegistrationProblems.PartnerEmail);
 
         var typedName = NormalizeName(request.NewUniversityName);
         if ((request.UniversityId is null) == (typedName is null))
@@ -53,7 +55,7 @@ public class VerificationService(
             var picked = await db.Organizations.AsNoTracking()
                 .FirstOrDefaultAsync(o => o.Id == universityId && o.Type == OrganizationType.University, ct);
             if (picked is null)
-                return Fail<ApplicationReceivedResponse>(ServiceError.NotFound, "University not found.");
+                return Fail<ApplicationReceivedResponse>(ServiceError.NotFound, RegistrationProblems.UniversityNotFound);
             if (picked.IsPartner)
                 return Fail<ApplicationReceivedResponse>(ServiceError.Validation, UsePartnerRegistration);
         }
@@ -81,9 +83,9 @@ public class VerificationService(
         }
 
         if (await db.Accounts.AnyAsync(a => a.Email == email, ct))
-            return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, "This email is already registered.");
+            return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, RegistrationProblems.EmailTaken);
         if (await db.StudentVerifications.AnyAsync(v => v.Email == email && v.Status == VerificationStatus.Pending, ct))
-            return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, "An application for this email is already waiting for review.");
+            return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, RegistrationProblems.ApplicationPending);
 
         var proof = request.Proof;
         if (proof is null || proof.Length == 0)
@@ -126,7 +128,7 @@ public class VerificationService(
             {
                 // A parallel request created a pending application for this email (unique index).
                 await files.DeleteAsync(key, CancellationToken.None);
-                return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, "An application for this email is already waiting for review.");
+                return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, RegistrationProblems.ApplicationPending);
             }
             return new ApplicationReceivedResponse(application.Id, application.Email, application.Status, application.SubmittedAt);
         }

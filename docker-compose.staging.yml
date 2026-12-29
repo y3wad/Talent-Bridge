@@ -32,6 +32,12 @@ services:
     environment:
       # The VM's processor is old and slow: one check of a challenge took 7 to 15 seconds there, more than the usual 10.
       Ai__TimeoutSeconds: "30"
+      # Staging and the real site share one account at the mail service, which allows 300 emails a day (D100).
+      EmailCodes__DailyTotal: "20"
+      # Emails to the invented students, whose addresses end in .test: seed.py reads their codes there. In memory only.
+      Email__TestFolder: /data/test-emails
+    tmpfs:
+      - /data/test-emails:uid=1654,gid=1654,mode=0700
 
   id-ai:
     environment:

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using backend.Auth;
+using backend.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -8,10 +9,36 @@ namespace backend.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(AuthService auth, AuthAttemptLimiter limits, PasswordChangeService passwordChange, TwoFactorAttemptLimiter twoFactorLimits) : ControllerBase
+public class AuthController(AuthService auth, AuthAttemptLimiter limits, PasswordChangeService passwordChange, TwoFactorAttemptLimiter twoFactorLimits,
+    EmailCodeService emailCodes) : ControllerBase
 {
     /// <summary>
-    /// Registers a student of a partner university (flow 1). Others apply with an ID proof (flow 9).
+    /// Sends a 6-digit code to the email address a student wants to register or apply with (D100), in Arabic or
+    /// English, and returns the attempt that the code belongs to. Refuses what registration would refuse: another
+    /// domain than the partner university's, a partner's domain without that university, a registered address, or one
+    /// with an application waiting. A new code cancels the last one. Limited per email, per address and for the whole site.
+    /// </summary>
+    [HttpPost("email-code")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimitPolicies.EmailCode)]
+    [ProducesResponseType<EmailCodeResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SendEmailCode(EmailCodeRequest request, CancellationToken ct) =>
+        this.ToActionResult(await emailCodes.SendAsync(request, AuthRateLimitPolicies.ClientAddress(HttpContext), ct), Ok);
+
+    /// <summary>
+    /// Swaps the code for a proof that the address was confirmed, valid for one hour, which registration and the ID
+    /// application ask for (D100). The code works once, for 15 minutes, with its own attempt, and allows 5 wrong tries.
+    /// </summary>
+    [HttpPost("email-code/confirm")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimitPolicies.EmailCodeConfirm)]
+    [ProducesResponseType<EmailProofResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ConfirmEmailCode(ConfirmEmailCodeRequest request, CancellationToken ct) =>
+        this.ToActionResult(await emailCodes.ConfirmAsync(request.AttemptId!.Value, request.Code, ct), Ok);
+
+    /// <summary>
+    /// Registers a student of a partner university (flow 1), with the proof that their university email was confirmed
+    /// (D100). Others apply with an ID proof (flow 9).
     /// Limited per address and per email (D70).
     /// </summary>
     [HttpPost("register")]
@@ -25,11 +52,13 @@ public class AuthController(AuthService auth, AuthAttemptLimiter limits, Passwor
         return outcome switch
         {
             AuthOutcome.Success => StatusCode(StatusCodes.Status201Created, new { email = request.Email.Trim().ToLowerInvariant() }),
-            AuthOutcome.UniversityNotFound => Problem(statusCode: 400, title: "University not found."),
+            AuthOutcome.UniversityNotFound => Problem(statusCode: 400, title: RegistrationProblems.UniversityNotFound),
             AuthOutcome.MajorNotFound => Problem(statusCode: 400, title: "Major not found at this university."),
             AuthOutcome.NotPartnerUniversity => Problem(statusCode: 400, title: "This university is not a partner. Apply with student ID verification instead."),
-            AuthOutcome.EmailDomainMismatch => Problem(statusCode: 400, title: "Use your university email address."),
-            AuthOutcome.EmailTaken => Problem(statusCode: 409, title: "This email is already registered."),
+            AuthOutcome.EmailDomainMismatch => Problem(statusCode: 400, title: RegistrationProblems.UniversityEmailNeeded),
+            AuthOutcome.EmailTaken => Problem(statusCode: 409, title: RegistrationProblems.EmailTaken),
+            AuthOutcome.EmailNotConfirmed => Problem(statusCode: 403, title: RegistrationProblems.EmailNotConfirmed),
+            AuthOutcome.EmailProofExpired => Problem(statusCode: 403, title: RegistrationProblems.EmailProofExpired),
             _ => Problem(statusCode: 500)
         };
     }

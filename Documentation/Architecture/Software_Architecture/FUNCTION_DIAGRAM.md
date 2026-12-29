@@ -28,6 +28,7 @@ flowchart TB
 
     subgraph M1["1. Accounts and Access"]
         direction TB
+        F1C["Confirm an email address with a code before registering or applying"]
         F11["Register student with partner university email (verified at once)"]
         F12["Log in and log out (one account per email; access and refresh tokens); change the password"]
         F13["Profile setup walkthrough after registration (not built yet)"]
@@ -156,7 +157,7 @@ flowchart TB
 
 | Module | Main entities | Functions |
 | :--- | :--- | :--- |
-| 1. Accounts and Access | `Account`, `RefreshToken`, `TwoFactorRecoveryCode`, `TwoFactorEvent`, `Admin`, `Student`, `Skill`, `StudentSkill` | Register, log in, refresh and log out, change the password (D92), two-factor authentication with recovery codes and resets (D86, D87), limits on attempts (D70, D82), authorize by `AccountRole`, disable accounts, add and list staff profiles, health check (D77). Not built yet: profile setup, managing profile and skills (D12) |
+| 1. Accounts and Access | `Account`, `EmailConfirmation`, `RefreshToken`, `TwoFactorRecoveryCode`, `TwoFactorEvent`, `Admin`, `Student`, `Skill`, `StudentSkill` | Confirm an email address with a code (D100), register, log in, refresh and log out, change the password (D92), two-factor authentication with recovery codes and resets (D86, D87), limits on attempts (D70, D82), authorize by `AccountRole`, disable accounts, add and list staff profiles, health check (D77). Not built yet: profile setup, managing profile and skills (D12) |
 | 2. Organization Management | `Organization`, `Representative`, `Evaluator`, `Student`, `College`, `Major`, `MajorTransfer` | Register organizations and set partner status, appoint a university's lead (moving or removing the old one), manage representatives, colleges, majors and evaluators, representative console, college-scoped read-only student list, students pick their major once, representatives change majors and transfer students between colleges. Future work: merge duplicate universities (D53) |
 | 3. Challenge Management | `Challenge`, `ChallengeCategory`, `ChallengeSkill` | Create from the template, edit with re-check, publish, close, search, mark completed, unblock, manual check by Admins when the AI service fails |
 | 4. Team Management | `Team`, `TeamMember`, `TeamInvitation` | Create a team per challenge, invite members (leader only) who accept or decline, remove members or leave while forming, view teams, ask to represent the university and have the university's lead or the college of the leader's major decide (D66) |
@@ -188,6 +189,7 @@ flowchart TB
 - Changing the password needs the current one, and a code with two-factor authentication on. It ends every other session of the account (D92) and every sign-in still in progress with the old password (D94).
 - Sign-ins, registrations, refreshes, codes, password changes, ID applications and health checks are limited per address, email or account; over a limit the answer is 429 with the time to wait (D70, D82, D86, D92). Behind the frontend server the address is the user's own, which the frontend forwards (D71, D88).
 - Only verified students get an account.
+- Nobody registers or applies with an ID without confirming the email address with a code sent to it (D100).
 - A student of a partner university registers with an email that matches the university's `EmailDomain` and is verified at once.
 - An applicant from a non-partner university applies with a student ID image (JPEG, PNG or WebP, at most 5 MB). This route is refused if the email domain matches a partner university, or a partner university is picked or typed, and attempts are limited per applicant email (5 per 15 minutes) with a wider per-IP guard. The university list narrows as the applicant types; when nothing matches, the typed name is kept. The ID image check runs on a separate ID verification AI, not the text AI. An Admin reviews every application, and the AI check only adds a suspicious flag. A rejection needs a note for the applicant. The account, the student and (if typed in) the university are created on approval; the Admin may link a listed university instead, so no duplicate is created. The applicant sees the result by logging in with the email and password used to apply. A rejected applicant can apply again.
 - ID images are kept in private file storage on the server and deleted a set time after the decision.

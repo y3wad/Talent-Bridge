@@ -2,7 +2,7 @@ namespace TalentBridge.Api;
 
 /// <summary>
 /// The API's error titles in Arabic, for the pages that are built: sign-in, registration and the ID application (D91,
-/// D98). A title that is not here is shown in English, as the API sent it. The keys are the backend's own texts;
+/// D98, D100). A title that is not here is shown in English, as the API sent it. The keys are the backend's own texts;
 /// ApiTitlesTests fails when one of them is no longer in the backend.
 /// </summary>
 public static class ApiTitles
@@ -12,10 +12,33 @@ public static class ApiTitles
     public const string OtherAccount = "Cancelled: another account signed in in this browser.";
     public const string StepExpired = "The sign-in step expired. Sign in again.";
 
+    /// <summary>Two of the backend's titles that send the student back to the first step of the registration (D100).</summary>
+    public const string EmailNotConfirmed = "Confirm your email address first.";
+    public const string EmailProofExpired = "The confirmation of your email address has expired. Confirm it again.";
+
     // What the backend adds to its 429 titles. The page counts the wait down itself (ApiProblem).
     private const string Wait = " Try again in ";
 
-    private static readonly Dictionary<string, string> Arabic = new()
+    // The code that confirms the email address (D100). These say everything: they are shown without the message by status.
+    private static readonly Dictionary<string, string> EmailCodes = new()
+    {
+        [EmailNotConfirmed] = "أكّد بريدك الإلكتروني أولاً.",
+        [EmailProofExpired] = "انتهت صلاحية تأكيد بريدك. أكّده من جديد.",
+        ["The code is not correct. Check it and try again."] = "الرمز غير صحيح. تأكد منه وحاول مرة أخرى.",
+        ["Too many wrong codes. Ask for a new one."] = "أدخلت رموزاً خاطئة كثيرة. اطلب رمزاً جديداً.",
+        ["This code has expired. Ask for a new one."] = "انتهت صلاحية هذا الرمز. اطلب رمزاً جديداً.",
+        ["This code was already used. Ask for a new one."] = "استُخدم هذا الرمز من قبل. اطلب رمزاً جديداً.",
+        ["A newer code was sent. Use the one in the newest email."] = "أُرسل رمز أحدث. استخدم الرمز الموجود في أحدث رسالة.",
+        ["This code no longer works. Ask for a new one."] = "لم يعد هذا الرمز صالحاً. اطلب رمزاً جديداً.",
+        ["A code was just sent to this address."] = "أُرسل رمز إلى هذا البريد قبل قليل.",
+        ["Too many codes for this email address."] = "أُرسلت رموز كثيرة إلى هذا البريد.",
+        ["Too many codes requested from this network."] = "طُلبت رموز كثيرة من هذه الشبكة.",
+        ["The site has sent all the emails it can send today."] = "أرسل الموقع كل الرسائل التي يستطيع إرسالها اليوم.",
+        ["We could not send the email. Check the address and try again."] = "تعذّر إرسال الرسالة. تأكد من البريد وحاول مرة أخرى.",
+        ["Registration is not possible yet: this site cannot send emails."] = "التسجيل غير متاح بعد: لا يستطيع الموقع إرسال الرسائل.",
+    };
+
+    private static readonly Dictionary<string, string> Arabic = new(EmailCodes)
     {
         [SessionEnded] = "انتهت الجلسة. سجّل الدخول من جديد.",
         [OtherAccount] = "أُلغي الإجراء: سُجّل الدخول بحساب آخر في هذا المتصفح.",
@@ -57,11 +80,13 @@ public static class ApiTitles
     public static IEnumerable<string> Known => Arabic.Keys;
 
     /// <summary>The title in Arabic, or null when it is not known.</summary>
-    public static string? InArabic(string? title)
-    {
-        if (title is null)
-            return null;
-        var wait = title.IndexOf(Wait, StringComparison.Ordinal);
-        return Arabic.GetValueOrDefault(title) ?? (wait > 0 ? Arabic.GetValueOrDefault(title[..wait]) : null);
-    }
+    public static string? InArabic(string? title) =>
+        title is null ? null : Arabic.GetValueOrDefault(title) ?? Arabic.GetValueOrDefault(WithoutWait(title));
+
+    /// <summary>True for a title that needs no message by status above it.</summary>
+    public static bool SaysItAll(string? title) => title is not null && EmailCodes.ContainsKey(WithoutWait(title));
+
+    /// <summary>The title without "Try again in 4 minutes."</summary>
+    public static string WithoutWait(string title) =>
+        title.IndexOf(Wait, StringComparison.Ordinal) is > 0 and var wait ? title[..wait] : title;
 }

@@ -181,6 +181,17 @@ classDiagram
         +Revoke(RefreshToken? replacement) void
     }
 
+    class EmailConfirmation {
+        +Guid Id
+        +string Email
+        +string CodeHash
+        +DateTime CreatedAt
+        +DateTime ExpiresAt
+        +int Tries
+        +DateTime? ConfirmedAt
+        +DateTime? CancelledAt
+    }
+
     class TwoFactorRecoveryCode {
         +int Id
         +string AccountEmail
@@ -744,6 +755,7 @@ classDiagram
 | :--- | :--- | :--- | :--- |
 | `Account` | `Accounts` | `Email` (string) | One login for every user: email, password hash, `AccountRole`, `IsActive`, and with two-factor authentication the encrypted secret, when it was turned on and the last accepted time step (D86). |
 | `RefreshToken` | `RefreshTokens` | `Id` (int) | One signed-in session's refresh token, stored only as a SHA-256 hash. Replaced on every refresh and revoked on logout, when the password is changed (D92), or when the account is disabled or its two-factor authentication is reset. |
+| `EmailConfirmation` | `EmailConfirmations` | `Id` (Guid) | One code sent to an address before a registration or an ID application, stored only as a keyed hash. Works once, with its own attempt, for 15 minutes and 5 tries; deleted after 24 hours. No relationship: there is no account yet (D100). |
 | `TwoFactorRecoveryCode` | `TwoFactorRecoveryCodes` | `Id` (int) | One of an account's 10 one-time recovery codes, stored only as a SHA-256 hash; `UsedAt` marks a used one (D86). |
 | `TwoFactorEvent` | `TwoFactorEvents` | `Id` (int) | The history of an account's two-factor authentication: turned on or off, a recovery code used, codes replaced, reset by an Admin or by the server command (D86). |
 | `Admin` | `Admins` | `Id` (int) | Profile of a TalentBridge staff member (site moderator or manager), with name and job title. |

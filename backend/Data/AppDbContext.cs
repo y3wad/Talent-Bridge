@@ -41,6 +41,7 @@ public class AppDbContext : DbContext
     public DbSet<SupportThread> SupportThreads => Set<SupportThread>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<EmailConfirmation> EmailConfirmations => Set<EmailConfirmation>();
     public DbSet<TwoFactorRecoveryCode> TwoFactorRecoveryCodes => Set<TwoFactorRecoveryCode>();
     public DbSet<TwoFactorEvent> TwoFactorEvents => Set<TwoFactorEvent>();
 
@@ -90,6 +91,17 @@ public class AppDbContext : DbContext
             e.HasIndex(v => new { v.AccountEmail, v.At });
             e.Property(v => v.ByAdminEmail).HasMaxLength(256);
             e.HasOne(v => v.Account).WithMany().HasForeignKey(v => v.AccountEmail).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- EmailConfirmations (D100): codes sent to new addresses, kept 24 hours; no account exists yet ----------
+        modelBuilder.Entity<EmailConfirmation>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Id).ValueGeneratedNever();
+            e.Property(c => c.Email).HasMaxLength(256);
+            e.Property(c => c.CodeHash).HasMaxLength(64);
+            e.HasIndex(c => new { c.Email, c.CreatedAt });
+            e.HasIndex(c => c.CreatedAt);
         });
 
         // ---------- RefreshTokens (hashed, rotated; deleted with their account) ----------

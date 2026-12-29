@@ -60,6 +60,14 @@ services:
       Seed__AdminName: ${SEED_ADMIN_NAME:-}
       Ai__BaseUrl: ${TEXT_AI_URL:-}
       IdVerificationAi__BaseUrl: ${ID_AI_URL:-}
+      # Without the login and the key nobody can register, and the backend says so at startup (D100).
+      Email__Server: ${EMAIL_SERVER:-smtp-relay.brevo.com}
+      Email__Port: ${EMAIL_PORT:-587}
+      Email__Login: ${EMAIL_LOGIN:-}
+      Email__Key: ${EMAIL_KEY:-}
+      Email__SenderName: ${EMAIL_SENDER_NAME:-TalentBridge}
+      Email__SenderAddress: ${EMAIL_SENDER_ADDRESS:-noreply@talentbridge.company}
+      EmailCodes__DailyTotal: ${EMAIL_CODES_DAILY_TOTAL:-270}
       # Set by the image: ASPNETCORE_HTTP_PORTS=8080, FileStorage__RootPath=/data/files, DataProtection__KeysPath=/data/keys.
     volumes:
       - id-files:/data/files

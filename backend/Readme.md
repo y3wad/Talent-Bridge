@@ -116,6 +116,13 @@ Every setting the backend reads, with its default. "Code" in the last column mea
 | `Verification:RetentionDays` | 30 | Days after the decision until the ID image is deleted (D53) | 30 or less |
 | `Verification:RetentionCheckInterval` | `1.00:00:00` (a day) | How often the deletion job runs; it also runs at startup | |
 | `Verification:ApplyPerEmailLimit`, `ApplyPerIpLimit`, `ApplyWindowMinutes` | 5, 30, 15 | ID applications per email and per address in the window (D53) | |
+| `Email:Server`, `Email:Port` | empty, 587 | The mail server (D100). TLS is always required: STARTTLS on 587 and 2525, from the start on 465 | Without email nobody can register; a warning at startup |
+| `Email:Login`, `Email:Key` | none | The SMTP login and key | Secret |
+| `Email:SenderName`, `Email:SenderAddress` | `TalentBridge`, none | Who the emails come from. The address must belong to a domain that the mail service has authenticated | |
+| `Email:TimeoutSeconds` | 20 | How long sending one email may take | |
+| `Email:Folder` | `App_Data/emails` in Development | Emails are written to files there instead of being sent | Stops the startup outside Development |
+| `Email:TestFolder` | empty | Emails to addresses ending in `.test` are written there, for the script of a test site | Test sites only; a warning at startup |
+| `EmailCodes:LifetimeMinutes`, `WrongTries`, `ProofMinutes` | 15, 5, 60 | How long a code works, how often it can be tried, and how long a confirmed address can be used to register or apply (D100) | |
 | `Ai:BaseUrl`, `Ai:TimeoutSeconds` | empty, 10 | The text AI service (D38); empty means not used | |
 | `Ai:IndexSyncInterval`, `Ai:IndexSyncStartupDelay` | `06:00:00`, `00:00:30` | How often missing challenges are sent to the text AI again, and the wait before the first time (D58) | Code |
 | `IdVerificationAi:BaseUrl`, `IdVerificationAi:TimeoutSeconds` | empty, 30 | The ID verification AI service (D59) | |
@@ -130,6 +137,9 @@ Limits, all under `RateLimits` (D70, D77, D82, D86, D92). Over a limit the answe
 
 | Setting | Default | What it limits |
 |---|---|---|
+| `EmailCodes:SecondsBetweenCodes`, `EmailCodes:PerEmailPerHour`, `EmailCodes:PerEmailPerDay` | 60, 5, 10 | Codes sent to one email address (D100). These, and the two rows below, are not under `RateLimits` |
+| `EmailCodes:PerIpPerDay`, `EmailCodes:PerTrustedIpPerDay` | 100, 1000 | Codes a day for one IP address, and for one in `TrustedNetworks` |
+| `EmailCodes:DailyTotal` | 270 | Codes the whole site sends in 24 hours. Keep it below what the mail service allows. A warning in the log from 80% on |
 | `LoginPerIp`, `LoginPerIpWindowMinutes` | 60, 1 | Sign-in attempts per address |
 | `LoginFailuresPerEmailAndIp`, `LoginFailureWindowMinutes` | 10, 15 | Failed sign-ins per email and address; a success resets them |
 | `LoginFailuresPerEmail`, `LoginFailuresPerEmailWindowMinutes` | 50, 60 | Failed sign-ins per email from all addresses; above it attempts are slowed, not refused |
@@ -253,10 +263,15 @@ ssh tb-staging talentbridge-staging/staging update <commit>
 | `reset` | Deletes everything except the Admin accounts, with their two-factor authentication, and makes the test data again with the same passwords. Asks first, and makes a backup. The representative sets up two-factor authentication again. |
 | `seed` | Makes the test data that is missing and writes the accounts file again. |
 | `backup` | An encrypted backup in `~/talentbridge-staging/backups`, kept for 14 days. |
+| `email` | Asks for the mail service's SMTP login and key, without showing them, and writes them to `.env`. Needs a terminal: `ssh -t tb-staging talentbridge-staging/staging email`. |
+| `test-email <address> [ar\|en]` | Sends a test email and prints what the mail server said. |
+| `real-email <domain>` | Adds a partner university for real addresses of this domain, so a registration can be tried with one's own mailbox. The domain is kept only on the VM. While it is set, an ID application with such an address is refused, as for every partner's domain. |
 | `rollback` | Only after an update was interrupted (a lost connection, a restart of the VM): puts the old version and its database back. |
 | `compose …` | `docker compose` for this site, for example `compose ps` or `compose logs --tail 50 backend`. |
 
 **An update** builds the images one after the other while the site keeps running, and the AI images only when `ai/` changed. Then it stops the site, backs it up, runs the migrations, starts the new version and runs `check`. If anything fails, it shows what the containers say and puts the old version back, with the database, files and keys of that backup, so nothing that was entered is lost. It refuses a version that does not contain the installed one, because the database may not fit it. Everyone may have to sign in again after an update that was put back.
+
+**Emails (D100):** the invented students have addresses ending in `.test`. Their emails are not sent: the backend keeps them in memory (`Email:TestFolder`), where the test data script reads the codes. Every other address gets a real email, at most 20 in 24 hours, because the real site uses the same account at the mail service.
 
 **The data stays** between updates; no command deletes a volume. The people, organizations and the ID picture in it are invented. Do not enter real ones: the VM is a test machine, and the key that opens its backups is on it.
 
@@ -301,6 +316,44 @@ The backend believes `X-Forwarded-For` and `X-Forwarded-Proto` only from the pro
 - **Do not** use nginx's `real_ip` module to rewrite the address as well: the backend already does it, and doing it twice loses the hop it checks.
 - The website sends its own HSTS header (`Hsts__MaxAgeDays` in `4. frontend/README.md`); the proxy must not add a second one.
 - **The frontend server forwards each user's address (D88).** It sets `X-Forwarded-For` to the user's address on every call and sends the API's public host name as `Host` (`Api__Host`), so `AllowedHosts` still holds. It learns the address from its own proxy, which it must trust in turn (`4. frontend/README.md`). Check it after deploying with wrong sign-ins from two networks: each must get its own 429.
+
+## Email
+
+The backend sends one kind of email so far: the 6-digit code that confirms an address before a registration or an ID application (D100). **Without a working mail server nobody can register or apply;** the backend starts, and warns in the log.
+
+In Development nothing is sent: each email is written to `App_Data/emails` (git-ignored) as a `.txt` and an `.html` file. Open the newest one for the code.
+
+### Setting up Brevo
+
+1. **The domain:** in Brevo, under *Senders, domains, IPs*, add `talentbridge.company` and create the DNS records it shows at the domain's provider:
+
+   | Record | Name | Value |
+   |---|---|---|
+   | TXT | `talentbridge.company` | `brevo-code:…`, shown by Brevo |
+   | CNAME | `brevo1._domainkey` | `b1.talentbridge-company.dkim.brevo.com` |
+   | CNAME | `brevo2._domainkey` | `b2.talentbridge-company.dkim.brevo.com` |
+   | TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com` |
+   | three branding records | as shown by Brevo | as shown by Brevo |
+
+   There must be only one `_dmarc` record. A change can take up to 48 hours until every server sees it. Check a record with `nslookup -type=TXT _dmarc.talentbridge.company`.
+2. **The sender:** `TalentBridge <noreply@talentbridge.company>`. Nobody reads answers to it.
+3. **The login and the key:** under *SMTP & API*. The key is a secret: it belongs in `.env` or an environment variable on the server, never in the repository, a chat or a command that the shell remembers.
+4. **IP blocking for SMTP keys stays off** (*Security*, *Authorized IPs*), as long as the site is sent from an address that can change. With it on, Brevo refuses every address that was not entered by hand. Turn it on only when every server that sends has a fixed address, and enter those first.
+5. **Sending** must be activated once by Brevo. Until then it answers "450 Your SMTP account is not yet activated".
+
+The free plan allows 300 emails a day for the whole account. The real site and the staging site share it, so they are limited to 270 and 20 codes.
+
+### Testing it
+
+```bash
+docker compose exec backend dotnet backend.dll send-test-email somebody@example.com en
+```
+
+It sends a test email in Arabic (`ar`, the default) or English and prints what the mail server said, never the key. Then look at the mailbox, and whether the email landed in the spam folder.
+
+- **Port 587 is blocked** at some hosts. Brevo also takes 2525 (`EMAIL_PORT=2525`), with the same encryption.
+- **Another mail service** needs only other settings: server, port, login, key and sender.
+- **Before a university is marked as a partner,** send a test email to a real address there. If its mail server refuses or hides the emails, its students cannot register.
 
 ## Changing the password
 
@@ -419,8 +472,9 @@ Everything after the backup's time is lost, including security changes. Tell the
 
 Before the first release, and after every change to the servers:
 
-1. **Secrets** in environment variables or `.env` (chmod 600), never in files in the repository: database password, `Jwt__SigningKey`, the seed Admin only for the first start (see "Production settings").
+1. **Secrets** in environment variables or `.env` (chmod 600), never in files in the repository: database password, `Jwt__SigningKey`, the email login and key, the seed Admin only for the first start (see "Production settings").
 2. **Host names:** `AllowedHosts` set to the API's public host name (D74); `Cors__AllowedOrigins__0` only if a browser calls the API directly (the Blazor Server frontend does not).
+   - The real site is `https://talentbridge.company`; `www.talentbridge.company` redirects to it. So `SITE_HOST=talentbridge.company` and `FRONTEND_ORIGIN=https://talentbridge.company`. It is not set up yet.
 3. **Reverse proxy:** TLS at nginx, WebSockets passed on; the backend's `ForwardedHeaders` lists nginx (or the Compose subnet) **and the frontend server** (D71, D88; "Reverse proxy"); the ports of the backend and the website published on `127.0.0.1` only.
 4. **Frontend:** `Api__BaseUrl` (the backend's internal address), `Api__Host` (the API's public host name), `DataProtection__KeysPath` on a persistent volume, its own `ForwardedHeaders` for nginx, `AllowedHosts` (`4. frontend/README.md`). With Docker Compose all of it comes from `SITE_HOST`, `API_HOST` and `DOCKER_SUBNET` in `.env`.
 5. **Per-IP limits work per user:** wrong sign-ins from two different networks each get their own 429.
@@ -430,7 +484,8 @@ Before the first release, and after every change to the servers:
 9. **Health:** `/health` answers 200 with the public `Host` header (D77); the AI services Healthy if they are deployed.
 10. **First Admin:** signed in with two-factor authentication set up and the recovery codes stored offline; `SEED_ADMIN_*` removed afterwards (D86).
 11. **HSTS:** 7 days for the first weeks, then 365, for the API and the website (D74).
-12. **Staging first:** the same commit runs on the staging site and passes its `check` there (D99, "Staging site"). The staging site's settings, certificate, accounts and backup key are never used for the real site.
+12. **Email (D100):** `EMAIL_LOGIN` and `EMAIL_KEY` set, the server reaches the mail server (the test command under "Email"), and a test email arrived outside the spam folder. A test email reached a real address at a university **before** it is marked as a partner.
+13. **Staging first:** the same commit runs on the staging site and passes its `check` there (D99, "Staging site"). The staging site's settings, certificate, accounts and backup key are never used for the real site.
 
 ## Health
 

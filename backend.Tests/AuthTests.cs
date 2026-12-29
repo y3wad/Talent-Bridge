@@ -12,7 +12,7 @@ public class AuthTests(ApiFactory api) : ApiTest(api)
     {
         var (uni, domain) = await CreatePartnerUniversity();
         var email = $"Layla.Haddad@{domain.ToUpperInvariant()}";
-        var answer = await Post("/api/auth/register", new { email, password = Password, fullName = "  Layla   Haddad ", organizationId = uni });
+        var answer = await Post("/api/auth/register", new { email, emailProof = ProofOf(email), password = Password, fullName = "  Layla   Haddad ", organizationId = uni });
         Expect(answer, 201);
         Assert.Equal(email.ToLowerInvariant(), answer["email"].GetString());
 
@@ -37,23 +37,23 @@ public class AuthTests(ApiFactory api) : ApiTest(api)
         var nonPartner = await CreateOrganization("University", isPartner: false);
         var company = await CreateCompany();
 
-        Expect(await Post("/api/auth/register", new { email = "a@gmail.com", password = Password, fullName = "A", organizationId = uni }), 400, "university email");
-        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", password = Password, fullName = "A", organizationId = nonPartner }), 400, "not a partner");
-        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", password = Password, fullName = "A", organizationId = company }), 400, "University not found");
-        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", password = Password, fullName = "A", organizationId = 999999 }), 400, "University not found");
-        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", password = Password, fullName = "A", organizationId = uni, majorId = 999999 }), 400, "Major not found");
+        Expect(await Post("/api/auth/register", new { email = "a@elsewhere.test", emailProof = ProofOf("a@elsewhere.test"), password = Password, fullName = "A", organizationId = uni }), 400, "university email");
+        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", emailProof = ProofOf($"a@{domain}"), password = Password, fullName = "A", organizationId = nonPartner }), 400, "not a partner");
+        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", emailProof = ProofOf($"a@{domain}"), password = Password, fullName = "A", organizationId = company }), 400, "University not found");
+        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", emailProof = ProofOf($"a@{domain}"), password = Password, fullName = "A", organizationId = 999999 }), 400, "University not found");
+        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", emailProof = ProofOf($"a@{domain}"), password = Password, fullName = "A", organizationId = uni, majorId = 999999 }), 400, "Major not found");
 
-        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", password = Password, fullName = "A", organizationId = uni }), 201);
-        Expect(await Post("/api/auth/register", new { email = $"A@{domain}", password = Password, fullName = "A", organizationId = uni }), 409, "already registered");
+        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", emailProof = ProofOf($"a@{domain}"), password = Password, fullName = "A", organizationId = uni }), 201);
+        Expect(await Post("/api/auth/register", new { email = $"A@{domain}", emailProof = ProofOf($"A@{domain}"), password = Password, fullName = "A", organizationId = uni }), 409, "already registered");
     }
 
     [Fact]
     public async Task Registration_validates_the_body()
     {
         var (uni, domain) = await CreatePartnerUniversity();
-        Expect(await Post("/api/auth/register", new { email = "not-an-email", password = Password, fullName = "A", organizationId = uni }), 400);
-        Expect(await Post("/api/auth/register", new { email = $"b@{domain}", password = "short", fullName = "A", organizationId = uni }), 400);
-        Expect(await Post("/api/auth/register", new { email = $"b@{domain}", password = Password, fullName = "", organizationId = uni }), 400);
+        Expect(await Post("/api/auth/register", new { email = "not-an-email", emailProof = ProofOf("not-an-email"), password = Password, fullName = "A", organizationId = uni }), 400);
+        Expect(await Post("/api/auth/register", new { email = $"b@{domain}", emailProof = ProofOf($"b@{domain}"), password = "short", fullName = "A", organizationId = uni }), 400);
+        Expect(await Post("/api/auth/register", new { email = $"b@{domain}", emailProof = ProofOf($"b@{domain}"), password = Password, fullName = "", organizationId = uni }), 400);
     }
 
     // ---------- login (flow 2) ----------

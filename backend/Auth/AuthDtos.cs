@@ -2,11 +2,29 @@ using System.ComponentModel.DataAnnotations;
 
 namespace backend.Auth;
 
+/// <summary>
+/// Asks for a code to confirm an email address (D100): the address, the university picked from the list (empty when it
+/// is not listed), and the language of the email, <c>ar</c> or <c>en</c>.
+/// </summary>
+public record EmailCodeRequest(
+    [Required, EmailAddress, MaxLength(256)] string Email,
+    [Range(1, int.MaxValue)] int? UniversityId,
+    [Required, AllowedValues("ar", "en")] string Language);
+
+/// <summary>The attempt that the code belongs to, until when it works, and from when a new one can be asked for.</summary>
+public record EmailCodeResponse(Guid AttemptId, string Email, DateTime ExpiresAt, DateTime ResendAt);
+
+public record ConfirmEmailCodeRequest([Required] Guid? AttemptId, [Required, MaxLength(32)] string Code);
+
+/// <summary>The proof that this address was confirmed: registration and the ID application ask for it.</summary>
+public record EmailProofResponse(string EmailProof, string Email, DateTime ExpiresAt);
+
 public record RegisterStudentRequest(
     [Required, EmailAddress, MaxLength(256)] string Email,
     [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string Password,
     [Required, MaxLength(200)] string FullName,
     [Range(1, int.MaxValue)] int OrganizationId,
+    [Required, MaxLength(EmailProofRules.MaxLength)] string EmailProof,
     [Range(1, int.MaxValue)] int? MajorId = null);
 
 public record LoginRequest(
@@ -60,6 +78,11 @@ public record ChangePasswordRequest(
     [MaxLength(16)] string? Code = null);
 
 public record MeResponse(string Email, string Role, string? Name, int? OrganizationId, bool? ProfileSetupCompleted);
+
+public static class EmailProofRules
+{
+    public const int MaxLength = 2048;
+}
 
 public static class PasswordRules
 {

@@ -28,6 +28,7 @@ flowchart LR
 
         subgraph G1["Accounts"]
             UC1(["Register account"])
+            UC58(["Confirm email address"])
             UC2(["Log in"])
             UC3(["Manage profile and skills (not built yet)"])
             UC29(["Complete profile setup (not built yet)"])
@@ -208,6 +209,8 @@ flowchart LR
     UC32 --- IDAI
 
     %% Include relationships (base --> included)
+    UC1 -.->|include| UC58
+    UC30 -.->|include| UC58
     UC30 -.->|include| UC32
     UC7 -.->|include| UC26
     UC7 -.->|include| UC27
@@ -229,6 +232,7 @@ flowchart LR
 
 **How to read it**
 - Every use case except "Register account" and "Apply with student ID proof" requires the actor to be logged in. That dependency is not drawn on each use case, to keep the diagram readable.
+- "Confirm email address" is part of both ways to join: without the code from the email there is no account and no application (D100).
 - "Register account" is for students of partner universities. "Apply with student ID proof" is for applicants from non-partner universities: it always runs the AI image check, and no account exists until an Admin approves. An applicant who logs in before having an account sees the application result instead (an extension of "Log in").
 - "Post challenge" and "Edit or close challenge" always run the AI classification and the low-effort check, except an Admin's edit, which opens the challenge directly (D62). If the AI service fails, the challenge waits for an Admin to check it by hand.
 - "Select winner" always marks the challenge completed (sets `CompletedByTeamId`), grants at least one reward with a description, marks the other evaluated submissions `NotSelected` and closes the challenge. It needs every other submission evaluated or rejected first.
@@ -316,3 +320,4 @@ flowchart LR
 | UC55 | Ask to represent the university | Student (leader) | Ask that the team represents the leader's university, or withdraw the request. Every member must be a student of that university (D47). | `Team` |
 | UC56 | Decide representation request | Representative (university) | Approve or decline a team's request. The lead decides any request; a college representative those of teams whose leader's major is in their college (D66). | `Team`, `Major` |
 | UC57 | Re-send challenges to the text AI | Admin | Send the published challenges the text AI is missing at once, instead of waiting for the regular run (D58). | `Challenge` |
+| UC58 | Confirm email address | Student (applicant) | Give the 6-digit code that was sent to the address, before registering (UC1) or applying (UC30). It works once, for 15 minutes and 5 tries; a new one can be asked for after a minute (D100). | `EmailConfirmation` |

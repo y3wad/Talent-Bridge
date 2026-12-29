@@ -16,6 +16,20 @@
 .auth-title { text-align: center; margin-bottom: 22px; }
 .auth-title ::deep h1 { font-size: 24px; color: var(--navy); }
 .auth-title ::deep p { color: var(--text-light); font-size: 14px; }
+.auth-title .step { margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--primary); }
+.address { font-weight: 600; color: var(--navy); overflow-wrap: anywhere; }
+.sent-to { display: block; font-size: 15px; }
+.confirmed > span { min-width: 0; }
+
+/* the code from the email */
+.code-field { margin-bottom: 18px; }
+.code-field ::deep input { font-size: 20px; letter-spacing: .3em; }
+.resend { margin-top: 12px; }
+.text-link {
+  padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--primary); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.text-link:disabled { color: var(--muted); cursor: default; }
 
 /* ---------- Fields (field + input styles are in common.css) ---------- */
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 14px; margin-bottom: 22px; }

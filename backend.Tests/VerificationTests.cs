@@ -29,6 +29,7 @@ public class VerificationTests(ApiFactory api) : ApiTest(api)
         var form = new MultipartFormDataContent
         {
             { new StringContent(email), "email" },
+            { new StringContent(ProofOf(email)), "emailProof" },
             { new StringContent(Password), "password" },
             { new StringContent(fullName), "fullName" }
         };

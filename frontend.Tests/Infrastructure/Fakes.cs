@@ -26,6 +26,15 @@ public sealed class MemorySessionStore : ISessionStore
     public Task SaveTabAccountAsync(TabAccount account) => Task.CompletedTask;
 }
 
+/// <summary>A started registration, in memory.</summary>
+public sealed class MemoryRegistrationStore : IRegistrationStore
+{
+    public StartedRegistration? Stored { get; set; }
+    public Task<StartedRegistration?> LoadAsync() => Task.FromResult(Stored);
+    public Task SaveAsync(StartedRegistration started) { Stored = started; return Task.CompletedTask; }
+    public Task ClearAsync() { Stored = null; return Task.CompletedTask; }
+}
+
 /// <summary>One request as the fake API saw it.</summary>
 public sealed record SeenRequest(HttpMethod Method, string Path, string? ForwardedFor, string? Host, string? Bearer, string Body)
 {

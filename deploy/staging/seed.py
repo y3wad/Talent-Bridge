@@ -19,8 +19,10 @@ import hmac
 import json
 import os
 import pathlib
+import re
 import secrets
 import struct
+import subprocess
 import sys
 import time
 import urllib.error
@@ -147,6 +149,22 @@ def authenticator_code(notes):
     return f"{(struct.unpack('>I', digest[start:start + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
 
 
+def email_code(address):
+    """The code in the newest email to an invented student. The backend writes those emails to a folder (D100)."""
+    newest = 'cd /data/test-emails && file=$(grep -lxF -- "To: $1" *.txt | tail -1) && cat -- "$file"'
+    text = subprocess.run(["docker", "compose", "exec", "-T", "backend", "sh", "-c", newest, "sh", address],
+                          stdout=subprocess.PIPE, encoding="utf-8", check=True).stdout
+    # Below the address and the subject: an address may have six digits too.
+    return re.search(r"(?<!\d)\d{6}(?!\d)", text.partition("\n\n")[2]).group()
+
+
+def email_proof(api, address, university):
+    """Confirms the address like a student: asks for a code and gives it back."""
+    sent = api.call("POST", "/api/auth/email-code", {"email": address, "universityId": university, "language": "ar"})
+    confirmed = api.call("POST", "/api/auth/email-code/confirm", {"attemptId": sent["attemptId"], "code": email_code(address)})
+    return confirmed["emailProof"]
+
+
 def script_admin_token(api, notes):
     """Signs in as the script's Admin; the first time it sets up two-factor authentication."""
     answer = api.sign_in(SCRIPT_ADMIN, notes.password(SCRIPT_ADMIN))
@@ -160,7 +178,7 @@ def script_admin_token(api, notes):
     return api.call("POST", "/api/auth/2fa/verify", {"code": authenticator_code(notes)}, token)["accessToken"]
 
 
-def make_test_data(api, notes):
+def make_test_data(api, notes, real_domain):
     admin = None
 
     def as_admin(method, path, body=None):
@@ -201,6 +219,15 @@ def make_test_data(api, notes):
     biology = major(science, "الأحياء - Biology", "Biology")
     major(science, "الكيمياء - Chemistry", "Chemistry")
 
+    # ---- A partner university for the tester's own address, to try a registration with a real email ----
+    if real_domain:
+        real = notes.once(f"partner university for {real_domain}", add("POST", "/api/organizations", {
+            "name": "جامعة البريد الحقيقي - Real Email University", "type": "University", "city": "عمّان", "isPartner": True,
+            "emailDomain": real_domain}))
+        sciences = notes.once("the real-email university's college", add("POST", f"/api/universities/{real}/colleges", {
+            "name": "كلية تكنولوجيا المعلومات - Information Technology"}))
+        major(sciences, "علم البيانات - Data Science", "Data Science and Artificial Intelligence")
+
     # ---- A company ----
     company = notes.once("company", add("POST", "/api/organizations", {
         "name": "شركة المثال - Example Company", "type": "Company", "city": "عمّان", "isPartner": False, "emailDomain": None}))
@@ -213,7 +240,8 @@ def make_test_data(api, notes):
     def student(email, name, major_id):
         def register():
             api.call("POST", "/api/auth/register", {"email": email, "password": notes.password(email), "fullName": name,
-                                                    "organizationId": partner, "majorId": major_id})
+                                                    "organizationId": partner, "majorId": major_id,
+                                                    "emailProof": email_proof(api, email, partner)})
             return email
         notes.once(f"student {email}", register)
 
@@ -222,7 +250,7 @@ def make_test_data(api, notes):
     student(CHECK_STUDENT, "Update Check", computer)
     notes.once("ID application", lambda: api.call("POST", "/api/verifications", form={
         "Email": APPLICANT, "Password": notes.password(APPLICANT), "FullName": "Hana Saleh", "UniversityId": other,
-        "MajorId": biology, "Proof": HERE / "id-card.png"})["id"])
+        "EmailProof": email_proof(api, APPLICANT, other), "MajorId": biology, "Proof": HERE / "id-card.png"})["id"])
 
     # ---- Challenges, posted by the evaluator ----
     def challenge(text, days):
@@ -310,7 +338,7 @@ ENERGY_CHALLENGE = {
 }
 
 
-def write_accounts(path, notes, site, fingerprint):
+def write_accounts(path, notes, site, fingerprint, real_domain):
     def rows(accounts):
         for role, email, who in accounts:
             yield f"  {role:<15} {email:<26} {notes.password(email)}"
@@ -327,6 +355,8 @@ def write_accounts(path, notes, site, fingerprint):
         "FOR TESTING (role, email, password)",
         "",
         *rows(FOR_TESTING),
+        *([f"TO REGISTER WITH YOUR OWN EMAIL: choose the university 'Real Email University'. It takes addresses at {real_domain}.",
+           "The code arrives there. The site sends at most 20 codes in 24 hours.", ""] if real_domain else []),
         "FOR THE SCRIPT (leave these as they are)",
         "",
         *rows(FOR_THE_SCRIPT),
@@ -347,6 +377,7 @@ def main():
     options.add_argument("--accounts", type=pathlib.Path, help="the accounts file to write")
     options.add_argument("--site", help="the website's address, for the accounts file")
     options.add_argument("--fingerprint", help="the certificate's fingerprint, for the accounts file")
+    options.add_argument("--real-domain", help="the email domain of the partner university for real addresses, or empty")
     given = options.parse_args()
     notes = Notes(given.notes)
 
@@ -361,13 +392,13 @@ def main():
         notes.data["made"] = kept
         notes.save()
     else:
-        make_test_data(Api(given.api, given.host), notes)
-        write_accounts(given.accounts, notes, given.site, given.fingerprint)
+        make_test_data(Api(given.api, given.host), notes, given.real_domain)
+        write_accounts(given.accounts, notes, given.site, given.fingerprint, given.real_domain)
         print("The test data is complete.")
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (ApiError, OSError) as problem:
+    except (ApiError, OSError, subprocess.CalledProcessError) as problem:
         sys.exit(f"seed.py: {problem}")

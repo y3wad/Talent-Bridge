@@ -10,6 +10,10 @@
 #   staging.sh seed                makes the test data that is missing, and writes the accounts file again
 #   staging.sh reset [--yes]       deletes all data except the Admin accounts, and makes the test data again
 #   staging.sh backup              an encrypted backup, kept for 14 days
+#   staging.sh email               asks for the mail service's SMTP login and key, without showing them
+#   staging.sh test-email <address> [ar|en]
+#                                  sends a test email and shows the mail server's answer
+#   staging.sh real-email <domain> adds a partner university for real addresses of this domain, to try a registration
 #   staging.sh rollback            after an interrupted update: puts the old version and its database back
 #   staging.sh compose ...         docker compose for this site, for example: compose logs --tail 50 backend
 #
@@ -192,9 +196,37 @@ check() {
 seed() {
   say "Test data"
   python3 "$files/deploy/staging/seed.py" seed --notes "$home/test-data.json" --accounts "$accounts" \
-    --api "http://127.0.0.1:$(setting BACKEND_PORT)" --host "$(setting API_HOST)" --site "https://$(setting SITE_HOST)" \
+    --api "http://127.0.0.1:$(setting BACKEND_PORT)" --host "$(setting API_HOST)" --site "https://$(setting SITE_HOST)" --real-domain "$(setting REAL_EMAIL_DOMAIN)" \
     --fingerprint "$(openssl x509 -in "$home/certificate/site.crt" -noout -fingerprint -sha256 | cut -d= -f2)" || return 1
   echo "The accounts are in $accounts on this VM."
+}
+
+# Asked for in the terminal, so neither is in the shell's history or in the list of processes.
+email() {
+  local login key new=$home/.env.new
+  [[ -t 0 ]] || fail "Run this in a terminal: ssh -t <this VM> talentbridge-staging/staging email"
+  read -rsp "SMTP login (not shown): " login; echo
+  read -rsp "SMTP key (not shown): " key; echo
+  login=${login//[[:space:]]/} key=${key//[[:space:]]/}
+  if [[ -z $login || -z $key ]]; then fail "Both are needed. Nothing was changed."; fi
+  if [[ $login$key == *\'* ]]; then fail "A login or key with an apostrophe cannot be kept in .env. Nothing was changed."; fi
+  sed '/^EMAIL_LOGIN=/d;/^EMAIL_KEY=/d' "$home/.env" > "$new"
+  printf "EMAIL_LOGIN='%s'\nEMAIL_KEY='%s'\n" "$login" "$key" >> "$new"
+  chmod 600 "$new"
+  mv "$new" "$home/.env"
+  start
+  wait_for_api 5
+  echo "Saved in $home/.env. Now send a test email: $home/staging test-email <address>"
+}
+
+# Kept only in this VM's settings: a tester's own email domain does not belong in the repository.
+real_email() {
+  [[ $1 =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || fail "$1 is not a domain."
+  sed '/^REAL_EMAIL_DOMAIN=/d' "$home/.env" > "$home/.env.new"
+  echo "REAL_EMAIL_DOMAIN=$1" >> "$home/.env.new"
+  chmod 600 "$home/.env.new"
+  mv "$home/.env.new" "$home/.env"
+  seed
 }
 
 show_problem() {
@@ -377,6 +409,9 @@ case $command in
   seed) use_installed; lock; no_interrupted_update; seed ;;
   reset) reset "$@" ;;
   backup) use_installed; lock; backup ;;
+  email) use_installed; lock; no_interrupted_update; email ;;
+  test-email) use_installed; docker compose exec -T backend dotnet backend.dll send-test-email "${1:?an address}" "${2:-ar}" ;;
+  real-email) use_installed; lock; no_interrupted_update; real_email "${1:?a domain, for example example.com}" ;;
   rollback) lock; rollback ;;
   compose) use_installed; docker compose "$@" ;;
   # Started by init and update only.

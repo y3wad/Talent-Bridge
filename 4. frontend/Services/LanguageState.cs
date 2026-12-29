@@ -55,6 +55,20 @@ public sealed class LanguageState
     /// <summary>1,234 in both languages.</summary>
     public string Number(long value) => value.ToString("N0", Culture);
 
+    /// <summary>A wait, rounded up: 45 seconds, 14 minutes, 5 hours. In Arabic for use after "بعد": بعد دقيقتين، بعد 14 دقيقة.</summary>
+    public string WaitTime(TimeSpan wait)
+    {
+        var seconds = (long)Math.Ceiling(wait.TotalSeconds);
+        var minutes = (long)Math.Ceiling(seconds / 60.0);
+        return seconds <= 60 ? Count(seconds, "ثانية", "ثانيتين", "ثوانٍ", "second")
+            : minutes < 90 ? Count(minutes, "دقيقة", "دقيقتين", "دقائق", "minute")
+            : Count((long)Math.Ceiling(minutes / 60.0), "ساعة", "ساعتين", "ساعات", "hour");
+    }
+
+    private string Count(long n, string one, string two, string few, string english) =>
+        IsEnglish ? $"{Number(n)} {english}{(n == 1 ? "" : "s")}"
+        : n switch { 1 => one, 2 => two, >= 3 and <= 10 => $"{Number(n)} {few}", _ => $"{Number(n)} {one}" };
+
     /// <summary>
     /// A category's name on the screen: Arabic for the platform's own ones. A category an Admin added or renamed is
     /// shown as typed. Send and compare the stored name, never this one: the AI service matches on it.

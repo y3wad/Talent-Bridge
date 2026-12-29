@@ -9,6 +9,12 @@ public sealed record CollegeOption(int Id, string Name, IReadOnlyList<MajorOptio
 
 public sealed record MajorOption(int Id, string Name);
 
+/// <summary>A code is on its way: the attempt it belongs to, until when it works, and when a new one can be asked for.</summary>
+public sealed record EmailCodeResponse(Guid AttemptId, string Email, DateTime ExpiresAt, DateTime ResendAt);
+
+/// <summary>The code was right: the proof that registration and the ID application ask for.</summary>
+public sealed record EmailProofResponse(string EmailProof, string Email, DateTime ExpiresAt);
+
 public sealed record RegisteredResponse(string Email);
 
 public sealed record ApplicationReceivedResponse(int Id, string Email, string Status, DateTime SubmittedAt);

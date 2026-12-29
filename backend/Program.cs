@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using backend.Ai;
 using backend.Auth;
 using backend.Challenges;
+using backend.Email;
 using backend.Evaluations;
 using backend.JobOffers;
 using backend.Submissions;
@@ -22,8 +23,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
-// The break-glass command (D86) takes its own arguments; the web host gets none of them.
-var command = args.Length > 0 && args[0] == TwoFactorCommand.Name ? args : null;
+// The server's commands (D86, D100) take their own arguments; the web host gets none of them.
+var command = args.Length > 0 && args[0] is TwoFactorCommand.Name or TestEmailCommand.Name ? args : null;
 var builder = WebApplication.CreateBuilder(command is null ? args : []);
 
 // Secrets come from user secrets in development and from environment variables in production (D75); never commit them.
@@ -67,6 +68,15 @@ builder.Services.AddSingleton<TotpService>();
 builder.Services.AddSingleton<TwoFactorAttemptLimiter>();
 builder.Services.AddScoped<TwoFactorService>();
 builder.Services.AddScoped<PasswordChangeService>(); // D92
+
+// ---------- Email, and the codes that confirm a new address (D100) ----------
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.SectionName));
+builder.Services.Configure<EmailCodeOptions>(builder.Configuration.GetSection(EmailCodeOptions.SectionName));
+builder.Services.AddSingleton<IEmailSender, EmailSender>();
+builder.Services.AddSingleton<EmailProofs>();
+builder.Services.AddSingleton<EmailCodeLimiter>();
+builder.Services.AddScoped<EmailCodeService>();
+builder.Services.AddHostedService<EmailCodeCleanup>();
 
 // The keys that encrypt the 2FA secrets. Outside Development they must be in a writable, persistent folder that is
 // backed up: losing it makes every stored secret unreadable and locks every user out of 2FA.
@@ -224,10 +234,12 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy(AuthRateLimitPolicies.Login, context => PerAddress(context, authLimits.LoginPerIp, authLimits.LoginPerIpWindowMinutes));
     // Addresses in a trusted network (for example a partner campus) register with their own, higher limit.
-    options.AddPolicy(AuthRateLimitPolicies.Register, context =>
-        AuthRateLimitPolicies.ClientAddress(context) is { } address && trustedNetworks.Any(n => n.Contains(address))
-            ? PerAddress(context, authLimits.RegisterPerTrustedIp, authLimits.RegisterWindowMinutes)
-            : PerAddress(context, authLimits.RegisterPerIp, authLimits.RegisterWindowMinutes));
+    // The email code before it has the same numbers, each step with a counter of its own (D100).
+    foreach (var policy in new[] { AuthRateLimitPolicies.Register, AuthRateLimitPolicies.EmailCode, AuthRateLimitPolicies.EmailCodeConfirm })
+        options.AddPolicy(policy, context =>
+            AuthRateLimitPolicies.ClientAddress(context) is { } address && trustedNetworks.Any(n => n.Contains(address))
+                ? PerAddress(context, authLimits.RegisterPerTrustedIp, authLimits.RegisterWindowMinutes)
+                : PerAddress(context, authLimits.RegisterPerIp, authLimits.RegisterWindowMinutes));
     options.AddPolicy(AuthRateLimitPolicies.Refresh, context => PerAddress(context, authLimits.RefreshPerIp, authLimits.RefreshWindowMinutes));
     options.AddPolicy(AuthRateLimitPolicies.Password, context => PerAddress(context, authLimits.PasswordPerIp, authLimits.PasswordWindowMinutes));
     options.AddPolicy(HealthEndpoint.RateLimitPolicy, context => PerAddress(context, authLimits.HealthPerIp, authLimits.HealthWindowMinutes));
@@ -296,8 +308,13 @@ var app = builder.Build();
 
 // Break-glass (D86): `dotnet backend.dll reset-2fa <email>` in a shell on the server resets that account's 2FA and
 // exits without starting the web server. No HTTP request can reach this path.
+// `dotnet backend.dll send-test-email <address>` sends a test email the same way (D100).
 if (command is not null)
-    return await TwoFactorCommand.RunAsync(app.Services, command, Console.Out);
+    return command[0] == TestEmailCommand.Name
+        ? await TestEmailCommand.RunAsync(app.Services, command, Console.Out)
+        : await TwoFactorCommand.RunAsync(app.Services, command, Console.Out);
+
+StartupChecks.CheckEmail(app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<EmailOptions>>().Value, app.Environment.IsDevelopment(), app.Logger);
 
 // Outside Development: settings still open as for development are warned about, not refused (D85).
 if (!app.Environment.IsDevelopment())

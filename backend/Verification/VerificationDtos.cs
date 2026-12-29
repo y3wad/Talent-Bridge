@@ -13,6 +13,10 @@ public class ApplyRequest
     [Required, EmailAddress, MaxLength(256)]
     public string Email { get; set; } = string.Empty;
 
+    /// <summary>The proof that this email address was confirmed, from <c>POST /api/auth/email-code/confirm</c> (D100).</summary>
+    [Required, MaxLength(EmailProofRules.MaxLength)]
+    public string EmailProof { get; set; } = string.Empty;
+
     [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)]
     public string Password { get; set; } = string.Empty;
 

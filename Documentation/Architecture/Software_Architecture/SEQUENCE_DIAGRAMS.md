@@ -24,8 +24,9 @@ sequenceDiagram
     participant SV as AuthService
     participant DB as DbContext
 
+    Note over S,DB: First the email address is confirmed (flow 15), which gives an email proof
     S->>C: Fill in registration form
-    C->>A: POST /api/auth/register
+    C->>A: POST /api/auth/register (with the email proof)
     Note over C,A: Over the per-IP or per-email limit: 429 Too Many Requests (D70, D82)
     A->>SV: Register(request)
     SV->>SV: Normalize email (trim, lowercase)
@@ -40,6 +41,9 @@ sequenceDiagram
     else Email domain does not match EmailDomain
         SV-->>A: Validation error
         A-->>C: 400 Bad Request
+    else Email proof missing, expired or for another email
+        SV-->>A: Forbidden
+        A-->>C: 403 Forbidden
     else Partner university and domain matches
         SV->>DB: Find account by Email
         DB-->>SV: null or existing account
@@ -669,8 +673,10 @@ sequenceDiagram
     S->>C: Type the university name
     C->>A: GET /api/universities?search=...
     A-->>C: 200 OK, matching universities (partners show their email domain)
-    S->>C: Pick one, or keep the typed name, fill in the form and attach the student ID image
-    C->>A: POST /api/verifications (multipart form)
+    S->>C: Pick one, or keep the typed name
+    Note over S,DB: The email address is confirmed (flow 15), which gives an email proof
+    S->>C: Fill in the form and attach the student ID image
+    C->>A: POST /api/verifications (multipart form with the email proof)
     alt Too many applications from this IP address
         A-->>C: 429 Too Many Requests
     else Request over 25 MB
@@ -695,6 +701,9 @@ sequenceDiagram
         else Email has an account or a Pending application
             SV-->>A: Conflict
             A-->>C: 409 Conflict
+        else Email proof missing, expired or for another email
+            SV-->>A: Forbidden
+            A-->>C: 403 Forbidden
         else Image missing, over 5 MB, or not JPEG, PNG or WebP by content
             SV-->>A: Validation error
             A-->>C: 400 Bad Request ("make it smaller and upload it again")
@@ -1409,6 +1418,65 @@ sequenceDiagram
 
 ---
 
+## 15. Confirm an Email Address
+
+Nobody registers (flow 1) or applies with an ID (flow 9) without proving that the email address is theirs (D100). The email holds a 6-digit code and no link.
+
+- **The code** works once, only with its own attempt, for 15 minutes and at most 5 tries. A newer code cancels it. Only a keyed hash is stored, and rows are deleted after 24 hours.
+- **The proof** is a signed token for this one address, valid for 1 hour, with its own audience. It is not stored.
+- **Limits:** 60 seconds between codes, 5 per address in an hour and 10 in a day, per IP address as for registrations and 100 in a day, and a total for the whole site (270 in a day). More answer 429 with a Retry-After header.
+- **Nothing is skipped:** when email is not set up, or cannot be sent, the answer is 503 and nobody registers.
+
+```mermaid
+sequenceDiagram
+    actor S as Student
+    participant C as Client
+    participant A as API
+    participant SV as EmailCodeService
+    participant DB as DbContext
+    participant M as Mail server
+
+    S->>C: Choose the university, type the email
+    C->>A: POST /api/auth/email-code (email, university, language)
+    A->>SV: Send(request)
+    SV->>DB: Same checks as a registration: university, domain, account, Pending application
+    alt One of them refuses
+        A-->>C: 400 Bad Request or 409 Conflict
+    else Email is not set up
+        A-->>C: 503 Service Unavailable
+    else Accepted
+        SV->>DB: Take the lock, count the codes of the address and of the site
+        alt Over a limit
+            A-->>C: 429 Too Many Requests
+        else Within the limits
+            SV->>DB: Add EmailConfirmation (hash of the code), release the lock
+            SV->>M: The email with the code, over TLS
+            alt Not sent
+                SV->>DB: Delete the row, the last code still works
+                A-->>C: 503 Service Unavailable
+            else Sent
+                SV->>DB: Cancel the address's older codes
+                A-->>C: 200 OK (attempt ID, until when it works, when to ask again)
+            end
+        end
+    end
+    M-->>S: Email with the code
+    S->>C: Type the code
+    C->>A: POST /api/auth/email-code/confirm (attempt ID, code)
+    A->>SV: Confirm(attempt ID, code)
+    SV->>DB: Count the try, then read the attempt
+    alt Unknown attempt
+        A-->>C: 404 Not Found
+    else Wrong, expired, used, replaced or tried too often
+        A-->>C: 400 Bad Request (says which)
+    else Right
+        SV->>DB: Set ConfirmedAt
+        A-->>C: 200 OK (email proof, valid for 1 hour)
+    end
+```
+
+---
+
 ## Flow Summary
 
 | # | Flow | Main actor | Entities touched |
@@ -1427,6 +1495,7 @@ sequenceDiagram
 | 12 | Refresh a session, log out, change the password, disable an account | All roles, Admin | `RefreshToken`, `Account` |
 | 13 | Set up a university: organization, lead, colleges, college representatives, majors, students' first pick, changing majors and transfers between colleges, the student list, moving representatives, replacing the lead (moving or removing the old one) | Admin, university lead, college representatives, student | `Organization`, `Representative`, `Account`, `College`, `Major`, `Student`, `MajorTransfer` |
 | 14 | Two-factor authentication: setup with a QR code, sign-in with a code or a recovery code, replay protection, new recovery codes, turning it off, Admin reset, break-glass server command | All roles (required for Admins and Representatives), Admin, server operator | `Account`, `TwoFactorRecoveryCode`, `TwoFactorEvent`, `RefreshToken` |
+| 15 | Confirm an email address with a code, before a registration or an ID application | Student, applicant, mail server | `EmailConfirmation`, `Organization`, `Account`, `StudentVerification` |
 
 ---
 
@@ -1438,6 +1507,8 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 
 | Endpoint | Who | Flow | Purpose |
 | :--- | :--- | :--- | :--- |
+| `POST /api/auth/email-code` | Anyone | 15 | Send a code to an email address, before registering or applying |
+| `POST /api/auth/email-code/confirm` | Anyone | 15 | Give the code and get the email proof |
 | `POST /api/auth/register` | Anyone | 1 | Register a student of a partner university |
 | `POST /api/auth/login` | Anyone | 2 | Sign in; answers with tokens, a two-factor step, or the state of an ID application |
 | `POST /api/auth/refresh` | Anyone with a refresh token | 12 | Swap a refresh token for a new pair; within 10 seconds of the swap, the same new one again |
@@ -1584,3 +1655,4 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `GET /health` | Anyone (limited per address) | none | State of the database and the AI services for hosts and monitoring (D77) |
 | `/swagger`, `/openapi/v1.json` | Anyone, in Development only | none | API documentation |
 | `dotnet backend.dll reset-2fa <email>` | A shell on the server | 14 | Two-factor reset for a locked-out last Admin; not reachable over HTTP (D86) |
+| `dotnet backend.dll send-test-email <address> [ar\|en]` | A shell on the server | none | Sends a test email and shows the mail server's answer (D100) |

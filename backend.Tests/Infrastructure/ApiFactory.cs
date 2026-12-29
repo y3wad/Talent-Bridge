@@ -2,6 +2,7 @@ using backend.Ai;
 using backend.Auth;
 using backend.Challenges;
 using backend.Data;
+using backend.Email;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -23,11 +24,13 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string AdminEmail = "admin@talentbridge.test";
     public const string AdminPassword = "Admin-Test-Passw0rd!";
+    public const string SigningKey = "talentbridge-tests-signing-key-0123456789-abcdefghij";
     /// <summary>The one browser origin the test API allows (D69).</summary>
     public const string ClientOrigin = "https://app.talentbridge.test";
 
     public FakeTextAi TextAi { get; } = new();
     public FakeIdAi IdAi { get; } = new();
+    public FakeEmailSender Emails { get; } = new();
     public string FilesRoot { get; } = Path.Combine(Path.GetTempPath(), "talentbridge-tests", Guid.NewGuid().ToString("N"));
     /// <summary>The Data Protection keys of this test API (D86), next to its files and deleted with them.</summary>
     public string KeysRoot => FilesRoot + "-keys";
@@ -53,7 +56,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", TestDatabase.ConnectionString);
-        builder.UseSetting("Jwt:SigningKey", "talentbridge-tests-signing-key-0123456789-abcdefghij");
+        builder.UseSetting("Jwt:SigningKey", SigningKey);
         builder.UseSetting("Seed:AdminEmail", AdminEmail);
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("Seed:AdminName", "Test Admin");
@@ -79,6 +82,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IAiService>(TextAi);
             services.RemoveAll<IIdVerificationAi>();
             services.AddSingleton<IIdVerificationAi>(IdAi);
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Emails);
             services.AddTransient<IStartupFilter, TestClientAddress>();
         });
     }
@@ -97,6 +102,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         TextAi.Reset();
         IdAi.Reset();
+        Emails.Reset();
         await using (var connection = new NpgsqlConnection(TestDatabase.ConnectionString))
         {
             await connection.OpenAsync();

@@ -167,8 +167,8 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 |---|---|
 | 1. The website on the staging VM | **Done** 29 Dec 2026 (D99) |
 | 4 (first point). Two remembered accounts | **Done** 29 Dec 2026 (D90) |
-| 2. Email confirmation at registration | Next |
-| 3a. Student: challenges, team, submission, result | Pages and tests written, waits for part 2 |
+| 2. Email confirmation at registration | **Done** 29 Dec 2026 (D100). To do by the user: the mail service's login and key on the VM |
+| 3a. Student: challenges, team, submission, result | In progress: pages and tests written, last checks in the browser |
 | 3b. Admin: organizations, evaluators, challenge checks, accounts | Not started |
 | 3c. Company: post a challenge, see its submissions | Not started |
 | 3d. Evaluator: review, score, reject, winner | Not started |
@@ -317,6 +317,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
     - From now on: a finished part is committed, CI is green, the VM is updated, and the report says what to test there and with which account.
 
 12. **Two remembered accounts in one browser (D90), done 29 Dec 2026** (frontend only). When another account signs in with "Remember me" in a second tab, the first tab goes over to it, opens its home page and says so. What the old account had started is cancelled, never sent as the new one, and the user is told. Tested: 25 new frontend tests and 14 checks in Edge against the real backend.
+13. **Email confirmation (D100), done 29 Dec 2026** (backend, frontend, deployment). Nobody gets an account or sends an ID application before a 6-digit code has confirmed the email address. Registration has two steps, and a reload goes on at the same one. New: the table `EmailConfirmations`, `POST /api/auth/email-code` and `/confirm`, sending through any SMTP server (MailKit), the settings `Email` and `EmailCodes`, and the commands `email`, `test-email` and `real-email` on the staging site. Checked: all 259 backend and 330 frontend tests, and in Edge against the real backend 19 checks of the registration and 16 of requests sent at the same moment.
 
 ## Documentation audit (26 Dec 2026)
 
@@ -341,14 +342,14 @@ Once the frontend work is done, update `Documentation/TalentBridge Backend Chapt
 | 3 (Table 3) | New rows: Otp.NET and QRCoder, Data Protection, Docker, GitHub Actions, `age` for backups; the test project's row | D78–D80, D86 |
 | 4.1 (Table 4) | The client is Blazor Server: the frontend server calls the API and forwards each user's address; `/health` | D71, D77, D88 |
 | 4.3 | Errors as ProblemDetails with a trace id; log redaction; configuration through environment variables; startup checks; forwarded headers; CORS | D69, D71–D75, D85 |
-| 5.2, 5.5 | `TwoFactorRecoveryCodes`, `TwoFactorEvents`, the two-factor columns of `Accounts`; the `TwoFactorAuthentication` migration; migrations as a deploy step from a bundle | D76, D86 |
-| 6.1 | Two-factor sign-in, setup and recovery codes; changing the password; the grace window for a swapped refresh token, the successor computed from it, and one change at a time per account | D86, D87, D92, D94 |
+| 5.2, 5.5 | `TwoFactorRecoveryCodes`, `TwoFactorEvents`, `EmailConfirmations`, the two-factor columns of `Accounts`; the migrations `TwoFactorAuthentication` and `EmailConfirmations`; migrations as a deploy step from a bundle | D76, D86, D100 |
+| 6.1 | The code that confirms the email address before a registration or an ID application, and its signed proof; two-factor sign-in, setup and recovery codes; changing the password; the grace window for a swapped refresh token, the successor computed from it, and one change at a time per account | D86, D87, D92, D94, D100 |
 | 6.3 | Admin reset of two-factor authentication and the server command | D86 |
-| 6.4 | Limits on login, registration, refresh, two-factor codes, password changes and `/health`; HSTS | D70, D74, D77, D82, D86, D92 |
+| 6.4 | Limits on login, registration, refresh, two-factor codes, email codes (per address, per network and for the whole site a day), password changes and `/health`; HSTS | D70, D74, D77, D82, D86, D92, D100 |
 | 6.5 | What never reaches the logs; the 30-day limit on ID images in the backups | D73, D79 |
-| 7.1 | Two-factor endpoints, password change, Admin reset | D86, D87, D92 |
-| 9.1, 9.2, Appendix A | Error format, 429 with `Retry-After`; the new endpoints: `/api/auth/2fa` (6), `/api/auth/password`, `/api/admin/accounts/{email}/2fa/reset`, `/health` | D72, D77, D86, D92 |
-| New section after 9 | Deployment: Docker Compose with the website's container, the staging site, reverse proxy, health, migrations bundle, backups and restore, deployment checklist, what to do when the signing key leaks | D71, D74–D79, D85, D88, D94, D99 |
+| 7.1 | Two-factor endpoints, password change, Admin reset, the email code; `emailProof` in the registration and the ID application | D86, D87, D92, D100 |
+| 9.1, 9.2, Appendix A | Error format, 429 with `Retry-After`; the new endpoints: `/api/auth/2fa` (6), `/api/auth/password`, `/api/admin/accounts/{email}/2fa/reset`, `/health`, `/api/auth/email-code` and `/confirm` | D72, D77, D86, D92, D100 |
+| New section after 9 | Deployment: Docker Compose with the website's container, the staging site, reverse proxy, health, migrations bundle, backups and restore, deployment checklist, sending emails (server, login, DNS records), what to do when the signing key leaks | D71, D74–D79, D85, D88, D94, D99, D100 |
 | 10 (Table 14) | The suites and totals (89 then), the faster test setup, CI | D61, D80, D83, D84 |
 | 11 (Table 15) | Step 6 (completion pass) and the frontend phase | CHANGE_PLAN |
 | 12 (Table 16) | Forgot password, installable PWA, in-app notifications, two-factor self-reset, AI models without internet at startup | D27, D86, D88, D93 |

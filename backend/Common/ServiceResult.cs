@@ -2,10 +2,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace backend.Common;
 
-public enum ServiceError { None, Validation, NotFound, Forbidden, Conflict, TooManyRequests }
+public enum ServiceError { None, Validation, NotFound, Forbidden, Conflict, TooManyRequests, Unavailable }
 
-/// <summary>Outcome of a service call: a value, or an error kind with a message for the client.</summary>
-public record ServiceResult<T>(T? Value, ServiceError Error = ServiceError.None, string? Message = null)
+/// <summary>Outcome of a service call: a value, or an error kind with a message for the client, and for a limit when to come back.</summary>
+public record ServiceResult<T>(T? Value, ServiceError Error = ServiceError.None, string? Message = null, TimeSpan? RetryAfter = null)
 {
     public bool Succeeded => Error == ServiceError.None;
 
@@ -30,8 +30,11 @@ public static class ServiceResultExtensions
             ServiceError.Forbidden => StatusCodes.Status403Forbidden,
             ServiceError.Conflict => StatusCodes.Status409Conflict,
             ServiceError.TooManyRequests => StatusCodes.Status429TooManyRequests,
+            ServiceError.Unavailable => StatusCodes.Status503ServiceUnavailable,
             _ => StatusCodes.Status500InternalServerError
         };
+        if (result.RetryAfter is { } wait)
+            backend.Auth.RateLimitAnswers.SetRetryAfter(controller.Response, wait);
         return controller.Problem(statusCode: status, title: result.Message);
     }
 }

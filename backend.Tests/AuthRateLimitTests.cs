@@ -150,7 +150,7 @@ public class AuthRateLimitTests(ApiFactory api) : ApiTest(api)
     public async Task Registration_is_limited_per_email()
     {
         var (uni, domain) = await CreatePartnerUniversity();
-        object Body(string email) => new { email, password = Password, fullName = "Lina Haddad", organizationId = uni };
+        object Body(string email) => new { email, password = Password, fullName = "Lina Haddad", organizationId = uni, emailProof = ProofOf(email) };
         await using var limited = With(("RateLimits:RegisterPerEmail", "2"));
         using var client = limited.CreateClient();
 
@@ -165,7 +165,7 @@ public class AuthRateLimitTests(ApiFactory api) : ApiTest(api)
     [Fact]
     public async Task Registration_is_limited_per_address_with_a_higher_limit_for_trusted_networks()
     {
-        object Body(int i) => new { email = $"student{i}@nowhere.test", password = Password, fullName = "Student", organizationId = 99999 };
+        object Body(int i) => new { email = $"student{i}@nowhere.test", password = Password, fullName = "Student", organizationId = 99999, emailProof = ProofOf($"student{i}@nowhere.test") };
         await using var limited = With(
             ("RateLimits:RegisterPerIp", "2"),
             ("RateLimits:TrustedNetworks:0", "10.20.0.0/16"),
@@ -218,7 +218,7 @@ public class AuthRateLimitTests(ApiFactory api) : ApiTest(api)
         for (var i = 0; i < 40; i++)
             Expect(await Login(client, $"192.0.2.{i % 20 + 1}", $"nobody{i}@company.test", "Wrong-Passw0rd"), 401);
         for (var i = 0; i < 40; i++)
-            await PostFrom(client, "192.0.2.99", "/api/auth/register", new { email = $"new{i}@nowhere.test", password = Password, fullName = "N", organizationId = 99999 });
+            await PostFrom(client, "192.0.2.99", "/api/auth/register", new { email = $"new{i}@nowhere.test", password = Password, fullName = "N", organizationId = 99999, emailProof = "not-a-proof" });
 
         // Three stores (per pair, per email, registrations), each at most 5 keys.
         Assert.InRange(limited.Services.GetRequiredService<AuthAttemptLimiter>().TrackedKeys, 1, 15);

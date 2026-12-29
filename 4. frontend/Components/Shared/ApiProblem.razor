@@ -1,6 +1,6 @@
 @*
     Shows a failed API call (D91): a short message by status in the page's language, the API's title (in Arabic when
-    Api/ApiTitles.cs has it, otherwise in English), the field errors and the trace id to quote to support. For 429 it
+    Api/ApiTitles.cs has it, otherwise in English; alone when it says everything), the field errors and the trace id to quote to support. For 429 it
     counts down the wait from Retry-After and calls OnRetryAllowed when the form may be sent again.
     Use:  <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
           and disable the submit button while ApiProblem.Blocks(error) is true.
@@ -14,18 +14,14 @@
     <div class="api-problem @(Error.IsRateLimited ? "warn" : "")" role="alert">
         <Icon Name="@(Error.IsRateLimited ? "hourglass" : "circle-alert")" />
         <div class="api-problem-body">
-            <strong>@Error.Message(L)</strong>
+            <strong>@(SaysItAll ? Title : Error.Message(L))</strong>
             @if (Error.IsRateLimited && Remaining > TimeSpan.Zero)
             {
-                <span class="api-problem-wait">@L.T($"يمكنك المحاولة بعد {WaitText}.", $"You can try again in {WaitText}.")</span>
+                <span class="api-problem-wait">@L.T($"يمكنك المحاولة بعد {L.WaitTime(Remaining)}.", $"You can try again in {L.WaitTime(Remaining)}.")</span>
             }
-            @if (!L.IsEnglish && ApiTitles.InArabic(Error.Title) is { } arabic)
+            @if (!SaysItAll && !string.IsNullOrWhiteSpace(Title))
             {
-                <p class="api-problem-title">@arabic</p>
-            }
-            else if (!string.IsNullOrWhiteSpace(Error.Title))
-            {
-                <p class="api-problem-title" dir="ltr">@Error.Title</p>
+                <p class="api-problem-title" dir="@(TitleIsArabic ? null : "ltr")">@Title</p>
             }
             @if (Error.Errors.Count > 0)
             {
@@ -62,17 +58,11 @@
 
     private TimeSpan Remaining => Error?.RetryAt is { } at ? at - Time.GetUtcNow().UtcDateTime : TimeSpan.Zero;
 
-    private string WaitText
-    {
-        get
-        {
-            var seconds = (int)Math.Ceiling(Remaining.TotalSeconds);
-            var minutes = (int)Math.Ceiling(seconds / 60.0);
-            return seconds <= 60
-                ? L.T($"{L.Number(seconds)} ثانية", $"{L.Number(seconds)} {(seconds == 1 ? "second" : "seconds")}")
-                : L.T($"{L.Number(minutes)} دقيقة", $"{L.Number(minutes)} minutes");
-        }
-    }
+    private bool TitleIsArabic => !L.IsEnglish && ApiTitles.InArabic(Error?.Title) is not null;
+    private string? Title => TitleIsArabic ? ApiTitles.InArabic(Error!.Title) : SaysItAll ? ApiTitles.WithoutWait(Error!.Title!) : Error?.Title;
+
+    // The message by status would only repeat such a title, or say something else.
+    private bool SaysItAll => ApiTitles.SaysItAll(Error?.Title);
 
     protected override void OnParametersSet()
     {

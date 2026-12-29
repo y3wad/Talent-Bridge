@@ -40,7 +40,7 @@ The rule for the release (D96): every page shows real data, in both languages. A
 |---|---|---|---|
 | Home | `/` | Both | None needed: the sample challenges and counters were removed on 28 December |
 | Sign-in | `/login` | Both | **Real** |
-| Registration and ID application | `/register`, `/apply` | Both | **Real** (D98) |
+| Registration and ID application | `/register`, `/apply` | Both | **Real** (D98, D100) |
 | Settings (student) | `/settings` | Both | **Real**: the account, the appearance and the language. The other sections were removed on 28 December and come back when they work. |
 | Student: dashboard, challenges, challenge details, projects, submit a solution, team, profile, notifications | `/dashboard`, `/challenges`, `/challenge-details`, `/projects`, `/submit-solution`, `/team`, `/profile`, `/notifications` | Arabic | Sample |
 | Company: dashboard, challenges, new challenge, solutions, profile, settings, notifications | `/company` and below | Arabic | Sample |
@@ -71,8 +71,9 @@ Built on 26 December 2026 (D88 to D91), except the 2FA settings section, which c
 | Feature | Endpoints | Page now | Gap | Part |
 |---|---|---|---|---|
 | Landing page | none | `Home` (`/`), with registration and sign-in in the header | None. Registration finds the right way by the university, so there is no separate button to apply (D98) | Done |
-| Partner university registration (university email) | `GET /api/universities`, `GET /api/universities/{id}/colleges` (majors), `POST /api/auth/register` | Built on 28 December 2026: `Register` (`/register`, D98) | None | Done; the email code: 2 |
-| ID application for other universities: pick a listed university or type one, major, ID image (JPEG, PNG or WebP, 5 MB) | `GET /api/universities?search=`, `GET .../colleges`, `POST /api/verifications` (multipart) | Built on 28 December 2026: the same page, also at `/apply` (D98) | None | Done; the email code: 2 |
+| Partner university registration (university email) | `GET /api/universities`, `GET /api/universities/{id}/colleges` (majors), `POST /api/auth/register` | Built on 28 December 2026: `Register` (`/register`, D98) | None | Done, with the email code (D100) |
+| ID application for other universities: pick a listed university or type one, major, ID image (JPEG, PNG or WebP, 5 MB) | `GET /api/universities?search=`, `GET .../colleges`, `POST /api/verifications` (multipart) | Built on 28 December 2026: the same page, also at `/apply` (D98) | None | Done, with the email code (D100) |
+| Confirming the email address before both: a 6-digit code | `POST /api/auth/email-code`, `/email-code/confirm` | The first step of `Register` (D100) | None | Done |
 | Application result at login: Pending, Rejected (with the note), Approved (then signs in) | `POST /api/auth/login` (403 with the application) | None | Handled in the sign-in flow | Done; an email with the result: 7 |
 
 ## Student

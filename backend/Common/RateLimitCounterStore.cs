@@ -74,6 +74,16 @@ public sealed class RateLimitCounterStore
         }
     }
 
+    /// <summary>Takes one back from the key's count in its current window, when what was counted did not happen after all.</summary>
+    public void Decrement(string key)
+    {
+        lock (_lock)
+        {
+            if (_entries.TryGetValue(key, out var node) && !Expired(node.Value, _time.GetUtcNow()) && node.Value.Count > 0)
+                node.Value.Count--;
+        }
+    }
+
     /// <summary>Forgets the key (for example after a successful login).</summary>
     public void Reset(string key)
     {

@@ -35,6 +35,7 @@ gantt
     Completion pass for production (Step 6) :done, be13, 2026-12-17, 2026-12-24
     Change password                       :done, be14, 2026-12-26, 1d
     Refresh token grace window            :done, be15, 2026-12-26, 1d
+    Email confirmation at registration    :done, be16, 2026-12-29, 1d
 
     section Frontend
     Design prototype with mock data       :done, fe1, 2026-11-11, 2026-12-17
@@ -87,8 +88,9 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 | Arabic and English | 28 Dec | Done | A language switch on every page; layouts, home, sign-in, registration and Settings in both languages; the other pages follow as they are built (D95) |
 | Duplicated tab without "Remember me" | 28 Dec | Done | Duplicated tabs share one session and no longer end the user's other sessions (D97) |
 | Two remembered accounts in one browser | 29 Dec | Done | The older tab goes over to the account that signed in last and says so; nothing is sent as the wrong account (D90) |
+| Email confirmation | 29 Dec | Done | Registration and the ID application in two steps, with a 6-digit code to the email address first (D100) |
 | Core loop pages | from 28 Dec | In progress | Done: student registration and the ID application (D98). To do: team, submission and result; a company posting a challenge and evaluating it; the Admin's ID review |
-| Every other feature | after that | To do | Email confirmation, the university representative, everything else the backend can do, and the features that need new backend work, each after its design is approved (D93) |
+| Every other feature | after that | To do | The university representative, everything else the backend can do, and the features that need new backend work, each after its design is approved (D93) |
 | Every page real and in both languages | before the release | To do | No page is taken out instead of being finished (D96) |
 | Installable PWA, offline shell | not included | Future work | Moved out of the first release (D88) |
 
@@ -104,7 +106,7 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 
 ## Dependencies and assumptions
 
-- The pages depend on the backend API. What is planned until 26 December is finished; email confirmation and the features of part 7 (`CHANGE_PLAN.md`) add to it. The pages started after the last session fix, the duplicated tab (D97).
+- The pages depend on the backend API. What was planned until 26 December and the email confirmation (D100) are finished; the features of part 7 (`CHANGE_PLAN.md`) add to it. The pages started after the last session fix, the duplicated tab (D97).
 - The core loop comes first, then everything else; the release waits for all of it (D93).
 - Only an HTTPS site keeps passwords and tokens safe on the way, so the deployment includes certificates.
 - The plan assumes part-time work and includes some overlap between backend and frontend tasks.

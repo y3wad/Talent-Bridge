@@ -72,6 +72,17 @@ The backend limits sign-in, registration, ID applications, two-factor codes and 
 
 The API's titles are in English. `Api/ApiTitles.cs` has the Arabic of those that sign-in, registration and the ID application can get; any other title is shown in English on the Arabic page too. When a page uses new endpoints, add their titles there. `ApiTitlesTests` fails when a title in the list is no longer in the backend's code.
 
+Some titles say everything: `ApiTitles.SaysItAll`, for now those about the email code (D100). They are shown alone, without the message by status.
+
+## Registration in two steps (D100)
+
+`/register` and `/apply` ask first for the university and the email address. The API sends a 6-digit code there, and for the right code it gives a signed proof, which the second step sends with the form.
+
+- `Auth/StartedRegistration.cs` keeps how far the registration is in the tab's session storage, encrypted like the session (D90): the university, the address, the attempt and the proof. A reload or a new connection goes on at the same step. The name, the passwords and the picture are never kept there.
+- When the API says that the proof ran out or is missing, the page goes back to the first step and keeps what was typed.
+- `Components/Shared/WaitButton.razor` is a button that works again only after a wait, which it counts down.
+- In Development the backend writes the emails to its folder `App_Data/emails`; read the code there.
+
 ## Forms (D98)
 
 - **Text fields use `@bind`**, or `@bind` with `@bind:event="oninput"` where the page must react to every key. Never `value="@text"` with `@oninput`: over a real network the server's answer is older than what the field holds by then, and letters get lost. On localhost it looks fine. `InputTests` fails on such a field.
@@ -81,7 +92,7 @@ The API's titles are in English. `Api/ApiTitles.cs` has the Arabic of those that
 - A file: check its size and type before sending, show how much has arrived, and call the API with `PostFormAsync`, which has the longer time limit.
 - After a form is sent, show the result in its place with `tb.showResult`.
 
-Student registration (`/register`, `/apply`) is the example for all of this. To try such a page as on a real connection, add 50 to 100 ms each way; most faults of this kind do not show on localhost.
+Student registration (`/register`, `/apply`) is the example for all of this, in two steps (D100). To try such a page as on a real connection, add 50 to 100 ms each way; most faults of this kind do not show on localhost.
 
 ## Arabic and English (D95)
 

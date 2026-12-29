@@ -87,6 +87,16 @@ erDiagram
         DateTime TwoFactorEnabledAt "nullable"
         long TwoFactorLastTimeStep "nullable"
     }
+    EmailConfirmations {
+        Guid Id PK
+        string Email
+        string CodeHash
+        DateTime CreatedAt
+        DateTime ExpiresAt
+        int Tries
+        DateTime ConfirmedAt "nullable"
+        DateTime CancelledAt "nullable"
+    }
     TwoFactorRecoveryCodes {
         int Id PK
         string AccountEmail FK
@@ -387,6 +397,21 @@ One row for every refresh token issued at login or refresh. Only a hash of the t
 | ExpiresAt | DateTime | timestamptz | | When it stops working (UTC). Set from `Jwt:RefreshTokenDays` |
 | RevokedAt | DateTime? | timestamptz | | When it was revoked (UTC): used, logged out, password changed (D92), 2FA reset, or account disabled. For a used token, the grace window counts from here (D94) |
 | ReplacedByTokenId | int? | integer | FK → RefreshTokens.Id | The token that replaced it on refresh. Set to null if that token is deleted |
+
+### EmailConfirmations
+
+The codes that confirm an email address before a registration or an ID application (D100). One row per code sent. Rows are deleted 24 hours after they were made; until then the limits per address and for the whole site are counted from them. The table has no relationship: there is no account yet.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | Guid | uuid | PK | The attempt's ID, from the secure random generator. Only the browser that asked for the code gets it |
+| Email | string | varchar(256) | | The address, trimmed and lowercase. Not a foreign key. Indexed with `CreatedAt` |
+| CodeHash | string | varchar(64) | | HMAC-SHA-256 of the ID and the code, hex encoded. The code itself is never stored |
+| CreatedAt | DateTime | timestamptz | | When it was sent (UTC). Indexed |
+| ExpiresAt | DateTime | timestamptz | | When it stops working (UTC). Set from `EmailCodes:LifetimeMinutes` |
+| Tries | int | integer | | How often a code was tried with it, the right one included |
+| ConfirmedAt | DateTime? | timestamptz | | When the right code came (UTC). A code works once |
+| CancelledAt | DateTime? | timestamptz | | When a newer code for the same address replaced it (UTC) |
 
 ### TwoFactorRecoveryCodes
 
@@ -873,6 +898,7 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 - **Passwords** are stored only as hashes (`Accounts.PasswordHash`), never in plain text. An applicant's hash waits in `StudentVerifications.PasswordHash`: it moves to `Accounts` on approval, and a rejected application keeps it only until the retention period ends.
 - **Accounts:** every login has one `Accounts` row keyed by email and one profile row (`Admins`, `Students`, `Representatives` or `Evaluators`) that matches `Accounts.Role`. Accounts that have history are disabled (`IsActive = false`), not deleted.
 - **Sessions:** access tokens are short-lived JWTs (`Jwt:AccessTokenMinutes`, default 15) and are not stored. Refresh tokens live in `RefreshTokens`, stored only as a SHA-256 hash. Every authenticated request checks `Accounts.IsActive`, so disabling an account takes effect at once. Everything that starts, renews or ends a session first locks the account's row in `Accounts` (`SELECT … FOR UPDATE`), so these changes run one after another for one account (D94). The JWT signing key is a secret kept in user secrets or an environment variable.
+- **Email confirmation (D100):** `EmailConfirmations` keeps a keyed hash of each code, never the code. The key is derived from `Jwt:SigningKey`, so a database backup alone gives no code away. The proof of a confirmed address is a signed token and is not stored.
 - **Two-factor authentication (D86):** TOTP secrets are kept in `Accounts`, encrypted with ASP.NET Core Data Protection, whose keys live in a folder outside the database (`DataProtection:KeysPath`). A database backup without that folder cannot decrypt the secrets, so both are backed up together. Recovery codes are stored hashed; the history of changes is in `TwoFactorEvents`.
 - **Primary key types:** `Challenges.Id` and `Teams.Id` are `Guid` (`uuid` in PostgreSQL), generated in the application. `Accounts.Email` and `Students.Email` are email keys, so every reference to a student (`Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `TeamInvitations.StudentEmail`, `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`) is an email.
 - **Email keys:** always trim and lowercase emails before saving, so the key stays consistent across tables. A changed email must propagate from `Accounts` to every referencing table, including through `Students`. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it in the migration SQL for every foreign key that references `Accounts.Email` or `Students.Email` (see "Working with the schema"). `StudentVerifications.Email` is a plain column, kept as it was at application time.

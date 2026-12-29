@@ -16,6 +16,9 @@ public enum AuthOutcome
     UniversityNotFound,
     MajorNotFound,
     EmailTaken,
+    /// <summary>No proof that the address was confirmed, or one for another address (D100).</summary>
+    EmailNotConfirmed,
+    EmailProofExpired,
     /// <summary>Correct password; a code is needed next (D86).</summary>
     TwoFactorRequired,
     /// <summary>Correct password for a role that must use 2FA but has not set it up (D86).</summary>
@@ -29,15 +32,20 @@ public record AuthResult(AuthOutcome Outcome, TokenResponse? Tokens = null, Appl
 }
 
 /// <summary>Registration, login, token refresh and logout (sequence flows 1, 2 and 12).</summary>
-public class AuthService(AppDbContext db, PasswordService passwords, TokenService tokens, TwoFactorTokens twoFactorTokens, TwoFactorPolicy twoFactor)
+public class AuthService(AppDbContext db, PasswordService passwords, TokenService tokens, TwoFactorTokens twoFactorTokens, TwoFactorPolicy twoFactor, EmailProofs emailProofs)
 {
     // Checked when no account or application matches, so a wrong email takes about as long as a wrong password.
     private static readonly Lazy<string> DummyHash = new(() => new PasswordService().Hash(Guid.NewGuid().ToString()));
 
-    /// <summary>Flow 1: a student of a partner university registers with a matching university email.</summary>
+    /// <summary>Flow 1: a student of a partner university registers with a matching university email they have confirmed (D100).</summary>
     public async Task<AuthOutcome> RegisterStudentAsync(RegisterStudentRequest request, CancellationToken ct)
     {
         var email = EmailNormalizer.Normalize(request.Email);
+        switch (await emailProofs.CheckAsync(request.EmailProof, email))
+        {
+            case EmailProofState.NotValid: return AuthOutcome.EmailNotConfirmed;
+            case EmailProofState.Expired: return AuthOutcome.EmailProofExpired;
+        }
 
         var university = await db.Organizations.FirstOrDefaultAsync(
             o => o.Id == request.OrganizationId && o.Type == OrganizationType.University, ct);
