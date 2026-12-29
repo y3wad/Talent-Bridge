@@ -127,6 +127,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D114 | Pages to post a challenge and follow it, and the same new skill twice | 29 Dec 2026 | Accepted |
 | D115 | Pages for evaluators: score, reject and choose the winner | 29 Dec 2026 | Accepted |
 | D116 | The Admin's review of ID applications, and university names in both languages | 29 Dec 2026 | Accepted |
+| D117 | Pages for university representatives: team requests, colleges and majors, students, transfers | 29 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1472,6 +1473,36 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - After a decision the page leads to the next application that waits. When another Admin decided first, it says so and shows that decision.
   - **The Admin's home page** shows both queues, applications and challenges, instead of invented numbers. With it the last sample data of the Admin's pages is gone. It was planned with part 6; statistics come with part 7 (D105).
   - **Tests:** 75 new ones in `frontend.Tests` and 9 in `ai/id-service`, of which 3 fail without the fix. The real ID service was tried with made-up cards: a name in both languages with an English and an Arabic card (no note), a card of another university (the note) and another person's card (suspicious). In Edge against the real backend: 26 checks, in both languages, three widths and dark mode.
+
+### D117. Pages for university representatives: team requests, colleges and majors, students, transfers
+- **Decision:**
+  - `/university/requests`: the teams that ask to represent the university (D47). A representative sees the team, its members and the challenge, then approves or declines. Tabs for waiting, approved, declined, and "Ended without an answer".
+  - `/university/colleges`: colleges and their majors, and the field (challenge category) that each major is linked to.
+  - `/university/students`: the students, what each of them took part in, and a form to change a major.
+  - `/university/transfers`: requests to move a student to a major of another college, with accept, decline and cancel.
+  - What a representative may do follows D55, D56 and D66:
+
+    | | Lead representative | College representative |
+    |---|---|---|
+    | Team requests | All | Teams whose leader studies in the college |
+    | Colleges | Adds and renames | Sees them |
+    | Majors | All | Those of the own college |
+    | Students | All, by college | Those of the own college |
+    | Change of a major | Directly, to any major | Directly inside the college; for another college it becomes a transfer request |
+    | Transfers | Accepts, declines, cancels | Accepts or declines those to the college; cancels those from it |
+  - An Admin gets the colleges and the students of a university too, at `/admin/organizations/{id}` and `/admin/organizations/{id}/students`.
+- **Why:** all of this could only be done through the API. A university that comes from an ID application (D53) has no representatives at first, so somebody else has to be able to add its colleges and correct its students' majors.
+- **Source:** the user's work order of 29 Dec 2026, part 3f. The details of the pages were chosen while building them, for the user to review.
+- **Changes:** no earlier decision. The old page `/university/requests`, on which a university "published" the challenges of companies, is gone: the platform never worked that way.
+- **Affects:** the frontend and its README, `FRONTEND_GAPS.md`, CHANGE_PLAN, PROJECT_PLAN. No change in `backend/`.
+- **Details (as built, 29 Dec 2026):**
+  - **Team requests:** the challenge can be read before answering, and declining asks once more. When the team took its request back, or somebody else answered first, the page says so. A request that waits while its team is finished can no longer be answered: it has its own tab and is not counted.
+  - **Majors:** the form is the same for all cases and says before saving whether the change works at once, becomes a request, or cancels a transfer that waits. A major that a student, a transfer or an ID application uses cannot be removed, only renamed. A college cannot be removed, because the API has no such action. A major without a field is marked, because recommendations then use only its name (D55).
+  - **Transfers:** the notes that the backend writes itself are shown in Arabic too (`Data/TransferNotes.cs`).
+  - **College representatives** are added, moved and disabled at `/university/people`, built with D113.
+  - **Home page:** `/university` shows the requests and transfers that wait and the university's open challenges, instead of invented numbers. It was planned with part 6; statistics come with part 7 (D105). The sidebar shows how many requests and transfers wait, and scrolls on a low screen.
+  - Still with sample data until their parts: the university's profile (part 6) and notifications (part 7).
+  - **Tests:** 90 new ones in `frontend.Tests`. In Edge against the real backend: 35 checks as the lead, two college representatives, a student and an Admin, in both languages, three widths and dark mode.
 
 ## Proposed decisions (29 Dec 2026)
 

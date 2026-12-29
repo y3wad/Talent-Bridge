@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using frontend.Tests.Infrastructure;
 using TalentBridge.Api;
 using TalentBridge.Auth;
+using TalentBridge.Components.Shared;
 using TalentBridge.Data;
 
 namespace frontend.Tests;
@@ -20,7 +21,7 @@ public partial class ApiShapesTests
     public static TheoryData<Type> Enums() => new(
         typeof(ChallengeStatus), typeof(ChallengeVisibility), typeof(ChallengeDifficulty), typeof(MemberRole), typeof(TeamStage),
         typeof(RepresentationStatus), typeof(TeamInvitationStatus), typeof(SubmissionStatus), typeof(RewardType), typeof(OrganizationType),
-        typeof(VerificationMethod), typeof(VerificationStatus));
+        typeof(VerificationMethod), typeof(VerificationStatus), typeof(MajorTransferStatus));
 
     public static TheoryData<Type> Records() => new(
         typeof(OrganizationRef), typeof(CategoryRef), typeof(CollegeRef), typeof(ChallengeResponse), typeof(RecommendationsResponse),
@@ -30,7 +31,8 @@ public partial class ApiShapesTests
         typeof(ModerationInfo), typeof(OrganizationSummaryResponse), typeof(RepresentativeResponse), typeof(EvaluatorResponse),
         typeof(CollegeSummaryResponse), typeof(OrganizationDetailResponse), typeof(AccountStatusResponse),
         typeof(ReviewSummary), typeof(EvaluatorRef), typeof(EvaluationResponse), typeof(WinnerResponse),
-        typeof(UniversityRef), typeof(AdminRef), typeof(AiCheckResponse), typeof(MajorChoice), typeof(VerificationResponse), typeof(AttemptSummary), typeof(VerificationDetailResponse));
+        typeof(UniversityRef), typeof(AdminRef), typeof(AiCheckResponse), typeof(MajorChoice), typeof(VerificationResponse), typeof(AttemptSummary), typeof(VerificationDetailResponse),
+        typeof(RepresentationRequestResponse), typeof(UniversityStudentResponse), typeof(StudentRef), typeof(MajorInCollege), typeof(MajorTransferResponse));
 
     [Theory]
     [MemberData(nameof(Enums))]
@@ -55,6 +57,18 @@ public partial class ApiShapesTests
     [Fact]
     public void The_longest_note_to_an_applicant_is_the_backends() =>
         Assert.Contains($"public const int MaxReviewNoteLength = {VerificationResponse.MaxNoteLength};", Backend);
+
+    /// <summary>Of a university's colleges, majors, students and transfers (D117).</summary>
+    [Fact]
+    public void The_limits_of_a_university_are_the_backends()
+    {
+        foreach (var file in new[] { "College.cs", "Major.cs" })
+            Assert.Contains($"public const int MaxNameLength = {MajorForm.MaxNameLength};", Model(file));
+        Assert.Contains($"public const int MaxNoteLength = {MajorTransferResponse.MaxNoteLength};", Model("MajorTransfer.cs"));
+        Assert.Contains($"public const int MaxStudents = {UniversityStudentResponse.MostAtOnce};", Backend);
+
+        static string Model(string file) => File.ReadAllText(Path.Combine(RazorText.Repository, "backend", "Models", file));
+    }
 
     [Theory]
     [MemberData(nameof(Records))]

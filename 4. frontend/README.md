@@ -130,6 +130,14 @@ The student's pages are the example (`Components/Pages/Student`).
 - `Data/IdCheckReasons.cs` has the Arabic of what the ID check noticed. When a text in `ai/id-service` changes, `IdCheckReasonsTests` fails until its Arabic is there.
 - `AdminCounts` holds the numbers in the sidebar and the oldest application that waits.
 
+### The university representatives' pages (D117)
+
+- `<CollegeList>` and `<StudentList>` are for a university and for an Admin. What a visitor may change comes from the account: the lead and an Admin everything, a college representative the own college.
+- `<StudentRow>` holds the form for another major. It decides between a direct change and a transfer request, and says so before saving. `MajorTransferResponse.MayBeDecidedBy(account)` and `MayBeCancelledBy(account)` hold the rules for a transfer. The API checks them all again.
+- `Data/TransferNotes.cs` has the Arabic of the notes that the backend writes into a transfer itself.
+- `UniversityCounts` holds the numbers in the sidebar. Read it again after an answer.
+- `UniversityRequestsState` is sample data and stays only until the university's profile page is real (part 6).
+
 ## Arabic and English (D95)
 
 Every header has the switch (`Components/Shared/LanguageSwitch.razor`). It works without a reload and keeps what was typed. The choice is kept in the browser (`tb-language` in local storage); the default is Arabic.

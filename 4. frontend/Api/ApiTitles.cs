@@ -5,7 +5,8 @@ namespace TalentBridge.Api;
 /// <summary>
 /// The API's error titles in Arabic, for the pages that are built: sign-in, registration and the ID application (D91,
 /// D98, D100), a student's teams and solutions (D101), an Admin's organizations, accounts and reviews (D113), an
-/// organization's challenges (D114), and their evaluation (D115), and an Admin's review of ID applications (D116). A title that is not here is shown in English, as the API sent it.
+/// organization's challenges (D114), and their evaluation (D115), an Admin's review of ID applications (D116), and the work of a
+/// university's representatives (D117). A title that is not here is shown in English, as the API sent it.
 /// The keys are the backend's own texts, with a name in braces for a part that it fills in, such as an email;
 /// ApiTitlesTests fails when one of them is no longer in the backend.
 /// </summary>
@@ -184,6 +185,29 @@ public static class ApiTitles
         ["Choose the evaluator's college."] = "اختر كلية المقيّم.",
         ["Enter the evaluator's name."] = "اكتب اسم المقيّم.",
         ["Evaluator not found."] = "لم نجد هذا المقيّم.",
+
+        // a university's colleges, majors and students (D55, D56), and the teams that ask to represent it (D47, D66)
+        ["Only Admins and the university's lead representative manage colleges."] = "يدير الكليات ممثل الجامعة الرئيسي فقط.",
+        ["Only the college's representatives, the university's lead and Admins manage its majors."] = "يدير تخصصات الكلية ممثلوها وممثل الجامعة الرئيسي فقط.",
+        ["This university already has a college with this name."] = "في هذه الجامعة كلية بهذا الاسم.",
+        ["This university already has a major with this name."] = "في هذه الجامعة تخصص بهذا الاسم، وقد يكون في كلية أخرى.",
+        ["College not found."] = "لم نجد هذه الكلية.",
+        ["Major not found in this college."] = "لم نجد هذا التخصص في الكلية. ربما حُذف قبل قليل.",
+        ["Category not found."] = "لم نجد هذا المجال. اختره من القائمة من جديد.",
+        ["Students, transfers or applications use this major. Rename it instead."] = "يرتبط بهذا التخصص طلاب أو طلبات، فلا يُحذف. يمكنك تغيير اسمه.",
+        ["This representative has no college yet. The university's lead representative places them in one."] = "لست في كلية بعد. يضعك فيها ممثل الجامعة الرئيسي.",
+        ["You see your own college's students only."] = "ترى طلاب كليتك فقط.",
+        ["No student of this college has that email."] = "لم يعد هذا الطالب في كليتك.",
+        ["Student not found at this university."] = "لم نجد هذا الطالب في الجامعة.",
+        ["The student already has this major."] = "هذا تخصص الطالب الآن.",
+        ["This student already has a pending transfer."] = "لهذا الطالب طلب نقل ينتظر الرد.",
+        ["Transfer not found."] = "لم نجد طلب النقل هذا.",
+        ["This transfer has already been decided."] = "رُدّ على طلب النقل هذا أو أُلغي قبلك.",
+        ["The receiving college's representatives decide on a transfer."] = "يرد على النقل ممثلو الكلية التي ينتقل إليها الطالب.",
+        ["Only the requesting college's representatives cancel a transfer."] = "يلغي الطلب ممثلو الكلية التي طلبت النقل.",
+        ["Representation request not found."] = "لم نجد هذا الطلب. ربما سحبه الفريق.",
+        ["This request was already decided."] = "رُدّ على هذا الطلب قبلك.",
+        ["The team is closed."] = "انتهى عمل الفريق في هذا التحدي، فلم يعد الرد ممكناً.",
 
         // accounts (UC39, D86)
         ["Account not found."] = "لا يوجد حساب بهذا البريد.",

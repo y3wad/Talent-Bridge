@@ -1,4 +1,5 @@
-@* One company or university, with its representatives and evaluators (UC33, D55, D63, D113). *@
+@* One company or university, with its representatives and evaluators (UC33, D55, D63, D113), and a university's colleges and majors
+   (UC46, D117). *@
 @page "/admin/organizations/{Id:int}"
 @attribute [Translated]
 @layout AdminLayout
@@ -53,23 +54,11 @@
 
       @if (organization.IsUniversity)
       {
-          <section class="panel">
-            <h2><Icon Name="graduation-cap" />@L.T("الكليات", "Colleges")</h2>
-            @if (details.Colleges.Count == 0)
-            {
-                <p class="panel-empty">@L.T("لا توجد كليات بعد. يضيفها الممثل الرئيسي للجامعة.", "There are no colleges yet. The university's lead adds them.")</p>
-            }
-            <ul class="people">
-              @foreach (var college in details.Colleges)
-              {
-                  <li class="person" @key="college.Id">
-                    <span class="tile @Initial.Color(college.Name)" aria-hidden="true">@Initial.Of(college.Name)</span>
-                    <div class="person-who"><strong><bdi>@college.Name</bdi></strong>
-                      <small>@L.Count(college.MajorCount, Noun.Major) · @L.Count(college.RepresentativeCount, Noun.Representative) · @L.Count(college.StudentCount, Noun.Student)</small></div>
-                  </li>
-              }
-            </ul>
-          </section>
+          <div class="page-title part-title">
+            <h2><Icon Name="landmark" />@L.T("الكليات والتخصصات", "Colleges and majors")</h2>
+            <a href="@($"admin/organizations/{Id}/students")" class="btn btn-outline"><Icon Name="graduation-cap" />@L.T("طلاب الجامعة", "The university's students")</a>
+          </div>
+          <CollegeList @key="organization.Id" UniversityId="organization.Id" Summaries="details.Colleges" OnChanged="ReloadAsync" />
       }
   }
 </main>

@@ -47,6 +47,38 @@ public static class Labels
         _ => "red",
     };
 
+    /// <summary>A team's request to represent the university.</summary>
+    public static string Label(this LanguageState l, RepresentationStatus status) => status switch
+    {
+        RepresentationStatus.Pending => l.T("ينتظر الرد", "Waiting for an answer"),
+        RepresentationStatus.Approved => l.T("تمت الموافقة", "Approved"),
+        _ => l.T("لم تتم الموافقة", "Declined"),
+    };
+
+    public static string Color(this RepresentationStatus status) => status switch
+    {
+        RepresentationStatus.Pending => "orange",
+        RepresentationStatus.Approved => "green",
+        _ => "red",
+    };
+
+    /// <summary>A student's transfer to a major of another college.</summary>
+    public static string Label(this LanguageState l, MajorTransferStatus status) => status switch
+    {
+        MajorTransferStatus.Pending => l.T("ينتظر الرد", "Waiting for an answer"),
+        MajorTransferStatus.Accepted => l.T("تم النقل", "Accepted"),
+        MajorTransferStatus.Declined => l.T("رُفض النقل", "Declined"),
+        _ => l.T("أُلغي الطلب", "Cancelled"),
+    };
+
+    public static string Color(this MajorTransferStatus status) => status switch
+    {
+        MajorTransferStatus.Pending => "orange",
+        MajorTransferStatus.Accepted => "green",
+        MajorTransferStatus.Declined => "red",
+        _ => "gray",
+    };
+
     public static string Label(this LanguageState l, OrganizationType type) =>
         type == OrganizationType.University ? l.T("جامعة", "University") : l.T("شركة", "Company");
 

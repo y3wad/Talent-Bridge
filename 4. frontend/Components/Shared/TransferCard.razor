@@ -1,0 +1,113 @@
+@* A request to move a student to a major of another college (D56, D117). The college that would receive the student accepts or
+   declines it, the college that asked cancels it, and the university's lead may do all of it. *@
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@using TalentBridge.Data
+@inherits DataPage
+@inject AuthSession Session
+
+<li class="panel transfer">
+  <div class="review-head">
+    <span class="tile round @Initial.Color(Shown.Student.Email)" aria-hidden="true">@Initial.Of(Shown.Student.FullName)</span>
+    <div>
+      <h2><bdi>@Shown.Student.FullName</bdi></h2>
+      <p class="row-facts">
+        <span><Icon Name="mail" /><bdi>@Shown.Student.Email</bdi></span>
+        <span><Icon Name="calendar" />@L.T("طُلب في", "Asked on") @Day(Shown.CreatedAt)</span>
+      </p>
+    </div>
+    <span class="stage @Shown.Status.Color()">@L.Label(Shown.Status)</span>
+  </div>
+
+  <div class="move">
+    <p><small>@L.T("من", "From")</small><strong><bdi>@Shown.From.Major.Name</bdi></strong><span><bdi>@Shown.From.College.Name</bdi></span></p>
+    <Icon Name="arrow-left" />
+    <p><small>@L.T("إلى", "To")</small><strong><bdi>@Shown.To.Major.Name</bdi></strong><span><bdi>@Shown.To.College.Name</bdi></span></p>
+  </div>
+
+  <p class="small-note">@L.T("طلبه", "Asked by") <bdi>@Shown.RequestedByEmail</bdi></p>
+  @if (!string.IsNullOrWhiteSpace(Shown.Note))
+  {
+      <p class="review-note">@Shown.Note</p>
+  }
+  @if (Shown.Status != MajorTransferStatus.Pending)
+  {
+      <p class="small-note">@(Shown.Status switch
+      {
+          MajorTransferStatus.Accepted => L.T("قبله", "Accepted by"),
+          MajorTransferStatus.Declined => L.T("رفضه", "Declined by"),
+          _ => L.T("أُلغي بإجراء من", "Cancelled by"),
+      }) <bdi>@Shown.DecidedByEmail</bdi>@if (Shown.DecidedAt is { } decided) {@(L.T("، ", ", ") + Day(decided))}</p>
+      @if (!string.IsNullOrWhiteSpace(Shown.DecisionNote))
+      {
+          <p class="review-note">@TransferNotes.Shown(Shown.DecisionNote, L.IsEnglish)</p>
+      }
+  }
+
+  @if (error is not null)
+  {
+      <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+  }
+  @if (closing is { } way)
+  {
+      <form class="decision-form" @onsubmit="() => CloseAsync(way)">
+        <div class="field">
+          <label for="t-note-@Transfer.Id">@(way == Decline ? L.T("سبب الرفض", "Why you decline") : L.T("سبب الإلغاء", "Why you cancel")) <span class="optional">@L.T("(اختياري)", "(optional)")</span></label>
+          <div class="input-box textarea-box"><Icon Name="message-square" /><textarea id="t-note-@Transfer.Id" dir="auto" rows="3" maxlength="@MajorTransferResponse.MaxNoteLength" @bind="note"></textarea></div>
+          <p class="hint">@L.T("تراه الكليتان وممثل الجامعة الرئيسي.", "Both colleges and the university's lead see it.")</p>
+        </div>
+        <div class="form-buttons">
+          <button type="submit" class="btn btn-primary" disabled="@working"><Icon Name="x" />@(way == Decline ? L.T("رفض النقل", "Decline the transfer") : L.T("إلغاء الطلب", "Cancel the request"))</button>
+          <button type="button" class="btn btn-outline" disabled="@working" @onclick="() => closing = null">@L.T("رجوع", "Back")</button>
+        </div>
+      </form>
+  }
+  else if (MayDecide || MayCancel)
+  {
+      <div class="form-buttons">
+        @if (MayDecide)
+        {
+            <button type="button" class="btn btn-primary" disabled="@working" @onclick="@(() => SendAsync("accept", null))"><Icon Name="check" />@L.T("قبول النقل", "Accept")</button>
+            <button type="button" class="btn btn-outline" disabled="@working" @onclick="() => Ask(Decline)"><Icon Name="x" />@L.T("رفض", "Decline")</button>
+        }
+        @if (MayCancel)
+        {
+            <button type="button" class="btn btn-outline" disabled="@working" @onclick="() => Ask(Cancel)"><Icon Name="rotate-ccw" />@L.T("إلغاء الطلب", "Cancel the request")</button>
+        }
+      </div>
+  }
+</li>
+
+@code {
+    private const string Decline = "decline", Cancel = "cancel"; // as in the API's addresses
+
+    [Parameter, EditorRequired] public MajorTransferResponse Transfer { get; set; } = default!;
+    /// <summary>The transfer has an answer now, so the counts change. The card stays and shows it.</summary>
+    [Parameter] public EventCallback OnAnswered { get; set; }
+
+    private MajorTransferResponse? answered;
+    private ApiError? error;
+    private string? closing, note; // what the open form sends
+    private bool working;
+
+    private MajorTransferResponse Shown => answered ?? Transfer;
+    private bool MayDecide => Shown.MayBeDecidedBy(Session.Account);
+    private bool MayCancel => Shown.MayBeCancelledBy(Session.Account);
+
+    private void Ask(string way) => (closing, note, error) = (way, null, null);
+
+    private Task CloseAsync(string way) => SendAsync(way, new { note = string.IsNullOrWhiteSpace(note) ? null : note.Trim() });
+
+    // Accepting answers "Cancelled" when the student's major changed since the request: the card then shows the backend's note about it.
+    private async Task SendAsync(string way, object? body)
+    {
+        if (working || Session.Account?.OrganizationId is not { } university)
+            return;
+        working = true;
+        var result = await Api.PutAsync<MajorTransferResponse>($"api/universities/{university}/major-transfers/{Transfer.Id}/{way}", body);
+        (working, error, answered) = (false, result.Error, result.Value ?? answered);
+        if (result.Succeeded)
+            closing = null;
+        await OnAnswered.InvokeAsync(); // also after a refusal: somebody else may have answered
+    }
+}

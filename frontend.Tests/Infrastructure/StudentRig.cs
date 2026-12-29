@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using TalentBridge.Auth;
 using TalentBridge.Services;
 
 namespace frontend.Tests.Infrastructure;
@@ -68,6 +69,31 @@ public sealed class AdminRig(string language = LanguageState.English) : SignedIn
 /// <summary>A representative, signed in as one of those in <see cref="Samples.CompanyDetails"/> or <see cref="Samples.UniversityDetails"/>.</summary>
 public sealed class RepresentativeRig(string email, int organizationId, string language = LanguageState.English)
     : SignedInRig<RepresentativeRig>(language, email, "Representative", s => s.T("ممثل", "Representative"), organizationId);
+
+/// <summary>A representative of <see cref="Samples.University"/>: its lead, or the representative of a college.</summary>
+public sealed class UniversityRig : SignedInRig<UniversityRig>
+{
+    public const string Requests = "api/representation-requests", Transfers = "api/universities/1/major-transfers", Students = "api/universities/1/students",
+        Colleges = "api/universities/1/colleges", Details = "api/organizations/1";
+
+    /// <param name="college">Null for the lead.</param>
+    public UniversityRig(int? college = null, string language = LanguageState.English)
+        : base(language, college is null ? "lead@uni.example" : "eng@uni.example", "Representative", s => s.T("نور حسن", "Nour Hasan"))
+    {
+        var session = Rig.Client.Session;
+        session.SetAccount(session.Account! with
+        {
+            OrganizationName = Sample.University.Name,
+            OrganizationType = OrganizationTypes.University,
+            IsLead = college is null,
+            CollegeId = college,
+            CollegeName = new[] { Sample.Engineering, Sample.Science }.FirstOrDefault(c => c.Id == college)?.Name,
+        });
+        Answer(Requests, new[] { Sample.Request }).Answer(Transfers, new[] { Sample.Transfer }).Answer(Students, new[] { Sample.Student, Sample.NewStudent })
+            .Answer(Colleges, Sample.Colleges).Answer("api/categories", Samples.Categories).Answer(Details, Sample.UniversityDetails)
+            .Answer("api/challenges", Samples.Page(Sample.Challenge with { PostedByOrganization = Sample.University, College = Sample.Engineering }));
+    }
+}
 
 /// <summary>An evaluator of a company: the one in <see cref="Samples.CompanyDetails"/>.</summary>
 public sealed class EvaluatorRig(string language = LanguageState.English)

@@ -7,7 +7,8 @@ public sealed record UniversityOption(int Id, string Name, bool IsPartner, strin
 
 public sealed record CollegeOption(int Id, string Name, IReadOnlyList<MajorOption> Majors);
 
-public sealed record MajorOption(int Id, string Name);
+/// <summary>A major, with the category it is linked to: the challenges suggested to its students are chosen by it (D34).</summary>
+public sealed record MajorOption(int Id, string Name, NamedOption? Category = null);
 
 /// <summary>A code is on its way: the attempt it belongs to, until when it works, and when a new one can be asked for.</summary>
 public sealed record EmailCodeResponse(Guid AttemptId, string Email, DateTime ExpiresAt, DateTime ResendAt);

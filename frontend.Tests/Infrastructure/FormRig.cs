@@ -28,6 +28,7 @@ public sealed class FormRig : BunitContext
             .AddSingleton<SignInService>()
             .AddSingleton<IRegistrationStore>(Kept)
             .AddSingleton<VisitorClock>()
+            .AddSingleton<UniversityCounts>()
             .AddSingleton<AdminCounts>();
     }
 

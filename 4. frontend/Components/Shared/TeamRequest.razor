@@ -1,0 +1,96 @@
+@* A team that asked to represent the university (D47, D66, D117): its members, the challenge it works on, and the answer. *@
+@using TalentBridge.Api
+@inherits DataPage
+
+<li class="panel team-request">
+  <div class="review-head">
+    <span class="tile @Initial.Color(Shown.TeamName)" aria-hidden="true">@Initial.Of(Shown.TeamName)</span>
+    <div>
+      <h2><bdi>@Shown.TeamName</bdi></h2>
+      <p class="row-facts">
+        <span><Icon Name="target" /><bdi>@Shown.Challenge.Title</bdi></span>
+        @if (Shown.Stage == TeamStage.Forming)
+        {
+            <span class="@(IsUrgent(Shown.Challenge.Deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(Shown.Challenge.Deadline)</span>
+        }
+        else
+        {
+            <span><Icon Name="flag" />@L.Label(Shown.Stage)</span>
+        }
+        <span><Icon Name="calendar" />@L.T("طلب في", "Asked on") @Day(Shown.Representation.RequestedAt)</span>
+      </p>
+    </div>
+    @if (!Shown.Waits)
+    {
+        <span class="stage @(Unanswered ? "gray" : Shown.Representation.Status.Color())">@(Unanswered ? L.T("انتهى دون رد", "Ended without an answer") : L.Label(Shown.Representation.Status))</span>
+    }
+  </div>
+
+  <SolutionMembers Members="@(Shown.Members.Select(m => new SubmissionMemberResponse(m.Email, m.FullName, m.Role)).ToList())" WithEmail="true" />
+
+  @if (error is not null)
+  {
+      <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+  }
+  <div class="form-buttons">
+    @if (Shown.Waits)
+    {
+        <button type="button" class="btn btn-primary" disabled="@working" @onclick="() => AnswerAsync(true)"><Icon Name="check" />@L.T("الموافقة", "Approve")</button>
+        <ConfirmButton Class="btn btn-outline" Disabled="working" Question="@L.T("رفض طلب الفريق؟", "Decline this team's request?")" Answer="@L.T("رفض", "Decline")"
+                       OnConfirmed="() => AnswerAsync(false)"><Icon Name="x" />@L.T("رفض", "Decline")</ConfirmButton>
+    }
+    <button type="button" class="btn btn-outline" aria-expanded="@(open ? "true" : "false")" @onclick="ToggleAsync"><Icon Name="target" />@L.T("عن التحدي", "About the challenge")</button>
+  </div>
+
+  @if (open)
+  {
+      <div class="about-challenge">
+        @if (challenge is null)
+        {
+            <Loading Error="challengeError" OnRetry="LoadChallengeAsync" />
+        }
+        else
+        {
+            <p class="row-facts"><span><Icon Name="landmark" />@L.T("نشرته", "Posted by") <bdi>@challenge.PostedByOrganization.Name</bdi></span></p>
+            <ChallengeText Challenge="challenge" />
+        }
+      </div>
+  }
+</li>
+
+@code {
+    [Parameter, EditorRequired] public RepresentationRequestResponse Request { get; set; } = default!;
+    /// <summary>The request has an answer now, so the counts change. The card stays and shows it.</summary>
+    [Parameter] public EventCallback OnAnswered { get; set; }
+
+    private RepresentationRequestResponse? answered;
+    private ChallengeResponse? challenge;
+    private ApiError? error, challengeError;
+    private bool working, open;
+
+    private RepresentationRequestResponse Shown => answered ?? Request;
+    private bool Unanswered => Shown.Representation.Status == RepresentationStatus.Pending;
+
+    private async Task AnswerAsync(bool approve)
+    {
+        if (working)
+            return;
+        working = true;
+        var result = await Api.PostAsync<RepresentationRequestResponse>($"api/teams/{Request.TeamId}/representation/{(approve ? "approve" : "decline")}");
+        (working, error, answered) = (false, result.Error, result.Value ?? answered);
+        await OnAnswered.InvokeAsync(); // also after a refusal: somebody else may have answered
+    }
+
+    private Task ToggleAsync()
+    {
+        open = !open;
+        return open && challenge is null ? LoadChallengeAsync() : Task.CompletedTask;
+    }
+
+    private async Task LoadChallengeAsync()
+    {
+        challengeError = null;
+        var result = await Api.GetAsync<ChallengeResponse>($"api/challenges/{Request.Challenge.Id}", ct: Leaving);
+        (challenge, challengeError) = (result.Value, result.Error);
+    }
+}

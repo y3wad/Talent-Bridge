@@ -1,0 +1,40 @@
+@* The students of a university, for an Admin: mostly for a university without representatives, where nobody else can set or change
+   a major (D56, D117). *@
+@page "/admin/organizations/{Id:int}/students"
+@attribute [Translated]
+@layout AdminLayout
+@inherits DataPage
+@using TalentBridge.Api
+
+<PageTitle>@L.T("الطلاب", "Students") | TalentBridge</PageTitle>
+<main class="page">
+  <nav class="crumbs" aria-label="@L.T("مكان الصفحة", "Where this page is")">
+    <a href="admin/organizations"><Icon Name="landmark" />@L.T("الجهات", "Organizations")</a>
+    <Icon Name="chevron-left" />
+    <a href="@($"admin/organizations/{Id}")"><bdi>@(name ?? "…")</bdi></a>
+    <Icon Name="chevron-left" />
+    <span>@L.T("الطلاب", "Students")</span>
+  </nav>
+  <div class="page-title">
+    <div>
+      <h1><Icon Name="graduation-cap" />@L.T("طلاب الجامعة", "The university's students")</h1>
+      <p>@L.T("من أنشأ حساباً في TalentBridge، وما شارك فيه، وتغيير تخصصه.", "Those with a TalentBridge account, what they took part in, and the change of their major.")</p>
+    </div>
+  </div>
+  <StudentList UniversityId="Id" Address="@($"admin/organizations/{Id}/students")" />
+</main>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private string? name; // of the university
+    private int? namedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (namedFor == Id)
+            return;
+        (namedFor, name) = (Id, null);
+        name = (await Api.GetAsync<OrganizationDetailResponse>($"api/organizations/{Id}", ct: Leaving)).Value?.Organization.Name;
+    }
+}

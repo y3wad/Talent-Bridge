@@ -1,0 +1,100 @@
+@* A university's colleges with their majors (UC46, D55, D117). The lead and the Admins manage all of them, a college's
+   representatives the majors of their own; the others are there to read. *@
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inherits DataPage
+@inject AuthSession Session
+
+@if (colleges is null || categories is null)
+{
+    <Loading Error="error" OnRetry="LoadAsync" />
+}
+else
+{
+    @if (ManagesAll)
+    {
+        <div class="college-new">
+          @if (adding)
+          {
+              <form class="inline-form" @onsubmit="AddAsync">
+                <label for="new-college">@L.T("اسم الكلية", "Name of the college")</label>
+                <div class="input-box"><Icon Name="landmark" /><input id="new-college" type="text" dir="auto" maxlength="@MajorForm.MaxNameLength" required autocomplete="off" @bind="name"></div>
+                <button type="submit" class="mini-btn" disabled="@working">@L.T("إضافة", "Add")</button>
+                <button type="button" class="mini-btn plain" disabled="@working" @onclick="() => adding = false">@L.T("إلغاء", "Cancel")</button>
+              </form>
+              @if (problem is not null)
+              {
+                  <ApiProblem Error="problem" OnRetryAllowed="StateHasChanged" />
+              }
+          }
+          else
+          {
+              <button type="button" class="btn btn-outline" @onclick="() => (adding, name, problem) = (true, null, null)"><Icon Name="circle-plus" />@L.T("إضافة كلية", "Add a college")</button>
+          }
+        </div>
+    }
+    @if (colleges.Count == 0)
+    {
+        <section class="empty-box">
+          <Icon Name="landmark" />
+          <h2>@L.T("لا توجد كليات بعد", "There are no colleges yet")</h2>
+          <p>@(ManagesAll
+              ? L.T("أضف الكليات ثم تخصصاتها، ليختار الطلاب تخصصهم وتُضاف حسابات ممثلي الكليات.", "Add the colleges and then their majors, so that students can choose theirs and the colleges can have representatives.")
+              : L.T("يضيفها الممثل الرئيسي للجامعة.", "The university's lead adds them."))</p>
+        </section>
+    }
+    @foreach (var college in colleges.OrderBy(c => c.Id == Own ? 0 : 1))
+    {
+        <CollegePanel @key="college.Id" UniversityId="UniversityId" College="college" Summary="@Summaries.FirstOrDefault(s => s.Id == college.Id)" Categories="categories"
+                      MayRename="ManagesAll" MayEdit="@(ManagesAll || college.Id == Own)" StartsOpen="@(college.Id == Own || college.Id == added || colleges.Count <= 3)" OnChanged="ChangedAsync" />
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public int UniversityId { get; set; }
+    /// <summary>The counts of the colleges, from the organization's details.</summary>
+    [Parameter] public IReadOnlyList<CollegeSummaryResponse> Summaries { get; set; } = [];
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private IReadOnlyList<CollegeOption>? colleges;
+    private IReadOnlyList<NamedOption>? categories;
+    private ApiError? error, problem;
+    private bool adding, working;
+    private int? added; // the newest college: its majors come next
+    private string? name;
+
+    private bool ManagesAll => Session.Account is { IsAdmin: true } or { IsRepresentative: true, IsLead: true };
+    private int? Own => Session.Account is { IsRepresentative: true } account ? account.CollegeId : null;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        var fields = Api.GetAsync<List<NamedOption>>("api/categories", ct: Leaving);
+        await Task.WhenAll(fields, ReadAsync());
+        categories = (await fields).Value;
+        error ??= (await fields).Error;
+    }
+
+    private async Task ReadAsync()
+    {
+        var result = await Api.GetAsync<List<CollegeOption>>($"api/universities/{UniversityId}/colleges", ct: Leaving);
+        (colleges, error) = (result.Value ?? colleges, result.Error);
+    }
+
+    private Task ChangedAsync() => Task.WhenAll(ReadAsync(), OnChanged.InvokeAsync());
+
+    private async Task AddAsync()
+    {
+        if (working || string.IsNullOrWhiteSpace(name))
+            return;
+        working = true;
+        var result = await Api.PostAsync<CollegeOption>($"api/universities/{UniversityId}/colleges", new { name = name.Trim() });
+        (working, problem) = (false, result.Error);
+        if (result.Value is not { } college)
+            return;
+        (adding, added) = (false, college.Id);
+        await ChangedAsync();
+    }
+}

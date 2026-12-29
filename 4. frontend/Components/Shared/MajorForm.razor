@@ -1,0 +1,64 @@
+@* A new major of a college, or the name and the category of one that is there (UC46, D34, D55). *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject ApiClient Api
+
+<form class="decision-form major-form" @onsubmit="SaveAsync">
+  <div class="field">
+    <label for="@Id-name">@L.T("اسم التخصص", "Name of the major") <span class="req">*</span></label>
+    <div class="input-box"><Icon Name="book-open" /><input id="@Id-name" type="text" dir="auto" maxlength="@MaxNameLength" required autocomplete="off" @bind="name"></div>
+  </div>
+  <div class="field">
+    <label for="@Id-category">@L.T("المجال", "Field") <span class="optional">@L.T("(اختياري)", "(optional)")</span></label>
+    <div class="input-box"><Icon Name="tag" />
+      <select id="@Id-category" aria-describedby="@Id-hint" @bind="category">
+        <option value="">@L.T("غير مربوط", "Not linked")</option>
+        @foreach (var option in Categories.OrderBy(c => L.Category(c.Name), StringComparer.Create(L.Culture, true)))
+        {
+            <option value="@option.Id">@L.Category(option.Name)</option>
+        }
+      </select>
+    </div>
+    <p class="hint" id="@Id-hint">@L.T("أقرب مجال من مجالات التحديات. تُقترح على طلاب التخصص تحديات هذا المجال.", "The nearest of the fields that challenges have. Challenges of this field are suggested to the major's students.")</p>
+  </div>
+  @if (error is not null)
+  {
+      <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+  }
+  <div class="form-buttons">
+    <button type="submit" class="mini-btn" disabled="@working"><Icon Name="check" />@(Major is null ? L.T("إضافة التخصص", "Add the major") : L.T("حفظ", "Save"))</button>
+    <button type="button" class="mini-btn plain" disabled="@working" @onclick="OnClosed">@L.T("إلغاء", "Cancel")</button>
+  </div>
+</form>
+
+@code {
+    public const int MaxNameLength = 150;
+
+    /// <summary>The start of the fields' ids.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public int CollegeId { get; set; }
+    /// <summary>The major to change; null for a new one.</summary>
+    [Parameter] public MajorOption? Major { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<NamedOption> Categories { get; set; } = [];
+    [Parameter, EditorRequired] public EventCallback OnSaved { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnClosed { get; set; }
+
+    private string? name, category;
+    private ApiError? error;
+    private bool working;
+
+    protected override void OnInitialized() => (name, category) = (Major?.Name, Major?.Category?.Id.ToString());
+
+    private async Task SaveAsync()
+    {
+        if (working || string.IsNullOrWhiteSpace(name))
+            return;
+        working = true;
+        var body = new { name = name.Trim(), categoryId = int.TryParse(category, out var id) ? id : (int?)null };
+        var path = $"api/colleges/{CollegeId}/majors";
+        var result = Major is null ? await Api.PostAsync<MajorOption>(path, body) : await Api.PutAsync<MajorOption>($"{path}/{Major.Id}", body);
+        (working, error) = (false, result.Error);
+        if (result.Succeeded)
+            await OnSaved.InvokeAsync();
+    }
+}

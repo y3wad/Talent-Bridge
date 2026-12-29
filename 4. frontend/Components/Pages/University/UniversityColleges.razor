@@ -1,0 +1,37 @@
+@page "/university/colleges"
+@attribute [Translated]
+@layout UniversityLayout
+@inherits DataPage
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inject AuthSession Session
+
+<PageTitle>@L.T("الكليات والتخصصات", "Colleges and majors") | TalentBridge</PageTitle>
+<main class="page">
+  <div class="page-title">
+    <div>
+      <h1><Icon Name="landmark" />@L.T("الكليات والتخصصات", "Colleges and majors")</h1>
+      <p>@(Session.Account?.IsLead == true
+          ? L.T("يختار الطالب تخصصه من هذه القائمة، ويصير من طلاب كلية هذا التخصص. ولكل كلية ممثلوها.", "A student chooses a major from this list and so belongs to its college. Every college has its own representatives.")
+          : L.T("يختار الطالب تخصصه من هذه القائمة. تدير تخصصات كليتك، ويدير الممثل الرئيسي الكليات كلها.", "A student chooses a major from this list. You manage the majors of your college, and the university's lead manages all colleges."))</p>
+    </div>
+    <a href="university/people" class="btn btn-outline"><Icon Name="users-round" />@L.T("ممثلو الكليات", "Their representatives")</a>
+  </div>
+  @if (Session.Account?.OrganizationId is { } university)
+  {
+      <CollegeList UniversityId="university" Summaries="summaries" OnChanged="LoadCountsAsync" />
+  }
+</main>
+
+@code {
+    private IReadOnlyList<CollegeSummaryResponse> summaries = [];
+
+    protected override Task OnInitializedAsync() => LoadCountsAsync();
+
+    // How many students and representatives each college has. The list works without it.
+    private async Task LoadCountsAsync()
+    {
+        if (Session.Account?.OrganizationId is { } university)
+            summaries = (await Api.GetAsync<OrganizationDetailResponse>($"api/organizations/{university}", ct: Leaving)).Value?.Colleges ?? summaries;
+    }
+}

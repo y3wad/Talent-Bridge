@@ -96,6 +96,28 @@ public sealed class Samples(string language)
         [new CollegeSummaryResponse(11, Engineering.Name, 3, 1, 25), new CollegeSummaryResponse(12, Science.Name, 2, 0, 1)],
         [new EvaluatorResponse(32, "judge@uni.example", T("لينا سعد", "Lina Saad"), Engineering, true)]);
 
+    /// <summary>The majors of <see cref="Engineering"/> and <see cref="Science"/>. One is not linked to a category.</summary>
+    public CollegeOption[] Colleges =>
+    [
+        new(11, Engineering.Name, [new(110, T("هندسة الحاسوب", "Computer Engineering"), new(3, "Computer Engineering")), new(111, T("هندسة المياه", "Water Engineering"))]),
+        new(12, Science.Name, [new(120, T("الكيمياء", "Chemistry"), new(22, "Chemistry"))]),
+    ];
+
+    public static readonly NamedOption[] Categories = [new(3, "Computer Engineering"), new(9, "Civil Engineering"), new(22, "Chemistry")];
+
+    /// <summary>The team of <see cref="Me"/> asks to represent the university.</summary>
+    public RepresentationRequestResponse Request => new(TeamId, Team.Name, Team.Challenge, TeamStage.Forming,
+        new RepresentationResponse(University, RepresentationStatus.Pending, Now.AddHours(-6), null), Team.Members);
+
+    /// <summary>A student of <see cref="Engineering"/> who has done something, and one without a major.</summary>
+    public UniversityStudentResponse Student => new(Me, Leader.FullName, new(110, Colleges[0].Majors[0].Name), Engineering, true, 2, 1, 1, 0);
+    public UniversityStudentResponse NewStudent => new("new@uni.example", T("رنا سامي", "Rana Sami"), null, null, true, 0, 0, 0, 0);
+
+    /// <summary><see cref="Engineering"/> asks <see cref="Science"/> to take a student.</summary>
+    public MajorTransferResponse Transfer => new(41, new StudentRef(Me, Leader.FullName),
+        new MajorInCollege(Student.Major!, Engineering), new MajorInCollege(new(120, Colleges[1].Majors[0].Name), Science),
+        MajorTransferStatus.Pending, T("طلبت الطالبة النقل", "She asked for it"), "eng@uni.example", null, null, Now.AddDays(-1), null);
+
     /// <summary>A student of a university that is not a partner, with a picture of the university ID.</summary>
     public VerificationResponse Application => new(31, "huda@mail.example", T("هدى عمر سالم", "Huda Omar Salem"), VerificationMethod.StudentIdProof, VerificationStatus.Pending,
         new UniversityRef(5, T("جامعة الساحل", "Coast University"), false), null, new MajorChoice(500, T("هندسة البرمجيات", "Software Engineering"), Engineering.Name),

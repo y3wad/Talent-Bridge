@@ -85,10 +85,22 @@ public class AdminOrganizationsTests
     public void The_page_shows_the_people_and_the_colleges()
     {
         using var rig = new AdminRig();
+        rig.Answer("api/universities/1/colleges", rig.Sample.Colleges).Answer("api/categories", Samples.Categories);
         var page = Open(rig, rig.Sample.UniversityDetails);
 
         Assert.All(["Example University", "@uni.example", "Partner"], text => Assert.Contains(text, page.Text(".review-head")));
-        Assert.All(["Nour Hasan", "Lead", "Rami Zaid", "Disabled", "Lina Saad", "3 majors · 1 representative · 25 students"], text => Assert.Contains(text, page.Text()));
+        Assert.All(["Nour Hasan", "Lead", "Rami Zaid", "Disabled", "Lina Saad"], text => Assert.Contains(text, page.Text()));
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".college").Count));
+        Assert.All(["Engineering", "2 majors", "25 students", "1 representative", "Water Engineering"], text => Assert.Contains(text, Shown.Words(page.FindAll(".college")[0].TextContent)));
+        Assert.Contains(page.FindAll("a"), a => a.GetAttribute("href") == "admin/organizations/1/students");
+
+        // A university that is not a partner has nobody else for this (D117).
+        rig.Answer("api/colleges/12/majors", new MajorOption(121, "Physics"));
+        page.FindAll(".college")[1].QuerySelectorAll("button").First(b => Shown.Words(b.TextContent) == "Add a major").Click();
+        page.Find("#new-major-12-name").Change("Physics");
+        page.Find(".major-form").Submit();
+        page.WaitForAssertion(() => Assert.False(page.Has(".major-form")));
+        Assert.Equal(("Physics", null), (rig.Sent("api/colleges/12/majors", "name"), rig.Sent("api/colleges/12/majors", "categoryId")));
     }
 
     [Fact]

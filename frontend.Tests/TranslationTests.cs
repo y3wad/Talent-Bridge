@@ -73,6 +73,7 @@ public partial class TranslationTests
             typeof(AdminDashboard), typeof(AdminApplications), typeof(AdminApplication), typeof(AdminChallenges), typeof(AdminChallenge), typeof(AdminOrganizations), typeof(AdminOrganization), typeof(AdminUsers), typeof(CompanyPeople), typeof(UniversityPeople),
             typeof(CompanyChallenges), typeof(CompanyNewChallenge), typeof(CompanyChallenge), typeof(CompanySolution),
             typeof(UniversityChallenges), typeof(UniversityNewChallenge), typeof(UniversityChallenge), typeof(UniversitySolution),
+            typeof(UniversityDashboard), typeof(UniversityRequests), typeof(UniversityStudents), typeof(UniversityTransfers), typeof(UniversityColleges), typeof(AdminStudents),
             typeof(EvaluatorDashboard), typeof(EvaluatorChallenges), typeof(EvaluatorNewChallenge), typeof(EvaluatorChallenge), typeof(EvaluatorSolution) }, PageRig.TranslatedPages.ToHashSet());
 
     [Theory]

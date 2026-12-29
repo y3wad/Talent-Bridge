@@ -173,7 +173,7 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 3c. Company and university: post a challenge, change it, see its submissions | **Done** 29 Dec 2026 (D114) |
 | 3d. Evaluator: review, score, reject, winner | **Done** 29 Dec 2026 (D115) |
 | 3e. Admin: ID applications, and `check_university` | **Done** 29 Dec 2026 (D116) |
-| 3f. University representative | Not started |
+| 3f. University representative | **Done** 29 Dec 2026 (D117) |
 | 4 and 5. Answers and documents | Each with its part |
 | 6. The rest of the existing backend | Not started |
 | 7. Features that need new backend work | Designs sent on 29 Dec 2026 as proposed decisions D102 to D112; nothing is built before the user approves them |
@@ -300,7 +300,8 @@ On branch `frontend`. Every backend feature gets a page before the release, role
    - **Posting a challenge and following it (D114), done 29 Dec 2026** (step 16).
    - **The evaluators' pages (D115), done 29 Dec 2026** (step 17).
    - **The Admin's review of ID applications (D116), done 29 Dec 2026** (step 18).
-   - Next: in the order of the current work order, from part 3f on.
+   - **The university representatives' pages (D117), done 29 Dec 2026** (step 19).
+   - Next: part 6 of the current work order.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
    - Refused with 400 when the current password is wrong, the code is wrong or missing with 2FA on, or the new password breaks the password rules or equals the current one. 400, not 401, so the frontend does not take a wrong password for an expired session. A disabled account gets 403.
@@ -328,6 +329,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 16. **Posting a challenge and following it (D114), done 29 Dec 2026** (frontend, and one fix in the backend). Representatives of companies and universities post a challenge, read why one was blocked, change it, and see the solutions with their scores and the winner. In the backend, two challenges that bring the same new skill at the same moment now both succeed. Checked: all backend and frontend tests (1 and 94 new), and 22 checks in Edge against the real backend, in both languages, three widths and dark mode.
 17. **The evaluators' pages (D115), done 29 Dec 2026** (frontend only). An evaluator sees what waits for a score, scores solutions with feedback for the team, rejects the ones that are not valid, and chooses the winner with its rewards. Evaluators also post challenges, on the pages of step 16. Checked: all frontend tests (50 new) and 25 checks in Edge against the real backend, in both languages, three widths and dark mode.
 18. **The Admin's review of ID applications (D116), done 29 Dec 2026** (frontend and `ai/id-service`). An Admin compares the picture of the card with what the student typed, reads what the check noticed, and approves with the university and the major on the card, or rejects with a note. The Admin's home page shows both queues; the last sample data of the Admin's pages is gone. University names may be in both languages, and both faults of `check_university` are fixed. Checked: all frontend tests (75 new) and those of the ID service (9 new), the real ID service with made-up cards, and 26 checks in Edge against the real backend, in both languages, three widths and dark mode.
+19. **The university representatives' pages (D117), done 29 Dec 2026** (frontend only). Representatives answer the teams that ask to represent the university, keep the colleges and majors and link majors to fields, see their students and change a major, and handle transfers between colleges. A college representative sees and does this only for the own college. An Admin can manage the colleges and students of any university, because one that came from an ID application has no representatives at first. The university's home page shows what waits. Checked: all frontend tests (90 new) and 35 checks in Edge against the real backend, in both languages, three widths and dark mode.
 
 ## Documentation audit (26 Dec 2026)
 

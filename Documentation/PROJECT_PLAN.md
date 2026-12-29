@@ -89,8 +89,8 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 | Duplicated tab without "Remember me" | 28 Dec | Done | Duplicated tabs share one session and no longer end the user's other sessions (D97) |
 | Two remembered accounts in one browser | 29 Dec | Done | The older tab goes over to the account that signed in last and says so; nothing is sent as the wrong account (D90) |
 | Email confirmation | 29 Dec | Done | Registration and the ID application in two steps, with a 6-digit code to the email address first (D100) |
-| Core loop pages | from 28 Dec | In progress | Done: student registration and the ID application (D98); the student's challenges, team, submission and result (D101); the Admin's organizations, challenge checks and accounts, and the evaluators of an organization (D113); posting a challenge and following its solutions (D114); scoring them and choosing the winner (D115); the Admin's review of ID applications (D116). To do: the university representative's colleges, majors, students and team requests |
-| Every other feature | after that | To do | The university representative, everything else the backend can do, and the features that need new backend work, each after its design is approved (D93) |
+| Core loop pages | 28 and 29 Dec | Done | Student registration and the ID application (D98); the student's challenges, team, submission and result (D101); the Admin's organizations, challenge checks and accounts, and the evaluators of an organization (D113); posting a challenge and following its solutions (D114); scoring them and choosing the winner (D115); the Admin's review of ID applications (D116); the university representatives' team requests, colleges, majors, students and transfers (D117) |
+| Every other feature | after that | To do | Everything else the backend can do, and the features that need new backend work, each after its design is approved (D93) |
 | Every page real and in both languages | before the release | To do | No page is taken out instead of being finished (D96) |
 | Installable PWA, offline shell | not included | Future work | Moved out of the first release (D88) |
 

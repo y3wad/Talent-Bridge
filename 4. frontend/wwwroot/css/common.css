@@ -226,7 +226,7 @@ html[dir="ltr"] .input-box:has(.eye) input[dir] { padding-right: 44px; }
 
 /* ---------- Sidebar ---------- */
 .sidebar {
-  position: sticky; top: 0; height: 100vh;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-width: thin; /* the university's list is long */
   display: flex; flex-direction: column; gap: 10px;
   padding: 0 16px 18px; background: var(--surface); border-inline-end: 1px solid var(--border);
   z-index: 60;
@@ -804,6 +804,38 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect) [lang="en"], html[lang="en"] :
 .evaluation header strong { color: var(--navy); overflow-wrap: anywhere; }
 .evaluation header small { flex: 1; color: var(--text-light); font-size: 13px; }
 
+/* a university's requests, transfers, students and colleges (D117) */
+.review-head h2 { margin: 0; font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; }
+.review-head > .icon-btn { flex: none; }
+:is(.team-request, .transfer, .college) > * + * { margin-top: 16px; }
+.team-request ul.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.about-challenge { padding: 16px 18px 2px; border-radius: 14px; background: var(--surface-2); }
+.about-challenge > .row-facts { margin-bottom: 14px; }
+.about-challenge .panel { padding: 16px; margin-bottom: 14px; }
+.move { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; padding: 14px 16px; border-radius: 14px; background: var(--surface-2); }
+.move p { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.move :is(small, span) { color: var(--text-light); font-size: 13px; }
+.move strong { color: var(--navy); }
+.move > svg.lucide { flex: none; color: var(--primary); }
+.transfer > .small-note + .review-note { margin-top: 6px; }
+.list-filters { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.list-filters .list-search { flex: 1 1 300px; }
+.done-so-far { flex: 0 1 210px; font-size: 13px; color: var(--text-light); }
+.missing, .person-who small.missing { font-weight: 600; color: var(--orange-ink); }
+.person-below .notice { margin-bottom: 0; }
+.major-form { padding: 16px; border-radius: 14px; background: var(--surface-2); }
+.major-form > * + * { margin-top: 12px; }
+.major-form .field { margin-bottom: 0; max-width: 520px; }
+.major-form .input-box :is(input, select) { background-color: var(--surface); }
+.major-form .notice { margin-bottom: 0; }
+.majors small { display: inline-flex; align-items: center; gap: 5px; }
+.majors small svg.lucide { width: 14px; height: 14px; }
+.college-new { margin-bottom: 20px; }
+.college-new .api-problem { margin-top: 12px; }
+.part-title { margin: 28px 0 16px; }
+.part-title h2 { display: flex; align-items: center; gap: 8px; font-size: 19px; color: var(--navy); }
+.part-title h2 svg.lucide { color: var(--primary); }
+
 /* posting and changing a challenge (Shared/ChallengeForm.razor) */
 .challenge-form { max-width: 900px; }
 .challenge-form .num {
@@ -871,5 +903,11 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect) [lang="en"], html[lang="en"] :
   .row-main { flex-basis: calc(100% - 70px); }
   .review-head { flex-wrap: wrap; align-items: flex-start; }
   .review-head > div { flex-basis: calc(100% - 70px); }
+  .college .review-head { flex-wrap: nowrap; }
+  .college .review-head > div { flex-basis: 0; }
+  .move { flex-direction: column; align-items: stretch; }
+  .move p { flex: none; }
+  .move > svg.lucide { align-self: flex-start; rotate: -90deg; } /* one above the other, so the arrow points down */
+  html[dir="ltr"] .move > svg.lucide { rotate: 90deg; }
   .person-actions { flex-basis: 100%; }
 }

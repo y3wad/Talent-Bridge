@@ -17,6 +17,11 @@ public sealed record Noun(string One, string Two, string Few, string Many, strin
     public static readonly Noun Organization = new("جهة واحدة", "جهتان", "جهات", "جهة", "جهة", "organization", "organizations");
     public static readonly Noun Challenge = new("تحدٍ واحد", "تحديان", "تحديات", "تحدياً", "تحدٍ", "challenge", "challenges");
     public static readonly Noun Application = new("طلب واحد", "طلبان", "طلبات", "طلباً", "طلب", "application", "applications");
+    public static readonly Noun Request = new("طلب واحد", "طلبان", "طلبات", "طلباً", "طلب", "request", "requests");
+    public static readonly Noun College = new("كلية واحدة", "كليتان", "كليات", "كلية", "كلية", "college", "colleges");
+    public static readonly Noun Team = new("فريق واحد", "فريقان", "فرق", "فريقاً", "فريق", "team", "teams");
+    public static readonly Noun Reward = new("جائزة واحدة", "جائزتان", "جوائز", "جائزة", "جائزة", "reward", "rewards");
+    public static readonly Noun JobOffer = new("عرض عمل واحد", "عرضا عمل", "عروض عمل", "عرض عمل", "عرض عمل", "job offer", "job offers");
     public static readonly Noun Solution = new("حل واحد", "حلان", "حلول", "حلاً", "حل", "solution", "solutions");
 
     public string InArabic(long number) => number switch

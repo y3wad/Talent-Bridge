@@ -28,7 +28,7 @@ The first pages showed these, but the backend has no endpoint for them. Those of
 | Student number, year of study, skills, personal link at registration and in the profile | `Register`, `Profile` | `RegisterStudentRequest` has email, password, full name, university and major only. There is no student profile editing. | **Part 7:** skills, profile and the setup walkthrough (D12). Dropped from registration on 28 December 2026 (D98). |
 | "All users" list with search, join date and last activity | `AdminUsers` | No list of all accounts. `GET /api/admin/staff` lists Admins. Organizations list their representatives and evaluators; universities list their students. Disable and enable work by email. | **Done (D113):** disable, enable and 2FA reset by email. **Part 7:** the searchable list of all accounts (D106). |
 | Supervisors with "maximum teams" and assigning supervisors to teams | Removed (D113) | The backend has **evaluators** (D63, D64): accounts of a company, or of a university college, who evaluate submissions. There are no supervisors and no team assignment. | **Not included.** Evaluators do this work: an Evaluators page (part 3b). |
-| Companies sending challenge requests that a university approves and "publishes to students" | `UniversityRequests`, `UniversityRequestsState` | None. Universities and companies both post challenges themselves (`Visibility` `Public` or `University`). What a university approves is a **team's request to represent it** (`/api/representation-requests`). | **Outdated.** Replaced by a Representation requests page (part 3f). |
+| Companies sending challenge requests that a university approves and "publishes to students" | Removed (D117) | None. Universities and companies both post challenges themselves (`Visibility` `Public` or `University`). What a university approves is a **team's request to represent it** (`/api/representation-requests`). | **Done (D117):** the page `/university/requests` shows the teams that ask. |
 | "Account requests" with organization documents | Removed (D116) | What Admins review are **student ID applications** (`/api/verifications`, with the ID image). | **Done (D116):** the ID applications page. |
 | Dashboard statistics | Every dashboard | No statistics endpoint. | **Part 6:** dashboards with counts and short lists taken from the list endpoints. **Part 7:** real statistics. |
 
@@ -48,9 +48,11 @@ The rule for the release (D96): every page shows real data, in both languages. A
 | Company and university: challenges, posting one, one challenge, one solution | `/company` and `/university`, each with `/challenges`, `/new-challenge`, `/challenges/{id}`, `/solutions/{id}` | Both | **Real** (D114) |
 | Company: dashboard, profile, settings, notifications | `/company` and below | Arabic | Sample |
 | University: evaluators and representatives | `/university/people` | Both | **Real** (D113) |
-| University: dashboard, requests, students, profile, settings, notifications | `/university` and below | Arabic | Sample |
+| University: home, team requests, students, transfers, colleges and majors | `/university`, `/university/requests`, `/students`, `/transfers`, `/colleges` | Both | **Real** (D117) |
+| University: profile, settings, notifications | `/university` and below | Arabic | Sample |
 | Evaluator: home, challenges, posting one, one challenge, one solution | `/evaluator`, `/evaluator/challenges`, `/new-challenge`, `/challenges/{id}`, `/solutions/{id}` | Both | **Real** (D115) |
 | Admin: challenges, organizations, accounts | `/admin/challenges`, `/admin/organizations`, both with `/{id}`, `/admin/users` | Both | **Real** (D113) |
+| Admin: the students of a university | `/admin/organizations/{id}/students` | Both | **Real** (D117) |
 | Admin: home, ID applications | `/admin`, `/admin/applications`, `/admin/applications/{id}` | Both | **Real** (D116) |
 | Error page | `/Error` | English | The framework's default text |
 | An address that does not exist | any | None | The browser's own error page, because the site answers 404 without a page (found 29 Dec 2026; with part 6) |
@@ -125,11 +127,11 @@ A representative belongs to a **company** or a **university**. A university has 
 
 | Feature | Endpoints | Page now | Gap | Part |
 |---|---|---|---|---|
-| Students (lead: all, or by college; college representative: their college) with their activity | `GET /api/universities/{id}/students` | `UniversityStudents` (mock) | Real list | 3f |
-| Representation requests from teams: approve or decline (lead, or the college of the team leader's major, D66) | `GET /api/representation-requests`, `POST /api/teams/{id}/representation/approve`, `/decline`, `GET /api/teams/{id}` | `UniversityRequests` (**outdated**) | Rewrite as representation requests | 3f |
-| Colleges and majors: add and rename colleges (lead); add, rename and remove majors, link a major to a category | `GET/POST/PUT .../colleges`, `POST/PUT/DELETE /api/colleges/{id}/majors` | None | New page | 3f, category links included |
-| College representatives (lead): add, move to another college, disable | `POST /api/organizations/{id}/representatives`, `.../college`, `.../active` | None | New, on the organization page | 3f |
-| Change a student's major; transfers between colleges (request, accept, decline, cancel) | `PUT .../students/{email}/major`, `/major-transfers` and its actions | None | New page | 3f |
+| Students (lead: all, or by college; college representative: their college) with their activity | `GET /api/universities/{id}/students` | `UniversityStudents` (`/university/students`) (D117) | None | Done |
+| Representation requests from teams: approve or decline (lead, or the college of the team leader's major, D66) | `GET /api/representation-requests`, `POST /api/teams/{id}/representation/approve`, `/decline`, `GET /api/teams/{id}` | `UniversityRequests` (`/university/requests`) (D117) | None | Done |
+| Colleges and majors: add and rename colleges (lead); add, rename and remove majors, link a major to a category | `GET/POST/PUT .../colleges`, `POST/PUT/DELETE /api/colleges/{id}/majors` | `UniversityColleges` (`/university/colleges`), and `AdminOrganization` for an Admin (D117) | None | Done |
+| College representatives (lead): add, move to another college, disable | `POST /api/organizations/{id}/representatives`, `.../college`, `.../active` | `UniversityPeople` (`/university/people`) (D113) | None | Done |
+| Change a student's major; transfers between colleges (request, accept, decline, cancel) | `PUT .../students/{email}/major`, `/major-transfers` and its actions | `UniversityStudents`, `UniversityTransfers` (`/university/transfers`), and `AdminStudents` for an Admin (D117) | None | Done |
 | Move a support thread to a college or university-wide | `PUT /api/support/threads/{id}/scope` | None | With the support chat | 6 |
 
 ## Evaluator

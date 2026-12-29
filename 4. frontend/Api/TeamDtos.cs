@@ -27,6 +27,18 @@ public sealed record InvitationResponse(
 /// <summary>The team's request to represent its university, and the answer.</summary>
 public sealed record RepresentationResponse(OrganizationRef University, RepresentationStatus Status, DateTime RequestedAt, DateTime? DecidedAt);
 
+/// <summary>A team's request to represent the university, as its representatives see it.</summary>
+public sealed record RepresentationRequestResponse(
+    Guid TeamId, string TeamName, TeamChallengeRef Challenge, TeamStage Stage, RepresentationResponse Representation, IReadOnlyList<TeamMemberResponse> Members)
+{
+    public const string List = "api/representation-requests";
+
+    /// <summary>Nobody has answered yet, and the team is not finished, so an answer is still possible (D66).</summary>
+    public bool Waits => Representation.Status == RepresentationStatus.Pending && Stage is TeamStage.Forming or TeamStage.Submitted;
+
+    public TeamMemberResponse? Leader => Members.FirstOrDefault(m => m.Role == MemberRole.Leader);
+}
+
 public sealed record TeamResponse(
     Guid Id,
     string Name,
