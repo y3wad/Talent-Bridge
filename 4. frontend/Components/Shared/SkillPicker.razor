@@ -1,6 +1,6 @@
-@* The skills of a challenge: picked from those the platform knows, or a new one that is typed (D35). *@
+@* Skills picked from those the platform knows, by their name in either language (D102). A challenge can also bring a new one
+   that is typed (D35); students only pick (OnlyListed). *@
 @using TalentBridge.Api
-@using TalentBridge.Data
 @inherits TranslatedComponent
 @inject ApiClient Api
 
@@ -9,42 +9,46 @@
     <ul class="picked-skills">
       @foreach (var skill in Skills)
       {
-          <li class="skill" @key="skill"><bdi>@skill</bdi><button type="button" class="skill-remove" aria-label="@L.T("حذف", "Remove") @skill" @onclick="() => RemoveAsync(skill)"><Icon Name="x" /></button></li>
+          <li class="skill" @key="skill"><bdi>@L.Skill(skill)</bdi><button type="button" class="skill-remove" aria-label="@L.T("حذف", "Remove") @L.Skill(skill)" @onclick="() => RemoveAsync(skill)"><Icon Name="x" /></button></li>
       }
     </ul>
 }
 @if (Skills.Count < ChallengeTemplate.MaxSkills)
 {
-    <SearchField @ref="picker" TItem="NamedOption" Id="@Id" Icon="wrench" Placeholder="@L.T("اكتب مهارة...", "Type a skill...")" Search="FindAsync" Limit="ListLimit" Name="s => s.Name"
-                 OtherText="@(name => L.T($"إضافة «{name}»", $"Add “{name}”"))" Value="null" ValueChanged="PickedAsync" />
+    <SearchField @ref="picker" TItem="string" Id="@Id" Icon="wrench" Placeholder="@(OnlyListed ? L.T("ابحث عن مهارة...", "Search for a skill...") : L.T("اكتب مهارة...", "Type a skill..."))"
+                 Search="FindAsync" Limit="SkillSearch.Limit" Name="L.Skill" OtherName="s => SkillNames.InOtherLanguage(s, L.IsEnglish)"
+                 OtherText="@(OnlyListed ? null : name => L.T($"إضافة «{name}»", $"Add “{name}”"))" Value="null" ValueChanged="PickedAsync" />
 }
 
 @code {
-    private const int ListLimit = 50; // the most skills the API gives in one answer
-
     [Parameter, EditorRequired] public string Id { get; set; } = "";
+    /// <summary>The stored names of the picked skills.</summary>
     [Parameter, EditorRequired] public List<string> Skills { get; set; } = [];
+    /// <summary>No new skills: only those of the list.</summary>
+    [Parameter] public bool OnlyListed { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
 
-    private SearchField<NamedOption>? picker;
+    private SearchField<string>? picker;
+    private SkillSearch search = default!;
 
     /// <summary>A skill was typed but not taken.</summary>
     public bool Unresolved => picker is { Unresolved: true };
 
-    private async Task<IReadOnlyList<NamedOption>?> FindAsync(string typed, CancellationToken ct)
-    {
-        await Task.Delay(200, ct); // the next letter may be on its way
-        var found = await Api.GetAsync<List<NamedOption>>(Query.Of("api/skills", new() { ["search"] = typed.Trim(), ["limit"] = ListLimit }), ct: ct);
-        return found.Value?.Where(s => !Has(s.Name)).ToList();
-    }
+    protected override void OnInitialized() => search = new SkillSearch(Api, L);
+
+    private async Task<IReadOnlyList<string>?> FindAsync(string typed, CancellationToken ct) =>
+        (await search.FindAsync(typed, ct))?.Where(s => !Has(s)).ToList();
 
     private bool Has(string name) => Skills.Contains(name, StringComparer.OrdinalIgnoreCase);
 
-    private Task PickedAsync(Picked<NamedOption>? skill)
+    private Task PickedAsync(Picked<string>? picked)
     {
-        if (skill is null || Has(skill.Name))
+        if (picked is null)
             return Task.CompletedTask;
-        Skills.Add(skill.Name.Length > ChallengeTemplate.MaxSkillLength ? skill.Name[..ChallengeTemplate.MaxSkillLength].Trim() : skill.Name);
+        var name = picked.Item ?? SkillNames.Stored(picked.Name);
+        if (Has(name))
+            return Task.CompletedTask;
+        Skills.Add(name.Length > ChallengeTemplate.MaxSkillLength ? name[..ChallengeTemplate.MaxSkillLength].Trim() : name);
         return OnChanged.InvokeAsync();
     }
 

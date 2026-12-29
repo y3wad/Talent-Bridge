@@ -3,6 +3,7 @@ using backend.Auth;
 using backend.Challenges;
 using backend.Evaluations;
 using backend.Organizations;
+using backend.Students;
 using backend.Submissions;
 using backend.Support;
 using backend.Teams;
@@ -74,6 +75,7 @@ public static class OpenApiSetup
                  "skills":["Web development","Databases"],"difficulty":null,"estimatedHours":40,
                  "minTeamSize":2,"maxTeamSize":4,"collegeId":null}
                 """,
+            [typeof(StudentSkillsRequest)] = """{"skills":["Python","Data analysis","Teamwork"]}""",
             [typeof(CreateTeamRequest)] = """{"name":"Byte Me"}""",
             [typeof(SubmitRequest)] = """{"teamId":"3fa85f64-5717-4562-b3fc-2c963f66afa6","solutionUrl":"https://github.com/byte-me/inventory-dashboard"}""",
             [typeof(EvaluateRequest)] = """{"score":85,"whatWorkedWell":"Clear dashboard and accurate figures.","whatToImprove":"Add tests for the export."}""",

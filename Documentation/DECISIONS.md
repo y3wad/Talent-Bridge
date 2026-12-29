@@ -22,7 +22,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D9 | ID proof route for non-partner universities | 15 Dec 2026 | Accepted; changed by D53 |
 | D10 | Only verified students get an account | 15 Dec 2026 | Accepted; changed by D53 |
 | D11 | ID images in private server file storage with retention | 15 Dec 2026 | Accepted; changed by D53 |
-| D12 | Student skills and profile setup | 15 Dec 2026 | Accepted; not built yet (before the release, D93) |
+| D12 | Student skills and profile setup | 15 Dec 2026 | Accepted; built 30 Dec 2026 as designed in D102 |
 | D13 | Recommendations learn contributed categories | 15 Dec 2026 | Accepted |
 | D14 | Who posts challenges, visibility, and who evaluates | 15 Dec 2026 | Accepted; changed by D64 |
 | D15 | Several categories per challenge | 15 Dec 2026 | Accepted; changed by D58 |
@@ -112,7 +112,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D99 | The website as a container, and a staging site on the test VM | 29 Dec 2026 | Accepted |
 | D100 | A code confirms the email address before a registration or an ID application | 29 Dec 2026 | Accepted; extended by D103 |
 | D101 | The student's pages, and the major in `GET /api/auth/me` | 29 Dec 2026 | Accepted |
-| D102 | Student skills, profile and the setup walkthrough | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D102 | Student skills, profile and the setup walkthrough | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D103 | Forgot password | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D105 | Statistics on the dashboards | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
@@ -225,7 +225,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** *(reconstructed)* recommendations and the skills a challenge asks for only work when students say what they can do; a walkthrough gets the profile filled in at the start.
 - **Source:** planning chat.
 - **Affects:** DATABASE_V2, UC3, UC29.
-- **Details (as built):** **not built yet.** The tables and the column exist, and recommendations read `StudentSkills`, but no endpoint writes a student's skills and `ProfileSetupCompleted` is always `false`. Since 29 December 2026 it belongs to the release (D93): a design is proposed to the user first.
+- **Details (as built):** built on 30 December 2026 as designed in D102. Until then the tables and the column existed, but no endpoint wrote a student's skills.
 
 ### D13. Recommendations learn contributed categories
 - **Decision:** AI recommendations learn which challenge categories each student actually contributes to (through team submissions) and recommend more like them. If the AI service is down, the backend falls back to open challenges visible to the student.
@@ -402,7 +402,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Posters should not be blocked by a missing skill, and case-insensitive matching keeps duplicates out.
 - **Source:** Step 5, challenges API (user chose "Names, created if new").
 - **Affects:** DATABASE_V2 (Skills), sequence 3.
-- **Details (as built):** `ChallengeService` and `GET /api/skills` (`ChallengesTests`). Only posters add skills so far; students cannot enter theirs yet (D12). *Added by D114 (29 Dec 2026):* two challenges that bring the same new skill at the same moment both succeed.
+- **Details (as built):** `ChallengeService` and `GET /api/skills` (`ChallengesTests`). Only posters add skills; students pick from the list (D102). *Added by D114 (29 Dec 2026):* two challenges that bring the same new skill at the same moment both succeed. *Added by D102 (30 Dec 2026):* the list starts with 253 common skills, and a student gets a challenge's new skill only once the challenge has opened.
 
 ### D36. Who sees which challenges
 - **Decision:** Only signed-in users can browse. Students browse only running challenges (see D40). Representatives and evaluators see `Open` and `Closed` challenges that are `Public` or target their organization, plus every challenge of their own organization in any status (`mine=true` lists only those). Admins see all, and use `status=PendingReview` as the manual check queue. A challenge the viewer may not see answers 404. Check results and moderation details (`QualityScore`, `QualityReasons`, moderator) are shown only to the posting organization and to Admins. *Changed by D60: the check's Admin notes are shown to Admins only.* The list supports `search` (title, description and goals, case-insensitive), `categoryId`, `skill`, `status`, `visibility` and paging (`page`, `pageSize` up to 100).
@@ -1216,7 +1216,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** six days are left; the core loop is what the release must show working.
 - **Source:** frontend phase; the user accepted the marks and the cut list and set the core loop.
 - **Affects:** `FRONTEND_GAPS.md`, PROJECT_PLAN (future work), CHANGE_PLAN.
-- **Details (as built):** The foundation is built (D88 to D91); the pages follow one role at a time (CHANGE_PLAN, "Frontend phase"). Student registration and the ID application are built (D98). Students' skills and profile setup (D12) are among the fields after the release.
+- **Details (as built):** The foundation is built (D88 to D91); the pages follow one role at a time (CHANGE_PLAN, "Frontend phase"). Student registration and the ID application are built (D98). Students' skills and profile setup (D12) were built on 30 December 2026 (D102).
 - **Changed by D96 (28 Dec 2026):** a page that is not finished in time, or has only one language, is left out of the release instead of being shown with sample data.
 - **Changed by the user on 29 December 2026:**
   - The release waits until every feature works on the site. The marks "1 January" and "after release", the cut list and "future work" for forgot password, notifications and the student profile no longer apply. Nothing is hidden or left for later.
@@ -1608,7 +1608,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the changes noted under D102, D103 and D108. They are built in the order given in CHANGE_PLAN.md, "Current work order". Each one says whether it is built; when it is, "Details (as built)" follows.
 
 ### D102. Student skills, profile and the setup walkthrough
-- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026, built on 30 Dec 2026.
 - **What a student gets:**
   - After the first sign-in, a short walkthrough: choose the major (when the university has a list and none is chosen yet), choose skills, done. "Later" is always possible; a card on the dashboard then reminds the student.
   - A profile page with the name, university, college, major, skills, submissions and wins. The student changes the skills there at any time. The name stays as it was checked at registration.
@@ -1620,6 +1620,18 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - Students pick from a list and cannot type new skills. (The design let them type one.)
   - The list starts with common skills across all fields, shown in Arabic and English. The skills that challenges add join it.
   - Companies do not see students' skills. Only the student does.
+- **Affects:** DATABASE_V2 (Skills, StudentSkills, Students), DOMAIN_MODEL_V2, SEQUENCE_DIAGRAMS (flow 17), FUNCTION_DIAGRAM (F13, F14), USE_CASE_DIAGRAM (UC3, UC29), Swagger, the frontend and its README, FRONTEND_GAPS, the staging test data, CHANGE_PLAN, PROJECT_PLAN.
+- **Details (as built, 30 Dec 2026):**
+  - **The list** starts with 253 common skills: for everybody, and for each of the 27 default fields (`Students/SkillCatalog.cs`). Every start of the backend adds those that are missing. No migration was needed.
+  - **Both languages:** the database holds one name for a skill, as for the categories. The website has the Arabic names of the starting skills (`Data/SkillNames.cs`; names such as Python stay as they are). A search finds a skill by either name. A poster who types an Arabic name of the list gets the skill of the list and not a second one. A skill that a challenge adds is shown as its poster typed it.
+  - **A challenge's new skill reaches students once the challenge has opened.** A challenge that a check blocked, or that still waits for one, may name anything, and students must not see that. A skill the student already has may stay.
+  - **Suggestions:** at most 12. First the skills that open challenges of the student's field ask for, the most wanted first, then common skills of the field. So the list is never empty on a new site.
+  - **The first sign-in:** the API's answer to a sign-in says when it is the first one of the account. The website then opens `/welcome`: the major, the skills, done. "Later" goes on to the page the student wanted.
+  - **The card on the dashboard** stays until the setup is finished. It replaces the card that asked only for the major.
+  - **The challenges page** filters by skill. Its list holds only skills that open challenges ask for, so a choice never gives an empty page.
+  - **Nobody else sees the skills:** no answer for a representative, an evaluator or an Admin holds them. A test checks it.
+  - **Recommendations:** nothing changed in the AI. A test with the service's own ranking shows that a matching skill moves a challenge up.
+  - **Tests:** 10 new ones in `backend.Tests`, 1 for the text AI and 30 for the pages. In Edge against the real backend: 28 checks in both languages, dark mode and phone width.
 
 ### D103. Forgot password
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026, built on 30 Dec 2026.

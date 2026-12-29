@@ -181,7 +181,7 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 6d. Home pages with statistics (D105), profiles, Settings with password and two-factor for every role, "not found" and error pages, and the test that compares the backend with the site | **Done** 30 Dec 2026 (D105, D121; closing: D118) |
 | 7.1 Every API error in Arabic (D110) | **Done** 30 Dec 2026 (D110) |
 | 7.2 Forgot password (D103) | **Done** 30 Dec 2026 (D103) |
-| 7.3 Student skills, profile and walkthrough (D102) | Not started |
+| 7.3 Student skills, profile and walkthrough (D102) | **Done** 30 Dec 2026 (D102) |
 | 7.4 Notifications, and the email with the ID result (D104) | Not started |
 | 7.5 The Admin's list of all accounts (D106) | Not started |
 | 7.6 Changing Admin profiles and representatives' names (D107) | Not started |
@@ -331,6 +331,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
    - **Settings, profiles and home pages with numbers for every role (D121, D105), done 30 Dec 2026** (step 23).
    - **Every API error in Arabic (D110), done 30 Dec 2026** (step 24).
    - **A forgotten password (D103), done 30 Dec 2026** (step 25).
+   - **Student skills, profile and the setup (D102), done 30 Dec 2026** (step 26).
    - Next: part 7 of the current work order.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
@@ -369,6 +370,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 24. **Every API error in Arabic (D110), done 30 Dec 2026** (frontend only). All titles that the API can answer with have an Arabic text, and the messages on single fields are in plain words in both languages. A test reads the backend's source and fails when a new error has no text. Checked: all frontend tests (25 new), and refused forms in Edge against the real backend in both languages.
 
 25. **A forgotten password (D103), done 30 Dec 2026** (backend and frontend). Every role can ask for a code by email on `/forgot-password` and choose a new password; every session of the account ends, and two-step verification stays on. The answer and its time are the same whether or not the address has an account. New: `POST /api/auth/password-reset` and `/confirm`, and the migration `EmailCodePurpose` (two columns in `EmailConfirmations`). Checked: all backend tests (283, 17 new) and frontend tests (1389, 16 new), and 18 checks in Edge against the real backend, in both languages, dark mode and phone width.
+26. **Student skills, profile and the setup (D102), done 30 Dec 2026** (backend and frontend). A student's first sign-in leads to `/welcome`: the major, the skills, done, or "Later". Skills are picked from a list of 253 common ones in Arabic and English, plus those of challenges once they have opened; students cannot type new ones, and nobody else sees theirs. The profile page shows and changes them, a card on the dashboard reminds, and the challenges page filters by skill. New: `GET /api/students/me/profile`, `PUT /api/students/me/skills`, `GET /api/students/me/skill-suggestions`, `POST /api/students/me/setup/finish`, `inUse` in `GET /api/skills`, `firstSignIn` in the answer to a sign-in. No migration. Checked: all backend tests (293, 10 new) and frontend tests (1419, 30 new), the text AI's test, and 28 checks in Edge against the real backend.
 
 ## Documentation audit (26 Dec 2026)
 
@@ -398,9 +400,9 @@ Once the frontend work is done, update `Documentation/TalentBridge Backend Chapt
 | 6.3 | Admin reset of two-factor authentication and the server command | D86 |
 | 6.4 | Limits on login, registration, refresh, two-factor codes, email codes (per address, per network and for the whole site a day), password changes and `/health`; HSTS | D70, D74, D77, D82, D86, D92, D100 |
 | 6.5 | What never reaches the logs; the 30-day limit on ID images in the backups | D73, D79 |
-| 7.1 | Two-factor endpoints, password change, forgotten password, Admin reset, the email code; `emailProof` in the registration and the ID application; the major, its college and `mayChooseMajor` in `GET /api/auth/me` | D86, D87, D92, D100, D101 |
-| 7.3 | Only an open challenge can be closed | D118 |
-| 9.1, 9.2, Appendix A | Error format, 429 with `Retry-After`; the new endpoints: `/api/auth/2fa` (6), `/api/auth/password`, `/api/admin/accounts/{email}/2fa/reset`, `/health`, `/api/auth/email-code` and `/confirm`, `/api/auth/password-reset` and `/confirm`, `/api/statistics` (numbers for each role's home page, kept for one minute) | D72, D77, D86, D92, D100, D105 |
+| 7.1 | Two-factor endpoints, password change, forgotten password, Admin reset, the email code; `emailProof` in the registration and the ID application; the major, its college and `mayChooseMajor` in `GET /api/auth/me`; a student's profile, skills and setup, and `firstSignIn` in the answer to a sign-in | D86, D87, D92, D100, D101, D102 |
+| 7.3 | Only an open challenge can be closed; the list of skills starts with common ones of every field | D118, D102 |
+| 9.1, 9.2, Appendix A | Error format, 429 with `Retry-After`; the new endpoints: `/api/auth/2fa` (6), `/api/auth/password`, `/api/admin/accounts/{email}/2fa/reset`, `/health`, `/api/auth/email-code` and `/confirm`, `/api/auth/password-reset` and `/confirm`, `/api/statistics` (numbers for each role's home page, kept for one minute), `/api/students/me/profile`, `/skills`, `/skill-suggestions` and `/setup/finish` | D72, D77, D86, D92, D100, D102, D105 |
 | New section after 9 | Deployment: Docker Compose with the website's container, the staging site, reverse proxy, health, migrations bundle, backups and restore, deployment checklist, sending emails (server, login, DNS records), what to do when the signing key leaks | D71, D74–D79, D85, D88, D94, D99, D100 |
 | 10 (Table 14) | The suites and totals (89 then), the faster test setup, CI | D61, D80, D83, D84 |
 | 11 (Table 15) | Step 6 (completion pass) and the frontend phase | CHANGE_PLAN |

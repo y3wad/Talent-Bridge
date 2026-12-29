@@ -3,6 +3,7 @@ using backend.Ai;
 using backend.Common;
 using backend.Data;
 using backend.Models;
+using backend.Students;
 using backend.Support;
 using Microsoft.EntityFrameworkCore;
 
@@ -84,7 +85,7 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             challenges = challenges.Where(c => c.Categories.Any(x => x.CategoryId == categoryId));
         if (!string.IsNullOrWhiteSpace(query.Skill))
         {
-            var skill = NormalizeSkillName(query.Skill).ToLower();
+            var skill = SkillText.Clean(query.Skill).ToLower();
             challenges = challenges.Where(c => c.RequiredSkills.Any(x => x.Skill.Name.ToLower() == skill));
         }
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -374,8 +375,6 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
 
     // ---------- Skills (D35) ----------
 
-    private const long NewSkillsLock = 0x5442_534B_494C; // any number that no other lock uses
-
     /// <summary>
     /// Links the challenge to the named skills (case-insensitive match), creating those that do not exist yet, and saves
     /// everything. New skills are added by one request at a time: when two challenges bring the same one at the same
@@ -393,7 +392,7 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({NewSkillsLock})", ct); // until the end of the transaction
+        await SkillSeeder.HoldNewSkillsAsync(db, ct);
         existing = await db.Skills.Where(s => lowered.Contains(s.Name.ToLower())).ToListAsync(ct);
         LinkSkills(challenge, names, existing);
         await db.SaveChangesAsync(ct);
@@ -430,7 +429,7 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         {
             if (string.IsNullOrWhiteSpace(raw))
                 continue;
-            var name = NormalizeSkillName(raw);
+            var name = SkillText.Clean(raw);
             if (name.Length > ChallengeLimits.MaxSkillLength)
                 return ServiceResult<IReadOnlyList<string>>.Fail(ServiceError.Validation,
                     $"Skill names can be at most {ChallengeLimits.MaxSkillLength} characters.");
@@ -439,8 +438,6 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         }
         return result;
     }
-
-    private static string NormalizeSkillName(string name) => string.Join(' ', name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     // ---------- Template (D41) ----------
 

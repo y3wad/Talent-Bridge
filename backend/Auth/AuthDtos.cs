@@ -45,13 +45,15 @@ public record LoginRequest(
 
 public record RefreshRequest([Required] string RefreshToken);
 
+/// <summary>The tokens of a session. <c>FirstSignIn</c> is true only for the first sign-in of an account: the website then starts a student's setup (D102).</summary>
 public record TokenResponse(
     string AccessToken,
     DateTime AccessTokenExpiresAt,
     string RefreshToken,
     DateTime RefreshTokenExpiresAt,
     string Email,
-    string Role);
+    string Role,
+    bool FirstSignIn = false);
 
 /// <summary>Returned (with 403) when an applicant with no account yet logs in with the application's password.</summary>
 public record ApplicationStatusResponse(string Status, string? ReviewNote, DateTime SubmittedAt);

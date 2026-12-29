@@ -39,7 +39,7 @@
                         class="@(isPicked ? "selected" : "") @(index == active ? "active" : "")"
                         @onmousedown="() => PickAsync(item)" @onmousedown:preventDefault>
                         <Icon Name="@Icon" />
-                        <span><bdi>@Name(item)</bdi>@if (Detail?.Invoke(item) is { } detail) {<small><bdi>@detail</bdi></small>}</span>
+                        <span><bdi>@Name(item)</bdi>@if ((Detail ?? OtherName)?.Invoke(item) is { } detail) {<small><bdi>@detail</bdi></small>}</span>
                     </li>
                 }
                 @if (found.Count == 0 && !looking)
@@ -79,6 +79,9 @@
     /// <summary>A second, smaller line under a name in the list.</summary>
     [Parameter] public Func<TItem, string?>? Detail { get; set; }
 
+    /// <summary>The same thing's name in the other language: shown as the second line, and accepted when it is typed whole.</summary>
+    [Parameter] public Func<TItem, string?>? OtherName { get; set; }
+
     /// <summary>The most names <see cref="Search"/> gives: a list this long says that there may be more.</summary>
     [Parameter] public int Limit { get; set; } = int.MaxValue;
 
@@ -102,7 +105,8 @@
     private string ListId => Id + "-list";
     private string OptionId(int index) => $"{Id}-option-{index}";
     private bool CanKeep => OtherText is not null && !looking && picked is null && Typed.Length > 0 && Exact is null;
-    private TItem? Exact => found?.FirstOrDefault(item => ArabicText.Same(Name(item), text));
+    private TItem? Exact => found?.FirstOrDefault(item => ArabicText.Same(Name(item), text))
+        ?? found?.FirstOrDefault(item => OtherName?.Invoke(item) is { } other && ArabicText.Same(other, text));
 
     // The page changed the value itself.
     protected override void OnParametersSet()

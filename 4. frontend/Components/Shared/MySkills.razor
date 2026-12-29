@@ -1,0 +1,74 @@
+@* The skills on the student's own profile, and changing them (D102). Only the student sees them. *@
+@using TalentBridge.Api
+@inherits DataPage
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><Icon Name="wrench" />@L.T("مهاراتي", "My skills")</h2>
+    @if (chosen is null)
+    {
+        <button type="button" class="btn btn-outline" @onclick="() => { chosen = [.. Profile.Skills]; saved = false; }"><Icon Name="pencil" />@(Profile.Skills.Count == 0 ? L.T("اختيار المهارات", "Choose skills") : L.T("تغيير المهارات", "Change the skills"))</button>
+    }
+  </div>
+  @if (chosen is null)
+  {
+      @if (saved)
+      {
+          <p class="notice" role="status"><Icon Name="circle-check" />@L.T("حُفظت مهاراتك.", "Your skills are saved.")</p>
+      }
+      @if (Profile.Skills.Count == 0)
+      {
+          <p class="panel-empty">@L.T("اختر ما تجيده، لتظهر لك التحديات التي تطلبه أولاً.", "Choose what you are good at, to see the challenges that ask for it first.")</p>
+      }
+      else
+      {
+          <ul class="picked-skills">
+            @foreach (var skill in Profile.Skills.OrderBy(L.Skill, StringComparer.Create(L.Culture, true)))
+            {
+                <li class="skill" @key="skill"><bdi>@L.Skill(skill)</bdi></li>
+            }
+          </ul>
+      }
+      <p class="small-note">@L.T("لا يرى مهاراتك أحد غيرك. نستخدمها لنقترح عليك تحديات تناسبك.", "Nobody but you sees your skills. They are used to suggest challenges that fit you.")</p>
+  }
+  else
+  {
+      <form class="skills-form" @onsubmit="SaveAsync">
+        <StudentSkills @ref="skillChoice" Id="p-skill" Skills="chosen" OnChanged="StateHasChanged" />
+        @if (error is not null)
+        {
+            <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+        }
+        <div class="form-buttons">
+          <button type="submit" class="btn btn-primary" disabled="@(working || ApiProblem.Blocks(error, Time))"><Icon Name="save" />@L.T("حفظ المهارات", "Save the skills")</button>
+          <button type="button" class="btn btn-outline" disabled="@working" @onclick="() => (chosen, error) = (null, null)">@L.T("إلغاء", "Cancel")</button>
+        </div>
+      </form>
+  }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public StudentProfileResponse Profile { get; set; } = default!;
+    [Parameter] public EventCallback<StudentProfileResponse> OnSaved { get; set; }
+    [Inject] private TimeProvider Time { get; set; } = default!;
+
+    private List<string>? chosen; // while they are being changed
+    private StudentSkills? skillChoice;
+    private ApiError? error;
+    private bool working, saved;
+
+    private async Task SaveAsync()
+    {
+        if (working || chosen is null || skillChoice is { Unresolved: true })
+            return;
+        working = true;
+        var result = await Api.PutAsync<StudentProfileResponse>(StudentProfileResponse.SkillsPath, new { skills = chosen });
+        if (result.Value is { SetupCompleted: false, Skills.Count: > 0 }) // chosen here, so the home page need not ask for them any more
+            result = await Api.PostAsync<StudentProfileResponse>(StudentProfileResponse.FinishPath);
+        (working, error) = (false, result.Error);
+        if (result.Value is not { } profile)
+            return;
+        (chosen, saved) = (null, true);
+        await OnSaved.InvokeAsync(profile);
+    }
+}

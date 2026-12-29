@@ -47,8 +47,9 @@
     </div>
     <div class="filter">
       <label for="f-skill">@L.T("المهارة", "Skill")</label>
-      <SearchField TItem="NamedOption" Id="f-skill" Icon="wrench" Placeholder="@L.T("جميع المهارات", "All skills")"
-                   Search="FindSkillsAsync" Limit="SkillLimit" Name="s => s.Name" Value="skill" ValueChanged="PickSkill" />
+      <SearchField TItem="string" Id="f-skill" Icon="wrench" Placeholder="@L.T("جميع المهارات", "All skills")"
+                   Search="skills.FindInUseAsync" Limit="SkillSearch.Limit" Name="L.Skill" OtherName="s => SkillNames.InOtherLanguage(s, L.IsEnglish)"
+                   Value="skill is null ? null : new Picked<string>(L.Skill(skill), skill)" ValueChanged="PickSkill" />
     </div>
   </form>
 
@@ -110,7 +111,7 @@
                     <div class="ch-skills">
                       @foreach (var name in challenge.Skills.Take(SkillsOnCard))
                       {
-                          <span><bdi>@name</bdi></span>
+                          <span><bdi>@L.Skill(name)</bdi></span>
                       }
                       @if (challenge.Skills.Count > SkillsOnCard)
                       {
@@ -132,7 +133,6 @@
 
 @code {
     private const int PageSize = 12, SkillsOnCard = 4;
-    private const int SkillLimit = 50; // the most skills the API gives in one answer
     private const string ForUniversity = "university", ForAll = "public"; // the tabs, as they are in the address
 
     /// <summary>What the list shows, as it is in the page's address.</summary>
@@ -151,7 +151,8 @@
     private Filter? asked; // on its way to the address
     private bool loaded;
     private string? search; // what is in the search field
-    private Picked<NamedOption>? skill;
+    private string? skill; // the stored name of the picked one
+    private SkillSearch skills = default!; // those that open challenges ask for
     private IReadOnlyList<NamedOption> categories = [];
     private PagedResponse<ChallengeResponse>? found;
     private ApiError? error;
@@ -163,6 +164,8 @@
         (ForUniversity, "graduation-cap", L.T("لجامعتي", "For my university")),
     ];
 
+    protected override void OnInitialized() => skills = new SkillSearch(Api, L);
+
     // Every change goes through the address: the list is loaded when the address changed, and only then.
     protected override async Task OnParametersSetAsync()
     {
@@ -172,7 +175,7 @@
             return;
         var first = !loaded;
         (loaded, shown, asked, search) = (true, wanted, null, wanted.Search);
-        skill = wanted.Skill is { } name ? new Picked<NamedOption>(name, null) : null;
+        skill = wanted.Skill;
         await (first ? Task.WhenAll(LoadAsync(), LoadCategoriesAsync()) : LoadAsync());
     }
 
@@ -201,13 +204,10 @@
         StateHasChanged();
     }
 
-    private async Task<IReadOnlyList<NamedOption>?> FindSkillsAsync(string typed, CancellationToken ct) =>
-        (await Api.GetAsync<IReadOnlyList<NamedOption>>(Query.Of("api/skills", new() { ["search"] = typed }), ct: ct)).Value;
-
-    private void PickSkill(Picked<NamedOption>? picked)
+    private void PickSkill(Picked<string>? picked)
     {
-        skill = picked;
-        Open(shown with { Skill = picked?.Name, Page = 1 });
+        skill = picked?.Item;
+        Open(shown with { Skill = skill, Page = 1 });
     }
 
     private void Open(Filter filter)

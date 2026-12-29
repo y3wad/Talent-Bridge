@@ -10,7 +10,8 @@ public sealed record TokenResponse(
     string RefreshToken,
     DateTime RefreshTokenExpiresAt,
     string Email,
-    string Role);
+    string Role,
+    bool FirstSignIn = false);
 
 /// <summary>A correct password when a code is needed ("Required") or 2FA must be set up first ("SetupRequired").</summary>
 public sealed record TwoFactorChallengeResponse(string TwoFactor, string TwoFactorToken, DateTime ExpiresAt, string Email, string Role);

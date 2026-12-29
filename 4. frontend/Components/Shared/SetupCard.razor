@@ -1,0 +1,51 @@
+@* On the student's home page: a reminder of the setup while it is not finished (D102); afterwards, while no major is chosen,
+   the list of the university's majors (D55, D101). It shows nothing when there is nothing to do, when an Admin checks the
+   major against the ID (D56), or when the university has no list yet. *@
+@inherits DataPage
+@using TalentBridge.Api
+
+@if (profile is { SetupCompleted: false })
+{
+    <section class="major-card setup-card">
+      <div>
+        <h2><Icon Name="sparkles" />@L.T("أكمل ملفك", "Complete your profile")</h2>
+        <p>@L.T("اختر مهاراتك، وتخصصك إن لم تختره بعد، لتظهر لك التحديات التي تناسبك أولاً. يكفيك دقيقة واحدة.", "Choose your skills, and your major if you have not yet, to see the challenges that fit you first. It takes a minute.")</p>
+      </div>
+      <a href="welcome" class="btn btn-primary"><Icon Name="list-checks" />@L.T("إكمال الملف", "Complete it")</a>
+    </section>
+}
+else if (saved is not null)
+{
+    <p class="notice" role="status"><Icon Name="circle-check" />@L.T("حُفظ تخصصك:", "Your major is saved:") <bdi>@saved.Major.Name</bdi>@L.T("،", ",") <bdi>@saved.College.Name</bdi></p>
+}
+else if (majors.Count > 0)
+{
+    <section class="major-card">
+      <h2><Icon Name="book-open" />@L.T("اختر تخصصك", "Choose your major")</h2>
+      <p>@L.T("يضعك التخصص في كليتك، وتظهر لك تحديات تناسبه. تختاره مرة واحدة، وبعدها يغيّره ممثل كليتك.", "It places you in your college, and the challenges suggested to you fit it. You choose it once; after that your college's representative changes it.")</p>
+      <FirstMajor Majors="majors" OnSaved="SavedAsync" />
+    </section>
+}
+
+@code {
+    /// <summary>The major is saved, so other challenges may fit now.</summary>
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private StudentProfileResponse? profile;
+    private IReadOnlyList<MajorChoice> majors = [];
+    private StudentMajorResponse? saved;
+
+    // Without an answer there is no card: the rest of the page works, and the next visit asks again.
+    protected override async Task OnInitializedAsync()
+    {
+        profile = (await Api.GetAsync<StudentProfileResponse>(StudentProfileResponse.Path, ct: Leaving)).Value;
+        if (profile is { SetupCompleted: true })
+            majors = await FirstMajor.LoadAsync(Api, profile, Leaving);
+    }
+
+    private Task SavedAsync(StudentMajorResponse major)
+    {
+        saved = major;
+        return OnSaved.InvokeAsync();
+    }
+}

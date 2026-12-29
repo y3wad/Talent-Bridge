@@ -18,7 +18,7 @@ namespace frontend.Tests;
 /// <summary>The profile page of every role, the menus that lead to it, and the page for an address that does not exist (D121).</summary>
 public class ProfileTests
 {
-    private const string Me = "api/auth/me", Mine = "api/submissions/mine";
+    private const string Me = StudentProfileResponse.Path, Mine = "api/submissions/mine";
 
     /// <summary>The numbers under the name: "Wins 1".</summary>
     private static string[] Numbers<T>(IRenderedComponent<T> page) where T : IComponent =>
@@ -40,7 +40,7 @@ public class ProfileTests
     {
         var rig = new StudentRig(language);
         var s = rig.Sample;
-        return rig.Answer(Me, new MeResponse(Samples.Me, Roles.Student, s.Leader.FullName, 1, true, new(110, s.Colleges[0].Majors[0].Name), s.Engineering, false))
+        return rig.Answer(Me, Samples.Profile("Python", "Teamwork") with { Name = s.Leader.FullName, University = s.University, Major = new(110, s.Colleges[0].Majors[0].Name), College = s.Engineering })
             .Answer("api/teams", new[] { s.FinishedTeam, s.JoinedTeam })
             .Answer(Mine, new[] { s.Win, s.Solution with { Id = 71, SubmittedAt = Samples.Now } });
     }
@@ -61,16 +61,14 @@ public class ProfileTests
     }
 
     [Theory]
-    [InlineData(true, "Choose your major on the home page")]
+    [InlineData(true, "Choose your major")]
     [InlineData(false, "Your major is checked against your student ID.")]
     public void Without_a_major_the_profile_says_how_to_get_one(bool mayChoose, string text)
     {
-        using var rig = new StudentRig().Answer(Me, new MeResponse(Samples.Me, Roles.Student, "Sara Ahmad", 1, true, MayChooseMajor: mayChoose))
-            .Answer("api/universities", new[] { new UniversityOption(1, "Example University", true, "uni.example") });
+        using var rig = new StudentRig().Answer(Me, Samples.Profile() with { MayChooseMajor = mayChoose });
         var page = Ready(rig.Open<Profile>());
 
         Assert.Contains(text, page.Text());
-        Assert.Contains("University Example University", Facts(page)); // no team knows it yet, the public list does
         Assert.Contains("You have not sent a solution yet.", page.Text());
     }
 

@@ -7,6 +7,7 @@ using backend.Email;
 using backend.Evaluations;
 using backend.JobOffers;
 using backend.Statistics;
+using backend.Students;
 using backend.Submissions;
 using backend.Teams;
 using backend.Storage;
@@ -183,6 +184,8 @@ builder.Services.AddScoped<AiIndexSync>();
 builder.Services.AddHostedService<AiIndexSyncWorker>();
 builder.Services.AddScoped<RecommendationService>();
 builder.Services.AddScoped<CategoryService>();
+builder.Services.AddScoped<SkillService>(); // D102
+builder.Services.AddScoped<StudentProfileService>();
 builder.Services.AddScoped<TeamService>();
 builder.Services.AddScoped<SubmissionService>();
 builder.Services.AddScoped<EvaluationService>();
@@ -335,6 +338,7 @@ if (!app.Environment.IsDevelopment())
 
 await AdminSeeder.SeedAsync(app.Services, app.Configuration, app.Logger);
 await CategorySeeder.SeedAsync(app.Services, app.Logger);
+await SkillSeeder.SeedAsync(app.Services, app.Logger); // D102
 
 // Configure the HTTP request pipeline.
 // First: everything after it (HTTPS redirection, CORS, the per-IP rate limits) sees the real client address and scheme.

@@ -1,0 +1,45 @@
+@* A student chooses a first major from the university's list (D55, D101). It is on the home page and in the setup (D102). *@
+@inherits DataPage
+@using TalentBridge.Api
+
+<form class="first-major" @onsubmit="SaveAsync">
+  <div class="field">
+    <label for="first-major">@L.T("التخصص", "Major")</label>
+    <SearchField @ref="field" TItem="MajorChoice" Id="first-major" Icon="book-open" Required="true"
+                 Placeholder="@L.T("ابحث عن تخصصك...", "Search for your major...")"
+                 Search="FindAsync" Name="m => m.Name" Detail="m => m.College" @bind-Value="picked" />
+  </div>
+  <button type="submit" class="btn btn-primary" disabled="@working"><Icon Name="check" />@L.T("حفظ التخصص", "Save the major")</button>
+</form>
+@if (error is not null)
+{
+    <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<MajorChoice> Majors { get; set; } = [];
+    [Parameter] public EventCallback<StudentMajorResponse> OnSaved { get; set; }
+
+    private SearchField<MajorChoice>? field;
+    private Picked<MajorChoice>? picked;
+    private ApiError? error;
+    private bool working;
+
+    /// <summary>The majors a student of this university can choose. None when the university has no list yet, or without an answer.</summary>
+    public static async Task<IReadOnlyList<MajorChoice>> LoadAsync(ApiClient api, StudentProfileResponse profile, CancellationToken ct) =>
+        profile.MayChooseMajor ? MajorChoice.Of((await api.GetAsync<List<CollegeOption>>($"api/universities/{profile.University.Id}/colleges", ct: ct)).Value) : [];
+
+    private Task<IReadOnlyList<MajorChoice>?> FindAsync(string typed, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<MajorChoice>?>(MajorChoice.Find(Majors, typed));
+
+    private async Task SaveAsync()
+    {
+        if (working || field is { Unresolved: true } || picked?.Item is not { } major)
+            return;
+        working = true;
+        var result = await Api.PutAsync<StudentMajorResponse>("api/students/me/major", new { majorId = major.Id });
+        (working, error) = (false, result.Error);
+        if (result.Value is { } saved)
+            await OnSaved.InvokeAsync(saved);
+    }
+}

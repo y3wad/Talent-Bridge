@@ -31,8 +31,8 @@ flowchart TB
         F1C["Confirm an email address with a code before registering or applying"]
         F11["Register student with partner university email (verified at once)"]
         F12["Log in and log out (one account per email; access and refresh tokens); change the password"]
-        F13["Profile setup walkthrough after registration (not built yet)"]
-        F14["Manage student profile and skills (not built yet)"]
+        F13["Profile setup after a student's first sign-in"]
+        F14["Student profile: pick skills from the list, with suggestions"]
         F15["Role-based authorization (Student, Representative, Evaluator, Admin)"]
         F16["Disable or re-enable an account (Admin; takes effect at once)"]
         F17["Add and list admin staff profiles (Admin; first Admin seeded from configuration)"]
@@ -159,7 +159,7 @@ flowchart TB
 
 | Module | Main entities | Functions |
 | :--- | :--- | :--- |
-| 1. Accounts and Access | `Account`, `EmailConfirmation`, `RefreshToken`, `TwoFactorRecoveryCode`, `TwoFactorEvent`, `Admin`, `Student`, `Skill`, `StudentSkill` | Confirm an email address with a code (D100), register, log in, refresh and log out, change the password (D92), choose a new one when it is forgotten (D103), two-factor authentication with recovery codes and resets (D86, D87), limits on attempts (D70, D82), authorize by `AccountRole`, disable accounts, add and list staff profiles, health check (D77), numbers for the home pages (D105). Not built yet: profile setup, managing profile and skills (D12) |
+| 1. Accounts and Access | `Account`, `EmailConfirmation`, `RefreshToken`, `TwoFactorRecoveryCode`, `TwoFactorEvent`, `Admin`, `Student`, `Skill`, `StudentSkill` | Confirm an email address with a code (D100), register, log in, refresh and log out, change the password (D92), choose a new one when it is forgotten (D103), two-factor authentication with recovery codes and resets (D86, D87), limits on attempts (D70, D82), authorize by `AccountRole`, disable accounts, add and list staff profiles, health check (D77), numbers for the home pages (D105), a student's profile with skills and the setup after the first sign-in (D12, D102) |
 | 2. Organization Management | `Organization`, `Representative`, `Evaluator`, `Student`, `College`, `Major`, `MajorTransfer` | Register organizations and set partner status, appoint a university's lead (moving or removing the old one), manage representatives, colleges, majors and evaluators, representative console, college-scoped read-only student list, students pick their major once, representatives change majors and transfer students between colleges. Future work: merge duplicate universities (D53) |
 | 3. Challenge Management | `Challenge`, `ChallengeCategory`, `ChallengeSkill` | Create from the template, edit with re-check, publish, close, search, mark completed, unblock, manual check by Admins when the AI service fails |
 | 4. Team Management | `Team`, `TeamMember`, `TeamInvitation` | Create a team per challenge, invite members (leader only) who accept or decline, remove members or leave while forming, view teams, ask to represent the university and have the university's lead or the college of the leader's major decide (D66) |
@@ -192,6 +192,7 @@ flowchart TB
 - A forgotten password is replaced with a code sent to the account's email address (D103). The answer never shows whether an address has an account, and takes the same time. Every session ends, and two-factor authentication stays on.
 - Sign-ins, registrations, refreshes, codes, password changes, ID applications and health checks are limited per address, email or account; over a limit the answer is 429 with the time to wait (D70, D82, D86, D92). Behind the frontend server the address is the user's own, which the frontend forwards (D71, D88).
 - Only verified students get an account.
+- A student picks up to 20 skills from a list and cannot add new ones to it. The list starts with common skills of every field, and challenges add to it once they have opened. The skills improve the recommendations; nobody but the student sees them (D102).
 - Nobody registers or applies with an ID without confirming the email address with a code sent to it (D100).
 - A student of a partner university registers with an email that matches the university's `EmailDomain` and is verified at once.
 - An applicant from a non-partner university applies with a student ID image (JPEG, PNG or WebP, at most 5 MB). This route is refused if the email domain matches a partner university, or a partner university is picked or typed, and attempts are limited per applicant email (5 per 15 minutes) with a wider per-IP guard. The university list narrows as the applicant types; when nothing matches, the typed name is kept. The ID image check runs on a separate ID verification AI, not the text AI. An Admin reviews every application, and the AI check only adds a suspicious flag. A rejection needs a note for the applicant. The account, the student and (if typed in) the university are created on approval; the Admin may link a listed university instead, so no duplicate is created. The applicant sees the result by logging in with the email and password used to apply. A rejected applicant can apply again.

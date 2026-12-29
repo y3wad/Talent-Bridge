@@ -160,11 +160,13 @@ public class AuthService(AppDbContext db, PasswordService passwords, TokenServic
     /// </summary>
     public async Task<TokenResponse> SignInAsync(AccountLock locked, CancellationToken ct)
     {
-        var (refreshToken, entity) = tokens.CreateRefreshToken(locked.Account.Email);
+        var email = locked.Account.Email;
+        var first = !await db.RefreshTokens.AnyAsync(t => t.AccountEmail == email, ct);
+        var (refreshToken, entity) = tokens.CreateRefreshToken(email);
         db.RefreshTokens.Add(entity);
         await db.SaveChangesAsync(ct);
         await locked.CommitAsync(ct);
-        return Pair(locked.Account, refreshToken, entity);
+        return Pair(locked.Account, refreshToken, entity) with { FirstSignIn = first };
     }
 
     /// <summary>

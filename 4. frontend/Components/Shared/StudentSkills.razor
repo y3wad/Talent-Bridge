@@ -1,0 +1,45 @@
+@* A student chooses skills (D102): suggestions to press, and a search in the whole list. The page saves them. *@
+@using TalentBridge.Api
+@inherits DataPage
+
+<div class="student-skills">
+  <div class="field">
+    <label for="@Id">@L.T("مهاراتي", "My skills") <small>@L.T($"{L.Number(Skills.Count)} من {L.Number(ChallengeTemplate.MaxSkills)}", $"{L.Number(Skills.Count)} of {L.Number(ChallengeTemplate.MaxSkills)}")</small></label>
+    <SkillPicker @ref="picker" Id="@Id" Skills="Skills" OnlyListed="true" OnChanged="OnChanged" />
+  </div>
+  @if (Offered.Any() && Skills.Count < ChallengeTemplate.MaxSkills)
+  {
+      <div class="offered" role="group" aria-label="@L.T("مهارات مقترحة", "Suggested skills")">
+        <p>@L.T("مقترحة لك:", "Suggested for you:")</p>
+        @foreach (var skill in Offered)
+        {
+            <button type="button" class="offered-skill" @key="skill" @onclick="() => AddAsync(skill)"><Icon Name="plus" /><bdi>@L.Skill(skill)</bdi></button>
+        }
+      </div>
+  }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    /// <summary>The stored names. The list is changed here.</summary>
+    [Parameter, EditorRequired] public List<string> Skills { get; set; } = [];
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private IReadOnlyList<string> suggested = [];
+    private SkillPicker? picker;
+
+    /// <summary>A skill was typed but not picked.</summary>
+    public bool Unresolved => picker is { Unresolved: true };
+
+    private IEnumerable<string> Offered => suggested.Except(Skills, StringComparer.OrdinalIgnoreCase);
+
+    // Without an answer there are no suggestions; the search still works.
+    protected override async Task OnInitializedAsync() =>
+        suggested = (await Api.GetAsync<List<string>>(StudentProfileResponse.SuggestionsPath, ct: Leaving)).Value ?? [];
+
+    private Task AddAsync(string skill)
+    {
+        Skills.Add(skill);
+        return OnChanged.InvokeAsync();
+    }
+}

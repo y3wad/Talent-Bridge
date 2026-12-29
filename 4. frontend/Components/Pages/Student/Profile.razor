@@ -1,10 +1,8 @@
-@* The student's own profile (UC3, D121): the account as it was registered, and what the student has done so far. *@
+@* The student's own profile (UC3, D102, D121): the account as it was registered, the skills, and what the student has done so far. *@
 @page "/profile"
 @attribute [Translated]
 @inherits DataPage
 @using TalentBridge.Api
-@using TalentBridge.Auth
-@inject AuthSession Session
 
 <PageTitle>@L.T("الملف الشخصي", "Profile") | TalentBridge</PageTitle>
 <main class="page">
@@ -14,12 +12,14 @@
   }
   else
   {
-      <ProfileHead Name="@me.Name" Person="true" Line="@university" Facts="Facts" Numbers="Numbers">
+      <ProfileHead Name="@me.Name" Person="true" Line="@me.University.Name" Facts="Facts" Numbers="Numbers">
         <a href="settings" class="btn btn-outline"><Icon Name="settings" />@L.T("الإعدادات", "Settings")</a>
       </ProfileHead>
 
       <div class="page-cols">
         <div>
+          <MySkills Profile="me" OnSaved="now => me = now" />
+
           <section class="panel">
             <h2><Icon Name="trophy" />@L.T("الجوائز", "Rewards")</h2>
             @if (!Wins.Any())
@@ -68,17 +68,14 @@
           <dl class="facts">
             <dt>@L.T("الاسم", "Name")</dt><dd><bdi>@me.Name</bdi></dd>
             <dt>@L.T("البريد الإلكتروني", "Email")</dt><dd dir="ltr">@me.Email</dd>
-            @if (university is not null)
-            {
-                <dt>@L.T("الجامعة", "University")</dt><dd><bdi>@university</bdi></dd>
-            }
+            <dt>@L.T("الجامعة", "University")</dt><dd><bdi>@me.University.Name</bdi></dd>
             <dt>@L.T("الكلية", "College")</dt><dd>@if (me.College is { } college) {<bdi>@college.Name</bdi>} else {@L.T("تتبع التخصص", "Follows the major")}</dd>
             <dt>@L.T("التخصص", "Major")</dt><dd>@if (me.Major is { } major) {<bdi>@major.Name</bdi>} else {@L.T("لم يُحدد", "Not set")}</dd>
           </dl>
           <p class="small-note">
-            @if (me.Major is null && me.MayChooseMajor == true)
+            @if (me is { Major: null, MayChooseMajor: true })
             {
-                <a href="dashboard">@L.T("اختر تخصصك من الصفحة الرئيسية", "Choose your major on the home page")</a>
+                <a href="@(me.SetupCompleted ? "dashboard" : "welcome")">@L.T("اختر تخصصك", "Choose your major")</a>
             }
             else if (me.Major is null)
             {
@@ -97,8 +94,7 @@
 @code {
     private const int Most = 5; // solutions; "My projects" has the rest
 
-    private MeResponse? me;
-    private string? university;
+    private StudentProfileResponse? me;
     private IReadOnlyList<TeamResponse>? teams;
     private IReadOnlyList<SubmissionResponse>? solutions;
     private ApiError? error;
@@ -126,17 +122,11 @@
     private async Task LoadAsync()
     {
         error = null;
-        var account = Api.GetAsync<MeResponse>("api/auth/me", ct: Leaving);
+        var account = Api.GetAsync<StudentProfileResponse>(StudentProfileResponse.Path, ct: Leaving);
         var joined = Api.GetAsync<List<TeamResponse>>("api/teams", ct: Leaving);
         var sent = Api.GetAsync<List<SubmissionResponse>>("api/submissions/mine", ct: Leaving);
         await Task.WhenAll(account, joined, sent);
         (me, teams, solutions) = ((await account).Value, (await joined).Value, (await sent).Value);
         error = (await account).Error ?? (await joined).Error ?? (await sent).Error;
-        if (me is null || teams is null)
-            return;
-
-        // A team knows its members' universities. Before the first team, the public list has the name.
-        university = teams.SelectMany(t => t.Members).FirstOrDefault(m => m.Email.Equals(me.Email, StringComparison.OrdinalIgnoreCase))?.University.Name
-            ?? (await Api.GetAsync<List<UniversityOption>>($"api/universities?limit={UniversitySearch.Limit}", ApiAuth.None, Leaving)).Value?.FirstOrDefault(u => u.Id == me.OrganizationId)?.Name;
     }
 }

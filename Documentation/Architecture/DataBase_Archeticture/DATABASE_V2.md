@@ -354,7 +354,7 @@ erDiagram
 3. Only **verified** students get an account. A student registers in one of two ways:
    - **Partner university:** the email must match the university's `EmailDomain`. The account is created straight away.
    - **Non-partner university:** the applicant uploads proof (a student ID). The application is stored in `StudentVerifications`, with no account yet. The AI service may flag the image as suspicious, but an **Admin** always reviews the proof. On approval, the backend creates the account and student profile, and also creates the university with `IsPartner = false` if the applicant typed in a new one, unless the Admin links a listed university instead (D53). The applicant sees the result by logging in with the email and password they applied with. A rejected applicant can apply again; every attempt is kept.
-   After registration the student is meant to complete a profile setup walkthrough, including their **skills** (D12). This is not built yet: the tables exist, but nothing writes a student's skills (planned for the release, D93).
+   After the first sign-in a student goes through a short setup: the major, when none is chosen yet, and their **skills**, picked from the list (D12, D102). It can be left for later.
 4. A **representative or evaluator** posts a **challenge** for their organization, filling in the challenge template (description, deliverables, evaluation criteria and required skills).
    - A company challenge is either `Public` (straight to students) or `University`, which sends it through one partner university (`TargetUniversityId`).
    - A university can post its own challenges, either `Public` or `University` (for its own students only).
@@ -524,7 +524,7 @@ Only verified students have a row. The email is the primary key and also a forei
 | FullName | string | text | | Full name |
 | PhoneNumber | string? | text | | Contact number |
 | MajorId | int? | integer | FK → Majors.Id, nullable | Major from the university's list; its college is the student's college (D55). The student picks it once, at registration or later; an ID-verified student gets the major the Admin confirmed. After that, representatives change it, across colleges by a transfer (D56) |
-| ProfileSetupCompleted | bool | boolean | | `true` once the student finishes the setup walkthrough. The walkthrough is not built yet, so it is always `false` (D12) |
+| ProfileSetupCompleted | bool | boolean | | `true` once the student finishes the setup walkthrough, which needs at least one skill (D12, D102) |
 
 ### StudentVerifications
 
@@ -553,7 +553,7 @@ Every verification attempt, newest last. For the ID proof route this row is the 
 
 ### Skills
 
-The list of skills used on student profiles and in challenge requirements. A skill is created the first time a challenge names it; names are matched without regard to case (`c#` is `C#`). New skills are added by one request at a time (an advisory lock until the end of the transaction), so two challenges that name the same new skill at the same moment share it (D114).
+The list of skills used on student profiles and in challenge requirements. The list starts with common skills of every field (253, `backend/Students/SkillCatalog.cs`); every start of the backend adds those that are missing (D102). Other skills are created the first time a challenge names them; students cannot add any. Names are matched without regard to case (`c#` is `C#`). New skills are added by one request at a time (an advisory lock until the end of the transaction), so two challenges that name the same new skill at the same moment share it (D114).
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
@@ -562,7 +562,7 @@ The list of skills used on student profiles and in challenge requirements. A ski
 
 ### StudentSkills
 
-The skills on a student's profile.
+The skills on a student's profile, at most 20, picked by the student from the list (D102). Nobody else sees them; the text AI gets them for the recommendations.
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|

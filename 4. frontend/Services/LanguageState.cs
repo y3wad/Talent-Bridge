@@ -90,6 +90,9 @@ public sealed class LanguageState
     /// </summary>
     public string Category(string storedName) => IsEnglish ? storedName : Data.CategoryNames.InArabic(storedName);
 
+    /// <summary>A skill's name on the screen (D102): as with <see cref="Category"/>, send and compare the stored name.</summary>
+    public string Skill(string storedName) => IsEnglish ? storedName : Data.SkillNames.InArabic(storedName);
+
     /// <summary>The visitor's choice. Anything but "en" is Arabic, the default.</summary>
     public void SetLanguage(string? language)
     {

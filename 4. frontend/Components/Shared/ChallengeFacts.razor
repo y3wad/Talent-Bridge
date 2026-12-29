@@ -10,7 +10,7 @@
     <dt>@L.T("آخر موعد", "Deadline")</dt><dd>@When(Challenge.Deadline)</dd>
     <dt>@L.T("لمن", "For")</dt><dd>@if (Challenge.Visibility == ChallengeVisibility.University) {<bdi>@Challenge.TargetUniversity?.Name</bdi>} else {@L.T("جميع الطلاب", "All students")}</dd>
     <dt>@L.T("المجال", "Field")</dt><dd>@(Challenge.Categories.Count == 0 ? L.T("غير محدد", "Not given") : string.Join(L.T("، ", ", "), Challenge.Categories.Select(c => L.Category(c.Name))))</dd>
-    <dt>@L.T("المهارات", "Skills")</dt><dd><bdi>@string.Join(", ", Challenge.Skills)</bdi></dd>
+    <dt>@L.T("المهارات", "Skills")</dt><dd><bdi>@string.Join(L.T("، ", ", "), Challenge.Skills.Select(L.Skill))</bdi></dd>
     <dt>@L.T("المستوى", "Level")</dt><dd>@(Challenge.Difficulty is { } level ? L.Label(level) : L.T("غير محدد", "Not given"))</dd>
     <dt>@L.T("حجم الفريق", "Team size")</dt><dd>@L.TeamSize(Challenge.MinTeamSize, Challenge.MaxTeamSize)</dd>
     <dt>@L.T("العمل المتوقع", "Expected work")</dt><dd>@(Challenge.EstimatedHours is { } hours ? L.Count(hours, Noun.Hour) : L.T("غير محدد", "Not given"))</dd>

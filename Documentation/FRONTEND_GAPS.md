@@ -25,7 +25,7 @@ The first pages showed these, but the backend has no endpoint for them. Those of
 | "Forgot password?" | `Login` | `POST /api/auth/password-reset` and `/confirm`, added on 30 December 2026 (D103) | **Done (D103):** `/forgot-password`, for every role. |
 | Change password | `Settings` (all roles) | `POST /api/auth/password`, added on 26 December 2026 (D92): current password, new password, and a code with 2FA on; ends the other sessions | **Done (D121):** a form in the Settings of every role. |
 | Company and university self-registration | `Register` (account type "company" and "university") | None. Admins add organizations and their representatives (`POST /api/organizations`, `/representatives`). | **Not included:** Admins add organizations. `Register` covers students only, done on 28 December 2026 (D98). |
-| Student number, year of study, skills, personal link at registration and in the profile | `Register`, `Profile` | `RegisterStudentRequest` has email, password, full name, university and major only. There is no student profile editing. | **Part 7:** skills, profile and the setup walkthrough (D12). Dropped from registration on 28 December 2026 (D98). |
+| Student number, year of study, skills, personal link at registration and in the profile | `Register`, `Profile` | `RegisterStudentRequest` has email, password, full name, university and major only. There is no student profile editing. | **Done (D102):** skills, on `/welcome` after the first sign-in and on `/profile`. Student number, year of study and personal link are not included: no other feature uses them. All of them were dropped from registration on 28 December 2026 (D98). |
 | "All users" list with search, join date and last activity | `AdminUsers` | No list of all accounts. `GET /api/admin/staff` lists Admins. Organizations list their representatives and evaluators; universities list their students. Disable and enable work by email. | **Done (D113):** disable, enable and 2FA reset by email. **Part 7:** the searchable list of all accounts (D106). |
 | Supervisors with "maximum teams" and assigning supervisors to teams | Removed (D113) | The backend has **evaluators** (D63, D64): accounts of a company, or of a university college, who evaluate submissions. There are no supervisors and no team assignment. | **Not included.** Evaluators do this work: an Evaluators page (part 3b). |
 | Companies sending challenge requests that a university approves and "publishes to students" | Removed (D117) | None. Universities and companies both post challenges themselves (`Visibility` `Public` or `University`). What a university approves is a **team's request to represent it** (`/api/representation-requests`). | **Done (D117):** the page `/university/requests` shows the teams that ask. |
@@ -44,6 +44,7 @@ The rule for the release (D96): every page shows real data, in both languages. A
 | Forgotten password | `/forgot-password` | Both | **Real** (D103) |
 | Settings of every role | `/settings`, and `/settings` under `/company`, `/university`, `/evaluator`, `/admin` | Both | **Real** (D121) |
 | Student: dashboard, challenges, challenge details, team, solution and result, projects | `/dashboard`, `/challenges`, `/challenges/{id}`, `/team`, `/team/{id}`, `/team/{id}/solution`, `/projects` | Both | **Real** (D101) |
+| Student: setup after the first sign-in | `/welcome` | Both | **Real** (D102) |
 | Profile of every role | `/profile`, and `/profile` under `/company`, `/university`, `/evaluator`, `/admin` | Both | **Real** (D121) |
 | Student, company and university: notifications | `/notifications`, `/company/notifications`, `/university/notifications` | Arabic | Sample, until D104 |
 | Company: evaluators and representatives | `/company/people` | Both | **Real** (D113) |
@@ -93,7 +94,7 @@ Built on 26 December 2026 (D88 to D91); the 2FA settings came with the Settings 
 
 | Feature | Endpoints | Page now | Gap | Part |
 |---|---|---|---|---|
-| First major choice, if none yet | `PUT /api/students/me/major`, `GET .../colleges` | `Dashboard` (`/dashboard`), a card shown until it is set (D101) | None | Done |
+| First major choice, if none yet | `PUT /api/students/me/major`, `GET .../colleges` | `Welcome` (`/welcome`) after the first sign-in; a card on `Dashboard` until the setup is finished (D101, D102) | None | Done |
 | Browse, search and filter challenges (category, skill, paging) | `GET /api/challenges`, `GET /api/categories`, `GET /api/skills` | `Challenges` (`/challenges`) | None | Done |
 | Recommended challenges | `GET /api/challenges/recommended` | `Dashboard` | None | Done |
 | Challenge details | `GET /api/challenges/{id}` | `ChallengeDetails` (`/challenges/{id}`) | None | Done |
@@ -104,7 +105,8 @@ Built on 26 December 2026 (D88 to D91); the 2FA settings came with the Settings 
 | My submissions and results (won or not) | `GET /api/submissions/mine`, `GET /api/submissions/{id}` | `Projects` (`/projects`), with the teams that have not submitted yet | None | Done |
 | Feedback after the result (no scores or names) | `GET /api/submissions/{id}/feedback` | `SubmitSolution`, under the result | None | Done |
 | Job offers received: accept or decline | `GET /api/job-offers/received`, `PUT /api/job-offers/{id}/response` | `Offers` (`/offers`) and `Dashboard` (D119) | None | Done |
-| Profile: account, university, college, major, submissions and wins | `GET /api/auth/me`, `GET /api/submissions/mine` | `Profile` (`/profile`) (D121) | None | Done; skills and setup: 7 |
+| Profile: account, university, college, major, skills, submissions and wins | `GET /api/students/me/profile`, `PUT /api/students/me/skills`, `GET .../skill-suggestions`, `GET /api/skills`, `GET /api/submissions/mine` | `Profile` (`/profile`) (D121, D102) | None | Done |
+| Setup after the first sign-in: major, skills, done; "Later" | the same, and `POST /api/students/me/setup/finish` | `Welcome` (`/welcome`), and a card on `Dashboard` (D102) | None | Done |
 
 ## Representative
 

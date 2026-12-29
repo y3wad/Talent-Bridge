@@ -89,6 +89,33 @@ public class LanguageTests
     }
 
     [Fact]
+    public void Every_skill_the_list_starts_with_has_an_arabic_name_or_is_the_same_in_both_languages()
+    {
+        var source = File.ReadAllText(Path.Combine(RazorText.Repository, "backend", "Students", "SkillCatalog.cs"));
+        var lists = source[source.IndexOf("General =", StringComparison.Ordinal)..source.IndexOf("IReadOnlyList<string> All", StringComparison.Ordinal)];
+        var names = Regex.Matches(lists, "(\\[?)\"([^\"]+)\"").Where(m => m.Groups[1].Length == 0).Select(m => m.Groups[2].Value).ToHashSet(StringComparer.OrdinalIgnoreCase); // ["…"] is a field
+
+        Assert.True(names.Count > 200, $"Only {names.Count} skills were found in the backend's list.");
+        Assert.Equal(names.Order(), SkillNames.Arabic.Keys.Concat(SkillNames.SameInBoth).Order());
+        Assert.All(SkillNames.Arabic.Values, name => Assert.True(RazorText.HasArabic(name)));
+        Assert.Equal(SkillNames.Arabic.Count, SkillNames.Arabic.Values.Distinct().Count());
+    }
+
+    [Fact]
+    public void A_skill_is_arabic_only_on_the_screen_and_one_of_a_challenge_is_shown_as_typed()
+    {
+        Assert.Equal("تحليل البيانات", On("ar").Skill("data analysis"));
+        Assert.Equal("Data analysis", On("en").Skill("Data analysis"));
+        Assert.Equal("Python", On("ar").Skill("Python"));
+        Assert.Equal("Falconry", On("ar").Skill("Falconry"));
+
+        // The same skill typed in Arabic, with other letters and spaces, is the one of the list.
+        Assert.Equal("Data analysis", SkillNames.Stored(" تحليل  البيانات "));
+        Assert.Equal("Statistics", SkillNames.Stored("الاحصاء"));
+        Assert.Equal("صيد الصقور", SkillNames.Stored("صيد الصقور"));
+    }
+
+    [Fact]
     public void A_category_is_arabic_only_on_the_screen_and_an_admins_own_is_shown_as_typed()
     {
         Assert.Equal("الأمن السيبراني", On("ar").Category("Cybersecurity"));

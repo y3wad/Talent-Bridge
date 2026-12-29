@@ -168,6 +168,10 @@ public sealed class Samples(string language)
         new(3, "left@site.example", T("سلمى رائد", "Salma Raed"), T("دعم", "Support"), false, Now.AddDays(-70)),
     ];
 
+    /// <summary>The student's own profile, with the setup finished.</summary>
+    public static StudentProfileResponse Profile(params string[] skills) =>
+        new(Me, "Sara Ahmad", new(1, "Example University"), null, null, false, skills, true);
+
     // the numbers of the home pages, each one different
     private static StatisticsResponse Counted => new(Now, null, null, null, null);
     public static StatisticsResponse OfStudent => Counted with { Student = new(12, 3, 2, 1, 4, 5) };

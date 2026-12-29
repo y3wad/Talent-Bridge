@@ -248,6 +248,14 @@ def make_test_data(api, notes, real_domain):
     student(STUDENT_1, "Sara Example", software)
     student(STUDENT_2, "آدم تجربة", computer)
     student(CHECK_STUDENT, "Update Check", computer)
+
+    # The first student has finished the setup; the second one still gets the reminder on the dashboard.
+    def set_up():
+        own = token(STUDENT_1)
+        api.call("PUT", "/api/students/me/skills", {"skills": ["Python", "SQL", "Data analysis"]}, own)
+        api.call("POST", "/api/students/me/setup/finish", token=own)
+        return STUDENT_1
+    notes.once("skills of the first student", set_up)
     notes.once("ID application", lambda: api.call("POST", "/api/verifications", form={
         "Email": APPLICANT, "Password": notes.password(APPLICANT), "FullName": "Hana Saleh", "UniversityId": other,
         "EmailProof": email_proof(api, APPLICANT, other), "MajorId": biology, "Proof": HERE / "id-card.png"})["id"])

@@ -24,6 +24,9 @@ public sealed record SignInResult(
     TwoFactorChallengeResponse? Challenge = null,
     ApplicationStatusResponse? Application = null)
 {
+    /// <summary>A student's first sign-in: the setup of the profile comes first (D102).</summary>
+    public bool StartsSetup { get; init; }
+
     public static SignInResult Fail(ApiError error) => new(SignInStep.Failed, error);
 }
 
@@ -82,7 +85,7 @@ public sealed class SignInService(ApiClient api, AuthSession session)
             return SignInResult.Fail(account.Error!);
         }
         session.SetAccount(account.Value!);
-        return new SignInResult(SignInStep.SignedIn);
+        return new SignInResult(SignInStep.SignedIn) { StartsSetup = tokens.FirstSignIn && account.Value!.Role == Roles.Student };
     }
 
     /// <summary>

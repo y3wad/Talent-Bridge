@@ -101,7 +101,7 @@ public class ForgotPasswordTests
         var page = AskFor(rig);
         Assert.True(page.Find(".resend button").HasAttribute("disabled"));
         page.InvokeAsync(() => rig.Client.Time.Advance(TimeSpan.FromSeconds(61)));
-        page.WaitForAssertion(() => Assert.False(page.Find(".resend button").HasAttribute("disabled")));
+        page.WaitForAssertion(() => Assert.False(page.Find(".resend button").HasAttribute("disabled")), TimeSpan.FromSeconds(10)); // the button looks at the clock once a second
         page.Find(".resend button").Click();
         page.WaitForAssertion(() => Assert.Contains("A new code is on its way.", Text(page, ".notice")));
         Assert.Equal(2, rig.Api.Seen.Count(r => r.Path == Ask));

@@ -261,7 +261,8 @@
         {
             case SignInStep.SignedIn:
                 recoveryCodes = [];
-                Nav.NavigateTo(LoginPaths.SafeReturn(ReturnUrl) ?? Session.Account!.HomePath);
+                var target = LoginPaths.SafeReturn(ReturnUrl);
+                Nav.NavigateTo(result.StartsSetup ? Query.Of("welcome", new() { ["returnUrl"] = target }) : target ?? Session.Account!.HomePath);
                 break;
             case SignInStep.CodeRequired:
                 challenge = result.Challenge;

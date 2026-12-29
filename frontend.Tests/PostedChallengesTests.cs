@@ -153,8 +153,8 @@ public class PostedChallengesTests
     {
         using var rig = Company();
         var page = Filled<CompanyNewChallenge>(rig);
-        page.Find("#c-skill").Input("p");
-        page.WaitForAssertion(() => Assert.Equal(["Pumps", "Add “p”"], page.FindAll(".search-list li").Select(li => Shown.Words(li.TextContent)))); // Python is picked
+        page.Find("#c-skill").Input("pyth");
+        page.WaitForAssertion(() => Assert.Equal(["Pumps", "Add “pyth”"], page.FindAll(".search-list li").Select(li => Shown.Words(li.TextContent)))); // Python is picked
         Pick(page, "c-skill", "PYTHON", "Add “PYTHON”");
         Assert.Equal(["Python"], page.FindAll(".picked-skills li").Select(li => Shown.Words(li.TextContent)));
 

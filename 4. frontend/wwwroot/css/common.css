@@ -395,7 +395,7 @@ html[dir="ltr"] .search-select .input-box input[dir] { padding-right: 38px; }
 
 /* =================== A skill that was picked (Components/Shared/SkillPicker.razor) =================== */
 .skill {
-  display: inline-flex; align-items: center; gap: 6px; direction: ltr;
+  display: inline-flex; align-items: center; gap: 6px;
   height: 28px; padding: 0 10px; border-radius: 99px;
   background: var(--primary-soft); color: var(--primary); font-size: 12.5px; font-weight: 600;
 }
@@ -465,16 +465,18 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect, .both) [lang="en"], html[lang=
 .not-found .btn { margin-top: 8px; }
 .not-found code { font-size: 13px; overflow-wrap: anywhere; }
 
-/* =================== Pages with one card in the middle: a forgotten password =================== */
+/* =================== Pages with one card in the middle: a forgotten password, a student's setup =================== */
 .one-card { display: grid; justify-items: center; align-content: start; min-height: 64vh; padding: 44px 0 80px; }
 .one-card > section {
   width: min(100%, 480px); padding: 34px 38px; border: 1px solid var(--border); border-radius: 22px;
   background: var(--surface); box-shadow: var(--shadow);
 }
+.one-card.wide > section { width: min(100%, 640px); }
+.one-card .steps { margin-bottom: 8px; text-align: center; font-size: 13.5px; font-weight: 600; color: var(--primary); }
 .one-card h1 { text-align: center; font-size: 26px; color: var(--navy); }
 .one-card .lead { margin: 6px 0 24px; text-align: center; color: var(--text-light); font-size: 15px; }
 .one-card .sent-to { display: block; font-weight: 600; color: var(--navy); overflow-wrap: anywhere; }
-.one-card form { display: flex; flex-direction: column; gap: 18px; }
+.one-card form:not(.first-major) { display: flex; flex-direction: column; gap: 18px; }
 .one-card .code-input input { font-size: 20px; letter-spacing: .3em; }
 .one-card .resend { margin-top: 12px; }
 .one-card .help { margin-top: 16px; font-size: 14px; color: var(--text-light); }
@@ -671,13 +673,33 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect, .both) [lang="en"], html[lang=
 
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 26px; font-size: 14px; color: var(--text-light); }
 
-/* the first major (Shared/MajorCard.razor) */
+/* the first major, and the reminder of the setup (Shared/SetupCard.razor, FirstMajor.razor) */
 .major-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 22px; margin-bottom: 22px; }
 .major-card h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; color: var(--navy); margin-bottom: 8px; }
 .major-card h2 svg { color: var(--primary); }
 .major-card > p { color: var(--text-light); font-size: 14px; margin-bottom: 14px; }
-.major-card form { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 14px; }
-.major-card .field { flex: 1 1 260px; min-width: 0; margin-bottom: 0; }
+.first-major { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 14px; }
+.first-major .field { flex: 1 1 260px; min-width: 0; margin-bottom: 0; }
+.setup-card { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.setup-card > div { flex: 1 1 320px; }
+.setup-card p { color: var(--text-light); font-size: 14px; }
+
+/* a student chooses skills (Shared/StudentSkills.razor) */
+.student-skills { display: flex; flex-direction: column; gap: 14px; }
+.student-skills .field { margin-bottom: 0; }
+.student-skills label small { font-weight: 400; color: var(--muted); }
+.student-skills .picked-skills { margin-bottom: 10px; }
+.offered { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.offered p { flex-basis: 100%; font-size: 13.5px; color: var(--text-light); }
+.offered-skill {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 34px; padding: 4px 12px 4px 10px;
+  border: 1.5px dashed var(--border-strong); border-radius: 99px; background: none;
+  font-family: inherit; font-size: 13.5px; font-weight: 600; color: var(--text); cursor: pointer; text-align: start;
+}
+.offered-skill:hover { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+.offered-skill svg.lucide { flex: none; width: 15px; height: 15px; color: var(--primary); }
+.offered-skill bdi { min-width: 0; overflow-wrap: anywhere; }
+.skills-form { display: flex; flex-direction: column; gap: 18px; }
 
 /* an invitation to a team (Shared/InvitationCard.razor) */
 .invitation { display: flex; align-items: flex-start; gap: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; }
@@ -959,6 +981,7 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect, .both) [lang="en"], html[lang=
 .picked-skills { display: flex; flex-wrap: wrap; gap: 8px; }
 .picked-skills .skill { max-width: 100%; height: auto; min-height: 32px; font-size: 13.5px; }
 .picked-skills bdi { min-width: 0; overflow-wrap: anywhere; }
+.picked-skills + .small-note { margin-top: 12px; }
 .pair { display: flex; flex-flow: row wrap; align-items: center; gap: 8px; border: 0; padding: 0; }
 .pair legend { margin-bottom: 6px; padding: 0; font-size: 13.5px; font-weight: 600; color: var(--navy); }
 .pair input { flex: 1 1 80px; text-align: center; }

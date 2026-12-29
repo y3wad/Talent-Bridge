@@ -125,7 +125,7 @@ The student's pages are the example (`Components/Pages/Student`).
 
 - The pages of companies and universities are thin: they give their addresses to a shared part in `Components/Shared`. `<PostedChallenges>` is the list, `<NewChallenge>` the form's page, `<PostedChallenge>` one challenge with its solutions, `<SolutionDetails>` one solution.
 - `<ChallengeForm>` posts a new challenge, or changes the one it gets in `Existing`. The numbers in `Data/ChallengeTemplate.cs` are the backend's; a test compares them.
-- `<TextList>` is a list of single lines (objectives, deliverables, criteria). `<SkillPicker>` finds skills and adds new ones.
+- `<TextList>` is a list of single lines (objectives, deliverables, criteria). `<SkillPicker>` finds skills by their Arabic or English name and adds new ones; with `OnlyListed`, for students, it adds none.
 - `<RewardList>`, `<SolutionMembers>` and `<FeedbackTexts>` show the parts of a result, for students too.
 - `Api.SendCheckedAsync` is for calls that wait for the AI: it has the longer time limit of an upload.
 - **Evaluators (D115)** get the same parts with one more parameter: `Evaluates` on `<PostedChallenge>`, `SolutionsAddress` on `<SolutionDetails>`. The latter then shows `<ScoreSolution>`, `<RejectSolution>` and `<ChooseWinner>`. After an action it reads the solution again in place, so that what is typed elsewhere on the page stays.
@@ -174,6 +174,7 @@ The student's pages are the example (`Components/Pages/Student`).
 - `<ProfileHead>` is the head of every profile page; `<OrganizationProfile>` is the page for a company and a university.
 - `<HomeNumbers />` shows the numbers of `GET /api/statistics` for the signed-in role, and for an Admin `<WeeklyCharts>`. A new number needs a field in the backend's `StatisticsDtos.cs`, the same in `Api/StatisticsDtos.cs`, and a box here.
 - An address without a page shows `Pages/NotFound.razor`. `Program.cs` sends it with the status 404, only for a request that wants a page.
+- **A student's setup and skills (D102):** a first sign-in goes to `/welcome` (`SignInService`). `<FirstMajor>` and `<StudentSkills>` are its two steps. `<MySkills>` shows and changes the skills on the profile, and `<SetupCard>` reminds the student on the dashboard.
 - `Components/ErrorDocument.razor` is what the browser gets when the server fails. It holds both languages, and `common.css` shows one. In Development the framework's own page with the details appears instead.
 - **A new endpoint needs a page:** `EndpointCoverageTests` reads the calls from the source of the pages and compares them with the backend. Write the address in the call itself, or in a constant, so that it can be read. What has no page on purpose goes into its list, with the reason.
 
@@ -188,8 +189,9 @@ Every header has the switch (`Components/Shared/LanguageSwitch.razor`). It works
 3. Format with `L.Date(...)`, `L.Time(...)` and `L.Number(...)`.
 4. Text that people wrote (names, challenges, feedback) is shown as typed, with `dir="auto"` on its element or field.
 5. Show a category with `L.Category(name)`. Send and compare the stored English name: the AI service matches on it. Arabic names of the 27 default categories are in `Data/CategoryNames.cs`.
-6. In the CSS use `inline-start` and `inline-end`, not left and right. For the rest use `html[dir="ltr"]`. The icons `arrow-left` and `chevron-left` mean "forward" and are turned round in English.
-7. Clean up in `OnDispose()`, not in a `Dispose()` of your own.
+6. Show a skill with `L.Skill(name)` and, as with categories, send the stored name. The Arabic names of the backend's starting skills are in `Data/SkillNames.cs`; a test fails when one is missing. `SkillSearch` searches in both languages.
+7. In the CSS use `inline-start` and `inline-end`, not left and right. For the rest use `html[dir="ltr"]`. The icons `arrow-left` and `chevron-left` mean "forward" and are turned round in English.
+8. Clean up in `OnDispose()`, not in a `Dispose()` of your own.
 
 The box shown when the connection to the server is lost (`Components/ReconnectBox.razor`) and the error bar (`Components/App.razor`) work without that connection, so they hold both languages in the HTML and `common.css` shows one.
 

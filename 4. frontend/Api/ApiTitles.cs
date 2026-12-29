@@ -77,6 +77,8 @@ public static class ApiTitles
         // registration with a university email (flow 1)
         ["University not found."] = "لم نجد هذه الجامعة. اخترها من القائمة من جديد.",
         ["Major not found at your university."] = "لم نجد هذا التخصص في جامعتك. اختره من القائمة من جديد.",
+        ["“{skill}” is not in the list of skills."] = "المهارة «{skill}» ليست في قائمة المهارات.",
+        ["Choose at least one skill first."] = "اختر مهارة واحدة على الأقل أولاً.",
         ["Your major is already set. Your college's representatives can change it."] = "اخترت تخصصك من قبل. يمكن لممثلي كليتك تغييره.",
         ["Your major is checked against your student ID. Ask your university's lead representative or TalentBridge staff to set it."] = "يُحدَّد تخصصك بحسب بطاقتك الجامعية. اطلب ذلك من ممثل جامعتك الرئيسي أو من فريق المنصة.",
         ["Major not found at this university."] = "لم نجد هذا التخصص في هذه الجامعة. اختره من القائمة من جديد.",

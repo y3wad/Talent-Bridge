@@ -12,7 +12,7 @@ This document shows how the main flows of **TalentBridge** run through the ASP.N
 
 ## 1. Student Registration (Partner University)
 
-This route is for students of a **partner** university. The email must match the university's `EmailDomain`, and the account is created straight away. The email is the primary key of `Accounts` and `Students`, so it is normalized (trimmed, lowercase) before it is checked or saved. The student may name a major from the university's list (flow 13). Applicants from non-partner universities use flow 9. A profile setup walkthrough after registration is planned for the release, after a design the user approves (D12, D93).
+This route is for students of a **partner** university. The email must match the university's `EmailDomain`, and the account is created straight away. The email is the primary key of `Accounts` and `Students`, so it is normalized (trimmed, lowercase) before it is checked or saved. The student may name a major from the university's list (flow 13). Applicants from non-partner universities use flow 9. After the first sign-in the student sets up the profile (flow 17).
 
 - **Limits (D70, D82):** at most 100 registrations per IP address (more for addresses in a configured trusted network, such as a partner campus) and 5 attempts per email in 15 minutes; more answer 429 with a Retry-After header.
 
@@ -1543,6 +1543,59 @@ sequenceDiagram
 
 ---
 
+## 17. A Student's Profile, Skills and Setup
+
+After the first sign-in the website leads a student through a short setup: the major (when the university has a list and none is chosen yet), the skills, done (D102). "Later" is always possible, and a card on the dashboard then reminds the student. The skills can be changed at any time on the profile page.
+
+- **Only skills of the list.** It starts with common skills of every field and grows with the skills of challenges. A student gets a challenge's new skill only once that challenge has opened, so a skill that a check refused never reaches students.
+- **Suggestions:** first the skills that open challenges of the student's field ask for, the most wanted first, then common ones of the field. At most 12, without those the student has.
+- **Nobody else sees a student's skills.** The backend sends them to the text AI for the recommendations (flow 8).
+
+```mermaid
+sequenceDiagram
+    actor S as Student
+    participant C as Client
+    participant A as API
+    participant SV as StudentProfileService
+    participant DB as DbContext
+
+    S->>C: Sign in for the first time (flow 2, the answer says firstSignIn)
+    C->>A: GET /api/students/me/profile
+    A->>SV: Get(student)
+    SV->>DB: Load the name, university, major, college and skills
+    A-->>C: 200 OK (profile, whether the major may be chosen, whether the setup is finished)
+    opt No major yet, and the university has a list
+        S->>C: Choose the major
+        C->>A: PUT /api/students/me/major (flow 13)
+    end
+    C->>A: GET /api/students/me/skill-suggestions
+    A-->>C: 200 OK (up to 12 names)
+    loop Search the list
+        S->>C: Type a part of a name, in Arabic or English
+        C->>A: GET /api/skills?search=
+        A-->>C: 200 OK (skills a student can pick)
+    end
+    S->>C: Save
+    C->>A: PUT /api/students/me/skills (the whole list, at most 20)
+    A->>SV: SetSkills(student, names)
+    SV->>DB: Hold the student's row, load the skills
+    alt A name is not in the list
+        A-->>C: 400 Bad Request (says which)
+    else All are in the list
+        SV->>DB: Remove and add StudentSkills
+        A-->>C: 200 OK (profile)
+    end
+    C->>A: POST /api/students/me/setup/finish
+    alt No skill yet
+        A-->>C: 400 Bad Request
+    else At least one
+        SV->>DB: Set ProfileSetupCompleted
+        A-->>C: 200 OK (profile)
+    end
+```
+
+---
+
 ## Flow Summary
 
 | # | Flow | Main actor | Entities touched |
@@ -1563,6 +1616,7 @@ sequenceDiagram
 | 14 | Two-factor authentication: setup with a QR code, sign-in with a code or a recovery code, replay protection, new recovery codes, turning it off, Admin reset, break-glass server command | All roles (required for Admins and Representatives), Admin, server operator | `Account`, `TwoFactorRecoveryCode`, `TwoFactorEvent`, `RefreshToken` |
 | 15 | Confirm an email address with a code, before a registration or an ID application | Student, applicant, mail server | `EmailConfirmation`, `Organization`, `Account`, `StudentVerification` |
 | 16 | Choose a new password with a code by email | All roles, mail server | `EmailConfirmation`, `Account`, `RefreshToken` |
+| 17 | A student's profile, skills and the setup after the first sign-in | Student | `Student`, `StudentSkill`, `Skill`, `Major`, `Challenge` |
 
 ---
 
@@ -1630,6 +1684,10 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `DELETE /api/colleges/{collegeId}/majors/{majorId}` | Representative (own college or lead), Admin | 13 | Remove an unused major |
 | `GET /api/universities/{universityId}/students` | Representative (own scope), Admin | 13 | Read-only student list |
 | `PUT /api/students/me/major` | Student | 13 | Pick a major, once |
+| `GET /api/students/me/profile` | Student | 17 | The student's own profile with the skills |
+| `PUT /api/students/me/skills` | Student | 17 | Replace the student's skills |
+| `GET /api/students/me/skill-suggestions` | Student | 17 | Up to 12 skills that fit the student's field |
+| `POST /api/students/me/setup/finish` | Student | 17 | Finish the setup; needs one skill |
 | `PUT /api/universities/{universityId}/students/{email}/major` | Representative (own scope), Admin | 13 | Change a student's major |
 | `GET /api/universities/{universityId}/major-transfers` | Representative (own scope), Admin | 13 | List transfers |
 | `POST /api/universities/{universityId}/major-transfers` | College representative | 13 | Ask to move a student to another college |
@@ -1653,7 +1711,7 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `GET /api/categories` | Any signed-in user | 3 | List categories |
 | `POST /api/categories` | Admin | 3 | Add a category |
 | `PUT /api/categories/{id}` | Admin | 3 | Rename a category |
-| `GET /api/skills` | Any signed-in user | 3 | Suggest existing skill names |
+| `GET /api/skills` | Any signed-in user | 3, 17 | Search the list of skills; `inUse=true` gives those that open challenges ask for. A student gets only skills they can pick |
 | `POST /api/ai/index-sync` | Admin | 8 | Re-send published challenges the text AI is missing |
 
 ### Teams and submissions

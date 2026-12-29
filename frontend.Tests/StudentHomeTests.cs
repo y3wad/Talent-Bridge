@@ -147,9 +147,9 @@ public class StudentHomeTests
 
     // ---------- the first major ----------
 
-    private const string Me = "api/auth/me", Colleges = "api/universities/1/colleges", MyMajor = "api/students/me/major";
+    private const string Me = StudentProfileResponse.Path, Colleges = "api/universities/1/colleges", MyMajor = "api/students/me/major";
 
-    private static MeResponse Account(bool mayChoose) => new(Samples.Me, "Student", "Sara Ahmad", 1, false, MayChooseMajor: mayChoose);
+    private static StudentProfileResponse Account(bool mayChoose) => Samples.Profile() with { MayChooseMajor = mayChoose };
 
     private static StudentRig WithoutMajor(string language = LanguageState.English)
     {

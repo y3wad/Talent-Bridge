@@ -151,6 +151,19 @@ def test_recommend_ranks_by_profile_with_major_bonus(ai):
     assert ranked[-1] == str(unknown)  # no vector yet: after the ranked ones
 
 
+def test_a_skill_of_the_student_moves_a_challenge_up(ai):
+    # The same work twice, and only the skills differ (D102).
+    translation, statistics = (
+        challenge(title="Campus survey", categories=["Economics"], skills=[skill]) for skill in ("Arabic translation", "Statistics")
+    )
+    ai.classify(translation)
+    ai.classify(statistics)
+    ids = [translation.challengeId, statistics.challengeId]
+    for skills, first in ((["Statistics"], statistics), (["Arabic translation"], translation)):
+        request = RecommendRequest(major="Economics", skills=skills, categories=[], candidateChallengeIds=ids, limit=2)
+        assert ai.recommend(request)["challengeIds"][0] == str(first.challengeId)
+
+
 def test_recommend_without_a_profile_keeps_the_backend_order(ai):
     ids = [uuid.uuid4(), uuid.uuid4()]
     assert ai.recommend(RecommendRequest(candidateChallengeIds=ids, limit=1))["challengeIds"] == [str(ids[0])]
