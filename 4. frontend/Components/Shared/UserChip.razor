@@ -38,7 +38,8 @@
     {
         signingOut = true;
         await Api.SignOutAsync();
-        Nav.NavigateTo("login");
+        if (!Session.IsReplaced) // otherwise SessionGate goes over to the other account
+            Nav.NavigateTo("login");
     }
 
     private void Redraw() => InvokeAsync(StateHasChanged);

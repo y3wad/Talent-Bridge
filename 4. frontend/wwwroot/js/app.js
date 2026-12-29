@@ -42,6 +42,15 @@ window.tb = {
     document.documentElement.dir = shown === "en" ? "ltr" : "rtl";
   },
 
+  // ---- another tab signed in with "Remember me" or renewed that session: the page checks whether it is still this
+  // tab's account (Components/Shared/SessionGate.razor) ----
+  watchSession: function (page) {
+    window.addEventListener("storage", function (e) {
+      // without a connection the page finds out at its next renewal
+      if (e.key === "tb-session" && e.newValue) page.invokeMethodAsync("OnRememberedChanged").catch(function () {});
+    });
+  },
+
   // ---- copy text (team invite code) ----
   copy: function (text) {
     if (navigator.clipboard) return navigator.clipboard.writeText(text).catch(function () {});

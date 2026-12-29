@@ -85,21 +85,19 @@ public sealed class SignInService(ApiClient api, AuthSession session)
         return new SignInResult(SignInStep.SignedIn);
     }
 
-    /// <summary>After a page reload: the stored refresh token signs back in, or the visitor stays signed out.</summary>
-    public async Task RestoreAsync(CancellationToken ct = default)
+    /// <summary>
+    /// After a page load: the stored refresh token signs back in, or the visitor stays signed out. True: the tab showed
+    /// another account before (<see cref="AuthSession.Before"/>), so it has to open the home page of this one.
+    /// </summary>
+    public async Task<bool> RestoreAsync(CancellationToken ct = default)
     {
-        try
-        {
-            if (session.IsSignedIn || !await session.ResumeAsync() || !await api.RefreshSessionAsync(ct))
-                return;
-            var account = await LoadAccountAsync(ct);
-            if (account.Succeeded)
-                session.SetAccount(account.Value!);
-        }
-        finally
-        {
-            session.MarkRestored();
-        }
+        if (session.IsSignedIn || !await session.ResumeAsync() || !await api.RefreshSessionAsync(ct))
+            return false;
+        var account = await LoadAccountAsync(ct);
+        if (!account.Succeeded)
+            return false;
+        session.SetAccount(account.Value!);
+        return await session.SwitchedAsync();
     }
 
     /// <summary>The account and, for a representative, its organization's type and their lead or college scope.</summary>

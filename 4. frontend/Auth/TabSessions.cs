@@ -14,12 +14,16 @@ public sealed class TabSessionOptions
     public int MaxTabSessions { get; set; } = 10_000;
 }
 
-/// <summary>The tokens of a session. Right after a page load only the refresh token is known.</summary>
-internal sealed record TokenPair(string? AccessToken, DateTime AccessTokenExpiresAt, string RefreshToken, DateTime RefreshTokenExpiresAt)
+/// <summary>
+/// The tokens of a session and the account they belong to. Right after a page load only the refresh token is known and,
+/// with "Remember me", the email.
+/// </summary>
+internal sealed record TokenPair(
+    string? AccessToken, DateTime AccessTokenExpiresAt, string RefreshToken, DateTime RefreshTokenExpiresAt, string? Email)
 {
     public static TokenPair From(TokenResponse tokens) => new(
         tokens.AccessToken, tokens.AccessTokenExpiresAt.ToUniversalTime(),
-        tokens.RefreshToken, tokens.RefreshTokenExpiresAt.ToUniversalTime());
+        tokens.RefreshToken, tokens.RefreshTokenExpiresAt.ToUniversalTime(), tokens.Email);
 }
 
 /// <summary>An open tab, as <see cref="TabSessions"/> tells it about its session. Called from other tabs' connections.</summary>
@@ -92,7 +96,7 @@ public sealed class TabSessions(IOptions<TabSessionOptions> options, TimeProvide
     /// </summary>
     internal TabSession Open(IOpenTab tab, string? browser, StoredSession stored)
     {
-        var own = new TokenPair(null, default, stored.RefreshToken, stored.ExpiresAt ?? Now.AddDays(1));
+        var own = new TokenPair(null, default, stored.RefreshToken, stored.ExpiresAt ?? Now.AddDays(1), Email: null);
         lock (gate)
         {
             RemoveExpired();

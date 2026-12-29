@@ -130,6 +130,13 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 1.9; flex-shrink: 0; }
 .lang-switch button[aria-pressed="true"] { background: var(--surface); color: var(--primary); box-shadow: 0 1px 4px rgba(16, 36, 94, .14); }
 .lang-short { display: none; }
 .language-note { padding: 8px 16px; text-align: center; font-size: 13.5px; background: var(--orange-soft); color: var(--text); }
+.account-notice {
+  display: flex; gap: 10px; align-items: center; justify-content: center; padding: 6px 16px;
+  background: var(--orange-soft); color: var(--text); font-size: 14px;
+}
+.account-notice p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.account-notice > svg.lucide { flex: none; width: 18px; height: 18px; color: var(--orange); }
+.account-notice .icon-btn { flex: none; }
 
 .login-icon {
   width: 40px; height: 40px; border-radius: 50%;

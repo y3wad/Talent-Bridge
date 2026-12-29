@@ -1,0 +1,26 @@
+@*
+    Says that the tab went over to another account, because another tab signed in with it (D90), and that nothing more
+    is sent as the old one. It stays above the pages until the user closes it. Shown by SessionGate.razor.
+*@
+@using TalentBridge.Auth
+@inherits TranslatedComponent
+@inject AuthSession Session
+
+<div class="account-notice" role="alert">
+    <Icon Name="info" />
+    <p>
+        @L.T("يستخدم هذا التبويب الآن الحساب", "This tab now uses the account")
+        <bdi dir="ltr"><b>@Session.Account?.Email</b></bdi>@L.T("، لأن تبويباً آخر سجّل الدخول به.", ", because another tab signed in with it.")
+        @(Before.Cancelled
+            ? L.T("آخر إجراء لك بالحساب", "Your last action as")
+            : L.T("كل ما لم ترسله بعد بالحساب", "Anything you had not sent yet as"))
+        <bdi dir="ltr"><b>@Before.Email</b></bdi>
+        @L.T("أُلغي.", "was cancelled.")
+    </p>
+    <button type="button" class="icon-btn" aria-label="@L.T("إغلاق", "Close")" title="@L.T("إغلاق", "Close")" @onclick="Session.CloseNoticeAsync"><Icon Name="x" /></button>
+</div>
+
+@code {
+    /// <summary>The account that the tab showed before.</summary>
+    [Parameter, EditorRequired] public TabAccount Before { get; set; } = default!;
+}

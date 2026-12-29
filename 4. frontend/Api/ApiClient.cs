@@ -24,7 +24,9 @@ public sealed record ApiResponse(int Status, string Body, ApiError? Error);
 /// The one way pages call the backend API. On every request it sets the user's address in X-Forwarded-For (D88),
 /// the API's public host name in Host, and, for signed-in calls, the access token, which it renews shortly before it
 /// runs out and once more after a 401. Tabs that share a session renew it once (D97). When the refresh token is refused
-/// the session ends (the user is sent to sign in). Errors come back as <see cref="ApiError"/> from the ProblemDetails body (D72), with Retry-After for 429.
+/// the session ends (the user is sent to sign in). When another account signed in in this browser with "Remember me",
+/// the call is cancelled, never sent as that account (D90). Errors come back as <see cref="ApiError"/> from the
+/// ProblemDetails body (D72), with Retry-After for 429.
 /// </summary>
 public sealed class ApiClient(
     HttpClient http,
@@ -71,7 +73,7 @@ public sealed class ApiClient(
         {
             using var message = await SendMessageAsync(HttpMethod.Get, path, null, ApiAuth.Session, null, ct);
             if (message is null)
-                return ApiResult<(byte[], string)>.Fail(ApiError.NotReachable(Now));
+                return ApiResult<(byte[], string)>.Fail(await NotSentAsync(HttpMethod.Get));
             if (!message.IsSuccessStatusCode)
                 return ApiResult<(byte[], string)>.Fail(ToError(message, await message.Content.ReadAsStringAsync(ct)));
             var bytes = await message.Content.ReadAsByteArrayAsync(ct);
@@ -99,12 +101,14 @@ public sealed class ApiClient(
 
     /// <summary>
     /// Signs out: the refresh token is revoked by the API and forgotten here, in the browser and in the tabs that share
-    /// the session. It waits for a renewal in progress, so the newest token is the one revoked.
+    /// the session. It waits for a renewal in progress, so the newest token is the one revoked. When another account
+    /// signed in in this browser, only this tab's own token is revoked and that account stays signed in.
     /// </summary>
     public async Task SignOutAsync(CancellationToken ct = default)
     {
         using var held = await session.LockTokensAsync(ct);
-        var token = await session.CurrentRefreshTokenAsync();
+        var own = session.Tokens?.RefreshToken;
+        var token = await session.CurrentRefreshTokenAsync() ?? own;
         if (token is not null)
             await SendRawAsync(HttpMethod.Post, "api/auth/logout", new { refreshToken = token }, ApiAuth.None, ct: ct);
         await session.EndAsync(held, expired: false);
@@ -123,7 +127,7 @@ public sealed class ApiClient(
             if (retried || !session.IsFresh(tokens))
                 await RefreshHeldAsync(held, tokens?.AccessToken);
             if (session.Tokens?.AccessToken is not { } accessToken)
-                return ApiResult<NoContent>.Fail(SessionEnded());
+                return ApiResult<NoContent>.Fail(await NotSentAsync(HttpMethod.Post));
 
             var response = await SendRawAsync(HttpMethod.Post, "api/auth/password", new { currentPassword, newPassword, code }, ApiAuth.None, accessToken);
             if (response.Status == 401 && !retried)
@@ -164,7 +168,7 @@ public sealed class ApiClient(
         {
             using var message = await SendMessageAsync(method, path, content, auth, bearerToken, ct, seconds);
             if (message is null)
-                return new ApiResponse(401, string.Empty, SessionEnded());
+                return new ApiResponse(401, string.Empty, await NotSentAsync(method));
             var body = await message.Content.ReadAsStringAsync(ct);
             return new ApiResponse((int)message.StatusCode, body, message.IsSuccessStatusCode ? null : ToError(message, body));
         }
@@ -235,7 +239,7 @@ public sealed class ApiClient(
         if (response.Error is null)
         {
             await session.RenewAsync(held, JsonSerializer.Deserialize<TokenResponse>(response.Body, Json)!);
-            return RefreshResult.Refreshed;
+            return session.IsReplaced ? RefreshResult.Refused : RefreshResult.Refreshed;
         }
         if (response.Status is 400 or 401 or 403)
         {
@@ -302,7 +306,13 @@ public sealed class ApiClient(
         return null;
     }
 
-    private ApiError SessionEnded() => new(401, ApiTitles.SessionEnded, null, NoErrors, null, Now);
+    /// <summary>The call was not sent: the session ended, or another account signed in in this browser.</summary>
+    private async Task<ApiError> NotSentAsync(HttpMethod method)
+    {
+        if (session.IsReplaced && method != HttpMethod.Get)
+            await session.NoteCancelledAsync();
+        return new(401, session.IsReplaced ? ApiTitles.OtherAccount : ApiTitles.SessionEnded, null, NoErrors, null, Now);
+    }
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 

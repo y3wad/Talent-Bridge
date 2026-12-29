@@ -22,6 +22,8 @@ public sealed class MemorySessionStore : ISessionStore
     public Task<StoredSession?> LoadAsync() => Task.FromResult(Stored);
     public Task SaveAsync(StoredSession session, bool signIn = false) { Stored = session; return Task.CompletedTask; }
     public Task ClearAsync(bool remembered = true) { Stored = null; return Task.CompletedTask; }
+    public Task<TabAccount?> LoadTabAccountAsync() => Task.FromResult<TabAccount?>(null);
+    public Task SaveTabAccountAsync(TabAccount account) => Task.CompletedTask;
 }
 
 /// <summary>One request as the fake API saw it.</summary>
@@ -100,8 +102,8 @@ public sealed class FakeApi : HttpMessageHandler
     public static HttpResponseMessage Problem(HttpStatusCode status, string title, string traceId = "00-trace-01") =>
         Json(status, $$"""{"type":"about:blank","title":"{{title}}","status":{{(int)status}},"traceId":"{{traceId}}"}""");
 
-    public static string Tokens(string access, string refresh, DateTimeOffset accessExpires) =>
-        $$"""{"accessToken":"{{access}}","accessTokenExpiresAt":"{{accessExpires.UtcDateTime:O}}","refreshToken":"{{refresh}}","refreshTokenExpiresAt":"{{accessExpires.AddDays(14).UtcDateTime:O}}","email":"s@uni.example","role":"Student"}""";
+    public static string Tokens(string access, string refresh, DateTimeOffset accessExpires, string email = "s@uni.example") =>
+        $$"""{"accessToken":"{{access}}","accessTokenExpiresAt":"{{accessExpires.UtcDateTime:O}}","refreshToken":"{{refresh}}","refreshTokenExpiresAt":"{{accessExpires.AddDays(14).UtcDateTime:O}}","email":"{{email}}","role":"Student"}""";
 }
 
 /// <summary>An API client wired to the fake API, with the session, the store, the clock and the user's address.</summary>
