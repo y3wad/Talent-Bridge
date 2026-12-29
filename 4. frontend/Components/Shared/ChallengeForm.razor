@@ -1,5 +1,6 @@
 @* Posts a challenge (UC7) or changes one (UC8, then with Existing): the whole template (D41). What would only get the
-   challenge blocked, such as a description of ten words, is said here before it is sent. For representatives and evaluators. *@
+   challenge blocked, such as a description of ten words, is said here before it is sent. For representatives and evaluators, and
+   with ByAdmin for an Admin, whose change is not checked (D62). *@
 @using TalentBridge.Api
 @using TalentBridge.Auth
 @using TalentBridge.Data
@@ -27,7 +28,7 @@
         <label class="@(forUniversity ? "" : "on")"><input type="radio" name="c-audience" value="public" checked="@(!forUniversity)" @onchange="() => forUniversity = false"><Icon Name="globe" />@L.T("طلاب كل الجامعات", "Students of every university")</label>
         @if (partner)
         {
-            <label class="@(forUniversity ? "on" : "")"><input type="radio" name="c-audience" value="university" checked="@forUniversity" @onchange="() => forUniversity = true"><Icon Name="landmark" />@(AtUniversity ? L.T("طلاب جامعتنا فقط", "Only students of our university") : L.T("طلاب جامعة واحدة", "Students of one university"))</label>
+            <label class="@(forUniversity ? "on" : "")"><input type="radio" name="c-audience" value="university" checked="@forUniversity" @onchange="() => forUniversity = true"><Icon Name="landmark" />@(ByAdmin && AtUniversity ? L.T("طلاب الجامعة نفسها فقط", "Only students of that university") : AtUniversity ? L.T("طلاب جامعتنا فقط", "Only students of our university") : L.T("طلاب جامعة واحدة", "Students of one university"))</label>
         }
       </fieldset>
 
@@ -157,7 +158,11 @@
 
   <!-- ================= Send ================= -->
   <section class="panel form-end">
-    <p class="small-note">@(Existing is null
+    <p class="small-note">@(ByAdmin
+        ? Existing!.Status is ChallengeStatus.Closed or ChallengeStatus.Archived
+            ? L.T("يُحفظ تعديل الإدارة دون فحص، ويبقى التحدي مغلقاً.", "An Admin's change is saved without the check, and the challenge stays closed.")
+            : L.T("يُحفظ تعديل الإدارة دون فحص، ويُفتح التحدي للطلاب فوراً.", "An Admin's change is saved without the check, and the challenge is open to students at once.")
+        : Existing is null
         ? L.T("يفحص الذكاء الاصطناعي التحدي عند نشره. إن اجتاز الفحص فتح للطلاب فوراً، وإن حُجب قرأت السبب وعدّلته.", "The challenge is checked automatically when you post it. If it passes, students see it at once. If it is blocked, you read why and can change it.")
         : L.T("يُفحص التحدي من جديد بعد الحفظ، ويبقى ما سلّمته الفرق.", "The challenge is checked again after you save it. What teams have handed in stays."))</p>
     @if (error is not null)
@@ -165,7 +170,7 @@
         <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
     }
     <div class="account-form-end">
-      <button type="submit" class="btn btn-primary btn-lg" disabled="@(working || ApiProblem.Blocks(error, Time))"><Icon Name="@(Existing is null ? "send" : "save")" />@(working ? L.T("جارٍ الفحص...", "Checking...") : Existing is null ? L.T("نشر التحدي", "Post the challenge") : L.T("حفظ التعديل", "Save the changes"))</button>
+      <button type="submit" class="btn btn-primary btn-lg" disabled="@(working || ApiProblem.Blocks(error, Time))"><Icon Name="@(Existing is null ? "send" : "save")" />@(working && !ByAdmin ? L.T("جارٍ الفحص...", "Checking...") : Existing is null ? L.T("نشر التحدي", "Post the challenge") : L.T("حفظ التعديل", "Save the changes"))</button>
       @if (OnCancelled.HasDelegate)
       {
           <button type="button" class="btn btn-outline" disabled="@working" @onclick="OnCancelled">@L.T("إلغاء", "Cancel")</button>
@@ -179,6 +184,8 @@
     [Parameter] public ChallengeResponse? Existing { get; set; }
     /// <summary>The poster belongs to a university, not to a company.</summary>
     [Parameter] public bool AtUniversity { get; set; }
+    /// <summary>An Admin changes the challenge of an organization.</summary>
+    [Parameter] public bool ByAdmin { get; set; }
     [Parameter, EditorRequired] public EventCallback<ChallengeResponse> OnSaved { get; set; }
     [Parameter] public EventCallback OnCancelled { get; set; }
 
@@ -190,7 +197,7 @@
     private bool forUniversity;
     private Picked<UniversityOption>? university;
     private bool partner = true; // only a partner university posts for its own students
-    private IReadOnlyList<CollegeOption>? colleges; // for a university's lead, who chooses one
+    private IReadOnlyList<CollegeOption>? colleges; // for a university's lead and for an Admin, who choose one
 
     private UniversitySearch universities = default!;
     private SearchField<UniversityOption>? universityField;
@@ -214,9 +221,9 @@
         deliverables = TextList.Start(Existing?.Deliverables, 1);
         criteria = TextList.Start(Existing?.EvaluationCriteria, ChallengeTemplate.MinEvaluationCriteria);
 
-        if (AtUniversity && Session.Account is { OrganizationId: { } own } account)
+        if (AtUniversity && (ByAdmin ? Existing!.PostedByOrganization.Id : Session.Account?.OrganizationId) is { } own)
         {
-            if (account.IsRepresentative && account.IsLead)
+            if (ByAdmin || Session.Account is { IsRepresentative: true, IsLead: true })
                 colleges = (await Api.GetAsync<List<CollegeOption>>($"api/universities/{own}/colleges", ApiAuth.None)).Value ?? [];
             partner = (await universities.FindAsync(""))?.FirstOrDefault(u => u.Id == own)?.IsPartner ?? true; // when unsure, the API decides
         }

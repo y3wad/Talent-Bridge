@@ -5,10 +5,12 @@
 <ul class="rewards">
   @foreach (var reward in Rewards)
   {
-      <li><span class="medal"><Icon Name="award" /></span><div><strong>@L.Label(reward.Type)@if (reward.Amount is { } amount) {<text> · <bdi>@amount.ToString("#,0.##", L.Culture)</bdi></text>}</strong><small dir="auto">@reward.Description</small></div></li>
+      <li><span class="medal"><Icon Name="award" /></span><div><strong>@L.Label(reward.Type)@if (reward.Amount is { } amount) {<text> · <bdi>@amount.ToString("#,0.##", L.Culture)</bdi></text>}</strong><small dir="auto">@reward.Description</small>@if (Actions is not null) {@Actions(reward)}</div></li>
   }
 </ul>
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<RewardResponse> Rewards { get; set; } = [];
+    /// <summary>What an Admin can do with a reward (RewardEditor).</summary>
+    [Parameter] public RenderFragment<RewardResponse>? Actions { get; set; }
 }

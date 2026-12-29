@@ -128,6 +128,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D115 | Pages for evaluators: score, reject and choose the winner | 29 Dec 2026 | Accepted |
 | D116 | The Admin's review of ID applications, and university names in both languages | 29 Dec 2026 | Accepted |
 | D117 | Pages for university representatives: team requests, colleges and majors, students, transfers | 29 Dec 2026 | Accepted |
+| D118 | Closing a challenge, its fields, and the rest of the Admin's work | 30 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1503,6 +1504,30 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Home page:** `/university` shows the requests and transfers that wait and the university's open challenges, instead of invented numbers. It was planned with part 6; statistics come with part 7 (D105). The sidebar shows how many requests and transfers wait, and scrolls on a low screen.
   - Still with sample data until their parts: the university's profile (part 6) and notifications (part 7).
   - **Tests:** 90 new ones in `frontend.Tests`. In Edge against the real backend: 35 checks as the lead, two college representatives, a student and an Admin, in both languages, three widths and dark mode.
+
+### D118. Closing a challenge, its fields, and the rest of the Admin's work
+- **Decision:**
+  - **Everyone who posts** (representatives and evaluators of companies and universities) closes an open challenge on its page and chooses its fields (categories, 1 to 5).
+  - **An Admin** does the same with any challenge, and also:
+    - changes any challenge, on its page;
+    - reads the solutions of any challenge at `/admin/solutions/{id}`, and changes or removes a reward there (D62);
+    - changes an organization's details, on its page;
+    - makes another representative the lead of a university. The page asks where the old lead goes: to a college, or out of the university, which disables the account (D56);
+    - lists, adds, disables and enables Admins, and resets their two-factor authentication, on the Accounts page;
+    - adds and renames fields at `/admin/fields`, and sends the text AI the challenges that its index is missing (D58).
+- **Why:** the backend could do all of this, but no page offered it (D93).
+- **Source:** the user's work order of 29 Dec 2026, part 6. The details of the pages were chosen while building them, for the user to review.
+- **Changes:** no earlier decision.
+- **Affects:** the frontend and its README, `FRONTEND_GAPS.md`, CHANGE_PLAN, PROJECT_PLAN. No change in `backend/`.
+- **Details (as built, 30 Dec 2026):**
+  - **"Close" is offered only while a challenge is open,** and asks once more, because a closed challenge never opens again. Solutions that were sent can be scored at once.
+  - **For the user to decide:** the API would also close a challenge that is blocked or still waits for a review. A closed public challenge can be read by every representative and evaluator of the platform (D36), so closing a blocked one would show them a text that nobody approved. The website does not offer this; the API still allows it. Refusing it there needs a small change in `backend/`.
+  - **Fields:** the page asks for them when the check was not sure. The hint says that the check may choose again when the text of the challenge changes later.
+  - **An Admin's change to a challenge is not checked** and opens the challenge, as before; a closed one stays closed (D62). The form says so before saving.
+  - **Rewards:** the last one can be removed too. A job offer that belongs to a removed reward stays.
+  - **Admins:** nobody can disable the own account or reset the own two-factor authentication here; the page shows no buttons on that row. A new Admin gets a first password, shown once, and sets up two-factor at the first sign-in.
+  - **The text AI's index:** when the AI does not answer, the page says so and that the rest of the site works.
+  - **Tests:** 54 new ones in `frontend.Tests`. In Edge against the real backend: 25 checks as an evaluator, a student, two representatives and two Admins, in both languages, three widths and dark mode.
 
 ## Proposed decisions (29 Dec 2026)
 

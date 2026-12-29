@@ -1,0 +1,60 @@
+@* The Admins of TalentBridge: see them, add one, disable and enable (UC40, D118). The own account can only be changed by another Admin. *@
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inherits DataPage
+@inject AuthSession Session
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><Icon Name="shield-check" />@L.T("فريق الإدارة", "The Admins")</h2>
+    @if (admins is not null && !adding)
+    {
+        <button type="button" class="mini-btn" @onclick="() => (adding, added) = (true, null)"><Icon Name="user-plus" />@L.T("إضافة مشرف", "Add an Admin")</button>
+    }
+  </div>
+  @if (added is { } account)
+  {
+      <AddedAccount Account="account" OnClosed="() => added = null" />
+  }
+  @if (adding)
+  {
+      <p class="notice warn"><Icon Name="shield-alert" /><span>@L.T("يستطيع المشرف كل ما تستطيعه أنت: الحسابات والتحديات وصور البطاقات. وعليه تفعيل التحقق بخطوتين عند أول دخول.", "An Admin can do everything you can: accounts, challenges and pictures of IDs. They have to set up two-factor at their first sign-in.")</span></p>
+      <NewAccountForm TPerson="StaffResponse" Id="new-admin" Path="api/admin/staff" WithJob="true" OnAdded="AddedAsync" OnCancelled="() => adding = false" />
+  }
+  @if (admins is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else
+  {
+      <ul class="people">
+        @foreach (var admin in admins)
+        {
+            var own = string.Equals(admin.Email, Session.Account?.Email, StringComparison.OrdinalIgnoreCase);
+            <PersonRow @key="admin.Id" Person="admin" Job="@admin.JobTitle" Mark="@(own ? L.T("أنت", "You") : null)" CanManage="!own" ByAdmin="true" OnChanged="LoadAsync" />
+        }
+      </ul>
+  }
+</section>
+
+@code {
+    private IReadOnlyList<StaffResponse>? admins;
+    private ApiError? error;
+    private bool adding;
+    private (string Email, string Password)? added;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        var result = await Api.GetAsync<List<StaffResponse>>("api/admin/staff", ct: Leaving);
+        (admins, error) = (result.Value ?? admins, result.Error);
+    }
+
+    private Task AddedAsync((string, string) account)
+    {
+        (adding, added) = (false, account);
+        return LoadAsync();
+    }
+}

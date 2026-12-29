@@ -1,0 +1,42 @@
+@* The fields of one reward (D20, D50): for the evaluator who chooses the winner, and for an Admin who changes one (D52). *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+
+<div class="field">
+  <label for="@Id-type">@L.T("النوع", "Type")</label>
+  <div class="input-box"><Icon Name="award" />
+    <select id="@Id-type" @bind="Reward.Type">
+      @foreach (var type in Enum.GetValues<RewardType>())
+      {
+          <option value="@type">@L.Label(type)</option>
+      }
+    </select>
+  </div>
+</div>
+@if (Reward.HasAmount)
+{
+    <div class="field">
+      <label for="@Id-amount">@L.T("المبلغ", "Amount") @if (Reward.Type == RewardType.Cash) {<span class="req">*</span>} else {<span class="optional">@L.T("(اختياري)", "(optional)")</span>}</label>
+      <div class="input-box"><Icon Name="tag" /><input id="@Id-amount" type="number" dir="ltr" min="0.01" max="99999999.99" step="0.01" required="@(Reward.Type == RewardType.Cash)" @bind="Reward.Amount"></div>
+    </div>
+}
+<div class="field wide">
+  <label for="@Id-text">@L.T("الوصف", "Description") <span class="req">*</span></label>
+  <div class="input-box"><Icon Name="pencil" /><input id="@Id-text" type="text" dir="auto" maxlength="500" required autocomplete="off" placeholder="@Example(Reward.Type)" aria-invalid="@(Tried && string.IsNullOrWhiteSpace(Reward.Description) ? "true" : null)" @bind="Reward.Description"></div>
+</div>
+
+@code {
+    /// <summary>The start of the fields' ids.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public RewardDraft Reward { get; set; } = default!;
+    /// <summary>The visitor tried to send it: what is missing is marked.</summary>
+    [Parameter] public bool Tried { get; set; }
+
+    private string Example(RewardType type) => type switch
+    {
+        RewardType.Cash => L.T("مثال: بالدينار الأردني، للفريق كله", "Example: in Jordanian dinars, for the whole team"),
+        RewardType.Internship => L.T("مثال: تدريب ثلاثة أشهر لكل عضو", "Example: a three-month internship for each member"),
+        RewardType.Certificate => L.T("مثال: شهادة فوز لكل عضو", "Example: a winner's certificate for each member"),
+        _ => L.T("مثال: حاسوب محمول لكل عضو", "Example: a laptop for each member"),
+    };
+}

@@ -1,5 +1,5 @@
-@* The representatives of an organization: add, move to another college, disable and enable (D55). For Admins, and for a
-   university's lead, who manages the representatives of the colleges but not the lead. *@
+@* The representatives of an organization: add, move to another college, disable and enable (D55), and for an Admin another lead (D56,
+   D118). For Admins, and for a university's lead, who manages the representatives of the colleges but not the lead. *@
 @using TalentBridge.Api
 @inherits TranslatedComponent
 @inject ApiClient Api
@@ -37,6 +37,10 @@
             {
                 <button type="button" class="mini-btn" aria-expanded="@(moving == person.Id ? "true" : "false")" @onclick="() => StartMoving(person)"><Icon Name="landmark" />@L.T("نقل", "Move")</button>
             }
+            @if (ByAdmin && University && !person.IsLead && person.IsActive)
+            {
+                <button type="button" class="mini-btn" aria-expanded="@(appointing == person.Id ? "true" : "false")" @onclick="() => StartAppointing(person)"><Icon Name="crown" />@L.T("تعيينه ممثلاً رئيسياً", "Make the lead")</button>
+            }
           </Actions>
           <Below>
             @if (moving == person.Id)
@@ -60,6 +64,36 @@
                     <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
                 }
             }
+            @if (appointing == person.Id)
+            {
+                <form class="decision-form" @onsubmit="() => AppointAsync(person)">
+                  @if (Lead is { } lead)
+                  {
+                      <div class="field">
+                        <label for="lead-@person.Id">@L.T("وأين يذهب", "And what happens to") <bdi>@lead.Name</bdi>@L.T("؟", "?") <span class="req">*</span></label>
+                        <div class="input-box"><Icon Name="user" />
+                          <select id="lead-@person.Id" required @bind="formerPlace">
+                            <option value="">@L.T("اختر...", "Choose...")</option>
+                            @foreach (var college in Details.Colleges)
+                            {
+                                <option value="@college.Id">@L.T($"يمثّل {college.Name}", $"Represents {college.Name}")</option>
+                            }
+                            <option value="@Left">@L.T("غادر الجامعة: يُوقف حسابه", "Left the university: the account is disabled")</option>
+                          </select>
+                        </div>
+                      </div>
+                  }
+                  <p class="hint">@L.T("يدير الممثل الرئيسي كل الكليات وممثليها، ويرى تحديات الجامعة وطلابها كلهم.", "The lead manages all colleges and their representatives, and sees all of the university's challenges and students.")</p>
+                  <div class="form-buttons">
+                    <button type="submit" class="mini-btn" disabled="@working"><Icon Name="check" />@L.T("تعيين", "Appoint")</button>
+                    <button type="button" class="mini-btn plain" @onclick="() => appointing = null">@L.T("إلغاء", "Cancel")</button>
+                  </div>
+                </form>
+                @if (error is not null)
+                {
+                    <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+                }
+            }
           </Below>
         </PersonRow>
     }
@@ -74,14 +108,16 @@
 
     private bool adding, working;
     private (string Email, string Password)? added;
-    private int? moving;
-    private string? target;
+    private const string Left = "left";
+    private int? moving, appointing;
+    private string? target, formerPlace;
     private ApiError? error;
 
     private bool University => Details.Organization.IsUniversity;
     private string Path => $"api/organizations/{Details.Organization.Id}/representatives";
     private IReadOnlyList<CollegeSummaryResponse>? CollegesToChoose => University ? Details.Colleges : null;
-    private bool LeadPossible => ByAdmin && University && !Details.Representatives.Any(r => r.IsLead);
+    private RepresentativeResponse? Lead => Details.Representatives.FirstOrDefault(r => r.IsLead);
+    private bool LeadPossible => ByAdmin && University && Lead is null;
 
     private async Task AddedAsync((string, string) account)
     {
@@ -89,7 +125,28 @@
         await OnChanged.InvokeAsync();
     }
 
-    private void StartMoving(RepresentativeResponse person) => (moving, target, error) = (moving == person.Id ? null : person.Id, null, null);
+    private void StartMoving(RepresentativeResponse person) => (moving, appointing, target, error) = (moving == person.Id ? null : person.Id, null, null, null);
+
+    private void StartAppointing(RepresentativeResponse person) => (appointing, moving, formerPlace, error) = (appointing == person.Id ? null : person.Id, null, null, null);
+
+    // The one who leaves the place gets a college, or leaves the university (D56).
+    private async Task AppointAsync(RepresentativeResponse person)
+    {
+        if (working || (Lead is not null && string.IsNullOrEmpty(formerPlace)))
+            return;
+        working = true;
+        var result = await Api.PutAsync<RepresentativeResponse>($"api/organizations/{Details.Organization.Id}/lead", new
+        {
+            representativeId = person.Id,
+            formerLeadCollegeId = int.TryParse(formerPlace, out var college) ? college : (int?)null,
+            removeFormerLead = formerPlace == Left,
+        });
+        (working, error) = (false, result.Error);
+        if (!result.Succeeded)
+            return;
+        appointing = null;
+        await OnChanged.InvokeAsync();
+    }
 
     private async Task MoveAsync(RepresentativeResponse person)
     {

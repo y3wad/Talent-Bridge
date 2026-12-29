@@ -1,0 +1,154 @@
+@* The fields (categories) that challenges are sorted into: add and rename (UC36, D34). And the AI that sorts and recommends them:
+   send it again what it is missing (D58, D118). *@
+@page "/admin/fields"
+@attribute [Translated]
+@layout AdminLayout
+@inherits DataPage
+@using TalentBridge.Api
+
+<PageTitle>@L.T("المجالات", "Fields") | TalentBridge</PageTitle>
+<main class="page">
+
+  <div class="page-title">
+    <div>
+      <h1><Icon Name="tag" />@L.T("المجالات", "Fields")</h1>
+      <p>@L.T("يضع الفحص التلقائي كل تحدٍ في مجال أو أكثر من هذه، ويجد الطلاب التحديات بها.", "The automatic check puts every challenge into one or more of these, and students find challenges by them.")</p>
+    </div>
+    @if (fields is not null && !adding)
+    {
+        <button type="button" class="btn btn-primary" @onclick="() => Start(null)"><Icon Name="circle-plus" />@L.T("إضافة مجال", "Add a field")</button>
+    }
+  </div>
+
+  @if (fields is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else
+  {
+      <section class="panel">
+        @if (adding)
+        {
+            @Form("field-new", L.T("اسم المجال الجديد", "Name of the new field"))
+        }
+        else if (done is not null && editing is null)
+        {
+            <p class="notice" role="status"><Icon Name="circle-check" /><span>@done</span></p>
+        }
+        <p class="found">@L.Count(fields.Count, Noun.Field)</p>
+        <ul class="people">
+          @foreach (var field in Sorted)
+          {
+              <li class="person" @key="field.Id">
+                <span class="tile @Initial.Color(field.Name)" aria-hidden="true"><Icon Name="tag" /></span>
+                <div class="person-who">
+                  <strong><bdi>@L.Category(field.Name)</bdi></strong>
+                  @if (!L.IsEnglish && L.Category(field.Name) != field.Name)
+                  {
+                      <small dir="ltr">@field.Name</small>
+                  }
+                </div>
+                <div class="person-actions">
+                  <button type="button" class="mini-btn" aria-expanded="@(editing == field.Id ? "true" : "false")" @onclick="() => Start(field)"><Icon Name="pencil" />@L.T("تغيير الاسم", "Rename")</button>
+                </div>
+                @if (editing == field.Id)
+                {
+                    <div class="person-below">
+                      @Form($"field-{field.Id}", L.T("الاسم الجديد", "New name"))
+                      @if (CategoryNames.Arabic.ContainsKey(field.Name))
+                      {
+                          <p class="hint">@L.T("لهذا المجال اسم عربي جاهز. إن غيّرت الاسم ظهر الجديد كما تكتبه في اللغتين.", "This field has an Arabic name of its own. After a change, the new name is shown as you type it in both languages.")</p>
+                      }
+                    </div>
+                }
+              </li>
+          }
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2><Icon Name="refresh-cw" />@L.T("التوصيات", "Recommendations")</h2>
+        <p>@L.T("يحفظ الذكاء الاصطناعي نصوص التحديات ليقترحها على الطلاب. إن أُعيد تثبيته أو فقد بياناته، فأرسل إليه ما ينقصه. يحدث ذلك تلقائياً أيضاً كل بضع ساعات.", "The AI keeps the texts of the challenges, to suggest them to students. If it was installed again or lost its data, send it what is missing. This also happens by itself every few hours.")</p>
+        <button type="button" class="btn btn-outline" disabled="@syncing" @onclick="SyncAsync"><Icon Name="refresh-cw" />@(syncing ? L.T("جارٍ الإرسال...", "Sending...") : L.T("إرسال ما ينقصه", "Send what is missing"))</button>
+        @if (syncError?.Status == StatusCodes.Status503ServiceUnavailable)
+        {
+            <p class="notice error" role="alert"><Icon Name="circle-alert" /><span>@L.T("الذكاء الاصطناعي لا يستجيب الآن، فلم يُرسل شيء. تعمل بقية الموقع كالمعتاد. حاول لاحقاً.", "The AI does not answer right now, so nothing was sent. The rest of the site works as usual. Try again later.")</span></p>
+        }
+        else
+        {
+            <ApiProblem Error="syncError" OnRetryAllowed="StateHasChanged" />
+        }
+        @if (report is not null)
+        {
+            <p class="notice" role="status"><Icon Name="circle-check" /><span>@(report.Missing == 0
+                ? L.T($"لا ينقصه شيء. قورن {L.Count(report.Checked, Noun.Challenge)}.", $"Nothing was missing. {L.Count(report.Checked, Noun.Challenge)} compared.")
+                : L.T($"أُرسل {L.Count(report.Indexed, Noun.Challenge)} من أصل {L.Number(report.Missing)} كانت تنقصه.", $"{L.Count(report.Indexed, Noun.Challenge)} sent, of {L.Number(report.Missing)} that were missing."))</span></p>
+        }
+      </section>
+  }
+</main>
+
+@code {
+    public const int MaxNameLength = 100;
+
+    private IReadOnlyList<NamedOption>? fields;
+    private ApiError? error, problem, syncError;
+    private bool adding, working, syncing;
+    private int? editing;
+    private string? name, done;
+    private AiIndexSyncReport? report;
+
+    private IEnumerable<NamedOption> Sorted => fields!.OrderBy(f => L.Category(f.Name), StringComparer.Create(L.Culture, true));
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        var result = await Api.GetAsync<List<NamedOption>>("api/categories", ct: Leaving);
+        (fields, error) = (result.Value ?? fields, result.Error);
+    }
+
+    /// <summary>Opens the form for a field, or for a new one; a second press on the same field closes it.</summary>
+    private void Start(NamedOption? field)
+    {
+        (adding, editing) = (field is null, field is null || editing == field.Id ? null : field.Id);
+        (name, problem, done) = (field?.Name, null, null);
+    }
+
+    private void Stop() => (adding, editing, problem) = (false, null, null);
+
+    private RenderFragment Form(string id, string label) => @<form class="inline-form" @onsubmit="SaveAsync">
+        <label for="@id">@label</label>
+        <div class="input-box"><Icon Name="tag" /><input id="@id" type="text" dir="auto" maxlength="@MaxNameLength" required autocomplete="off" @bind="name"></div>
+        <button type="submit" class="mini-btn" disabled="@working"><Icon Name="check" />@L.T("حفظ", "Save")</button>
+        <button type="button" class="mini-btn plain" disabled="@working" @onclick="Stop">@L.T("إلغاء", "Cancel")</button>
+        <ApiProblem Error="problem" OnRetryAllowed="StateHasChanged" />
+      </form>;
+
+    private async Task SaveAsync()
+    {
+        if (working || string.IsNullOrWhiteSpace(name))
+            return;
+        working = true;
+        var body = new { name = name.Trim() };
+        var result = editing is { } id
+            ? await Api.PutAsync<NamedOption>($"api/categories/{id}", body)
+            : await Api.PostAsync<NamedOption>("api/categories", body);
+        (working, problem) = (false, result.Error);
+        if (result.Value is not { } saved)
+            return;
+        done = adding ? L.T($"أُضيف المجال: {saved.Name}", $"Field added: {saved.Name}") : L.T($"حُفظ الاسم: {saved.Name}", $"Name saved: {saved.Name}");
+        Stop();
+        await LoadAsync();
+    }
+
+    private async Task SyncAsync()
+    {
+        if (syncing)
+            return;
+        (syncing, report) = (true, null);
+        var result = await Api.SendCheckedAsync<AiIndexSyncReport>(HttpMethod.Post, "api/ai/index-sync", new { });
+        (syncing, report, syncError) = (false, result.Value, result.Error);
+    }
+}

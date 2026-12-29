@@ -39,28 +39,7 @@
             {
                 <fieldset class="reward-line" @key="reward">
                   <legend>@L.T("الجائزة", "Reward") @L.Number(index + 1)</legend>
-                  <div class="field">
-                    <label for="@($"w-type-{index}")">@L.T("النوع", "Type")</label>
-                    <div class="input-box"><Icon Name="award" />
-                      <select id="@($"w-type-{index}")" @bind="reward.Type">
-                        @foreach (var type in Enum.GetValues<RewardType>())
-                        {
-                            <option value="@type">@L.Label(type)</option>
-                        }
-                      </select>
-                    </div>
-                  </div>
-                  @if (HasAmount(reward.Type))
-                  {
-                      <div class="field">
-                        <label for="@($"w-amount-{index}")">@L.T("المبلغ", "Amount") @if (reward.Type == RewardType.Cash) {<span class="req">*</span>} else {<span class="optional">@L.T("(اختياري)", "(optional)")</span>}</label>
-                        <div class="input-box"><Icon Name="tag" /><input id="@($"w-amount-{index}")" type="number" dir="ltr" min="0.01" max="99999999.99" step="0.01" required="@(reward.Type == RewardType.Cash)" @bind="reward.Amount"></div>
-                      </div>
-                  }
-                  <div class="field wide">
-                    <label for="@($"w-text-{index}")">@L.T("الوصف", "Description") <span class="req">*</span></label>
-                    <div class="input-box"><Icon Name="pencil" /><input id="@($"w-text-{index}")" type="text" dir="auto" maxlength="500" required autocomplete="off" placeholder="@Example(reward.Type)" aria-invalid="@(tried && string.IsNullOrWhiteSpace(reward.Description) ? "true" : null)" @bind="reward.Description"></div>
-                  </div>
+                  <RewardFields Id="@($"w-{index}")" Reward="reward" Tried="tried" />
                   @if (rewards.Count > 1)
                   {
                       <button type="button" class="line-remove" aria-label="@L.T($"حذف الجائزة {L.Number(index + 1)}", $"Remove reward {L.Number(index + 1)}")" @onclick="() => rewards.Remove(reward)"><Icon Name="trash-2" /></button>
@@ -85,35 +64,18 @@
 @code {
     private const int MaxRewards = 10; // EvaluationLimits.MaxRewards in the backend
 
-    private sealed class NewReward
-    {
-        public RewardType Type { get; set; } = RewardType.Certificate;
-        public decimal? Amount { get; set; }
-        public string? Description { get; set; }
-    }
-
     [Parameter, EditorRequired] public SubmissionResponse Solution { get; set; } = default!;
     /// <summary>The address of a solution without its number, such as "evaluator/solutions".</summary>
     [Parameter, EditorRequired] public string SolutionsAddress { get; set; } = "";
     [Parameter, EditorRequired] public EventCallback OnChosen { get; set; }
 
     private IReadOnlyList<SubmissionResponse>? others;
-    private readonly List<NewReward> rewards = [new()];
+    private readonly List<RewardDraft> rewards = [new()];
     private bool choosing, working, tried, toProblem;
     private ApiError? error, problem;
 
     private IReadOnlyList<SubmissionResponse> Waiting => others!.Where(s => s.IsWaiting).ToList();
     private SubmissionResponse? Better => others!.Where(s => s.Review?.AverageScore > Solution.Review?.AverageScore && s.Status == SubmissionStatus.Evaluated).MaxBy(s => s.Review!.AverageScore);
-
-    private static bool HasAmount(RewardType type) => type is RewardType.Cash or RewardType.Prize;
-
-    private string Example(RewardType type) => type switch
-    {
-        RewardType.Cash => L.T("مثال: بالدينار الأردني، للفريق كله", "Example: in Jordanian dinars, for the whole team"),
-        RewardType.Internship => L.T("مثال: تدريب ثلاثة أشهر لكل عضو", "Example: a three-month internship for each member"),
-        RewardType.Certificate => L.T("مثال: شهادة فوز لكل عضو", "Example: a winner's certificate for each member"),
-        _ => L.T("مثال: حاسوب محمول لكل عضو", "Example: a laptop for each member"),
-    };
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -129,7 +91,7 @@
         if (working)
             return;
         (tried, problem) = (true, null);
-        if (rewards.Any(r => string.IsNullOrWhiteSpace(r.Description))) // only spaces, which the browser lets through
+        if (rewards.Any(r => r.IsIncomplete)) // only spaces, which the browser lets through
         {
             toProblem = true;
             return;
@@ -137,7 +99,7 @@
 
         working = true;
         var result = await Api.PostAsync<WinnerResponse>($"api/submissions/{Solution.Id}/winner",
-            new { rewards = rewards.Select(r => new { type = r.Type.ToString(), description = r.Description!.Trim(), amount = HasAmount(r.Type) ? r.Amount : null }) });
+            new { rewards = rewards.Select(r => r.Body) });
         problem = result.Error;
         if (problem is not null)
             await LoadAsync(); // a new score or a winner in the meantime

@@ -1,6 +1,6 @@
 @* A team's solution as the organization that posted the challenge sees it (UC16, D48): the link, who worked on it, the scores with
    their texts, and the result. Evaluators also score it here, reject it, or choose it as the winner (D115). The pages:
-   /company/solutions/{id}, /university/solutions/{id} and /evaluator/solutions/{id}. *@
+   /company/solutions/{id}, /university/solutions/{id}, /evaluator/solutions/{id} and /admin/solutions/{id}. *@
 @using TalentBridge.Api
 @inherits DataPage
 @inject IJSRuntime Js
@@ -123,11 +123,18 @@ else
       </div>
 
       <aside>
-        @if (solution.Rewards.Count > 0)
+        @if (solution.Rewards.Count > 0 || (ForAdmin && solution.Status == SubmissionStatus.Winner))
         {
             <section class="panel">
               <h2><Icon Name="trophy" />@L.T("الجوائز", "Rewards")</h2>
-              <RewardList Rewards="solution.Rewards" />
+              @if (ForAdmin)
+              {
+                  <RewardEditor Rewards="solution.Rewards" OnChanged="RefreshAsync" />
+              }
+              else
+              {
+                  <RewardList Rewards="solution.Rewards" />
+              }
             </section>
         }
         <section class="panel">
@@ -144,6 +151,8 @@ else
     [Parameter, EditorRequired] public string Address { get; set; } = "";
     /// <summary>For an evaluator, who scores it: the address of a solution without its number, such as "evaluator/solutions".</summary>
     [Parameter] public string? SolutionsAddress { get; set; }
+    /// <summary>For an Admin, who can change the rewards (D52).</summary>
+    [Parameter] public bool ForAdmin { get; set; }
 
     private SubmissionResponse? solution;
     private IReadOnlyList<EvaluationResponse>? evaluations;

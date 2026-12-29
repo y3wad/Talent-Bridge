@@ -15,10 +15,16 @@
     <dt>@L.T("حجم الفريق", "Team size")</dt><dd>@L.TeamSize(Challenge.MinTeamSize, Challenge.MaxTeamSize)</dd>
     <dt>@L.T("العمل المتوقع", "Expected work")</dt><dd>@(Challenge.EstimatedHours is { } hours ? L.Count(hours, Noun.Hour) : L.T("غير محدد", "Not given"))</dd>
   </dl>
+  @if (OnFieldsChanged.HasDelegate)
+  {
+      <ChallengeFields @key="Challenge.Id" Challenge="Challenge" OnChanged="OnFieldsChanged" />
+  }
 </section>
 
 @code {
     [Parameter, EditorRequired] public ChallengeResponse Challenge { get; set; } = default!;
+    /// <summary>For those who may choose the fields of the challenge.</summary>
+    [Parameter] public EventCallback<ChallengeResponse> OnFieldsChanged { get; set; }
 
     private string When(DateTime utc) => L.DateAndTime(Clock.ToLocal(utc));
 }

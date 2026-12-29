@@ -14,7 +14,7 @@ public sealed record OrganizationSummaryResponse(
     public bool IsUniversity => Type == OrganizationType.University;
 }
 
-/// <summary>Somebody who works for an organization: a representative or an evaluator.</summary>
+/// <summary>Somebody who works for an organization, a representative or an evaluator, or for TalentBridge.</summary>
 public interface IOrganizationPerson
 {
     int Id { get; }
@@ -38,3 +38,12 @@ public sealed record OrganizationDetailResponse(
     IReadOnlyList<EvaluatorResponse> Evaluators);
 
 public sealed record AccountStatusResponse(string Email, string Role, bool IsActive);
+
+/// <summary>An Admin of TalentBridge (backend/Auth/StaffService.cs).</summary>
+public sealed record StaffResponse(int Id, string Email, string Name, string JobTitle, bool IsActive, DateTime CreatedAt) : IOrganizationPerson
+{
+    CollegeRef? IOrganizationPerson.College => null;
+}
+
+/// <summary>What the text AI was missing and got again (backend/Ai/AiIndexSync.cs).</summary>
+public sealed record AiIndexSyncReport(bool Available, int Checked, int Missing, int Indexed);

@@ -138,6 +138,15 @@ The student's pages are the example (`Components/Pages/Student`).
 - `UniversityCounts` holds the numbers in the sidebar. Read it again after an answer.
 - `UniversityRequestsState` is sample data and stays only until the university's profile page is real (part 6).
 
+### Closing, fields and the Admin's other work (D118)
+
+- `<CloseChallenge>` and `<ChallengeFields>` stand on the page of a challenge for its poster and for an Admin. "Close" is offered only for an open challenge (D118 says why).
+- `<SolutionList>` is the list of a challenge's solutions. `<SolutionDetails ForAdmin>` shows one solution to an Admin, with a `<RewardEditor>` on each reward.
+- `<RewardFields>` holds the fields of one reward (`RewardDraft`), for the evaluator who chooses the winner and for the Admin who corrects it.
+- `<ChallengeForm ByAdmin>` changes any challenge without a check.
+- `<PersonRow>` works for Admins too: without a `Path` it disables, enables and resets by email address.
+- `/admin/fields` holds the categories. The Arabic of the 27 default ones is in `Data/CategoryNames.cs`; a new or renamed one is shown as typed, in both languages.
+
 ## Arabic and English (D95)
 
 Every header has the switch (`Components/Shared/LanguageSwitch.razor`). It works without a reload and keeps what was typed. The choice is kept in the browser (`tb-language` in local storage); the default is Arabic.

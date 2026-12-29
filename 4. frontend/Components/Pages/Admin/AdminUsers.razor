@@ -1,4 +1,4 @@
-@* Any account by its email: disable or enable it, or reset its two-factor sign-in (UC39, D30, D86, D113). *@
+@* Any account by its email: disable or enable it, or reset its two-factor sign-in (UC39, D30, D86, D113). And the Admins (D118). *@
 @page "/admin/users"
 @attribute [Translated]
 @layout AdminLayout
@@ -49,6 +49,8 @@
         <p class="notice" role="status"><Icon Name="circle-check" /><span><bdi>@done.Value.Email</bdi>: @done.Value.Text</span></p>
     }
   </section>
+
+  <AdminsCard />
 </main>
 
 @code {

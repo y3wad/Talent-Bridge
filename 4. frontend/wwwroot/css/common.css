@@ -501,6 +501,8 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect) [lang="en"], html[lang="en"] :
 .notice > svg.lucide { flex: none; width: 18px; height: 18px; color: var(--primary); margin-top: 2px; }
 .notice.error { background: var(--danger-soft); }
 .notice.error > svg.lucide { color: #d93a3a; }
+.notice.warn { background: var(--orange-soft); }
+.notice.warn > svg.lucide { color: var(--orange); }
 .review-note { padding: 12px 14px; border-radius: 12px; background: var(--surface-2); color: var(--text); font-size: 14px; white-space: pre-wrap; unicode-bidi: plaintext; }
 
 .qr-box { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 18px; }
@@ -803,6 +805,14 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect) [lang="en"], html[lang="en"] :
 .evaluation header { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 12px; }
 .evaluation header strong { color: var(--navy); overflow-wrap: anywhere; }
 .evaluation header small { flex: 1; color: var(--text-light); font-size: 13px; }
+
+/* closing a challenge, its fields, rewards and the Admin's fields (D118) */
+.facts ~ .notice, .facts ~ .mini-btn, .fields-form { margin-top: 14px; }
+.fields-form { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+.fields-form > label { font-size: 13.5px; font-weight: 600; color: var(--text-light); }
+.panel > .small-note + :is(.btn, .confirm-box) { margin-top: 14px; }
+.panel > p + .btn { margin-top: 14px; }
+.rewards ~ .small-note, .panel > .btn + .notice { margin-top: 14px; }
 
 /* a university's requests, transfers, students and colleges (D117) */
 .review-head h2 { margin: 0; font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; }

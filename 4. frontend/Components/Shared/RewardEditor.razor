@@ -1,0 +1,74 @@
+@* The rewards of a win as an Admin sees them: any of them can be changed or removed, for example after a mistake (D20, D52, D118). *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject ApiClient Api
+
+<RewardList Rewards="Rewards">
+  <Actions Context="reward">
+    <div class="form-buttons">
+      <button type="button" class="mini-btn" aria-expanded="@(editing == reward.Id ? "true" : "false")" @onclick="() => Edit(reward)"><Icon Name="pencil" />@L.T("تعديل", "Change")</button>
+      <ConfirmButton Class="mini-btn danger" Disabled="working" Question="@L.T("حذف هذه الجائزة؟", "Remove this reward?")" Answer="@L.T("حذف", "Remove")" OnConfirmed="() => RemoveAsync(reward)"><Icon Name="trash-2" />@L.T("حذف", "Remove")</ConfirmButton>
+    </div>
+    @if (editing == reward.Id)
+    {
+        <form class="decision-form" @onsubmit="() => SaveAsync(reward)">
+          <RewardFields Id="@($"reward-{reward.Id}")" Reward="draft" Tried="tried" />
+          <div class="form-buttons">
+            <button type="submit" class="mini-btn" disabled="@working"><Icon Name="check" />@L.T("حفظ", "Save")</button>
+            <button type="button" class="mini-btn plain" disabled="@working" @onclick="() => editing = null">@L.T("إلغاء", "Cancel")</button>
+          </div>
+        </form>
+    }
+  </Actions>
+</RewardList>
+@if (Rewards.Count == 0)
+{
+    <p class="panel-empty">@L.T("لا جوائز لهذا الفوز.", "This win has no rewards.")</p>
+}
+<ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+<p class="small-note">@L.T("يرى الفريق الجوائز كما تصير هنا. وعرض عمل مرتبط بجائزة محذوفة يبقى لأصحابه.", "The team sees the rewards as they are here. A job offer that belongs to a removed reward stays with the students.")</p>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<RewardResponse> Rewards { get; set; } = [];
+    [Parameter, EditorRequired] public EventCallback OnChanged { get; set; }
+
+    private int? editing;
+    private RewardDraft draft = new();
+    private bool working, tried;
+    private ApiError? error;
+
+    private void Edit(RewardResponse reward)
+    {
+        (editing, tried, error) = (editing == reward.Id ? null : reward.Id, false, null);
+        draft = new() { Type = reward.Type, Amount = reward.Amount, Description = reward.Description };
+    }
+
+    private async Task SaveAsync(RewardResponse reward)
+    {
+        tried = true;
+        if (working || draft.IsIncomplete)
+            return;
+        working = true;
+        var result = await Api.PutAsync<RewardResponse>($"api/rewards/{reward.Id}", draft.Body);
+        await DoneAsync(result.Error);
+    }
+
+    private async Task RemoveAsync(RewardResponse reward)
+    {
+        if (working)
+            return;
+        working = true;
+        var result = await Api.DeleteAsync<NoContent>($"api/rewards/{reward.Id}");
+        await DoneAsync(result.Error);
+    }
+
+    // Also after a refusal: another Admin may have changed the reward.
+    private async Task DoneAsync(ApiError? problem)
+    {
+        error = problem;
+        if (problem is null)
+            editing = null;
+        await OnChanged.InvokeAsync();
+        working = false;
+    }
+}

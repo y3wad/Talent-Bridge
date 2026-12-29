@@ -18,6 +18,7 @@ public sealed record Noun(string One, string Two, string Few, string Many, strin
     public static readonly Noun Challenge = new("تحدٍ واحد", "تحديان", "تحديات", "تحدياً", "تحدٍ", "challenge", "challenges");
     public static readonly Noun Application = new("طلب واحد", "طلبان", "طلبات", "طلباً", "طلب", "application", "applications");
     public static readonly Noun Request = new("طلب واحد", "طلبان", "طلبات", "طلباً", "طلب", "request", "requests");
+    public static readonly Noun Field = new("مجال واحد", "مجالان", "مجالات", "مجالاً", "مجال", "field", "fields");
     public static readonly Noun College = new("كلية واحدة", "كليتان", "كليات", "كلية", "كلية", "college", "colleges");
     public static readonly Noun Team = new("فريق واحد", "فريقان", "فرق", "فريقاً", "فريق", "team", "teams");
     public static readonly Noun Reward = new("جائزة واحدة", "جائزتان", "جوائز", "جائزة", "جائزة", "reward", "rewards");

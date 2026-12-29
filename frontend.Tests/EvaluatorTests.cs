@@ -221,16 +221,16 @@ public class EvaluatorTests
         page.WaitForAssertion(() => Assert.Contains("This solution has a higher average: Horizon · 92.5/100", page.Text(".notice")));
         page.Button("Choose as the winner").Click();
 
-        page.Find("#w-type-0").Change("Cash");
-        Assert.True(page.Find("#w-amount-0").HasAttribute("required"));
-        page.Find("#w-amount-0").Change("1500.5");
-        page.Find("#w-text-0").Change(" For the team ");
+        page.Find("#w-0-type").Change("Cash");
+        Assert.True(page.Find("#w-0-amount").HasAttribute("required"));
+        page.Find("#w-0-amount").Change("1500.5");
+        page.Find("#w-0-text").Change(" For the team ");
         page.Button("Add another reward").Click();
-        page.Find("#w-type-1").Change("Prize");
-        page.Find("#w-amount-1").Change("20");
-        page.Find("#w-type-1").Change("Internship"); // has no amount, so the typed one is not sent
-        Assert.False(page.Has("#w-amount-1"));
-        page.Find("#w-text-1").Change("Three months");
+        page.Find("#w-1-type").Change("Prize");
+        page.Find("#w-1-amount").Change("20");
+        page.Find("#w-1-type").Change("Internship"); // has no amount, so the typed one is not sent
+        Assert.False(page.Has("#w-1-amount"));
+        page.Find("#w-1-text").Change("Three months");
         page.Button("Add another reward").Click();
         page.Button("Remove reward 3").Click();
         Assert.Contains("cannot be undone", page.Text(".notice.error, .notice"));
@@ -240,7 +240,7 @@ public class EvaluatorTests
             rig.Answer(One, winner);
             return FakeApi.Json(HttpStatusCode.OK, Samples.Json(new WinnerResponse(winner, 1, ChallengeStatus.Closed)));
         });
-        page.FindAll(".decision-form").Last(f => f.InnerHtml.Contains("w-type-0")).Submit();
+        page.FindAll(".decision-form").Last(f => f.InnerHtml.Contains("w-0-type")).Submit();
 
         page.WaitForAssertion(() => Assert.Contains("Cash · 1,500.5", page.Text(".rewards")));
         var sent = JsonDocument.Parse(Assert.Single(rig.Calls($"{One}/winner")).Body).RootElement.GetProperty("rewards");
@@ -260,10 +260,10 @@ public class EvaluatorTests
         var page = Open(rig.Answer(Others, new[] { mine }), mine, Score(4, 30, "Omar Zaid", 80));
         page.WaitForAssertion(() => Assert.True(page.HasButton("Choose as the winner")));
         page.Button("Choose as the winner").Click();
-        page.Find("#w-text-0").Change("A certificate");
+        page.Find("#w-0-text").Change("A certificate");
         rig.Refuse($"{One}/winner", HttpStatusCode.Conflict, "This challenge already has a winner.").Answer(One, mine with { Status = SubmissionStatus.NotSelected });
 
-        page.FindAll(".decision-form").Last(f => f.InnerHtml.Contains("w-type-0")).Submit();
+        page.FindAll(".decision-form").Last(f => f.InnerHtml.Contains("w-0-type")).Submit();
 
         page.WaitForAssertion(() => Assert.Contains("Not selected", page.Text(".review-head")));
         Assert.False(page.HasButton("Confirm the winner"));

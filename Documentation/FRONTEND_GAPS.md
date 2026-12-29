@@ -53,6 +53,7 @@ The rule for the release (D96): every page shows real data, in both languages. A
 | Evaluator: home, challenges, posting one, one challenge, one solution | `/evaluator`, `/evaluator/challenges`, `/new-challenge`, `/challenges/{id}`, `/solutions/{id}` | Both | **Real** (D115) |
 | Admin: challenges, organizations, accounts | `/admin/challenges`, `/admin/organizations`, both with `/{id}`, `/admin/users` | Both | **Real** (D113) |
 | Admin: the students of a university | `/admin/organizations/{id}/students` | Both | **Real** (D117) |
+| Admin: the solutions of a challenge, the fields | `/admin/solutions/{id}`, `/admin/fields` | Both | **Real** (D118) |
 | Admin: home, ID applications | `/admin`, `/admin/applications`, `/admin/applications/{id}` | Both | **Real** (D116) |
 | Error page | `/Error` | English | The framework's default text |
 | An address that does not exist | any | None | The browser's own error page, because the site answers 404 without a page (found 29 Dec 2026; with part 6) |
@@ -111,7 +112,7 @@ A representative belongs to a **company** or a **university**. A university has 
 |---|---|---|---|---|
 | Post a challenge from the template; see the result: Open, Blocked with the AI's reasons, or PendingReview | `POST /api/challenges`, `GET /api/categories` | `CompanyNewChallenge`, `UniversityNewChallenge` (`/new-challenge`) (D114) | None. Rewards are given with the winner (3d) | Done |
 | My organization's challenges, by status | `GET /api/challenges?mine=true` | `CompanyChallenges`, `UniversityChallenges` (`/challenges`) | None | Done |
-| Edit, close, choose the categories | `PUT /api/challenges/{id}`, `/close`, `/categories` | `CompanyChallenge`, `UniversityChallenge` (`/challenges/{id}`): edit | Close, choose the categories | Editing done; the rest: 6 |
+| Edit, close, choose the categories | `PUT /api/challenges/{id}`, `/close`, `/categories` | `CompanyChallenge`, `UniversityChallenge` (`/challenges/{id}`) (D114, D118) | None | Done |
 | A challenge's submissions and their evaluations | `GET /api/challenges/{id}/submissions`, `GET /api/submissions/{id}/evaluations` | On the challenge, and `CompanySolution`, `UniversitySolution` (`/solutions/{id}`) | None | Done |
 
 ### Company and university: people and offers
@@ -141,7 +142,7 @@ An evaluator belongs to a company, or to a university college.
 | Feature | Endpoints | Page now | Gap | Part |
 |---|---|---|---|---|
 | Dashboard: their organization's challenges and the submissions waiting | `GET /api/challenges?mine=true`, `GET /api/challenges/{id}/submissions` | `EvaluatorDashboard` (`/evaluator`) (D115) | None | Done |
-| Post and manage challenges (evaluators are posters too) | As for representatives | `EvaluatorChallenges`, `EvaluatorNewChallenge`, `EvaluatorChallenge` | Close, choose the categories | Done; the rest: 6 |
+| Post and manage challenges (evaluators are posters too) | As for representatives | `EvaluatorChallenges`, `EvaluatorNewChallenge`, `EvaluatorChallenge` (D115, D118) | None | Done |
 | Review a submission: start reviewing after the deadline, score 0–100 with "what worked well" and "what to improve", edit their own evaluation | `POST /api/submissions/{id}/review`, `POST .../evaluations`, `PUT /api/evaluations/{id}`, `GET .../evaluations` | `EvaluatorSolution` (`/evaluator/solutions/{id}`) | None | Done |
 | Reject an invalid submission, with feedback; change that feedback | `POST /api/submissions/{id}/reject`, `PUT .../rejection-feedback` | `EvaluatorSolution` | None | Done |
 | Select the winner with at least one reward (Cash, Internship, Certificate, Prize); the challenge closes | `POST /api/submissions/{id}/winner` | `EvaluatorSolution` | None | Done |
@@ -152,17 +153,17 @@ An evaluator belongs to a company, or to a university college.
 | Feature | Endpoints | Page now | Gap | Part |
 |---|---|---|---|---|
 | ID applications: list by status, details with the AI flag and earlier attempts, the ID image, approve (with a listed university and the major) or reject with a note | `GET /api/verifications`, `GET /api/verifications/{id}`, `/proof`, `PUT .../review`, `GET /api/universities` | `AdminApplications` (`/admin/applications`) and `AdminApplication` (`/admin/applications/{id}`) (D116) | None | Done |
-| Challenge moderation: the PendingReview queue, open or block by hand, unblock what the AI blocked, edit any challenge | `GET /api/challenges?status=PendingReview` (and Blocked), `PUT .../manual-review`, `POST .../unblock`, `PUT /api/challenges/{id}` | `AdminChallenges` (`/admin/challenges`) and `AdminChallenge` (`/admin/challenges/{id}`) (D113) | Change or close any challenge | Done; changing or closing: 6 |
-| Organizations: list, add, edit (partner flag, email domain), details | `GET/POST/PUT /api/organizations` | `AdminOrganizations` (`/admin/organizations`), `AdminOrganization` (`/admin/organizations/{id}`) | Change an organization | Done; changing: 6 |
-| Representatives: add (including a university's lead), move, disable; change the lead | `POST .../representatives`, `.../college`, `.../active`, `PUT .../lead` | `AdminOrganization` | Change the lead | Done; changing the lead: 6 |
+| Challenge moderation: the PendingReview queue, open or block by hand, unblock what the AI blocked, edit or close any challenge, choose its categories | `GET /api/challenges?status=PendingReview` (and Blocked), `PUT .../manual-review`, `POST .../unblock`, `PUT /api/challenges/{id}`, `/close`, `/categories` | `AdminChallenges` (`/admin/challenges`) and `AdminChallenge` (`/admin/challenges/{id}`) (D113, D118) | None | Done |
+| Organizations: list, add, edit (partner flag, email domain), details | `GET/POST/PUT /api/organizations` | `AdminOrganizations` (`/admin/organizations`), `AdminOrganization` (`/admin/organizations/{id}`) (D113, D118) | None | Done |
+| Representatives: add (including a university's lead), move, disable; change the lead | `POST .../representatives`, `.../college`, `.../active`, `PUT .../lead` | `AdminOrganization` (D113, D118) | None | Done |
 | Evaluators of any organization | As for representatives | `AdminOrganization` | None | Done |
-| Admins (staff): list, add | `GET/POST /api/admin/staff` | None | New | 6 |
+| Admins (staff): list, add | `GET/POST /api/admin/staff` | `AdminUsers` (`/admin/users`) (D118) | None | Done |
 | Accounts: disable, enable, reset 2FA (by email) | `POST /api/admin/accounts/{email}/disable`, `/enable`, `/2fa/reset` | `AdminUsers` (`/admin/users`), and on each person of an organization | None | Done |
-| Categories: add, rename | `GET/POST/PUT /api/categories` | None | New | 6 |
-| Rewards override: change or delete a reward | `PUT/DELETE /api/rewards/{id}` | None | New, on the submission | 6 |
+| Categories: add, rename | `GET/POST/PUT /api/categories` | `AdminFields` (`/admin/fields`) (D118) | None | Done |
+| Rewards override: change or delete a reward | `PUT/DELETE /api/rewards/{id}` | `AdminSolution` (`/admin/solutions/{id}`) (D118) | None | Done |
 | All job offers; withdraw | `GET /api/job-offers`, `/withdraw` | None | New | 6 |
 | Support threads: all threads, take or assign, reply live, close, reopen | `/api/support/threads...`, `/hubs/support` | None | With the support chat | 6 |
-| Re-sync the text AI's index | `POST /api/ai/index-sync` | None | One button | 6 |
+| Re-sync the text AI's index | `POST /api/ai/index-sync` | `AdminFields`, "Recommendations" (D118) | None | Done |
 | Dashboard | the lists above | `AdminDashboard` (`/admin`), with both queues (D116) | None | Done; statistics: 7 |
 
 ## Nothing is forgotten

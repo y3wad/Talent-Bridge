@@ -10,6 +10,7 @@ public static class ChallengeTemplate
     public const int MaxListItems = 10, MaxItemLength = 500;
     public const int MaxSkills = 20, MaxSkillLength = 100;
     public const int MaxEstimatedHours = 1000, MaxTeamSize = 20;
+    public const int MaxCategories = 5;
 
     public const int MinDescriptionWords = 40, MinGoalsWords = 15;
     public const int MinObjectives = 2, MinObjectiveWords = 5, MinEvaluationCriteria = 2;

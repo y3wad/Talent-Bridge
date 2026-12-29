@@ -46,7 +46,23 @@
         {
             <span class="stage green"><Icon Name="handshake" />@L.T("شريكة", "Partner")</span>
         }
+        @if (!changing)
+        {
+            <button type="button" class="mini-btn" @onclick="() => (changing, changed) = (true, false)"><Icon Name="pencil" />@L.T("تعديل البيانات", "Change the details")</button>
+        }
       </section>
+
+      @if (changing)
+      {
+          <section class="panel">
+            <h2><Icon Name="pencil" />@L.T("تعديل البيانات", "Change the details")</h2>
+            <OrganizationForm Existing="organization" OnSaved="ChangedAsync" OnCancelled="() => changing = false" />
+          </section>
+      }
+      else if (changed)
+      {
+          <p class="notice" role="status"><Icon Name="circle-check" /><span>@L.T("حُفظت البيانات.", "The details are saved.")</span></p>
+      }
 
       <RepresentativesCard Details="details" CanManage="true" ByAdmin="true" OnChanged="ReloadAsync" />
 
@@ -69,6 +85,7 @@
     private OrganizationDetailResponse? details;
     private ApiError? error;
     private int? shownFor;
+    private bool changing, changed;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -80,7 +97,14 @@
 
     private Task LoadAsync()
     {
-        (details, error) = (null, null);
+        (details, error, changing, changed) = (null, null, false, false);
+        return ReloadAsync();
+    }
+
+    private Task ChangedAsync(OrganizationSummaryResponse saved)
+    {
+        (changing, changed) = (false, true);
+        details = details! with { Organization = saved };
         return ReloadAsync();
     }
 

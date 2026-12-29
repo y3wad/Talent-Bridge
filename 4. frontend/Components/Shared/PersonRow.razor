@@ -1,5 +1,5 @@
-@* A representative or an evaluator, with what may be done with the account: disable or enable it, and for an Admin the reset
-   of the two-factor sign-in (D86). RepresentativesCard and EvaluatorsCard add their own buttons and what opens below. *@
+@* A representative, an evaluator or an Admin, with what may be done with the account: disable or enable it, and for an Admin the reset
+   of the two-factor sign-in (D86). RepresentativesCard, EvaluatorsCard and AdminsCard add their own buttons and what opens below. *@
 @using TalentBridge.Api
 @inherits TranslatedComponent
 @inject ApiClient Api
@@ -9,6 +9,10 @@
   <div class="person-who">
     <strong><bdi>@Person.Name</bdi></strong>
     <small dir="ltr">@Person.Email</small>
+    @if (Job is not null)
+    {
+        <small dir="auto">@Job</small>
+    }
   </div>
   <div class="person-marks">
     @if (Mark is not null)
@@ -58,8 +62,11 @@
 
 @code {
     [Parameter, EditorRequired] public IOrganizationPerson Person { get; set; } = default!;
-    /// <summary>The API's address of the person, for example api/organizations/3/evaluators/7.</summary>
-    [Parameter, EditorRequired] public string Path { get; set; } = "";
+    /// <summary>The API's address of the person, for example api/organizations/3/evaluators/7. Null for an account that belongs to
+    /// no organization: then its email is used, as an Admin may (UC39).</summary>
+    [Parameter] public string? Path { get; set; }
+    /// <summary>What an Admin does at TalentBridge.</summary>
+    [Parameter] public string? Job { get; set; }
     /// <summary>The place in the organization: the lead, or a college.</summary>
     [Parameter] public string? Mark { get; set; }
     [Parameter] public bool CanManage { get; set; }
@@ -68,13 +75,16 @@
     [Parameter] public RenderFragment? Below { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
 
+    private string Account => $"api/admin/accounts/{Uri.EscapeDataString(Person.Email)}";
     private bool working, wasReset;
     private ApiError? error;
 
     private async Task SetActiveAsync(bool active)
     {
         working = true;
-        var result = await Api.PutAsync<AccountOfPerson>($"{Path}/active", new { isActive = active });
+        var result = Path is null
+            ? await Api.PostAsync<AccountOfPerson>($"{Account}/{(active ? "enable" : "disable")}")
+            : await Api.PutAsync<AccountOfPerson>($"{Path}/active", new { isActive = active });
         (working, error, wasReset) = (false, result.Error, false);
         if (result.Succeeded)
             await OnChanged.InvokeAsync();
@@ -83,10 +93,10 @@
     private async Task ResetTwoFactorAsync()
     {
         working = true;
-        var result = await Api.PostAsync<NoContent>($"api/admin/accounts/{Uri.EscapeDataString(Person.Email)}/2fa/reset");
+        var result = await Api.PostAsync<NoContent>($"{Account}/2fa/reset");
         (working, error, wasReset) = (false, result.Error, result.Succeeded);
     }
 
-    /// <summary>The part that the answers for representatives and evaluators share.</summary>
+    /// <summary>The part that all these answers share.</summary>
     private sealed record AccountOfPerson(bool IsActive);
 }

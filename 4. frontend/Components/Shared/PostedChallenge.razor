@@ -74,41 +74,7 @@ else
           <div>
             @if (Manages && (solutions is not { Count: 0 } || challenge.Status is ChallengeStatus.Open or ChallengeStatus.Closed))
             {
-                <section class="panel solutions">
-                  <h2><Icon Name="inbox" />@L.T("الحلول", "Solutions")@if (solutions is { Count: > 0 }) {<text> <span class="count">@L.Number(solutions.Count)</span></text>}</h2>
-                  @if (solutions is null)
-                  {
-                      <Loading Error="solutionsError" OnRetry="LoadSolutionsAsync" />
-                  }
-                  else if (solutions.Count == 0)
-                  {
-                      <p class="panel-empty">@(challenge.IsRunning(Clock.UtcNow)
-                          ? L.T("لم يصل أي حل بعد. يستطيع الطلاب التسليم حتى آخر موعد.", "No solution yet. Students can send one until the deadline.")
-                          : L.T("انتهى التحدي دون أن يصل أي حل.", "The challenge ended without a solution."))</p>
-                  }
-                  else
-                  {
-                      <ul>
-                        @foreach (var solution in solutions)
-                        {
-                            <li class="person" @key="solution.Id">
-                              <span class="tile @Initial.Color(solution.Team.Name)" aria-hidden="true">@Initial.Of(solution.Team.Name)</span>
-                              <div class="person-who">
-                                <strong><a href="@($"{SolutionsAddress}/{solution.Id}")"><bdi>@solution.Team.Name</bdi></a></strong>
-                                <small>@L.Count(solution.Team.Members.Count, Noun.Member) · @When(solution.SubmittedAt)</small>
-                              </div>
-                              <div class="person-marks">
-                                @if (solution.Review?.AverageScore is { } score)
-                                {
-                                    <span class="stage blue">@L.T("الدرجة", "Score") @L.Score(score)</span>
-                                }
-                                <span class="stage @solution.Status.Color()">@L.ReviewLabel(solution.Status)</span>
-                              </div>
-                            </li>
-                        }
-                      </ul>
-                  }
-                </section>
+                <SolutionList Challenge="challenge" Solutions="solutions" Address="@SolutionsAddress" Error="solutionsError" OnRetry="LoadSolutionsAsync" />
             }
             <ChallengeText Challenge="challenge" />
           </div>
@@ -118,7 +84,11 @@ else
             {
                 <CheckResult Challenge="challenge" />
             }
-            <ChallengeFacts Challenge="challenge" />
+            <ChallengeFacts Challenge="challenge" OnFieldsChanged="@(CanChange ? EventCallback.Factory.Create<ChallengeResponse>(this, c => challenge = c) : default)" />
+            @if (CanChange && challenge.Status == ChallengeStatus.Open)
+            {
+                <CloseChallenge Challenge="challenge" OnClosed="ClosedAsync" />
+            }
           </aside>
         </div>
     }
@@ -156,6 +126,9 @@ else
             ChallengeStatus.Open when Evaluates => L.T("انتهت المهلة. قيّم كل حل أو ارفضه، ثم اختر الفائز من صفحة حله.", "The deadline has passed. Score or reject every solution, then choose the winner on the page of its solution."),
             ChallengeStatus.Open => L.T("انتهت المهلة. يقيّم المقيّمون الآن الحلول ويختارون الفائز.", "The deadline has passed. The evaluators now score the solutions and choose the winner."),
             ChallengeStatus.Closed when solutions?.Any(s => s.Status == SubmissionStatus.Winner) == true => L.T("انتهى التحدي واختير الفائز.", "The challenge is over, and the winner has been chosen."),
+            ChallengeStatus.Closed when solutions?.Any(s => !s.HasResult) == true => Evaluates
+                ? L.T("أُغلق التحدي. قيّم كل حل أو ارفضه، ثم اختر الفائز من صفحة حله.", "The challenge is closed. Score or reject every solution, then choose the winner on the page of its solution.")
+                : L.T("أُغلق التحدي ولا تصل حلول جديدة. يقيّم المقيّمون الآن ما وصل.", "The challenge is closed, and no new solutions come in. The evaluators now score those that were sent."),
             _ => L.T("انتهى هذا التحدي.", "This challenge is over."),
         };
 
@@ -195,6 +168,13 @@ else
     private async Task SavedAsync(ChallengeResponse saved)
     {
         (challenge, editing) = (saved, false);
+        await Js.InvokeVoidAsync("tb.showResult", title);
+    }
+
+    private async Task ClosedAsync(ChallengeResponse closed)
+    {
+        challenge = closed;
+        await LoadSolutionsAsync(); // a team may have sent one a moment ago
         await Js.InvokeVoidAsync("tb.showResult", title);
     }
 

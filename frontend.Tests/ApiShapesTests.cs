@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using frontend.Tests.Infrastructure;
 using TalentBridge.Api;
 using TalentBridge.Auth;
+using TalentBridge.Components.Pages.Admin;
 using TalentBridge.Components.Shared;
 using TalentBridge.Data;
 
@@ -29,7 +30,7 @@ public partial class ApiShapesTests
         typeof(ChallengeSummary), typeof(SubmissionMemberResponse), typeof(TeamSummary), typeof(RewardResponse), typeof(SubmissionResponse),
         typeof(FeedbackItem), typeof(TeamFeedbackResponse), typeof(MeResponse), typeof(MajorRef), typeof(StudentMajorResponse),
         typeof(ModerationInfo), typeof(OrganizationSummaryResponse), typeof(RepresentativeResponse), typeof(EvaluatorResponse),
-        typeof(CollegeSummaryResponse), typeof(OrganizationDetailResponse), typeof(AccountStatusResponse),
+        typeof(CollegeSummaryResponse), typeof(OrganizationDetailResponse), typeof(AccountStatusResponse), typeof(StaffResponse), typeof(AiIndexSyncReport),
         typeof(ReviewSummary), typeof(EvaluatorRef), typeof(EvaluationResponse), typeof(WinnerResponse),
         typeof(UniversityRef), typeof(AdminRef), typeof(AiCheckResponse), typeof(MajorChoice), typeof(VerificationResponse), typeof(AttemptSummary), typeof(VerificationDetailResponse),
         typeof(RepresentationRequestResponse), typeof(UniversityStudentResponse), typeof(StudentRef), typeof(MajorInCollege), typeof(MajorTransferResponse));
@@ -53,6 +54,10 @@ public partial class ApiShapesTests
         Assert.Contains($"[Required, MaxLength({limits[nameof(ChallengeTemplate.MaxTitleLength)]})] string Title,", Backend);
         Assert.Contains($"[Required, MaxLength({limits[nameof(ChallengeTemplate.MaxDescriptionLength)]})] string Description,", Backend);
     }
+
+    [Fact]
+    public void The_longest_name_of_a_field_is_the_backends() =>
+        Assert.Contains($"public record CategoryRequest([Required, MaxLength({AdminFields.MaxNameLength})] string Name);", Backend);
 
     [Fact]
     public void The_longest_note_to_an_applicant_is_the_backends() =>

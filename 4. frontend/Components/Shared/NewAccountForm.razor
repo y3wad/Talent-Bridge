@@ -1,4 +1,4 @@
-@* Makes the account of a representative or an evaluator: name, email and a first password, and at a university the place.
+@* Makes the account of a representative, an evaluator or an Admin: name, email and a first password, and at a university the place.
    The password is suggested here and can be read, because whoever makes the account has to pass it on. *@
 @using TalentBridge.Api
 @typeparam TPerson where TPerson : class, IOrganizationPerson
@@ -19,6 +19,13 @@
     <div class="input-box"><Icon Name="lock" /><input id="@Id-password" type="text" dir="ltr" minlength="8" maxlength="128" required autocomplete="off" spellcheck="false" aria-describedby="@Id-password-hint" @bind="password"></div>
     <p class="hint" id="@Id-password-hint">@L.T("اقتُرحت لك كلمة عشوائية. سلّمها لصاحب الحساب وحده.", "A random one is suggested. Give it only to the owner of the account.")</p>
   </div>
+  @if (WithJob)
+  {
+      <div class="field">
+        <label for="@Id-job">@L.T("المسمى الوظيفي", "Job title") <span class="req">*</span></label>
+        <div class="input-box"><Icon Name="briefcase" /><input id="@Id-job" type="text" dir="auto" maxlength="100" required autocomplete="off" @bind="job"></div>
+      </div>
+  }
   @if (Colleges is not null)
   {
       <div class="field">
@@ -61,11 +68,13 @@
     [Parameter] public IReadOnlyList<CollegeSummaryResponse>? Colleges { get; set; }
     /// <summary>The university has no lead yet, and an Admin adds the account.</summary>
     [Parameter] public bool LeadPossible { get; set; }
+    /// <summary>The account is an Admin's, who has a job title.</summary>
+    [Parameter] public bool WithJob { get; set; }
     /// <summary>The account is there: its email and first password, to pass on.</summary>
     [Parameter, EditorRequired] public EventCallback<(string Email, string Password)> OnAdded { get; set; }
     [Parameter, EditorRequired] public EventCallback OnCancelled { get; set; }
 
-    private string? name, email, place;
+    private string? name, email, place, job;
     private string? password = FirstPassword.Suggest();
     private bool working;
     private ApiError? error;
@@ -79,8 +88,9 @@
             return;
         working = true;
         int? college = int.TryParse(place, out var id) ? id : null;
-        var result = await Api.PostAsync<TPerson>(Path, place == Lead
-            ? new { name, email, password, isLead = true }
+        var result = await Api.PostAsync<TPerson>(Path, WithJob
+            ? new { name, email, password, jobTitle = job }
+            : place == Lead ? new { name, email, password, isLead = true }
             : college is null ? new { name, email, password } : new { name, email, password, collegeId = college });
         (working, error) = (false, result.Error);
         if (result.Value is { } added)

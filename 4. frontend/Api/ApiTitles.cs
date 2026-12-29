@@ -6,7 +6,7 @@ namespace TalentBridge.Api;
 /// The API's error titles in Arabic, for the pages that are built: sign-in, registration and the ID application (D91,
 /// D98, D100), a student's teams and solutions (D101), an Admin's organizations, accounts and reviews (D113), an
 /// organization's challenges (D114), and their evaluation (D115), an Admin's review of ID applications (D116), and the work of a
-/// university's representatives (D117). A title that is not here is shown in English, as the API sent it.
+/// university's representatives (D117) and the rest of an Admin's (D118). A title that is not here is shown in English, as the API sent it.
 /// The keys are the backend's own texts, with a name in braces for a part that it fills in, such as an email;
 /// ApiTitlesTests fails when one of them is no longer in the backend.
 /// </summary>
@@ -213,6 +213,18 @@ public static class ApiTitles
         ["Account not found."] = "لا يوجد حساب بهذا البريد.",
         ["You cannot disable or enable your own account."] = "لا تستطيع إيقاف حسابك أو تفعيله.",
         ["You cannot reset your own two-factor authentication."] = "لا تستطيع إلغاء التحقق بخطوتين لحسابك أنت.",
+        // the rest of an Admin's work (D118)
+        ["One or more categories do not exist."] = "أحد هذه المجالات لم يعد موجوداً.",
+        ["A category with this name already exists."] = "يوجد مجال بهذا الاسم.",
+        ["Only a university has a lead representative."] = "للجامعات وحدها ممثل رئيسي.",
+        ["Representative not found at this university."] = "لم نجد هذا الممثل في الجامعة.",
+        ["This representative is already the lead."] = "هذا هو الممثل الرئيسي أصلاً.",
+        ["Choose the college the current lead moves to, or remove them (not both)."] = "اختر الكلية التي ينتقل إليها الممثل الرئيسي الحالي، أو أنه غادر الجامعة.",
+        ["Another lead was appointed at the same time. Try again."] = "عُيّن ممثل رئيسي آخر في اللحظة نفسها. حاول مرة أخرى.",
+        ["Reward not found."] = "لم نجد هذه الجائزة، وربما حُذفت.",
+        ["A reward needs a description."] = "اكتب وصفاً للجائزة.",
+        ["A cash reward needs an amount above zero."] = "تحتاج الجائزة النقدية إلى مبلغ أكبر من صفر.",
+        ["A prize's amount, if given, must be above zero."] = "مبلغ الجائزة، إن كتبته، يجب أن يكون أكبر من صفر.",
     };
 
     private static readonly FilledTexts Texts = new(Arabic);
