@@ -42,7 +42,8 @@ The rule for the release (D96): every page shows real data, in both languages. A
 | Sign-in | `/login` | Both | **Real** |
 | Registration and ID application | `/register`, `/apply` | Both | **Real** (D98, D100) |
 | Settings (student) | `/settings` | Both | **Real**: the account, the appearance and the language. The other sections were removed on 28 December and come back when they work. |
-| Student: dashboard, challenges, challenge details, projects, submit a solution, team, profile, notifications | `/dashboard`, `/challenges`, `/challenge-details`, `/projects`, `/submit-solution`, `/team`, `/profile`, `/notifications` | Arabic | Sample |
+| Student: dashboard, challenges, challenge details, team, solution and result, projects | `/dashboard`, `/challenges`, `/challenges/{id}`, `/team`, `/team/{id}`, `/team/{id}/solution`, `/projects` | Both | **Real** (D101) |
+| Student: profile, notifications | `/profile`, `/notifications` | Arabic | Sample |
 | Company: dashboard, challenges, new challenge, solutions, profile, settings, notifications | `/company` and below | Arabic | Sample |
 | University: dashboard, requests, students, supervisors, profile, settings, notifications | `/university` and below | Arabic | Sample |
 | Evaluator: dashboard | `/evaluator` | Arabic | A placeholder text |
@@ -80,16 +81,16 @@ Built on 26 December 2026 (D88 to D91), except the 2FA settings section, which c
 
 | Feature | Endpoints | Page now | Gap | Part |
 |---|---|---|---|---|
-| First major choice, if none yet | `PUT /api/students/me/major`, `GET .../colleges` | None | Shown on the dashboard until it is set | 3a, with the major in `GET /api/auth/me` |
-| Browse, search and filter challenges (category, skill, paging) | `GET /api/challenges`, `GET /api/categories`, `GET /api/skills` | `Challenges` (mock) | Real list and filters | 3a |
-| Recommended challenges | `GET /api/challenges/recommended` | `Dashboard` (mock) | Real list | 3a |
-| Challenge details | `GET /api/challenges/{id}` | `ChallengeDetails` at `/challenge-details` with no id | Route `/challenges/{id}` | 3a |
-| Team: form one for a challenge, rename, invite by email, cancel an invitation, remove a member, leave | `POST /api/challenges/{id}/teams`, `GET /api/teams`, `GET/PUT /api/teams/{id}`, `/invitations`, `/members/{email}`, `/leave` | `Team` (mock) | Real data and actions, by challenge | 3a |
-| Invitations received: accept or decline | `GET /api/invitations`, `/accept`, `/decline` | None (inside the notifications mock) | New section on the dashboard or the team page | 3a |
-| Ask to represent your university; withdraw | `POST/DELETE /api/teams/{id}/representation` | None | New, on the team page | 3a |
-| Submit a solution link; replace it before the deadline | `POST /api/challenges/{id}/submissions`, `PUT /api/submissions/{id}` | `SubmitSolution` (repository, video and demo fields; the backend takes one link) | Real form, the backend's fields only | 3a |
-| My submissions and results (won or not) | `GET /api/submissions/mine`, `GET /api/submissions/{id}` | `Projects` (mock) | Real list | 3a |
-| Feedback after the result (no scores or names) | `GET /api/submissions/{id}/feedback` | None | New, on the submission | 3a |
+| First major choice, if none yet | `PUT /api/students/me/major`, `GET .../colleges` | `Dashboard` (`/dashboard`), a card shown until it is set (D101) | None | Done |
+| Browse, search and filter challenges (category, skill, paging) | `GET /api/challenges`, `GET /api/categories`, `GET /api/skills` | `Challenges` (`/challenges`) | None | Done |
+| Recommended challenges | `GET /api/challenges/recommended` | `Dashboard` | None | Done |
+| Challenge details | `GET /api/challenges/{id}` | `ChallengeDetails` (`/challenges/{id}`) | None | Done |
+| Team: form one for a challenge, rename, invite by email, cancel an invitation, remove a member, leave | `POST /api/challenges/{id}/teams`, `GET /api/teams`, `GET/PUT /api/teams/{id}`, `/invitations`, `/members/{email}`, `/leave` | `ChallengeDetails` forms it, `Team` (`/team`, `/team/{id}`) does the rest | None | Done |
+| Invitations received: accept or decline | `GET /api/invitations`, `/accept`, `/decline` | `Dashboard`, `Team`, and the challenge itself | None | Done |
+| Ask to represent your university; withdraw | `POST/DELETE /api/teams/{id}/representation` | `Team` | None | Done |
+| Submit a solution link; replace it before the deadline | `POST /api/challenges/{id}/submissions`, `PUT /api/submissions/{id}` | `SubmitSolution` (`/team/{id}/solution`) | None | Done |
+| My submissions and results (won or not) | `GET /api/submissions/mine`, `GET /api/submissions/{id}` | `Projects` (`/projects`), with the teams that have not submitted yet | None | Done |
+| Feedback after the result (no scores or names) | `GET /api/submissions/{id}/feedback` | `SubmitSolution`, under the result | None | Done |
 | Job offers received: accept or decline | `GET /api/job-offers/received`, `PUT /api/job-offers/{id}/response` | None | New page | 6 |
 | Profile: account, university, college, major, submissions and wins | `GET /api/auth/me`, `GET /api/submissions/mine` | `Profile` (mock, with fields the backend lacks) | Read-only profile from real data | 6; skills and setup: 7 |
 

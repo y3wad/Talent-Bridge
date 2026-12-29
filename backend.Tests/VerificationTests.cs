@@ -245,6 +245,8 @@ public class VerificationTests(ApiFactory api) : ApiTest(api)
         var me = await Get("/api/auth/me", student);
         Assert.Equal(uniId, me["organizationId"].GetInt32());
         Assert.Equal("Hala Nasser", me["name"].GetString());
+        Assert.Equal(majorId, me["major"].GetProperty("id").GetInt32());
+        Assert.False(me["mayChooseMajor"].GetBoolean());
         await using var db = Api.CreateDb();
         Assert.Equal(majorId, (await db.Students.SingleAsync(s => s.Email == email)).MajorId);
     }
@@ -258,12 +260,16 @@ public class VerificationTests(ApiFactory api) : ApiTest(api)
         var other = await NonPartnerUniversity();
 
         // A new name becomes a non-partner university.
-        var typed = await ApplyOk(Form(NewEmail(), newUniversityName: "  Desert   Institute "));
+        var typedBy = NewEmail();
+        var typed = await ApplyOk(Form(typedBy, newUniversityName: "  Desert   Institute "));
         var created = await Review(typed, new { approve = true }, admin);
         Expect(created, 200);
         var university = created["application"].GetProperty("university");
         Assert.Equal("Desert Institute", university.GetProperty("name").GetString());
         Assert.False(university.GetProperty("isPartner").GetBoolean());
+        // No major yet, and the student may not choose it: it is checked against the ID (D56).
+        var me = await Get("/api/auth/me", await Login(typedBy, Password));
+        Assert.Equal((JsonValueKind.Null, false), (me["major"].ValueKind, me["mayChooseMajor"].GetBoolean()));
 
         // The Admin links a listed university instead (avoiding a duplicate) and sets the major checked on the card.
         var email = NewEmail();

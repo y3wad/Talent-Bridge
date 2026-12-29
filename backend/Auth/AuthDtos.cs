@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using backend.Organizations;
+using backend.Support;
 
 namespace backend.Auth;
 
@@ -77,7 +79,13 @@ public record ChangePasswordRequest(
     [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string NewPassword,
     [MaxLength(16)] string? Code = null);
 
-public record MeResponse(string Email, string Role, string? Name, int? OrganizationId, bool? ProfileSetupCompleted);
+/// <summary>
+/// The logged-in account. The major, its college and whether the student may still choose a first major themselves
+/// (D55, D56) are for students only; for everyone else they are null.
+/// </summary>
+public record MeResponse(
+    string Email, string Role, string? Name, int? OrganizationId, bool? ProfileSetupCompleted,
+    MajorRef? Major = null, CollegeRef? College = null, bool? MayChooseMajor = null);
 
 public static class EmailProofRules
 {

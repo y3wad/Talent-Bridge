@@ -316,8 +316,6 @@
 @code {
     private const int ListLimit = 50; // the most universities the API gives in one answer
 
-    /// <summary>A major with its college, as a line of the list.</summary>
-    private sealed record MajorChoice(int Id, string Name, string College);
 
     /// <summary>Loading: whether this tab has started a registration is not known yet.</summary>
     private enum Stage { Loading, Email, Code, Details }
@@ -464,11 +462,11 @@
         if (university?.Item != picked)
             return; // another one was picked in the meantime
         majorsFailed = !colleges.Succeeded;
-        majors = (colleges.Value ?? []).SelectMany(c => c.Majors.Select(m => new MajorChoice(m.Id, m.Name, c.Name))).ToList();
+        majors = MajorChoice.Of(colleges.Value);
     }
 
     private Task<IReadOnlyList<MajorChoice>?> FindMajorsAsync(string typed, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<MajorChoice>?>(majors.Where(m => ArabicText.Matches($"{m.Name} {m.College}", typed)).ToList());
+        Task.FromResult<IReadOnlyList<MajorChoice>?>(MajorChoice.Find(majors, typed));
 
     // ---------- the picture ----------
 

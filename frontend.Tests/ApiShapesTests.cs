@@ -1,0 +1,78 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
+using frontend.Tests.Infrastructure;
+using TalentBridge.Api;
+using TalentBridge.Auth;
+
+namespace frontend.Tests;
+
+/// <summary>
+/// The site reads the API's answers into its own records (Api/*Dtos.cs). These tests compare them with the backend's
+/// source, so a renamed field or a new status is noticed here and not on a page.
+/// </summary>
+public partial class ApiShapesTests
+{
+    private static readonly string Backend = string.Join('\n', Directory.EnumerateFiles(Path.Combine(RazorText.Repository, "backend"), "*.cs", SearchOption.AllDirectories)
+        .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+        .Select(File.ReadAllText));
+
+    public static TheoryData<Type> Enums() => new(
+        typeof(ChallengeStatus), typeof(ChallengeVisibility), typeof(ChallengeDifficulty), typeof(MemberRole), typeof(TeamStage),
+        typeof(RepresentationStatus), typeof(TeamInvitationStatus), typeof(SubmissionStatus), typeof(RewardType));
+
+    public static TheoryData<Type> Records() => new(
+        typeof(OrganizationRef), typeof(CategoryRef), typeof(CollegeRef), typeof(ChallengeResponse), typeof(RecommendationsResponse),
+        typeof(TeamChallengeRef), typeof(TeamMemberResponse), typeof(InvitationResponse), typeof(RepresentationResponse), typeof(TeamResponse),
+        typeof(ChallengeSummary), typeof(SubmissionMemberResponse), typeof(TeamSummary), typeof(RewardResponse), typeof(SubmissionResponse),
+        typeof(FeedbackItem), typeof(TeamFeedbackResponse), typeof(MeResponse), typeof(MajorRef), typeof(StudentMajorResponse));
+
+    [Theory]
+    [MemberData(nameof(Enums))]
+    public void The_values_are_the_backends(Type type)
+    {
+        var body = Comment().Replace(Regex.Match(Backend, $@"public enum {type.Name}\b\s*\{{(.*?)\}}", RegexOptions.Singleline).Groups[1].Value, "");
+
+        Assert.Equal(body.Split(',').Select(v => v.Trim()).Where(v => v.Length > 0), Enum.GetNames(type));
+    }
+
+    [Theory]
+    [MemberData(nameof(Records))]
+    public void Every_field_is_in_the_backends_answer(Type type)
+    {
+        var start = Regex.Match(Backend, $@"record {type.Name}\(");
+        Assert.True(start.Success, $"The backend has no record {type.Name}.");
+
+        var missing = type.GetConstructors(BindingFlags.Public | BindingFlags.Instance).MaxBy(c => c.GetParameters().Length)!
+            .GetParameters().Select(p => p.Name!).Except(FieldsFrom(start.Index + start.Length)).ToList();
+
+        Assert.True(missing.Count == 0, $"{type.Name}: not in the backend: {string.Join(", ", missing)}");
+    }
+
+    /// <summary>The names of a record's fields, from the position after its opening bracket.</summary>
+    private static List<string> FieldsFrom(int position)
+    {
+        var (open, field, fields) = (0, position, new List<string>());
+        for (; ; position++)
+        {
+            var c = Backend[position];
+            if (c == ',' && open == 0 || c == ')' && open == 0)
+            {
+                fields.Add(Name().Match(Backend[field..position]).Groups[1].Value);
+                field = position + 1;
+                if (c == ')')
+                    return fields;
+            }
+            else if (c is '(' or '<' or '[')
+                open++;
+            else if (c is ')' or '>' or ']')
+                open--;
+        }
+    }
+
+    [GeneratedRegex(@"///[^\n]*")]
+    private static partial Regex Comment();
+
+    // the last word, without a default value
+    [GeneratedRegex(@"(\w+)\s*(?:=[^=]*)?$")]
+    private static partial Regex Name();
+}

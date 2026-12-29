@@ -1,6 +1,6 @@
 @*
     Wraps the router (Routes.razor). After the page loads it signs back in with the refresh token kept in the
-    browser (D90), then shows the pages, in the language saved in the browser (D95). When a session ends on its own
+    browser (D90), then shows the pages, in the language saved in the browser (D95) and its time zone (D101). When a session ends on its own
     (the refresh token was refused, or the user signed out in a duplicate of the tab) it sends the user to sign in
     again, back to the same page afterwards. When another account signs in with "Remember me" in another tab, this tab
     goes over to it: the page is loaded again, so nothing of the old account is left, and a notice says so (D90).
@@ -11,6 +11,7 @@
 @inject SignInService SignIn
 @inject NavigationManager Nav
 @inject LanguageState L
+@inject VisitorClock Clock
 @inject IJSRuntime JS
 
 @if (Session.Restored && !Session.IsReplaced)
@@ -48,6 +49,7 @@ else
         if (!firstRender || Session.Restored)
             return;
         L.SetLanguage(await JS.InvokeAsync<string?>("tb.load", LanguageState.StorageKey));
+        Clock.SetZone(await JS.InvokeAsync<string?>("tb.timeZone"));
         if (await SignIn.RestoreAsync() && Nav.ToBaseRelativePath(Nav.Uri) != Login)
         {
             OpenHomePage();

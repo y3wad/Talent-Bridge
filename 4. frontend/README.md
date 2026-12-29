@@ -94,6 +94,19 @@ Some titles say everything: `ApiTitles.SaysItAll`, for now those about the email
 
 Student registration (`/register`, `/apply`) is the example for all of this, in two steps (D100). To try such a page as on a real connection, add 50 to 100 ms each way; most faults of this kind do not show on localhost.
 
+## Pages with data from the API (D101)
+
+The student's pages are the example (`Components/Pages/Student`).
+
+- `@inherits DataPage` (`Components/Shared/DataPage.cs`) gives the page the API client, the navigation and the visitor's clock. Pass `Leaving` to the calls that only read: they stop when the visitor leaves. Calls that change something run to their end.
+- `<Loading Error="error" OnRetry="LoadAsync" />` stands in the page's place until the data is there, and shows what went wrong with a button to try again.
+- What a list shows (search, filter, page) goes into the address with `Query.Of(...)` and is read back with `[SupplyParameterFromQuery]`, so Back, a reload and a shared link work. `<Pager>` links to the other pages.
+- **Times:** the API's are UTC. Show them with `When(...)`, `Day(...)` and `TimeLeft(...)`, and turn a typed one back with `Clock.ToUtc(...)`. They use the browser's time zone, or `Asia/Amman` when it gives none.
+- **Numbers with a noun:** `L.Count(5, Noun.Day)`. Arabic has other forms for 1, 2, 3 to 10, 11 to 99 and 100. A new noun goes into `Services/Noun.cs`.
+- **What cannot be undone** gets a `<ConfirmButton>`, which asks once more in its own place.
+- When the API refuses an action, read the data again: it is no longer what the page showed.
+- `frontend.Tests/Infrastructure/StudentRig.cs` shows a page with a faked API and `Samples.cs` has the answers. `ApiShapesTests` compares the records in `Api/` with those of the backend, so a renamed field fails a test instead of staying empty on the page.
+
 ## Arabic and English (D95)
 
 Every header has the switch (`Components/Shared/LanguageSwitch.razor`). It works without a reload and keeps what was typed. The choice is kept in the browser (`tb-language` in local storage); the default is Arabic.

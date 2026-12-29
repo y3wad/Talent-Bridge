@@ -1,221 +1,240 @@
+@* The challenges a student can take part in, with search and filters (D101). The filters are in the page's address, so
+   Back, a reload and a shared link open the same list. *@
 @page "/challenges"
+@attribute [Translated]
+@inherits DataPage
+@using TalentBridge.Api
 
-<PageTitle>التحديات | TalentBridge</PageTitle>
+<PageTitle>@L.T("التحديات", "Challenges") | TalentBridge</PageTitle>
 <main class="page">
-  <!-- Tabs are radio buttons: CSS shows only the matching cards (see challenges.css) -->
-  <input type="radio" name="owner" id="tab-all" class="tab-radio" checked>
-  <input type="radio" name="owner" id="tab-company" class="tab-radio">
-  <input type="radio" name="owner" id="tab-university" class="tab-radio">
 
   <!-- ================= Banner ================= -->
   <section class="banner">
     <div class="banner-text">
-      <h1>اكتشف <span>التحديات</span> المناسبة لك</h1>
-      <p>فرص حقيقية لتطبيق مهاراتك، حل مشكلات واقعية، وبناء مستقبلك المهني.</p>
+      <h1>@L.T("اكتشف", "Find the") <span>@L.T("التحديات", "challenges")</span> @L.T("المناسبة لك", "that suit you")</h1>
+      <p>@L.T("مشكلات واقعية من الشركات والجامعات، تحلّها مع فريقك.", "Real problems from companies and universities, to solve with your team.")</p>
     </div>
     <div class="banner-icon"><Icon Name="target" /></div>
   </section>
 
   <!-- ================= Tabs ================= -->
-  <div class="tabs">
-    <label for="tab-all" class="tab tab-all-label"><Icon Name="layout-grid" />جميع التحديات</label>
-    <label for="tab-company" class="tab tab-company-label"><Icon Name="building-2" />الشركات</label>
-    <label for="tab-university" class="tab tab-university-label"><Icon Name="graduation-cap" />الجامعات</label>
-  </div>
+  <nav class="tabs" aria-label="@L.T("لمن التحدي", "Who the challenge is for")">
+    @foreach (var (value, icon, text) in Audiences)
+    {
+        <a href="@AddressOf(shown with { Audience = value, Page = 1 })" class="tab @(shown.Audience == value ? "active" : "")"
+           aria-current="@(shown.Audience == value ? "page" : null)"><Icon Name="@icon" />@text</a>
+    }
+  </nav>
 
   <!-- ================= Filters ================= -->
-  <form class="filters" @onsubmit:preventDefault>
+  <form class="filters" @onsubmit="() => Open(shown with { Search = Clean(search), Page = 1 })">
     <div class="filter search-filter">
-      <label for="f-search">بحث</label>
-      <div class="input-box"><Icon Name="search" /><input id="f-search" type="search" placeholder="ابحث عن تحدي..."></div>
+      <label for="f-search">@L.T("بحث", "Search")</label>
+      <div class="input-box"><Icon Name="search" /><input id="f-search" type="search" dir="auto" maxlength="200" placeholder="@L.T("كلمة من العنوان أو الوصف", "A word from the title or the description")"
+           @bind="search" @bind:after="() => Open(shown with { Search = Clean(search), Page = 1 })"></div>
     </div>
     <div class="filter">
-      <label for="f-major">التخصص</label>
-      <!-- search field with a drop-down list (js/lists.js + js/main.js) -->
-      <SearchSelect List="majors" Id="f-major" Icon="book-open" Placeholder="جميع التخصصات" All="جميع التخصصات" />
-    </div>
-    <div class="filter">
-      <label for="f-skill">المهارات المطلوبة</label>
-      <div class="input-box"><Icon Name="wrench" />
-        <select id="f-skill">
-          <option>جميع المهارات</option>
-          <option>Python</option>
-          <option>JavaScript</option>
-          <option>Flutter</option>
-          <option>AI</option>
-          <option>IoT</option>
-          <option>UI/UX</option>
+      <label for="f-category">@L.T("المجال", "Field")</label>
+      <div class="input-box"><Icon Name="book-open" />
+        <select id="f-category" value="@(shown.Category?.ToString() ?? "")" @onchange="e => Open(shown with { Category = Number(e.Value), Page = 1 })">
+          <option value="">@L.T("جميع المجالات", "All fields")</option>
+          @foreach (var category in categories.OrderBy(c => L.Category(c.Name), StringComparer.Create(L.Culture, true)))
+          {
+              <option value="@category.Id">@L.Category(category.Name)</option>
+          }
         </select>
       </div>
     </div>
     <div class="filter">
-      <label for="f-level">مستوى الصعوبة</label>
-      <div class="input-box"><Icon Name="gauge" />
-        <select id="f-level">
-          <option>جميع المستويات</option>
-          <option>سهل</option>
-          <option>متوسط</option>
-          <option>صعب</option>
-        </select>
-      </div>
-    </div>
-    <div class="filter">
-      <label for="f-sort">الترتيب حسب</label>
-      <div class="input-box"><Icon Name="arrow-up-down" />
-        <select id="f-sort">
-          <option>الأحدث</option>
-          <option>الأقرب انتهاءً</option>
-          <option>الأكثر مشاركة</option>
-        </select>
-      </div>
+      <label for="f-skill">@L.T("المهارة", "Skill")</label>
+      <SearchField TItem="NamedOption" Id="f-skill" Icon="wrench" Placeholder="@L.T("جميع المهارات", "All skills")"
+                   Search="FindSkillsAsync" Limit="SkillLimit" Name="s => s.Name" Value="skill" ValueChanged="PickSkill" />
     </div>
   </form>
 
   <!-- ================= Challenge cards ================= -->
-  <section class="challenges">
-
-    <!-- 1 -->
-    <article class="ch-card" data-owner="university">
-      <div class="ch-cover">
-        <img src="assets/challenge-1.jpg" alt="">
-        <span class="ch-logo" style="color:#166534">UJ</span>
-        <span class="ch-status purple"><Icon Name="graduation-cap" />موجه للجامعة</span>
-      </div>
-      <div class="ch-body">
-        <h3>تصميم نظام ذكي لإدارة الطاقة الشمسية</h3>
-        <p class="ch-org"><Icon Name="landmark" />الجامعة الأردنية</p>
-        <div class="ch-meta">
-          <span><Icon Name="graduation-cap" />جامعي</span>
-          <span class="level orange"><Icon Name="gauge" />متوسط</span>
-          <span><Icon Name="calendar" />ينتهي في 20 ديسمبر 2026</span>
-        </div>
-        <div class="ch-skills"><span>IoT</span><span>Embedded Systems</span><span>Python</span><span>C++</span></div>
-        <div class="ch-foot">
-          <span><Icon Name="users" />36 مشارك</span>
-          <span><Icon Name="clock" />41 يوم متبقي</span>
-          <a href="challenge-details" class="details-btn">عرض التفاصيل <Icon Name="arrow-left" /></a>
-        </div>
-      </div>
-    </article>
-
-    <!-- 2 -->
-    <article class="ch-card" data-owner="company">
-      <div class="ch-cover">
-        <img src="assets/challenge-2.jpg" alt="">
-        <span class="ch-logo" style="color:#6d28d9">أفق</span>
-        <span class="ch-status green">مفتوح للتسجيل</span>
-      </div>
-      <div class="ch-body">
-        <h3>حلول مبتكرة لتحسين تجربة العملاء باستخدام الذكاء الاصطناعي</h3>
-        <p class="ch-org"><Icon Name="building-2" />شركة أفق للاتصالات</p>
-        <div class="ch-meta">
-          <span><Icon Name="globe" />عام</span>
-          <span class="level red"><Icon Name="flame" />صعب</span>
-          <span><Icon Name="calendar" />ينتهي في 30 ديسمبر 2026</span>
-        </div>
-        <div class="ch-skills"><span>AI</span><span>Machine Learning</span><span>Python</span><span>NLP</span></div>
-        <div class="ch-foot">
-          <span><Icon Name="users" />72 مشارك</span>
-          <span><Icon Name="clock" />51 يوم متبقي</span>
-          <a href="challenge-details" class="details-btn">عرض التفاصيل <Icon Name="arrow-left" /></a>
-        </div>
-      </div>
-    </article>
-
-    <!-- 3 -->
-    <article class="ch-card" data-owner="company">
-      <div class="ch-cover">
-        <img src="assets/challenge-3.jpg" alt="">
-        <span class="ch-logo" style="color:#0e7490">مياه</span>
-        <span class="ch-status green">مفتوح للتسجيل</span>
-      </div>
-      <div class="ch-body">
-        <h3>تطوير نظام ذكي لإدارة استهلاك المياه</h3>
-        <p class="ch-org"><Icon Name="building-2" />سلطة المياه الوطنية</p>
-        <div class="ch-meta">
-          <span><Icon Name="globe" />عام</span>
-          <span class="level orange"><Icon Name="gauge" />متوسط</span>
-          <span><Icon Name="calendar" />ينتهي في 15 ديسمبر 2026</span>
-        </div>
-        <div class="ch-skills"><span>Python</span><span>AI</span><span>Backend</span><span>Data Analysis</span></div>
-        <div class="ch-foot">
-          <span><Icon Name="users" />48 مشارك</span>
-          <span><Icon Name="clock" />36 يوم متبقي</span>
-          <a href="challenge-details" class="details-btn">عرض التفاصيل <Icon Name="arrow-left" /></a>
-        </div>
-      </div>
-    </article>
-
-    <!-- 4 (deadline passed) -->
-    <article class="ch-card ended" data-owner="company">
-      <div class="ch-cover">
-        <img src="assets/challenge-2.jpg" alt="">
-        <span class="ch-logo" style="color:#be123c">رعاية</span>
-        <span class="ch-status dark">انتهت المهلة</span>
-      </div>
-      <div class="ch-body">
-        <h3>تطوير تطبيق لمتابعة الحالات الصحية عن بعد</h3>
-        <p class="ch-org"><Icon Name="building-2" />مستشفى الرعاية التخصصي</p>
-        <div class="ch-meta">
-          <span><Icon Name="globe" />عام</span>
-          <span class="level red"><Icon Name="flame" />صعب</span>
-          <span><Icon Name="calendar" />انتهت في 15 أكتوبر 2026</span>
-        </div>
-        <div class="ch-skills"><span>Flutter</span><span>Firebase</span><span>HealthTech</span><span>UI/UX</span></div>
-        <div class="ch-foot">
-          <span><Icon Name="users" />76 مشارك</span>
-          <span><Icon Name="clock" />انتهت</span>
-          <span class="details-btn disabled">عرض التفاصيل <Icon Name="arrow-left" /></span>
-        </div>
-      </div>
-    </article>
-
-    <!-- 5 -->
-    <article class="ch-card" data-owner="company">
-      <div class="ch-cover">
-        <img src="assets/challenge-4.jpg" alt="">
-        <span class="ch-logo" style="color:#c2410c">تعلّم</span>
-        <span class="ch-status green">مفتوح للتسجيل</span>
-      </div>
-      <div class="ch-body">
-        <h3>تطوير تطبيق يساهم في تحسين التعليم الرقمي</h3>
-        <p class="ch-org"><Icon Name="building-2" />شركة تعلّم الرقمية</p>
-        <div class="ch-meta">
-          <span><Icon Name="globe" />عام</span>
-          <span class="level green"><Icon Name="gauge" />سهل</span>
-          <span><Icon Name="calendar" />ينتهي في 18 نوفمبر 2026</span>
-        </div>
-        <div class="ch-skills"><span>Flutter</span><span>Firebase</span><span>UI/UX</span><span>JavaScript</span></div>
-        <div class="ch-foot">
-          <span><Icon Name="users" />28 مشارك</span>
-          <span><Icon Name="clock" />9 أيام متبقية</span>
-          <a href="challenge-details" class="details-btn">عرض التفاصيل <Icon Name="arrow-left" /></a>
-        </div>
-      </div>
-    </article>
-
-    <!-- 6 -->
-    <article class="ch-card" data-owner="company">
-      <div class="ch-cover">
-        <img src="assets/challenge-1.jpg" alt="">
-        <span class="ch-logo" style="color:#0369a1">طاقة</span>
-        <span class="ch-status green">مفتوح للتسجيل</span>
-      </div>
-      <div class="ch-body">
-        <h3>تحسين كفاءة الطاقة في المباني الذكية</h3>
-        <p class="ch-org"><Icon Name="building-2" />مجموعة طاقة المستقبل</p>
-        <div class="ch-meta">
-          <span><Icon Name="globe" />عام</span>
-          <span class="level orange"><Icon Name="gauge" />متوسط</span>
-          <span><Icon Name="calendar" />ينتهي في 25 نوفمبر 2026</span>
-        </div>
-        <div class="ch-skills"><span>IoT</span><span>Flutter</span><span>Data Science</span><span>Energy Systems</span></div>
-        <div class="ch-foot">
-          <span><Icon Name="users" />52 مشارك</span>
-          <span><Icon Name="clock" />16 يوم متبقي</span>
-          <a href="challenge-details" class="details-btn">عرض التفاصيل <Icon Name="arrow-left" /></a>
-        </div>
-      </div>
-    </article>
-  </section>
+  @if (found is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else if (found.Items.Count == 0)
+  {
+      <section class="empty-box">
+        <Icon Name="search-x" />
+        @if (shown.IsFiltered || shown.Page > 1)
+        {
+            <h2>@L.T("لا توجد تحديات بهذه الشروط", "No challenges match these filters")</h2>
+            <a href="challenges" class="btn btn-outline">@L.T("إزالة الشروط", "Clear the filters")</a>
+        }
+        else
+        {
+            <h2>@L.T("لا توجد تحديات مفتوحة الآن", "There are no open challenges right now")</h2>
+            <p>@L.T("تظهر هنا التحديات الجديدة فور فتحها.", "New challenges appear here as soon as they open.")</p>
+        }
+      </section>
+  }
+  else
+  {
+      <p class="found" role="status">@L.Count(found.Total, Noun.Challenge)</p>
+      <section class="challenges">
+        @foreach (var challenge in found.Items)
+        {
+            <article class="ch-card" @key="challenge.Id">
+              <div class="ch-cover">
+                <ChallengeCover Category="@challenge.Categories.FirstOrDefault()?.Name" />
+                @if (challenge.Visibility == ChallengeVisibility.University)
+                {
+                    <span class="ch-status"><Icon Name="graduation-cap" />@L.T("لطلاب جامعتك", "For your university")</span>
+                }
+                else
+                {
+                    <span class="ch-status"><Icon Name="globe" />@L.T("لجميع الطلاب", "Open to all students")</span>
+                }
+              </div>
+              <div class="ch-body">
+                <h2><a href="@($"challenges/{challenge.Id}")"><bdi>@challenge.Title</bdi></a></h2>
+                <p class="ch-org"><span class="tile @Initial.Color(challenge.PostedByOrganization.Name)" aria-hidden="true">@Initial.Of(challenge.PostedByOrganization.Name)</span><bdi>@challenge.PostedByOrganization.Name</bdi></p>
+                <div class="ch-meta">
+                  @if (challenge.Categories.FirstOrDefault() is { } main)
+                  {
+                      <span><Icon Name="tag" />@L.Category(main.Name)</span>
+                  }
+                  @if (challenge.Difficulty is { } difficulty)
+                  {
+                      <span class="stage @LevelColor(difficulty)"><Icon Name="gauge" />@L.Label(difficulty)</span>
+                  }
+                  <span><Icon Name="calendar" />@Day(challenge.Deadline)</span>
+                </div>
+                @if (challenge.Skills.Count > 0)
+                {
+                    <div class="ch-skills">
+                      @foreach (var name in challenge.Skills.Take(SkillsOnCard))
+                      {
+                          <span><bdi>@name</bdi></span>
+                      }
+                      @if (challenge.Skills.Count > SkillsOnCard)
+                      {
+                          <span>+@(challenge.Skills.Count - SkillsOnCard)</span>
+                      }
+                    </div>
+                }
+                <div class="ch-foot">
+                  <span class="due @(IsUrgent(challenge.Deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(challenge.Deadline)</span>
+                  <a href="@($"challenges/{challenge.Id}")" class="mini-btn" tabindex="-1" aria-hidden="true">@L.T("عرض التفاصيل", "Details") <Icon Name="arrow-left" /></a>
+                </div>
+              </div>
+            </article>
+        }
+      </section>
+      <Pager Page="found.Page" Pages="Pages(found)" Address="@(page => AddressOf(shown with { Page = page }))" />
+  }
 </main>
+
+@code {
+    private const int PageSize = 12, SkillsOnCard = 4;
+    private const int SkillLimit = 50; // the most skills the API gives in one answer
+    private const string ForUniversity = "university", ForAll = "public"; // the tabs, as they are in the address
+
+    /// <summary>What the list shows, as it is in the page's address.</summary>
+    private sealed record Filter(string? Search, int? Category, string? Skill, string? Audience, int Page)
+    {
+        public bool IsFiltered => Search is not null || Category is not null || Skill is not null || Audience is not null;
+    }
+
+    [SupplyParameterFromQuery(Name = "search")] private string? SearchInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "category")] private string? CategoryInAddress { get; set; } // text: anything can be typed there
+    [SupplyParameterFromQuery(Name = "skill")] private string? SkillInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "for")] private string? AudienceInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private string? PageInAddress { get; set; }
+
+    private Filter shown = new(null, null, null, null, 1);
+    private Filter? asked; // on its way to the address
+    private bool loaded;
+    private string? search; // what is in the search field
+    private Picked<NamedOption>? skill;
+    private IReadOnlyList<NamedOption> categories = [];
+    private PagedResponse<ChallengeResponse>? found;
+    private ApiError? error;
+
+    private (string? Value, string Icon, string Text)[] Audiences =>
+    [
+        (null, "layout-grid", L.T("جميع التحديات", "All challenges")),
+        (ForAll, "globe", L.T("لجميع الطلاب", "Open to all")),
+        (ForUniversity, "graduation-cap", L.T("لجامعتي", "For my university")),
+    ];
+
+    // Every change goes through the address: the list is loaded when the address changed, and only then.
+    protected override async Task OnParametersSetAsync()
+    {
+        var wanted = new Filter(Clean(SearchInAddress), Number(CategoryInAddress), Clean(SkillInAddress),
+            AudienceInAddress is ForAll or ForUniversity ? AudienceInAddress : null, Math.Max(1, Number(PageInAddress) ?? 1));
+        if (loaded && wanted == shown)
+            return;
+        var first = !loaded;
+        (loaded, shown, asked, search) = (true, wanted, null, wanted.Search);
+        skill = wanted.Skill is { } name ? new Picked<NamedOption>(name, null) : null;
+        await (first ? Task.WhenAll(LoadAsync(), LoadCategoriesAsync()) : LoadAsync());
+    }
+
+    private async Task LoadAsync()
+    {
+        var wanted = shown;
+        (found, error) = (null, null);
+        var query = new Dictionary<string, object?>
+        {
+            ["search"] = wanted.Search,
+            ["categoryId"] = wanted.Category,
+            ["skill"] = wanted.Skill,
+            ["visibility"] = wanted.Audience switch { ForAll => nameof(ChallengeVisibility.Public), ForUniversity => nameof(ChallengeVisibility.University), _ => null },
+            ["page"] = wanted.Page,
+            ["pageSize"] = PageSize,
+        };
+        var result = await Api.GetAsync<PagedResponse<ChallengeResponse>>(Query.Of("api/challenges", query), ct: Leaving);
+        if (wanted == shown) // else: the answer for an earlier filter
+            (found, error) = (result.Value, result.Error);
+        StateHasChanged(); // the categories may take longer
+    }
+
+    private async Task LoadCategoriesAsync()
+    {
+        categories = (await Api.GetAsync<IReadOnlyList<NamedOption>>("api/categories", ct: Leaving)).Value ?? [];
+        StateHasChanged();
+    }
+
+    private async Task<IReadOnlyList<NamedOption>?> FindSkillsAsync(string typed, CancellationToken ct) =>
+        (await Api.GetAsync<IReadOnlyList<NamedOption>>(Query.Of("api/skills", new() { ["search"] = typed }), ct: ct)).Value;
+
+    private void PickSkill(Picked<NamedOption>? picked)
+    {
+        skill = picked;
+        Open(shown with { Skill = picked?.Name, Page = 1 });
+    }
+
+    private void Open(Filter filter)
+    {
+        if (filter == (asked ?? shown))
+            return; // Enter in the search field changes it and sends the form
+        asked = filter;
+        Nav.NavigateTo(AddressOf(filter));
+    }
+
+    private static string AddressOf(Filter filter) => Query.Of("challenges", new()
+    {
+        ["search"] = filter.Search,
+        ["category"] = filter.Category,
+        ["skill"] = filter.Skill,
+        ["for"] = filter.Audience,
+        ["page"] = filter.Page > 1 ? filter.Page : null,
+    });
+
+    private static int Pages(PagedResponse<ChallengeResponse> list) => (list.Total + list.PageSize - 1) / list.PageSize;
+    private static int? Number(object? value) => int.TryParse(value?.ToString(), out var number) ? number : null;
+    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private static string LevelColor(ChallengeDifficulty difficulty) => difficulty switch
+    {
+        ChallengeDifficulty.Beginner => "green",
+        ChallengeDifficulty.Intermediate => "orange",
+        _ => "red",
+    };
+}

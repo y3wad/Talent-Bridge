@@ -51,7 +51,7 @@ flowchart TB
         F25["Read-only list of students with their activity (the lead: whole university; a college representative: their college)"]
         F27["Appoint and replace a university's lead representative; the old lead moves to a college or is removed and disabled (Admin)"]
         F28["Manage a university's colleges (the lead and Admins) and each college's majors (its representatives)"]
-        F29["Pick a major from the university's list once, which sets the student's college (not for students verified by ID card)"]
+        F29["Tell a student whether they may still pick their major, and let them pick it from the university's list once, which sets their college (not for students verified by ID card)"]
         F20["Change a student's major: within a college by its representatives, anywhere by the lead and Admins; between colleges by a transfer the receiving college accepts"]
         F26["Merge duplicate universities (future work; approval links a listed university instead)"]
     end

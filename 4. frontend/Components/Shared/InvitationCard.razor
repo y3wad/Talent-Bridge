@@ -1,0 +1,51 @@
+@* An invitation to join a team, with its two answers. On the dashboard, the team page and the challenge's page.
+   Use:  <InvitationCard Invitation="invitation" OnAccepted="OpenTeam" OnDeclined="Remove" /> *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject ApiClient Api
+
+<article class="invitation">
+    <span class="tile @Initial.Color(Invitation.TeamId.ToString())" aria-hidden="true">@Initial.Of(Invitation.TeamName)</span>
+    <div class="invitation-body">
+        <strong><bdi>@Invitation.TeamName</bdi></strong>
+        <p><bdi>@Invitation.LeaderName</bdi> @L.T("يدعوك إلى فريقه في تحدي", "invites you to this team for the challenge") <a href="@($"challenges/{Invitation.Challenge.Id}")"><bdi>@Invitation.Challenge.Title</bdi></a></p>
+        @if (error is not null)
+        {
+            <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+        }
+        <div class="invitation-answers">
+            <button type="button" class="btn btn-primary" disabled="@working" @onclick="AcceptAsync"><Icon Name="check" />@L.T("قبول", "Accept")</button>
+            <ConfirmButton Class="btn btn-outline" Disabled="working" Question="@L.T("رفض الدعوة؟", "Decline this invitation?")" Answer="@L.T("رفض", "Decline")" OnConfirmed="DeclineAsync">@L.T("رفض", "Decline")</ConfirmButton>
+        </div>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public InvitationResponse Invitation { get; set; } = default!;
+    /// <summary>The student joined: the team with its new member.</summary>
+    [Parameter] public EventCallback<TeamResponse> OnAccepted { get; set; }
+    [Parameter] public EventCallback<InvitationResponse> OnDeclined { get; set; }
+
+    private bool working;
+    private ApiError? error;
+
+    private async Task AcceptAsync()
+    {
+        if (await AnswerAsync<TeamResponse>("accept") is { } team)
+            await OnAccepted.InvokeAsync(team);
+    }
+
+    private async Task DeclineAsync()
+    {
+        if (await AnswerAsync<InvitationResponse>("decline") is { } declined)
+            await OnDeclined.InvokeAsync(declined);
+    }
+
+    private async Task<T?> AnswerAsync<T>(string answer) where T : class
+    {
+        working = true;
+        var result = await Api.PostAsync<T>($"api/invitations/{Invitation.Id}/{answer}");
+        (working, error) = (false, result.Error);
+        return result.Value;
+    }
+}

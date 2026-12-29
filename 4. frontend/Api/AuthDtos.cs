@@ -1,3 +1,5 @@
+using TalentBridge.Auth;
+
 namespace TalentBridge.Api;
 
 // The backend's authentication answers (backend/Auth/AuthDtos.cs). Enums arrive as strings.
@@ -24,7 +26,14 @@ public sealed record TwoFactorStatusResponse(bool Enabled, bool Required, int Re
 
 public sealed record RecoveryCodesResponse(IReadOnlyList<string> RecoveryCodes);
 
-public sealed record MeResponse(string Email, string Role, string? Name, int? OrganizationId, bool? ProfileSetupCompleted);
+/// <summary>The account. The last three are for students: a first major can be chosen while <paramref name="MayChooseMajor"/> is true.</summary>
+public sealed record MeResponse(
+    string Email, string Role, string? Name, int? OrganizationId, bool? ProfileSetupCompleted,
+    MajorRef? Major = null, CollegeRef? College = null, bool? MayChooseMajor = null);
+
+public sealed record MajorRef(int Id, string Name);
+
+public sealed record StudentMajorResponse(MajorRef Major, CollegeRef College);
 
 public static class TwoFactorKinds
 {

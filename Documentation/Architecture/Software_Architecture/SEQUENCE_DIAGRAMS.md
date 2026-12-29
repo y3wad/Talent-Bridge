@@ -1217,6 +1217,10 @@ sequenceDiagram
         A-->>C: 201 Created
     end
 
+    S->>C: Open the home page
+    C->>A: GET /api/auth/me
+    A-->>C: 200 OK (major, college, mayChooseMajor)
+    Note over C: The choice is offered only while mayChooseMajor is true
     S->>C: Pick a major
     C->>A: PUT /api/students/me/major
     A->>CS: SetStudentMajor(viewer, majorId)
@@ -1514,7 +1518,7 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `POST /api/auth/refresh` | Anyone with a refresh token | 12 | Swap a refresh token for a new pair; within 10 seconds of the swap, the same new one again |
 | `POST /api/auth/logout` | Anyone with a refresh token | 12 | End one session |
 | `POST /api/auth/password` | Any signed-in user | 12 | Change the password; ends the other sessions |
-| `GET /api/auth/me` | Any signed-in user | 2 | The account and its profile |
+| `GET /api/auth/me` | Any signed-in user | 2 | The account and its profile; for a student also the major, its college, and whether they may still choose the major themselves (D101) |
 | `GET /api/auth/2fa` | Any signed-in user | 14 | Whether two-factor authentication is on or required, and how many recovery codes are left |
 | `POST /api/auth/2fa/setup` | Any signed-in user, or a setup token | 14 | Start setup: QR code and key |
 | `POST /api/auth/2fa/confirm` | Any signed-in user, or a setup token | 14 | Confirm the first code; returns the recovery codes |

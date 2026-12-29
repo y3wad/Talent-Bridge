@@ -143,7 +143,10 @@ public class AuthController(AuthService auth, AuthAttemptLimiter limits, Passwor
         }
     }
 
-    /// <summary>The logged-in account and its profile summary.</summary>
+    /// <summary>
+    /// The logged-in account and its profile summary. A student also gets the major, its college, and whether they may
+    /// still choose the major themselves (`mayChooseMajor`); for everyone else these are null.
+    /// </summary>
     [HttpGet("me")]
     [Authorize]
     public async Task<IActionResult> Me(CancellationToken ct)

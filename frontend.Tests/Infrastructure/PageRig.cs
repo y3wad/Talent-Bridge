@@ -37,6 +37,7 @@ public sealed partial class PageRig : IAsyncDisposable
             .AddSingleton(Client.Client)
             .AddSingleton<SignInService>()
             .AddSingleton<IRegistrationStore>(new MemoryRegistrationStore())
+            .AddSingleton<VisitorClock>()
             .AddSingleton<NotificationState>().AddSingleton<CompanyNotificationState>().AddSingleton<UniversityNotificationState>()
             .AddSingleton<UniversityRequestsState>().AddSingleton<AdminState>()
             .BuildServiceProvider();

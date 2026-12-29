@@ -245,9 +245,16 @@ public class OrganizationsTests(ApiFactory api) : ApiTest(api)
         var omar = await RegisterStudent(u.Id, u.Domain, "Omar Saleh");
         await RegisterStudent(otherUni, otherDomain, "Sara Khalil");
 
-        // The first pick is the student's own; it places them in the major's college.
+        // The first pick is the student's own; it places them in the major's college. The account says so (D101).
+        var before = await Get("/api/auth/me", omar);
+        Assert.True(before["mayChooseMajor"].GetBoolean());
+        Assert.Equal((JsonValueKind.Null, JsonValueKind.Null), (before["major"].ValueKind, before["college"].ValueKind));
         Expect(await Put("/api/students/me/major", new { majorId = foreign }, omar), 404, "at your university");
         var picked = await Put("/api/students/me/major", new { majorId = marketing }, omar);
+        var after = await Get("/api/auth/me", omar);
+        Assert.False(after["mayChooseMajor"].GetBoolean());
+        Assert.Equal((marketing, "Marketing", u.C2), (after["major"].GetProperty("id").GetInt32(), after["major"].GetProperty("name").GetString(), after["college"].GetProperty("id").GetInt32()));
+        Assert.Equal(JsonValueKind.Null, (await Get("/api/auth/me", u.Rep1))["mayChooseMajor"].ValueKind); // students only
         Expect(picked, 200);
         Assert.Equal(u.C2, picked["college"].GetProperty("id").GetInt32());
         Expect(await Put("/api/students/me/major", new { majorId = software }, omar), 409, "already set");

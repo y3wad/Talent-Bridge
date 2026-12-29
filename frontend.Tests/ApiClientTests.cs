@@ -255,19 +255,22 @@ public class ApiClientTests
         var rig = new ClientRig();
         await rig.SignInAsync();
         (rig.Settings.TimeoutSeconds, rig.Settings.UploadTimeoutSeconds) = (1, 30);
-        foreach (var path in new[] { "api/verifications", "api/universities", "api/verifications/7/proof" })
-            rig.Api.OnAsync(path, async (_, ct) =>
-            {
-                await Task.Delay(TimeSpan.FromSeconds(1.6), ct);
-                return FakeApi.Json(HttpStatusCode.OK, "{}");
-            });
+        var othersGaveUp = new TaskCompletionSource();
+        rig.Api.OnAsync("api/verifications", async (_, ct) =>
+        {
+            await othersGaveUp.Task.WaitAsync(ct);
+            return FakeApi.Json(HttpStatusCode.OK, "{}");
+        });
+        foreach (var path in new[] { "api/universities", "api/verifications/7/proof" })
+            rig.Api.OnAsync(path, async (_, ct) => { await Task.Delay(Timeout.Infinite, ct); return null!; });
 
         var upload = rig.Client.PostFormAsync<object>("api/verifications", new MultipartFormDataContent { { new StringContent("x"), "Email" } });
         var list = rig.Client.GetAsync<object>("api/universities", ApiAuth.None);
         var file = rig.Client.GetFileAsync("api/verifications/7/proof");
 
-        Assert.True((await upload).Succeeded);
         Assert.Equal((ApiError.Unreachable, ApiError.Unreachable), ((await list).Error!.Status, (await file).Error!.Status));
+        othersGaveUp.SetResult(); // the form still waits
+        Assert.True((await upload).Succeeded);
     }
 
     [Fact]

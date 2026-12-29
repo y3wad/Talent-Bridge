@@ -52,6 +52,12 @@ public sealed class LanguageState
     /// <summary>10:24 ص, or 10:24 am.</summary>
     public string Time(TimeOnly value) => value.ToString("h:mm tt", Culture);
 
+    /// <summary>الثلاثاء 29 كانون الأول 2026, or Tuesday 29 December 2026.</summary>
+    public string LongDate(DateTime value) => value.ToString("dddd d MMMM yyyy", Culture);
+
+    /// <summary>A date with its time, for deadlines: 30 كانون الأول 2026، 11:59 م, or 30 December 2026, 11:59 pm.</summary>
+    public string DateAndTime(DateTime value) => $"{Date(value)}{T("،", ",")} {Time(TimeOnly.FromDateTime(value))}";
+
     /// <summary>1,234 in both languages.</summary>
     public string Number(long value) => value.ToString("N0", Culture);
 
@@ -68,6 +74,15 @@ public sealed class LanguageState
     private string Count(long n, string one, string two, string few, string english) =>
         IsEnglish ? $"{Number(n)} {english}{(n == 1 ? "" : "s")}"
         : n switch { 1 => one, 2 => two, >= 3 and <= 10 => $"{Number(n)} {few}", _ => $"{Number(n)} {one}" };
+
+    /// <summary>A number with its noun: 3 أيام, or 3 days.</summary>
+    public string Count(long number, Noun noun) => IsEnglish ? noun.InEnglish(number) : noun.InArabic(number);
+
+    /// <summary>How long until then, in days, or in hours and minutes on the last day. Rounded down, so nobody counts on time that is not there.</summary>
+    public string Duration(TimeSpan time) =>
+        time >= TimeSpan.FromDays(1) ? Count((long)time.TotalDays, Noun.Day)
+        : time >= TimeSpan.FromHours(1) ? Count((long)time.TotalHours, Noun.Hour)
+        : Count(Math.Max(1, (long)time.TotalMinutes), Noun.Minute);
 
     /// <summary>
     /// A category's name on the screen: Arabic for the platform's own ones. A category an Admin added or renamed is

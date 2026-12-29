@@ -26,6 +26,7 @@ public sealed class FormRig : BunitContext
             .AddSingleton(Client.Session)
             .AddSingleton(Client.Client)
             .AddSingleton<SignInService>()
-            .AddSingleton<IRegistrationStore>(Kept);
+            .AddSingleton<IRegistrationStore>(Kept)
+            .AddSingleton<VisitorClock>();
     }
 }

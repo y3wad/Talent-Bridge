@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Bunit;
 using frontend.Tests.Infrastructure;
 using TalentBridge.Api;
@@ -7,8 +8,12 @@ using TalentBridge.Services;
 namespace frontend.Tests;
 
 /// <summary>The API's error titles in Arabic (D91, D98).</summary>
-public class ApiTitlesTests
+public partial class ApiTitlesTests
 {
+    // {email}, or a list: {string.Join(", ", emails)}
+    [GeneratedRegex("""\{(?:string\.Join\(", ", )?\w+\)?\}""")]
+    private static partial Regex FilledIn();
+
     [Fact]
     public void Every_title_is_still_written_in_the_backend()
     {
@@ -16,7 +21,10 @@ public class ApiTitlesTests
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
             .Select(File.ReadAllText));
 
-        var gone = ApiTitles.Known.Except([ApiTitles.SessionEnded, ApiTitles.OtherAccount, ApiTitles.StepExpired]).Where(title => !backend.Contains('"' + title)).ToList();
+        backend = FilledIn().Replace(backend, "{}");
+
+        var gone = ApiTitles.Known.Except([ApiTitles.SessionEnded, ApiTitles.OtherAccount, ApiTitles.StepExpired])
+            .Where(title => !backend.Contains('"' + FilledIn().Replace(title, "{}"))).ToList();
 
         Assert.True(gone.Count == 0, "No longer in the backend:\n" + string.Join('\n', gone));
     }
@@ -28,6 +36,10 @@ public class ApiTitlesTests
     [Theory]
     [InlineData("This email is already registered.", "هذا البريد مسجّل من قبل.")]
     [InlineData("Too many sign-in attempts for this account. Try again in 4 minutes.", "محاولات دخول كثيرة إلى هذا الحساب.")] // the page counts the wait
+    [InlineData("a.b@uni.example is already a member of this team.", "\u2068a.b@uni.example\u2069 عضو في هذا الفريق.")] // the parts that the backend fills in
+    [InlineData("This challenge allows at most 4 team members, and the team is full.", "اكتمل الفريق: أقصى عدد لأعضائه في هذا التحدي \u20684\u2069.")]
+    [InlineData("This challenge allows at most 4 team members.", "أقصى عدد لأعضاء الفريق في هذا التحدي \u20684\u2069.")]
+    [InlineData("Cancel the invitations to students from other universities first: a@x.example, b@y.example.", "ألغِ أولاً دعوات الطلاب من جامعات أخرى: \u2068a@x.example, b@y.example\u2069.")]
     [InlineData("Something the backend added later.", null)]
     [InlineData("Something else. Try again in 4 minutes.", null)]
     [InlineData(null, null)]

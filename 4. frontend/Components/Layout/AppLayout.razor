@@ -6,7 +6,6 @@
 @inherits TranslatedLayout
 @using TalentBridge.Api
 @inject NavigationManager Nav
-@inject NotificationState Notes
 
 <div class="app">
 
@@ -20,20 +19,12 @@
         @* NavLink adds class="active" by itself when its page is open *@
         <nav class="side-nav">
             <NavLink href="dashboard"><Icon Name="house" /><span>@L.T("الرئيسية", "Home")</span></NavLink>
-            <NavLink href="challenges" class="@ActiveFor("challenge-details")"><Icon Name="target" /><span>@L.T("التحديات", "Challenges")</span></NavLink>
-            <NavLink href="projects" class="@ActiveFor("submit-solution")"><Icon Name="folder" /><span>@L.T("مشاريعي", "My projects")</span></NavLink>
+            <NavLink href="challenges"><Icon Name="target" /><span>@L.T("التحديات", "Challenges")</span></NavLink>
+            <NavLink href="projects"><Icon Name="folder" /><span>@L.T("مشاريعي", "My projects")</span></NavLink>
             <NavLink href="team"><Icon Name="users" /><span>@L.T("فريقي", "My team")</span></NavLink>
             <NavLink href="profile"><Icon Name="circle-user" /><span>@L.T("الملف الشخصي", "Profile")</span></NavLink>
             <NavLink href="settings"><Icon Name="settings" /><span>@L.T("الإعدادات", "Settings")</span></NavLink>
         </nav>
-
-        <div class="help-card">
-            <span class="help-icon"><Icon Name="lightbulb" /></span>
-            <h4>@L.T("هل تحتاج إلى مساعدة؟", "Need help?")</h4>
-            <p>@L.T("استخدم مساعد الذكاء الاصطناعي للعثور على التحديات المناسبة لك أو لتحسين مهاراتك.",
-                    "Use the AI assistant to find challenges that suit you or to improve your skills.")</p>
-            <a href="#" @onclick:preventDefault class="btn btn-primary btn-block"><Icon Name="message-square" /><span>@L.T("تحدث مع AI", "Chat with AI")</span></a>
-        </div>
     </aside>
 
     <!-- dark layer behind the open sidebar on small screens: clicking it closes the sidebar -->
@@ -44,9 +35,9 @@
         <header class="topbar">
             <button class="icon-btn menu-toggle" aria-label="@L.T("القائمة", "Menu")" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
 
-            <form class="topbar-search" @onsubmit:preventDefault>
+            <form class="topbar-search" role="search" @onsubmit="Search">
                 <Icon Name="search" />
-                <input type="search" placeholder="@L.T("ابحث عن تحديات، شركات، جامعات...", "Search challenges, companies, universities...")">
+                <input type="search" dir="auto" maxlength="200" aria-label="@L.T("البحث في التحديات", "Search the challenges")" placeholder="@L.T("ابحث في التحديات...", "Search challenges...")" @bind="searched">
             </form>
 
             <div class="topbar-actions">
@@ -61,18 +52,16 @@
 
 @code {
     private bool sidebarOpen; // the sidebar on small screens
+    private string? searched;
 
-    protected override void OnInitialized()
+    // close the sidebar after moving to another page
+    protected override void OnInitialized() => Nav.LocationChanged += OnPageChanged;
+
+    private void Search()
     {
-        // redraw when the unread notifications change
-        Notes.Changed += Redraw;
-        // close the sidebar after moving to another page
-        Nav.LocationChanged += OnPageChanged;
+        Nav.NavigateTo(Query.Of("challenges", new() { ["search"] = searched?.Trim() }));
+        searched = null;
     }
-
-    // "active" for pages that belong to a sidebar link (challenge details → التحديات)
-    private string ActiveFor(string page) =>
-        Nav.ToBaseRelativePath(Nav.Uri).StartsWith(page) ? "active" : "";
 
     private void OnPageChanged(object? sender, LocationChangedEventArgs e)
     {
@@ -82,9 +71,5 @@
 
     private void Redraw() => InvokeAsync(StateHasChanged);
 
-    protected override void OnDispose()
-    {
-        Notes.Changed -= Redraw;
-        Nav.LocationChanged -= OnPageChanged;
-    }
+    protected override void OnDispose() => Nav.LocationChanged -= OnPageChanged;
 }

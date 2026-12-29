@@ -1,0 +1,49 @@
+using TalentBridge.Auth;
+
+namespace TalentBridge.Api;
+
+// The backend's answers for challenges (backend/Challenges/ChallengeDtos.cs). A test compares the values of the enums
+// here and in TeamDtos.cs and SubmissionDtos.cs with the backend's.
+
+public enum ChallengeStatus { Draft, PendingReview, Open, Blocked, Closed, Archived }
+public enum ChallengeVisibility { Public, University }
+public enum ChallengeDifficulty { Beginner, Intermediate, Advanced }
+
+public sealed record OrganizationRef(int Id, string Name);
+
+/// <summary>A category of a challenge, the most fitting one first.</summary>
+public sealed record CategoryRef(int Id, string Name, double? Score);
+
+/// <summary>A category or a skill to choose from.</summary>
+public sealed record NamedOption(int Id, string Name);
+
+public sealed record ChallengeResponse(
+    Guid Id,
+    string Title,
+    string Description,
+    string Goals,
+    IReadOnlyList<string> Objectives,
+    IReadOnlyList<string> Deliverables,
+    IReadOnlyList<string> EvaluationCriteria,
+    ChallengeDifficulty? Difficulty,
+    int? EstimatedHours,
+    int? MinTeamSize,
+    int? MaxTeamSize,
+    ChallengeVisibility Visibility,
+    ChallengeStatus Status,
+    DateTime Deadline,
+    DateTime CreatedAt,
+    OrganizationRef PostedByOrganization,
+    OrganizationRef? TargetUniversity,
+    CollegeRef? College,
+    IReadOnlyList<CategoryRef> Categories,
+    IReadOnlyList<string> Skills)
+{
+    /// <summary>Teams can still be formed and solutions sent.</summary>
+    public bool IsRunning(DateTime utcNow) => Status == ChallengeStatus.Open && Deadline > utcNow;
+}
+
+public sealed record PagedResponse<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
+
+/// <summary>Challenges for the signed-in student. <see cref="Source"/> is "ai", or "fallback" for the newest ones.</summary>
+public sealed record RecommendationsResponse(string Source, IReadOnlyList<ChallengeResponse> Items);

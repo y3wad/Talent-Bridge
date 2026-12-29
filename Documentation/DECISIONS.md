@@ -111,6 +111,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D98 | Student registration: one form, the chosen university decides the way | 28 Dec 2026 | Accepted |
 | D99 | The website as a container, and a staging site on the test VM | 29 Dec 2026 | Accepted |
 | D100 | A code confirms the email address before a registration or an ID application | 29 Dec 2026 | Accepted |
+| D101 | The student's pages, and the major in `GET /api/auth/me` | 29 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1357,3 +1358,22 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Without a mail server:** in Development emails go to files in `App_Data/emails`; outside Development that setting stops the startup. A test site can have `Email:TestFolder`: only for addresses ending in `.test`, which cannot exist, so its script can read the codes of its invented students.
   - **Page:** what was confirmed is kept in the tab's session storage, encrypted (as in D90). The name, the passwords and the picture are not kept there. A proof that ran out leads back to the first step, with everything typed still there. The API's titles about the code stand alone, without the message by status above them (D91).
   - **Tests:** 44 new ones in `backend.Tests` against a fake mail server and a real SMTP conversation, and 29 for the page. In Edge against the real backend: both ways in both languages, reloads in both steps, a wrong code, an address corrected, Arabic digits, phone width and dark mode. Together 19 checks in Edge, and 16 with requests sent at the same moment. All 259 backend and 330 frontend tests pass.
+
+### D101. The student's pages, and the major in `GET /api/auth/me`
+- **Decision:**
+  - The student's pages show real data: `/dashboard`, `/challenges`, `/challenges/{id}`, `/team` and `/team/{id}`, `/team/{id}/solution`, `/projects`. With them a student finds a challenge, forms a team, invites others, asks to represent the university, sends the link to the solution and reads the result with its feedback.
+  - `GET /api/auth/me` also gives a student the major, its college and `mayChooseMajor` (the user's answer of 29 Dec 2026). It is true while no major is set and the student may choose it themselves, so not for one whose ID an Admin checked (D56). For the other roles the three are null. No table changes.
+  - The home page offers the choice of the major while `mayChooseMajor` is true and the university has a list.
+- **Why:** the core loop starts with the student (D93), and nothing told the site whether a student already had a major.
+- **Source:** the user's work order of 29 Dec 2026, part 3a. The details below were chosen while building it, for the user to review.
+- **Affects:** SEQUENCE_DIAGRAMS, FUNCTION_DIAGRAM, USE_CASE_DIAGRAM (UC47), Swagger, the frontend and its README, `FRONTEND_GAPS.md`, CHANGE_PLAN, PROJECT_PLAN.
+- **Details (as built, 29 Dec 2026):**
+  - **Addresses:** a challenge, a team and a solution each have their own address, and the filters of the list are in the address too. Back, a reload and a shared link show the same thing. The old design addresses `/challenge-details` and `/submit-solution` are gone.
+  - **Times** are shown in the browser's time zone (`Services/VisitorClock.cs`), and in Amman's when the browser gives none, because the API's times are UTC and the server may run anywhere.
+  - **Recommended challenges** load on their own, because the AI orders them and may take longer. When the AI does not answer, the page says that these are the newest challenges instead.
+  - **What cannot be undone** (leaving a team, removing a member) is asked once more, in the button's place. When the API refuses an action, the page reads the team again, because it has changed in the meantime.
+  - **The solution is one link,** as in the backend. The design's fields for a repository, a video and a demo are gone. The link can be replaced until the deadline or the start of the review.
+  - **Pictures:** challenges have none, so the site shows an icon and a colour for the main category.
+  - **Taken out of the design** because nothing stands behind it: the box "Chat with AI", and searching for companies and universities. The search field at the top searches the challenges.
+  - `/profile` and `/notifications` still show the design's sample data; they come with parts 6 and 7.
+  - **Tests:** the new fields in `backend.Tests`; 204 new tests in `frontend.Tests`. In Edge against the real backend: 39 checks from an empty list to a result with feedback, both languages, three widths and dark mode.

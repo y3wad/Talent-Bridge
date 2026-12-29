@@ -1,0 +1,71 @@
+using System.Text.Json;
+using TalentBridge.Api;
+using TalentBridge.Auth;
+using TalentBridge.Services;
+
+namespace frontend.Tests.Infrastructure;
+
+/// <summary>What the API answers a student, with the names and texts of people in the language of the page.</summary>
+public sealed class Samples(string language)
+{
+    /// <summary>The time on <see cref="ClientRig"/>'s clock.</summary>
+    public static readonly DateTime Now = new(2026, 12, 26, 10, 0, 0, DateTimeKind.Utc);
+
+    public const string Me = "s@uni.example", Friend = "friend@uni.example";
+    public static readonly Guid ChallengeId = new("11111111-1111-1111-1111-111111111111");
+    public static readonly Guid TeamId = new("22222222-2222-2222-2222-222222222222");
+    public static readonly Guid OtherTeamId = new("33333333-3333-3333-3333-333333333333");
+
+    public string T(string arabic, string english) => language == LanguageState.English ? english : arabic;
+
+    public OrganizationRef Company => new(9, T("شركة المثال", "Example Company"));
+    public OrganizationRef University => new(1, T("جامعة المثال", "Example University"));
+
+    public ChallengeResponse Challenge => new(
+        ChallengeId,
+        T("توقع أعطال المضخات", "Predict pump failures"),
+        T("وصف المشكلة", "What the problem is"),
+        T("ما نريد الوصول إليه", "What we want to reach"),
+        [T("الهدف الأول", "The first objective"), T("الهدف الثاني", "The second objective")],
+        [T("نموذج يعمل", "A working model")],
+        [T("الدقة", "Accuracy"), T("وضوح الشرح", "A clear explanation")],
+        ChallengeDifficulty.Intermediate, 40, 2, 4,
+        ChallengeVisibility.Public, ChallengeStatus.Open,
+        Now.AddDays(10), Now.AddDays(-2),
+        Company, null, null,
+        [new CategoryRef(4, "Data Science and Artificial Intelligence", 0.9)],
+        ["Python"]);
+
+    public TeamMemberResponse Leader => new(Me, T("سارة أحمد", "Sara Ahmad"), University, MemberRole.Leader, Now.AddDays(-1));
+    public TeamMemberResponse Colleague => new(Friend, T("ليث عمر", "Laith Omar"), University, MemberRole.Member, Now.AddHours(-5));
+
+    /// <summary>A team of two that <see cref="Me"/> leads, and that still works on its challenge.</summary>
+    public TeamResponse Team => new(
+        TeamId, T("فريق النبض", "The Pulse"), new TeamChallengeRef(ChallengeId, Challenge.Title, Challenge.Deadline),
+        Me, TeamStage.Forming, null, null, [Leader, Colleague], []);
+
+    /// <summary>The same team, led by the other student.</summary>
+    public TeamResponse JoinedTeam => Team with
+    {
+        LeaderEmail = Friend,
+        Members = [Colleague with { Role = MemberRole.Leader }, Leader with { Role = MemberRole.Member }],
+    };
+
+    public InvitationResponse Invitation => new(
+        5, OtherTeamId, T("فريق الأفق", "Horizon"), new TeamChallengeRef(ChallengeId, Challenge.Title, Challenge.Deadline),
+        Colleague.FullName, Me, Leader.FullName, TeamInvitationStatus.Pending, Now.AddHours(-1));
+
+    /// <summary>An invitation that the student's own team sent.</summary>
+    public InvitationResponse Sent => Invitation with { Id = 6, TeamId = TeamId, TeamName = Team.Name, StudentEmail = "third@uni.example", StudentName = T("رنا سامي", "Rana Sami") };
+
+    /// <summary>The team's solution, that waits for its review.</summary>
+    public SubmissionResponse Solution => new(
+        70, new ChallengeSummary(ChallengeId, Challenge.Title, Company, ChallengeStatus.Open, Challenge.Deadline),
+        new TeamSummary(TeamId, Team.Name, Team.Members.Select(m => new SubmissionMemberResponse(m.Email, m.FullName, m.Role)).ToList()),
+        "https://code.example/pulse", SubmissionStatus.Submitted, null, Now.AddHours(-3), []);
+
+    public TeamResponse SubmittedTeam => Team with { Stage = TeamStage.Submitted, SubmissionId = Solution.Id };
+    public TeamResponse FinishedTeam => Team with { Stage = TeamStage.Finished, SubmissionId = Solution.Id };
+
+    public static string Json(object answer) => JsonSerializer.Serialize(answer, ApiClient.Json);
+}

@@ -168,8 +168,8 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 1. The website on the staging VM | **Done** 29 Dec 2026 (D99) |
 | 4 (first point). Two remembered accounts | **Done** 29 Dec 2026 (D90) |
 | 2. Email confirmation at registration | **Done** 29 Dec 2026 (D100). To do by the user: the mail service's login and key on the VM |
-| 3a. Student: challenges, team, submission, result | In progress: pages and tests written, last checks in the browser |
-| 3b. Admin: organizations, evaluators, challenge checks, accounts | Not started |
+| 3a. Student: challenges, team, submission, result | **Done** 29 Dec 2026 (D101) |
+| 3b. Admin: organizations, evaluators, challenge checks, accounts | In progress: pages and tests written |
 | 3c. Company: post a challenge, see its submissions | Not started |
 | 3d. Evaluator: review, score, reject, winner | Not started |
 | 3e. Admin: ID applications, and `check_university` | Not started |
@@ -284,7 +284,7 @@ The offline phone app, cloud storage for ID pictures, supervisors, and company o
 ### Found on the way, decided by the user on 29 Dec 2026
 
 - **Two new challenges at the same moment:** when both add the same new skill, one of them gets a 500 error (unique index on `Skills.Name`). To be fixed with 3c.
-- **The student's own major:** no endpoint tells a student whether their major is set, so the home page cannot offer the first choice of a major. To be added to `GET /api/auth/me` with 3a.
+- **The student's own major:** no endpoint told a student whether their major was set, so the home page could not offer the first choice of a major. **Done** with 3a: `GET /api/auth/me` (D101).
 
 ## Frontend phase (from 26 Dec 2026)
 
@@ -295,7 +295,8 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 3. **Foundation, done 26 Dec 2026:** .NET 10 (D89); one typed API client (access token, automatic refresh, sign-out when refresh fails, `X-Forwarded-For` with the user's address on every request, D88); the shared error display (D91) and 429 handling; the full sign-in with two-factor authentication (Required, SetupRequired with the QR code and the recovery codes); sessions kept as D90; navigation by role; startup checks for the API address and the Data Protection keys folder; a `frontend.Tests` project and a frontend job in CI; READMEs and the deployment checklist.
 4. **Pages** (started after steps 7, 8 and 9), one role flow at a time, each in both languages from the start (D95) and tested against the real backend running locally. The core loop first (D93), starting with student registration; report after each flow.
    - **Student registration and the ID application (D98), done 28 Dec 2026** (frontend only). One form at `/register` and `/apply`: the chosen university decides between the university email and a picture of the ID. Found and fixed on the way, for sign-in too: fields that lost letters on a slow connection. Checked: 276 frontend tests (127 new) and 77 checks in Edge against the real backend. Names of universities in both languages: approved on 29 Dec 2026, to be built with the Admin's ID review (D98).
-   - Next: in the order of the current work order, from part 3a on.
+   - **The student's challenges, team, solution and result (D101), done 29 Dec 2026** (step 14).
+   - Next: in the order of the current work order, from part 3b on.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
    - Refused with 400 when the current password is wrong, the code is wrong or missing with 2FA on, or the new password breaks the password rules or equals the current one. 400, not 401, so the frontend does not take a wrong password for an expired session. A disabled account gets 403.
@@ -318,6 +319,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 
 12. **Two remembered accounts in one browser (D90), done 29 Dec 2026** (frontend only). When another account signs in with "Remember me" in a second tab, the first tab goes over to it, opens its home page and says so. What the old account had started is cancelled, never sent as the new one, and the user is told. Tested: 25 new frontend tests and 14 checks in Edge against the real backend.
 13. **Email confirmation (D100), done 29 Dec 2026** (backend, frontend, deployment). Nobody gets an account or sends an ID application before a 6-digit code has confirmed the email address. Registration has two steps, and a reload goes on at the same one. New: the table `EmailConfirmations`, `POST /api/auth/email-code` and `/confirm`, sending through any SMTP server (MailKit), the settings `Email` and `EmailCodes`, and the commands `email`, `test-email` and `real-email` on the staging site. Checked: all 259 backend and 330 frontend tests, and in Edge against the real backend 19 checks of the registration and 16 of requests sent at the same moment.
+14. **The student's pages (D101), done 29 Dec 2026** (frontend, and three fields in `GET /api/auth/me`). A student finds a challenge, forms a team, invites others, asks to represent the university, sends the link to the solution, and reads the result and its feedback. The home page shows invitations, teams that still work, recommended challenges and the newest results, and offers the choice of the major while none is set. Shared parts for the next pages: `DataPage`, `Loading`, `Pager`, `ConfirmButton`, `VisitorClock`, `Noun`. Checked: all backend and frontend tests, and 39 checks in Edge against the real backend, in both languages, three widths and dark mode.
 
 ## Documentation audit (26 Dec 2026)
 
@@ -347,7 +349,7 @@ Once the frontend work is done, update `Documentation/TalentBridge Backend Chapt
 | 6.3 | Admin reset of two-factor authentication and the server command | D86 |
 | 6.4 | Limits on login, registration, refresh, two-factor codes, email codes (per address, per network and for the whole site a day), password changes and `/health`; HSTS | D70, D74, D77, D82, D86, D92, D100 |
 | 6.5 | What never reaches the logs; the 30-day limit on ID images in the backups | D73, D79 |
-| 7.1 | Two-factor endpoints, password change, Admin reset, the email code; `emailProof` in the registration and the ID application | D86, D87, D92, D100 |
+| 7.1 | Two-factor endpoints, password change, Admin reset, the email code; `emailProof` in the registration and the ID application; the major, its college and `mayChooseMajor` in `GET /api/auth/me` | D86, D87, D92, D100, D101 |
 | 9.1, 9.2, Appendix A | Error format, 429 with `Retry-After`; the new endpoints: `/api/auth/2fa` (6), `/api/auth/password`, `/api/admin/accounts/{email}/2fa/reset`, `/health`, `/api/auth/email-code` and `/confirm` | D72, D77, D86, D92, D100 |
 | New section after 9 | Deployment: Docker Compose with the website's container, the staging site, reverse proxy, health, migrations bundle, backups and restore, deployment checklist, sending emails (server, login, DNS records), what to do when the signing key leaks | D71, D74–D79, D85, D88, D94, D99, D100 |
 | 10 (Table 14) | The suites and totals (89 then), the faster test setup, CI | D61, D80, D83, D84 |

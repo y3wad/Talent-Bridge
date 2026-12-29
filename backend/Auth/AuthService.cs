@@ -1,6 +1,7 @@
 using backend.Data;
 using backend.Models;
 using backend.Organizations;
+using backend.Support;
 using Microsoft.EntityFrameworkCore;
 
 namespace backend.Auth;
@@ -253,16 +254,20 @@ public class AuthService(AppDbContext db, PasswordService passwords, TokenServic
     public async Task<MeResponse?> GetMeAsync(string email, CancellationToken ct)
     {
         var account = await db.Accounts.AsNoTracking()
-            .Include(a => a.Admin).Include(a => a.Student).Include(a => a.Representative).Include(a => a.Evaluator)
+            .Include(a => a.Admin).Include(a => a.Student!.Major!.College).Include(a => a.Representative).Include(a => a.Evaluator)
             .FirstOrDefaultAsync(a => a.Email == email, ct);
         if (account is null)
             return null;
+        var major = account.Student?.Major;
 
         return account.Role switch
         {
             AccountRole.Admin => new MeResponse(account.Email, Roles.Admin, account.Admin?.Name, null, null),
             AccountRole.Student => new MeResponse(account.Email, Roles.Student, account.Student?.FullName,
-                account.Student?.OrganizationId, account.Student?.ProfileSetupCompleted),
+                account.Student?.OrganizationId, account.Student?.ProfileSetupCompleted,
+                major is null ? null : new MajorRef(major.Id, major.Name),
+                major is null ? null : new CollegeRef(major.College.Id, major.College.Name),
+                major is null && !await db.HasCheckedMajorAsync(email, ct)),
             AccountRole.Representative => new MeResponse(account.Email, Roles.Representative, account.Representative?.Name,
                 account.Representative?.OrganizationId, null),
             AccountRole.Evaluator => new MeResponse(account.Email, Roles.Evaluator, account.Evaluator?.Name,
