@@ -176,7 +176,7 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 3f. University representative | Not started |
 | 4 and 5. Answers and documents | Each with its part |
 | 6. The rest of the existing backend | Not started |
-| 7. Features that need new backend work | The designs are written while 3 to 6 continue; nothing is built before the user approves them |
+| 7. Features that need new backend work | Designs sent on 29 Dec 2026 as proposed decisions D102 to D112; nothing is built before the user approves them |
 
 Parts 2 and "two remembered accounts" both come before the core loop. Until its turn, unfinished work is backed up on the branch `frontend-wip`, which is never merged.
 
