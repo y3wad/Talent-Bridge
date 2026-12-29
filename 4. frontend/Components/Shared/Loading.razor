@@ -1,0 +1,22 @@
+@* What a page shows until its data is there: a turning circle, or what went wrong with a button to try again.
+   Use:  @if (teams is null) { <Loading Error="error" OnRetry="LoadAsync" /> } *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject TimeProvider Time
+
+@if (Error is null)
+{
+    <div class="loading" role="status"><Icon Name="loader" Class="spin" />@L.T("جارٍ التحميل...", "Loading...")</div>
+}
+else
+{
+    <div class="loading-failed">
+        <ApiProblem Error="Error" OnRetryAllowed="StateHasChanged" />
+        <button type="button" class="btn btn-outline" disabled="@ApiProblem.Blocks(Error, Time)" @onclick="OnRetry"><Icon Name="refresh-cw" />@L.T("حاول مرة أخرى", "Try again")</button>
+    </div>
+}
+
+@code {
+    [Parameter] public ApiError? Error { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+}

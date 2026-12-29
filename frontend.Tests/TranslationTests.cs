@@ -64,7 +64,7 @@ public partial class TranslationTests
 
     [Fact]
     public void The_first_translated_pages_are_marked() =>
-        Assert.Superset(new HashSet<Type> { typeof(Home), typeof(Login), typeof(Register), typeof(Settings) }, PageRig.TranslatedPages.ToHashSet());
+        Assert.Superset(new HashSet<Type> { typeof(Home), typeof(Login), typeof(Register), typeof(Settings), typeof(Dashboard), typeof(Challenges), typeof(ChallengeDetails), typeof(Projects), typeof(Team), typeof(SubmitSolution) }, PageRig.TranslatedPages.ToHashSet());
 
     [Theory]
     [InlineData("<h1>مرحباً</h1>", 1)]                                                     // text
@@ -122,12 +122,12 @@ public partial class TranslationTests
         await using var rig = new PageRig(LanguageState.English);
         await rig.Client.SignInAsync();
 
-        var html = await rig.DrawPageAsync(typeof(TalentBridge.Components.Pages.Student.Dashboard));
+        var html = await rig.DrawPageAsync(typeof(Profile));
 
         Assert.False(rig.Language.IsEnglish);
         Assert.Equal(LanguageState.English, rig.Language.Language); // the choice is kept for the pages that have it
         Assert.Contains("class=\"language-note\"", html);
-        Assert.Contains("التحديات", html);
+        Assert.Contains("التحديات", PageRig.Texts(html)); // the layout too
         Assert.DoesNotContain("Challenges", html);
     }
 

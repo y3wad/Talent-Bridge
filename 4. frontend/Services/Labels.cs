@@ -1,0 +1,54 @@
+using TalentBridge.Api;
+
+namespace TalentBridge.Services;
+
+/// <summary>What the pages call the API's values, in the language of the page: <c>L.Label(challenge.Difficulty)</c>.</summary>
+public static class Labels
+{
+    public static string Label(this LanguageState l, ChallengeDifficulty difficulty) => difficulty switch
+    {
+        ChallengeDifficulty.Beginner => l.T("مبتدئ", "Beginner"),
+        ChallengeDifficulty.Intermediate => l.T("متوسط", "Intermediate"),
+        _ => l.T("متقدم", "Advanced"),
+    };
+
+    public static string Label(this LanguageState l, TeamStage stage) => stage switch
+    {
+        TeamStage.Forming => l.T("قيد العمل", "In progress"),
+        TeamStage.Submitted => l.T("قيد التقييم", "Under review"),
+        TeamStage.Finished => l.T("ظهرت النتيجة", "Result available"),
+        _ => l.T("انتهى دون تسليم", "Ended without a solution"),
+    };
+
+    /// <summary>As the team sees it. A score that is already there stays hidden until the result (D48).</summary>
+    public static string Label(this LanguageState l, SubmissionStatus status) => status switch
+    {
+        SubmissionStatus.Submitted => l.T("تم التسليم", "Submitted"),
+        SubmissionStatus.UnderReview or SubmissionStatus.Evaluated => l.T("قيد التقييم", "Under review"),
+        SubmissionStatus.Winner => l.T("الفريق الفائز", "Winning team"),
+        SubmissionStatus.Rejected => l.T("لم يُقبل", "Not accepted"),
+        _ => l.T("شارك ولم يفز", "Took part, not selected"),
+    };
+
+    public static string Label(this LanguageState l, MemberRole role) =>
+        role == MemberRole.Leader ? l.T("قائد الفريق", "Team leader") : l.T("عضو", "Member");
+
+    public static string Label(this LanguageState l, RewardType type) => type switch
+    {
+        RewardType.Cash => l.T("مبلغ مالي", "Cash"),
+        RewardType.Internship => l.T("فرصة تدريب", "Internship"),
+        RewardType.Certificate => l.T("شهادة", "Certificate"),
+        _ => l.T("جائزة", "Prize"),
+    };
+
+    /// <summary>How many members a team may have, for example 2 to 5.</summary>
+    public static string TeamSize(this LanguageState l, int? min, int? max) => (min, max) switch
+    {
+        ( > 1 and var least, { } most) when least == most => l.Count(most, Noun.Member),
+        ( > 1 and var least, { } most) => l.T($"من {least} إلى {l.Count(most, Noun.Member)}", $"{least} to {l.Count(most, Noun.Member)}"),
+        ( > 1 and var least, null) => l.T($"{l.Count(least, Noun.Member)} على الأقل", $"at least {l.Count(least, Noun.Member)}"),
+        (_, 1) => l.T("مشاركة فردية", "One person"),
+        (_, { } most) => l.T($"حتى {l.Count(most, Noun.Member)}", $"up to {l.Count(most, Noun.Member)}"),
+        _ => l.T("أي عدد", "any size"),
+    };
+}

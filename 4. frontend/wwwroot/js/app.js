@@ -42,6 +42,11 @@ window.tb = {
     document.documentElement.dir = shown === "en" ? "ltr" : "rtl";
   },
 
+  // ---- the time zone of the browser, such as "Asia/Amman" (Services/VisitorClock.cs) ----
+  timeZone: function () {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (e) { return null; }
+  },
+
   // ---- another tab signed in with "Remember me" or renewed that session: the page checks whether it is still this
   // tab's account (Components/Shared/SessionGate.razor) ----
   watchSession: function (page) {

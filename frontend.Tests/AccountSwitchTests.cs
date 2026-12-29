@@ -349,7 +349,7 @@ public class AccountSwitchTests
             JSInterop.Setup<string?>("tb.load", LanguageState.StorageKey).SetResult(language);
             var l = new LanguageState();
             l.OpenPage(translated: true);
-            Services.AddSingleton(l).AddSingleton(tab.Session).AddSingleton(tab.SignIn);
+            Services.AddSingleton(l).AddSingleton(tab.Session).AddSingleton(tab.SignIn).AddSingleton(new VisitorClock(TimeProvider.System));
             nav = Services.GetRequiredService<BunitNavigationManager>();
             nav.NavigateTo(path);
             Page = Render<SessionGate>(p => p.AddChildContent("<p>the page</p>"));

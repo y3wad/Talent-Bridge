@@ -1,11 +1,14 @@
+using System.Text.RegularExpressions;
+
 namespace TalentBridge.Api;
 
 /// <summary>
 /// The API's error titles in Arabic, for the pages that are built: sign-in, registration and the ID application (D91,
-/// D98). A title that is not here is shown in English, as the API sent it. The keys are the backend's own texts;
+/// D98), and a student's teams and solutions (D100). A title that is not here is shown in English, as the API sent it.
+/// The keys are the backend's own texts, with a name in braces for a part that it fills in, such as an email;
 /// ApiTitlesTests fails when one of them is no longer in the backend.
 /// </summary>
-public static class ApiTitles
+public static partial class ApiTitles
 {
     /// <summary>The titles this frontend writes itself.</summary>
     public const string SessionEnded = "Your session has ended. Sign in again.";
@@ -51,7 +54,51 @@ public static class ApiTitles
         ["The upload is too large. An ID image must be at most 5 MB: make it smaller and upload it again."] = "الملف كبير جداً. أقصى حجم لصورة البطاقة 5 ميغابايت: صغّرها ثم ارفعها من جديد.",
         ["Too many attempts for this email address. Try again later."] = "محاولات كثيرة بهذا البريد. حاول لاحقاً.",
         ["Too many applications from this address. Try again later."] = "طلبات كثيرة من هذه الشبكة. حاول لاحقاً.",
+
+        // challenges, teams and invitations (flows 3 and 4)
+        ["Challenge not found."] = "لم نجد هذا التحدي. ربما أُغلق أو انتهى موعده.",
+        ["{email} is already in a team for this challenge. A student can be in one team per challenge."] = "{email} في فريق آخر لهذا التحدي. لكل طالب فريق واحد في كل تحدٍ.",
+        ["Team not found."] = "لم نجد هذا الفريق.",
+        ["Only the team leader can do this."] = "هذا الإجراء لقائد الفريق فقط.",
+        ["The team has submitted: its members are fixed until the result."] = "سلّم الفريق حلّه، فلا يتغير أعضاؤه حتى تظهر النتيجة.",
+        ["The team is closed: its challenge has ended for it."] = "أُغلق الفريق لأن التحدي انتهى بالنسبة إليه.",
+        ["No student with that email."] = "لا يوجد حساب طالب بهذا البريد.",
+        ["{email} is already a member of this team."] = "{email} عضو في هذا الفريق.",
+        ["{email} already has a pending invitation to this team."] = "لدى {email} دعوة إلى هذا الفريق لم يرد عليها بعد.",
+        ["This challenge is only for students of its university; {email} is not eligible."] = "هذا التحدي لطلاب جامعته فقط، و{email} من جامعة أخرى.",
+        ["The team represents its university, so every member must come from it; {email} does not."] = "يمثّل الفريق جامعته، فيجب أن يكون جميع أعضائه من طلابها، و{email} من جامعة أخرى.",
+        ["This challenge allows at most {max} team members, counting pending invitations."] = "أقصى عدد لأعضاء الفريق في هذا التحدي {max}، مع الدعوات التي لم يُرد عليها.",
+        ["This challenge allows at most {max} team members, and the team is full."] = "اكتمل الفريق: أقصى عدد لأعضائه في هذا التحدي {max}.",
+        ["Invitation not found."] = "لم نجد هذه الدعوة.",
+        ["Only a pending invitation can be cancelled."] = "لا يمكن إلغاء دعوة تم الرد عليها.",
+        ["This invitation was already answered or cancelled."] = "تم الرد على هذه الدعوة أو أُلغيت من قبل.",
+        ["{email} is not a member of this team."] = "{email} ليس عضواً في هذا الفريق.",
+        ["The team leader cannot be removed."] = "لا يمكن إزالة قائد الفريق.",
+        ["The team leader cannot leave the team."] = "لا يستطيع قائد الفريق مغادرته.",
+        ["Your account has no university."] = "حسابك غير مرتبط بجامعة.",
+        ["The team already asked to represent its university."] = "طلب الفريق تمثيل جامعته من قبل.",
+        ["Every member must be from your university to represent it. From elsewhere: {emails}."] = "لتمثيل جامعتك يجب أن يكون جميع الأعضاء من طلابها. من جامعات أخرى: {emails}.",
+        ["Cancel the invitations to students from other universities first: {emails}."] = "ألغِ أولاً دعوات الطلاب من جامعات أخرى: {emails}.",
+        ["The team has no pending or approved representation."] = "لم يطلب الفريق تمثيل جامعته.",
+
+        // solutions (flow 5)
+        ["This team was formed for another challenge. Form a team for this one."] = "هذا الفريق لتحدٍ آخر. شكّل فريقاً لهذا التحدي.",
+        ["This challenge is closed to new submissions."] = "أُغلق هذا التحدي، ولم يعد يستقبل حلولاً.",
+        ["The solution link must be a full http or https address."] = "يجب أن يكون الرابط كاملاً ويبدأ بـ http أو https.",
+        ["This team has already submitted. Edit that submission instead."] = "سلّم هذا الفريق حلّه من قبل. غيّر الرابط بدلاً من ذلك.",
+        ["This team has already submitted."] = "سلّم هذا الفريق حلّه من قبل.",
+        ["Submission not found."] = "لم نجد هذا الحل.",
+        ["A submission can be changed only before its review starts."] = "بدأ تقييم الحل، فلم يعد تغييره ممكناً.",
+        ["The challenge is closed; the submission can no longer be changed."] = "أُغلق التحدي، فلم يعد تغيير الحل ممكناً.",
+        ["This challenge needs a team of at least {min} members."] = "أقل عدد لأعضاء الفريق في هذا التحدي {min}.",
+        ["This challenge allows at most {max} team members."] = "أقصى عدد لأعضاء الفريق في هذا التحدي {max}.",
+        ["This challenge is only for students of its university. Not eligible: {emails}."] = "هذا التحدي لطلاب جامعته فقط. من جامعات أخرى: {emails}.",
     };
+
+    // The titles with a part that the backend fills in: how to recognize them.
+    private static readonly List<(Regex English, string Arabic)> Patterns = Arabic.Where(t => FilledIn().IsMatch(t.Key))
+        .Select(t => (new Regex($"^{EscapedFilledIn().Replace(Regex.Escape(t.Key), "(?<$1>.+)")}$", RegexOptions.CultureInvariant), t.Value))
+        .ToList();
 
     /// <summary>The titles that have an Arabic text.</summary>
     public static IEnumerable<string> Known => Arabic.Keys;
@@ -62,6 +109,23 @@ public static class ApiTitles
         if (title is null)
             return null;
         var wait = title.IndexOf(Wait, StringComparison.Ordinal);
-        return Arabic.GetValueOrDefault(title) ?? (wait > 0 ? Arabic.GetValueOrDefault(title[..wait]) : null);
+        return Arabic.GetValueOrDefault(title) ?? (wait > 0 ? Arabic.GetValueOrDefault(title[..wait]) : null) ?? Filled(title);
     }
+
+    /// <summary>The Arabic text with the email or the number of this title. The two marks keep an email's own direction.</summary>
+    private static string? Filled(string title)
+    {
+        foreach (var (english, arabic) in Patterns)
+        {
+            if (english.Match(title) is { Success: true } match)
+                return FilledIn().Replace(arabic, part => $"\u2068{match.Groups[part.Groups[1].Value].Value}\u2069");
+        }
+        return null;
+    }
+
+    [GeneratedRegex(@"\{(\w+)}")]
+    private static partial Regex FilledIn();
+
+    [GeneratedRegex(@"\\\{(\w+)}")]
+    private static partial Regex EscapedFilledIn();
 }

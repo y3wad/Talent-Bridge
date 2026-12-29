@@ -24,6 +24,7 @@ public sealed class FormRig : BunitContext
             .AddSingleton<TimeProvider>(Client.Time)
             .AddSingleton(Client.Session)
             .AddSingleton(Client.Client)
-            .AddSingleton<SignInService>();
+            .AddSingleton<SignInService>()
+            .AddSingleton<VisitorClock>();
     }
 }

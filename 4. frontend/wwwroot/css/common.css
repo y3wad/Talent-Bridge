@@ -549,3 +549,116 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect) [lang="en"], html[lang="en"] :
 
 .signout-btn { color: var(--text-light); }
 .signout-btn:hover { color: #d93a3a; }
+
+/* =================== Parts that the pages with data share (D100) =================== */
+/* text colours that can be read on the soft backgrounds, in both themes */
+:root {
+  --blue-ink: #1d4fd8; --purple-ink: #5f41d3; --green-ink: #0b7a60; --orange-ink: #9c5700; --red-ink: #c62a2f;
+  --pink-soft: #fde8f1; --pink-ink: #b8235a;
+}
+[data-theme="dark"] {
+  --blue-ink: #9dbaff; --purple-ink: #b9a9ff; --green-ink: #58d6b8; --orange-ink: #f5b04d; --red-ink: #ff9b9b;
+  --pink-soft: #3d1a2a; --pink-ink: #f58db3;
+}
+
+/* a square with a letter or an icon: a team, an organization, a number; round for a person */
+.tile {
+  flex: none; width: 48px; height: 48px; border-radius: 14px;
+  display: grid; place-items: center; font-size: 18px; font-weight: 700; line-height: 1;
+}
+.tile svg.lucide { width: 23px; height: 23px; }
+.tile.round { border-radius: 50%; }
+/* how far something is: a team, a solution, a challenge */
+.stage {
+  display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; padding: 3px 12px; border-radius: 99px;
+  font-size: 12px; font-weight: 700; white-space: nowrap;
+}
+.stage svg.lucide { width: 14px; height: 14px; }
+.tile, :is(.tile, .stage).blue { background: var(--primary-soft); color: var(--blue-ink); }
+:is(.tile, .stage).purple { background: var(--purple-soft); color: var(--purple-ink); }
+:is(.tile, .stage).green { background: var(--green-soft); color: var(--green-ink); }
+:is(.tile, .stage).orange, .stage.gold { background: var(--orange-soft); color: var(--orange-ink); }
+:is(.tile, .stage).pink { background: var(--pink-soft); color: var(--pink-ink); }
+:is(.tile, .stage).red { background: var(--danger-soft); color: var(--red-ink); }
+:is(.tile, .stage).gray, .stage { background: var(--surface-2); color: var(--text-light); }
+
+/* the picture of a challenge (Shared/ChallengeCover.razor): it fills the box around it */
+.cover-art {
+  position: absolute; inset: 0; container-type: size; overflow: hidden;
+  display: grid; place-items: center; color: rgba(255, 255, 255, .95);
+  background: linear-gradient(120deg, var(--from), var(--to));
+}
+.cover-art::before, .cover-art::after {
+  content: ""; position: absolute; width: 150cqmin; height: 150cqmin; border-radius: 50%; border: 14cqmin solid rgba(255, 255, 255, .1);
+}
+.cover-art::before { top: -80cqmin; inset-inline-start: 6cqw; }
+.cover-art::after { bottom: -95cqmin; inset-inline-end: 4cqw; }
+.cover-art svg.lucide { position: relative; z-index: 1; width: clamp(20px, 46cqmin, 62px); height: clamp(20px, 46cqmin, 62px); stroke-width: 1.6; }
+.cover-art.blue { --from: #1d4fd8; --to: #5b8cff; }
+.cover-art.orange { --from: #b85c00; --to: #f2a33a; }
+.cover-art.purple { --from: #5336c4; --to: #9a80f5; }
+.cover-art.green { --from: #0b7a60; --to: #34c6a5; }
+.cover-art.pink { --from: #a81e55; --to: #ee7aa5; }
+
+/* a page or a box that has nothing yet, that waits for its data, or that could not get it */
+.empty-box {
+  display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px 20px; text-align: center;
+  background: var(--surface); border: 1px dashed var(--border-strong); border-radius: 18px; color: var(--text-light);
+}
+.empty-box > svg.lucide { width: 44px; height: 44px; stroke-width: 1.5; color: var(--primary); }
+.empty-box :is(h1, h2) { font-size: 19px; color: var(--navy); }
+.empty-box.small { padding: 18px 14px; border-radius: 14px; font-size: 14px; }
+.loading { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 140px; color: var(--text-light); }
+.loading svg.lucide { width: 24px; height: 24px; color: var(--primary); }
+.loading-failed { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+
+/* where the page is, above its title */
+.crumbs { display: flex; align-items: center; gap: 6px; min-width: 0; margin-bottom: 16px; font-size: 13.5px; color: var(--text-light); }
+.crumbs a { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--primary); font-weight: 600; }
+.crumbs svg.lucide { width: 15px; height: 15px; }
+.crumbs :is(span, bdi) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* the time that is left, or another date of a card */
+.due { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--text-light); }
+.due svg.lucide { width: 14px; height: 14px; }
+.urgent { color: var(--red-ink); font-weight: 600; }
+
+/* the members of a team, as overlapping letters */
+.avatars { display: flex; }
+.avatars .tile { width: 30px; height: 30px; font-size: 12px; margin-inline-start: -8px; border: 2px solid var(--surface); }
+.avatars .tile:first-child { margin-inline-start: 0; }
+
+.mini-btn {
+  display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 12px; border: 0; border-radius: 10px;
+  background: var(--primary-soft); color: var(--blue-ink); font-family: inherit; font-size: 13px; font-weight: 600; white-space: nowrap;
+  cursor: pointer; transition: background .2s, color .2s;
+}
+.mini-btn:hover { background: var(--primary); color: #fff; }
+.mini-btn svg.lucide { width: 15px; height: 15px; }
+.mini-btn.danger { background: var(--danger-soft); color: var(--red-ink); }
+.mini-btn.danger:hover { background: #c62a2f; color: #fff; }
+.mini-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* "are you sure?" in the place of the button that was pressed (Shared/ConfirmButton.razor) */
+.confirm-box { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13.5px; color: var(--navy); }
+.confirm-box button {
+  height: 34px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--navy);
+  font-family: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.confirm-box .confirm-yes { background: #c62a2f; border-color: #c62a2f; color: #fff; }
+.confirm-box button:disabled { opacity: .5; cursor: not-allowed; }
+
+.pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 26px; font-size: 14px; color: var(--text-light); }
+
+/* an invitation to a team (Shared/InvitationCard.razor) */
+.invitation { display: flex; align-items: flex-start; gap: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; }
+.invitation + .invitation { margin-top: 12px; }
+.invitation-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.invitation-body strong { color: var(--navy); font-size: 15px; }
+.invitation-body p { font-size: 13.5px; color: var(--text-light); overflow-wrap: anywhere; }
+.invitation-body p a { color: var(--primary); font-weight: 600; }
+.invitation-answers { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.invitation-answers .btn { height: 38px; padding: 0 16px; font-size: 13.5px; }
+
+/* what people typed: their line breaks stay, and a long link does not widen the page */
+.long-text { white-space: pre-line; overflow-wrap: anywhere; color: var(--text-light); line-height: 1.9; }

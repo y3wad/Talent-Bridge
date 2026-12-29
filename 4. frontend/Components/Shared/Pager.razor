@@ -1,0 +1,25 @@
+@* The pages of a long list. Nothing is shown when everything fits on one page.
+   Use:  <Pager Page="found.Page" Pages="pages" Address="@(n => UrlOf(n))" /> *@
+@inherits TranslatedComponent
+
+@if (Pages > 1)
+{
+    <nav class="pager" aria-label="@L.T("صفحات القائمة", "Pages of the list")">
+        @if (Page > 1)
+        {
+            <a class="btn btn-outline" rel="prev" href="@Address(Page - 1)">@L.T("السابق", "Previous")</a>
+        }
+        <span>@L.T($"صفحة {L.Number(Page)} من {L.Number(Pages)}", $"Page {L.Number(Page)} of {L.Number(Pages)}")</span>
+        @if (Page < Pages)
+        {
+            <a class="btn btn-outline" rel="next" href="@Address(Page + 1)">@L.T("التالي", "Next")</a>
+        }
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired] public int Page { get; set; }
+    [Parameter, EditorRequired] public int Pages { get; set; }
+    /// <summary>The address of a page of the list.</summary>
+    [Parameter, EditorRequired] public Func<int, string> Address { get; set; } = default!;
+}

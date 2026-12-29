@@ -1,0 +1,29 @@
+namespace TalentBridge.Services;
+
+/// <summary>
+/// A noun with the forms it takes after a number. Arabic has five: for 1 and 2 without the number (يوم واحد, يومان),
+/// for 3 to 10 (3 أيام), for 11 to 99 (11 يوماً) and for 100, 101 and 102 (100 يوم), which start over in every hundred.
+/// Use: <c>L.Count(5, Noun.Day)</c>.
+/// </summary>
+public sealed record Noun(string One, string Two, string Few, string Many, string Hundred, string English, string EnglishPlural)
+{
+    public static readonly Noun Day = new("يوم واحد", "يومان", "أيام", "يوماً", "يوم", "day", "days");
+    public static readonly Noun Hour = new("ساعة واحدة", "ساعتان", "ساعات", "ساعة", "ساعة", "hour", "hours");
+    public static readonly Noun Minute = new("دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة", "دقيقة", "minute", "minutes");
+    public static readonly Noun Member = new("عضو واحد", "عضوان", "أعضاء", "عضواً", "عضو", "member", "members");
+    public static readonly Noun Challenge = new("تحدٍ واحد", "تحديان", "تحديات", "تحدياً", "تحدٍ", "challenge", "challenges");
+
+    public string InArabic(long number) => number switch
+    {
+        1 => One,
+        2 => Two,
+        _ => (Math.Abs(number) % 100) switch
+        {
+            >= 3 and <= 10 => $"{number:N0} {Few}",
+            >= 11 => $"{number:N0} {Many}",
+            _ => $"{number:N0} {Hundred}",
+        },
+    };
+
+    public string InEnglish(long number) => $"{number:N0} {(number == 1 ? English : EnglishPlural)}";
+}
