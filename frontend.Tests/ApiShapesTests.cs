@@ -22,7 +22,7 @@ public partial class ApiShapesTests
     public static TheoryData<Type> Enums() => new(
         typeof(ChallengeStatus), typeof(ChallengeVisibility), typeof(ChallengeDifficulty), typeof(MemberRole), typeof(TeamStage),
         typeof(RepresentationStatus), typeof(TeamInvitationStatus), typeof(SubmissionStatus), typeof(RewardType), typeof(OrganizationType),
-        typeof(VerificationMethod), typeof(VerificationStatus), typeof(MajorTransferStatus));
+        typeof(VerificationMethod), typeof(VerificationStatus), typeof(MajorTransferStatus), typeof(JobOfferStatus));
 
     public static TheoryData<Type> Records() => new(
         typeof(OrganizationRef), typeof(CategoryRef), typeof(CollegeRef), typeof(ChallengeResponse), typeof(RecommendationsResponse),
@@ -33,7 +33,8 @@ public partial class ApiShapesTests
         typeof(CollegeSummaryResponse), typeof(OrganizationDetailResponse), typeof(AccountStatusResponse), typeof(StaffResponse), typeof(AiIndexSyncReport),
         typeof(ReviewSummary), typeof(EvaluatorRef), typeof(EvaluationResponse), typeof(WinnerResponse),
         typeof(UniversityRef), typeof(AdminRef), typeof(AiCheckResponse), typeof(MajorChoice), typeof(VerificationResponse), typeof(AttemptSummary), typeof(VerificationDetailResponse),
-        typeof(RepresentationRequestResponse), typeof(UniversityStudentResponse), typeof(StudentRef), typeof(MajorInCollege), typeof(MajorTransferResponse));
+        typeof(RepresentationRequestResponse), typeof(UniversityStudentResponse), typeof(StudentRef), typeof(MajorInCollege), typeof(MajorTransferResponse),
+        typeof(JobOfferWinRef), typeof(JobOfferRecipientResponse), typeof(JobOfferResponse), typeof(ReceivedJobOfferResponse));
 
     [Theory]
     [MemberData(nameof(Enums))]
@@ -58,6 +59,13 @@ public partial class ApiShapesTests
     [Fact]
     public void The_longest_name_of_a_field_is_the_backends() =>
         Assert.Contains($"public record CategoryRequest([Required, MaxLength({AdminFields.MaxNameLength})] string Name);", Backend);
+
+    [Fact]
+    public void The_limits_of_a_job_offer_are_the_backends()
+    {
+        Assert.Contains($"public const int MaxTitleLength = {JobOfferResponse.MaxTitleLength};", Backend);
+        Assert.Contains($"public const int MaxRecipients = {JobOfferResponse.MaxRecipients};", Backend);
+    }
 
     [Fact]
     public void The_longest_note_to_an_applicant_is_the_backends() =>

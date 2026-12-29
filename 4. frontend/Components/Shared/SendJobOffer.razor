@@ -1,0 +1,202 @@
+@* Sends a job offer (UC24, D21, D51): to the members of a team, from the page of its solution, or to students by their email
+   addresses. An offer to a winning team can belong to one of its rewards. The pages: /company/new-offer and
+   /evaluator/new-offer, with ?solution=… for a team. *@
+@using TalentBridge.Api
+@using TalentBridge.Data
+@inherits DataPage
+@inject TimeProvider Time
+@inject IJSRuntime Js
+
+<PageTitle>@L.T("إرسال عرض عمل", "Send a job offer") | TalentBridge</PageTitle>
+<nav class="crumbs" aria-label="@L.T("مكان الصفحة", "Where this page is")">
+  <a href="@Address"><Icon Name="briefcase" />@L.T("عروض العمل", "Job offers")</a>
+  <Icon Name="chevron-left" />
+  <span>@L.T("عرض جديد", "New offer")</span>
+</nav>
+<div class="page-title">
+  <div>
+    <h1><Icon Name="briefcase" />@L.T("إرسال عرض عمل", "Send a job offer")</h1>
+    @if (solution is not null)
+    {
+        <p>@L.T("إلى فريق", "To the team") <a href="@($"{SolutionsAddress}/{solution.Id}")"><bdi>@solution.Team.Name</bdi></a> · <bdi>@solution.Challenge.Title</bdi></p>
+    }
+    else if (!ToTeam)
+    {
+        <p>@L.T("إلى طالب أو أكثر، بالبريد المسجّل في حساب كل منهم.", "To one student or more, by the email address of their account.")</p>
+    }
+  </div>
+</div>
+
+@if (ToTeam && error is { Status: 403 or 404 })
+{
+    <section class="empty-box">
+      <Icon Name="search-x" />
+      <h2>@L.T("لم نجد هذا الحل", "This solution was not found")</h2>
+      <a href="@Nav.GetUriWithQueryParameter(SolutionKey, (string?)null)" class="btn btn-outline">@L.T("إرسال عرض بالبريد", "Send an offer by email address")</a>
+    </section>
+}
+else if (ToTeam && solution is null)
+{
+    <Loading Error="error" OnRetry="LoadAsync" />
+}
+else
+{
+    <form class="panel offer-form" @onsubmit="SendAsync">
+      <div class="field">
+        <label for="o-title">@L.T("الوظيفة", "The job") <span class="req">*</span></label>
+        <div class="input-box"><Icon Name="briefcase" /><input id="o-title" type="text" dir="auto" maxlength="@JobOfferResponse.MaxTitleLength" required autocomplete="off" aria-describedby="o-title-hint"
+            aria-invalid="@(tried && string.IsNullOrWhiteSpace(title) ? "true" : null)" placeholder="@L.T("مثال: مهندس بيانات مبتدئ، عمّان", "Example: junior data engineer, Amman")" @bind="title"></div>
+        <p class="hint" id="o-title-hint">@L.T("اكتب المسمى، وما يهم الطالب معه مثل المكان أو نوع الدوام.", "Write the position, and what matters to the student, such as the place or the working hours.")</p>
+      </div>
+
+      @if (solution is not null)
+      {
+          <fieldset class="field members" aria-describedby="@(NoneChosen ? "o-who-problem" : null)">
+            <legend>@L.T("إلى من؟", "To whom?") <span class="req">*</span></legend>
+            @foreach (var (member, index) in solution.Team.Members.Select((m, i) => (m, i)))
+            {
+                <label class="tick" @key="member.Email">
+                  <input type="checkbox" aria-invalid="@(NoneChosen && index == 0 ? "true" : null)" checked="@chosen.Contains(member.Email)" @onchange="@(e => Choose(member.Email, e.Value is true))">
+                  <span><strong><bdi>@member.FullName</bdi></strong> <small><bdi>@member.Email</bdi></small></span>
+                </label>
+            }
+            @if (NoneChosen)
+            {
+                <p class="field-problem" id="o-who-problem"><Icon Name="circle-alert" />@L.T("اختر طالباً واحداً على الأقل.", "Choose at least one student.")</p>
+            }
+          </fieldset>
+          @if (solution.Rewards.Count > 0)
+          {
+              <div class="field">
+                <label for="o-reward">@L.T("هل العرض من جوائز الفوز؟", "Does the offer belong to a reward?")</label>
+                <div class="input-box"><Icon Name="trophy" />
+                  <select id="o-reward" aria-describedby="o-reward-hint" @bind="reward">
+                    <option value="">@L.T("لا، هو عرض مستقل", "No, it stands on its own")</option>
+                    @foreach (var one in solution.Rewards)
+                    {
+                        <option value="@one.Id">@L.Label(one.Type): @one.Description</option>
+                    }
+                  </select>
+                </div>
+                <p class="hint" id="o-reward-hint">@L.T("إن كان منها رأى الطالب أنه حصل عليه بفوزه في هذا التحدي.", "If it does, the student sees that it came with winning this challenge.")</p>
+              </div>
+          }
+      }
+      else
+      {
+          <div class="field">
+            <label for="o-emails">@L.T("البريد الإلكتروني للطلاب", "The students' email addresses") <span class="req">*</span></label>
+            <div class="input-box textarea-box"><Icon Name="mail" /><textarea id="o-emails" dir="ltr" rows="4" required spellcheck="false" autocomplete="off" autocapitalize="off"
+                aria-describedby="@(EmailProblem is null ? "o-emails-hint" : "o-emails-problem o-emails-hint")" aria-invalid="@(EmailProblem is null ? null : "true")" @bind="emails"></textarea></div>
+            @if (EmailProblem is { } problemText)
+            {
+                <p class="field-problem" id="o-emails-problem"><Icon Name="circle-alert" />@problemText</p>
+            }
+            <p class="hint" id="o-emails-hint">@L.T($"بريد في كل سطر، حتى {L.Number(JobOfferResponse.MaxRecipients)} طالباً. لا يرى أي منهم الآخرين.", $"One address per line, for up to {L.Number(JobOfferResponse.MaxRecipients)} students. None of them sees the others.")</p>
+          </div>
+      }
+
+      <p class="notice"><Icon Name="info" /><span>@L.T("يظهر العرض للطالب في TalentBridge، ولا تصله رسالة بالبريد. يرد مرة واحدة بالقبول أو الرفض، ثم تتفقون معه على التفاصيل مباشرة.", "The student sees the offer on TalentBridge and gets no email about it. They answer once, yes or no. After that you agree on the details with them directly.")</span></p>
+      <ApiProblem Error="problem" OnRetryAllowed="StateHasChanged" />
+      <div class="form-buttons">
+        <button type="submit" class="btn btn-primary" disabled="@(working || ApiProblem.Blocks(problem, Time))"><Icon Name="send" />@L.T("إرسال العرض", "Send the offer")</button>
+        <a href="@(solution is null ? Address : $"{SolutionsAddress}/{solution.Id}")" class="btn btn-outline">@L.T("إلغاء", "Cancel")</a>
+      </div>
+    </form>
+}
+
+@code {
+    public const string SolutionKey = "solution"; // as in the address
+
+    /// <summary>The page with the list of offers: the new one is shown there.</summary>
+    [Parameter, EditorRequired] public string Address { get; set; } = "";
+    /// <summary>The address of a solution without its number, such as "company/solutions".</summary>
+    [Parameter, EditorRequired] public string SolutionsAddress { get; set; } = "";
+
+    [SupplyParameterFromQuery(Name = SolutionKey)] private string? SolutionInAddress { get; set; }
+
+    private string? shownFor;
+    private SubmissionResponse? solution;
+    private readonly HashSet<string> chosen = [];
+    private string? title, emails, reward;
+    private bool working, tried, toProblem;
+    private ApiError? error, problem;
+
+    private bool ToTeam => !string.IsNullOrEmpty(SolutionInAddress);
+    private bool NoneChosen => tried && chosen.Count == 0;
+
+    private string? EmailProblem
+    {
+        get
+        {
+            if (!tried)
+                return null;
+            var (good, wrong) = EmailList.Read(emails);
+            return wrong.Count > 0 ? L.T($"ليس بريداً إلكترونياً: \u2068{string.Join(", ", wrong)}\u2069", $"Not an email address: \u2068{string.Join(", ", wrong)}\u2069")
+                : good.Count == 0 ? L.T("اكتب بريد طالب واحد على الأقل.", "Write at least one student's address.")
+                : good.Count > JobOfferResponse.MaxRecipients ? L.T($"كتبت {L.Number(good.Count)}. يصل العرض الواحد إلى {L.Number(JobOfferResponse.MaxRecipients)} طالباً على الأكثر.", $"You wrote {L.Number(good.Count)}. One offer goes to {L.Number(JobOfferResponse.MaxRecipients)} students at most.")
+                : null;
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (shownFor == (SolutionInAddress ?? ""))
+            return;
+        shownFor = SolutionInAddress ?? "";
+        (solution, tried, problem) = (null, false, null);
+        if (ToTeam)
+            await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        var result = await Api.GetAsync<SubmissionResponse>($"api/submissions/{Uri.EscapeDataString(SolutionInAddress!)}", ct: Leaving);
+        (solution, error) = (result.Value, result.Error);
+        chosen.Clear();
+        chosen.UnionWith(solution?.Team.Members.Select(m => m.Email) ?? []);
+        reward = (solution?.Rewards.FirstOrDefault(r => r.Type == RewardType.Internship) ?? solution?.Rewards.FirstOrDefault())?.Id.ToString();
+    }
+
+    private void Choose(string email, bool wanted)
+    {
+        if (wanted)
+            chosen.Add(email);
+        else
+            chosen.Remove(email);
+    }
+
+    private async Task SendAsync()
+    {
+        if (working)
+            return;
+        (tried, problem) = (true, null);
+        if (string.IsNullOrWhiteSpace(title) || (solution is null ? EmailProblem is not null : NoneChosen))
+        {
+            toProblem = true;
+            return;
+        }
+
+        var belongsTo = solution is not null && int.TryParse(reward, out var id) ? id : (int?)null;
+        working = true;
+        var result = await Api.PostAsync<JobOfferResponse>(JobOfferResponse.List, new
+        {
+            title = title.Trim(),
+            recipientEmails = solution is null ? EmailList.Read(emails).Emails : solution.Team.Members.Select(m => m.Email).Where(chosen.Contains).ToList(),
+            submissionId = belongsTo is null ? null : solution?.Id,
+            rewardId = belongsTo,
+        });
+        (working, problem) = (false, result.Error);
+        if (result.Value is { } sent)
+            Nav.NavigateTo(Query.Of(Address, new() { ["sent"] = sent.Id }));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!toProblem)
+            return;
+        toProblem = false;
+        await Js.InvokeVoidAsync("tb.focusProblem");
+    }
+}

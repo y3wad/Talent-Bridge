@@ -127,6 +127,23 @@ public static class Labels
     public static string Label(this LanguageState l, MemberRole role) =>
         role == MemberRole.Leader ? l.T("قائد الفريق", "Team leader") : l.T("عضو", "Member");
 
+    /// <summary>A student's answer to a job offer, as the company and the Admins see it.</summary>
+    public static string Label(this LanguageState l, JobOfferStatus status) => status switch
+    {
+        JobOfferStatus.Pending => l.T("لم يرد بعد", "No answer yet"),
+        JobOfferStatus.Accepted => l.T("قبل العرض", "Accepted"),
+        JobOfferStatus.Declined => l.T("رفض العرض", "Declined"),
+        _ => l.T("سُحب العرض", "Withdrawn"),
+    };
+
+    public static string Color(this JobOfferStatus status) => status switch
+    {
+        JobOfferStatus.Pending => "orange",
+        JobOfferStatus.Accepted => "green",
+        JobOfferStatus.Declined => "red",
+        _ => "gray",
+    };
+
     public static string Label(this LanguageState l, RewardType type) => type switch
     {
         RewardType.Cash => l.T("مبلغ مالي", "Cash"),

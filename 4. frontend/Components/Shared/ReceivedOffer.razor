@@ -1,0 +1,57 @@
+@* A job offer that the student received, with the two answers (UC25). An answer is final, so both ask once more.
+   On the student's home page and on /offers. *@
+@using TalentBridge.Api
+@inherits DataPage
+
+<article class="invitation">
+  <span class="tile @Initial.Color(Offer.Company.Name)" aria-hidden="true"><Icon Name="briefcase" /></span>
+  <div class="invitation-body">
+    <strong><bdi>@Offer.Title</bdi></strong>
+    <p><bdi>@Offer.Company.Name</bdi> · @Day(Offer.SentAt)</p>
+    @if (Offer.Win is { } win)
+    {
+        <p>@L.T("مع فوزك في تحدي", "With your win in the challenge") <a href="@($"challenges/{win.ChallengeId}")"><bdi>@win.ChallengeTitle</bdi></a></p>
+    }
+    @if (error is not null)
+    {
+        <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+    }
+    @if (Offer.Waits)
+    {
+        <div class="invitation-answers">
+          <ConfirmButton Class="btn btn-primary" Good="true" Question="@L.T("قبول العرض؟ لا يمكن تغيير الرد.", "Accept? You cannot change the answer.")" Answer="@L.T("نعم، أقبل", "Yes, accept")"
+                         OnConfirmed="() => AnswerAsync(true)"><Icon Name="check" />@L.T("قبول", "Accept")</ConfirmButton>
+          <ConfirmButton Class="btn btn-outline" Question="@L.T("رفض العرض؟ لا يمكن تغيير الرد.", "Decline? You cannot change the answer.")" Answer="@L.T("نعم، أرفض", "Yes, decline")"
+                         OnConfirmed="() => AnswerAsync(false)"><Icon Name="x" />@L.T("رفض", "Decline")</ConfirmButton>
+        </div>
+    }
+    else
+    {
+        <p class="person-marks"><span class="stage @Offer.Status.Color()">@(Offer.Status switch
+            {
+                JobOfferStatus.Accepted => L.T("قبلتَ العرض", "You accepted"),
+                JobOfferStatus.Declined => L.T("رفضتَ العرض", "You declined"),
+                _ => L.T("سُحب العرض", "The offer was withdrawn"),
+            })</span>@if (Offer.RespondedAt is { } answered) {<span>@Day(answered)</span>}</p>
+        @if (Offer.Status == JobOfferStatus.Accepted)
+        {
+            <p>@L.T("ترى الشركة قبولك وبريدك، وتتفق معك على التفاصيل مباشرة.", "The company sees your answer and your email address, and agrees on the details with you directly.")</p>
+        }
+    }
+  </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public ReceivedJobOfferResponse Offer { get; set; } = default!;
+    /// <summary>The offer with its answer. Null when the API refused: read the offers again.</summary>
+    [Parameter, EditorRequired] public EventCallback<ReceivedJobOfferResponse?> OnAnswered { get; set; }
+
+    private ApiError? error;
+
+    private async Task AnswerAsync(bool accept)
+    {
+        var result = await Api.PutAsync<ReceivedJobOfferResponse>($"{JobOfferResponse.List}/{Offer.Id}/response", new { accept });
+        error = result.Error;
+        await OnAnswered.InvokeAsync(result.Value);
+    }
+}

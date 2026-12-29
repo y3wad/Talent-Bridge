@@ -6,7 +6,7 @@ namespace TalentBridge.Api;
 /// The API's error titles in Arabic, for the pages that are built: sign-in, registration and the ID application (D91,
 /// D98, D100), a student's teams and solutions (D101), an Admin's organizations, accounts and reviews (D113), an
 /// organization's challenges (D114), and their evaluation (D115), an Admin's review of ID applications (D116), and the work of a
-/// university's representatives (D117) and the rest of an Admin's (D118). A title that is not here is shown in English, as the API sent it.
+/// university's representatives (D117), the rest of an Admin's (D118) and job offers (D119). A title that is not here is shown in English, as the API sent it.
 /// The keys are the backend's own texts, with a name in braces for a part that it fills in, such as an email;
 /// ApiTitlesTests fails when one of them is no longer in the backend.
 /// </summary>
@@ -225,6 +225,18 @@ public static class ApiTitles
         ["A reward needs a description."] = "اكتب وصفاً للجائزة.",
         ["A cash reward needs an amount above zero."] = "تحتاج الجائزة النقدية إلى مبلغ أكبر من صفر.",
         ["A prize's amount, if given, must be above zero."] = "مبلغ الجائزة، إن كتبته، يجب أن يكون أكبر من صفر.",
+
+        // job offers
+        ["Only a company's representatives and evaluators send job offers."] = "ترسل عروض العمل حسابات الشركات فقط: ممثلوها ومقيّموها.",
+        ["A job offer needs a position title."] = "اكتب الوظيفة المعروضة.",
+        ["The reward does not belong to that submission."] = "لم تعد هذه الجائزة لهذا الحل، وربما حُذفت. اختر غيرها أو أرسل العرض مستقلاً.",
+        ["The win must be on one of your company's challenges."] = "يجب أن يكون الفوز في أحد تحديات شركتكم.",
+        ["No student with these emails: {missing}."] = "لا طالب بهذا البريد: {missing}.",
+        ["An offer attached to a win goes only to that team's members. Not in the team: {outside}."] = "يصل عرض الفوز إلى أعضاء الفريق الفائز فقط. ليس في الفريق: {outside}.",
+        ["Job offer not found."] = "لم نجد هذا العرض.",
+        ["This offer has already been answered or withdrawn."] = "سُحب هذا العرض أو رددت عليه من قبل.",
+        ["Only the company's representatives and Admins can withdraw an offer."] = "يسحب العرض ممثلو الشركة أو مسؤول المنصة فقط.",
+        ["Every recipient has already answered; there is nothing to withdraw."] = "رد الجميع على العرض، فلا شيء يُسحب.",
     };
 
     private static readonly FilledTexts Texts = new(Arabic);

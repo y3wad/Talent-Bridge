@@ -5,7 +5,9 @@
 *@
 @inherits TranslatedLayout
 @using TalentBridge.Api
+@using TalentBridge.Auth
 @inject NavigationManager Nav
+@inject AuthSession Session
 
 <div class="app">
 
@@ -22,6 +24,10 @@
             <NavLink href="evaluator" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>@L.T("لوحة التحكم", "Dashboard")</span></NavLink>
             <NavLink href="evaluator/challenges"><Icon Name="target" /><span>@L.T("التحديات والحلول", "Challenges")</span></NavLink>
             <NavLink href="evaluator/new-challenge"><Icon Name="circle-plus" /><span>@L.T("نشر تحدٍ جديد", "Post a challenge")</span></NavLink>
+            @if (Session.Account?.AtCompany == true)
+            {
+                <NavLink href="evaluator/offers"><Icon Name="briefcase" /><span>@L.T("عروض العمل", "Job offers")</span></NavLink>
+            }
         </nav>
     </aside>
 
@@ -58,7 +64,13 @@
         searched = null;
     }
 
-    protected override void OnInitialized() => Nav.LocationChanged += OnPageChanged;
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += OnPageChanged;
+        Session.Changed += Redraw; // a university's evaluator has no job offers
+    }
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
 
     private void OnPageChanged(object? sender, LocationChangedEventArgs e)
     {
@@ -66,5 +78,9 @@
         InvokeAsync(StateHasChanged);
     }
 
-    protected override void OnDispose() => Nav.LocationChanged -= OnPageChanged;
+    protected override void OnDispose()
+    {
+        Nav.LocationChanged -= OnPageChanged;
+        Session.Changed -= Redraw;
+    }
 }

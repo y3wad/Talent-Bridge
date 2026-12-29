@@ -60,7 +60,8 @@ public sealed class StudentRig : SignedInRig<StudentRig>
         Answer("api/categories", new[] { new { id = 4, name = "Data Science and Artificial Intelligence" }, new { id = 15, name = "Marketing" } })
             .Answer("api/teams", Array.Empty<object>())
             .Answer("api/invitations", Array.Empty<object>())
-            .Answer("api/submissions/mine", Array.Empty<object>());
+            .Answer("api/submissions/mine", Array.Empty<object>())
+            .Answer("api/job-offers/received", Array.Empty<object>());
     }
 }
 

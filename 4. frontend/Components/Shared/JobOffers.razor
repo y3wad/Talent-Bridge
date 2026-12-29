@@ -1,0 +1,133 @@
+@* The job offers that a company sent, with every student's answer (UC24, D21, D51), or those of all companies for an Admin (UC38).
+   The pages: /company/offers, /evaluator/offers and /admin/offers. The tab, the search and the page are in the address. *@
+@using TalentBridge.Api
+@using TalentBridge.Data
+@inherits DataPage
+
+<PageTitle>@L.T("عروض العمل", "Job offers") | TalentBridge</PageTitle>
+<div class="page-title">
+  <div>
+    <h1><Icon Name="briefcase" />@L.T("عروض العمل", "Job offers")</h1>
+    <p>@(ForAdmin
+        ? L.T("عروض الشركات كلها ورد كل طالب عليها.", "The offers of all companies, and each student's answer.")
+        : L.T("عروض شركتكم ورد كل طالب عليها.", "Your company's offers, and each student's answer."))</p>
+  </div>
+  @if (NewAddress is not null)
+  {
+      <a href="@NewAddress" class="btn btn-primary"><Icon Name="circle-plus" />@L.T("إرسال عرض عمل", "Send a job offer")</a>
+  }
+</div>
+
+@if (offers?.Any(o => o.Id.ToString() == SentInAddress) == true)
+{
+    <p class="notice" role="status"><Icon Name="circle-check" /><span>@L.T("أُرسل العرض. يجده الطالب في صفحة «عروض العمل» في حسابه.", "The offer is sent. The student finds it on the page \"Job offers\" of their account.")</span></p>
+}
+
+<nav class="pill-tabs" aria-label="@L.T("العروض المعروضة", "Which offers are shown")">
+  @foreach (var (value, icon, text) in Tabs)
+  {
+      <a href="@AddressOf(value, search, 1)" class="@(tab == value ? "on" : "")" aria-current="@(tab == value ? "page" : null)"><Icon Name="@icon" />@text</a>
+  }
+</nav>
+<form class="list-search" role="search" @onsubmit="Go">
+  <label for="jo-search">@L.T("بحث", "Search")</label>
+  <div class="input-box"><Icon Name="search" /><input id="jo-search" type="search" dir="auto" maxlength="200" placeholder="@(ForAdmin ? L.T("وظيفة أو طالب أو شركة", "A job, a student or a company") : L.T("وظيفة أو طالب", "A job or a student"))" @bind="typed" @bind:after="Go"></div>
+</form>
+
+@if (offers is null)
+{
+    <Loading Error="error" OnRetry="LoadAsync" />
+}
+else if (Found.Count == 0)
+{
+    <section class="empty-box">
+      <Icon Name="@(offers.Count == 0 ? "briefcase" : "search-x")" />
+      <h2>@(offers.Count == 0 ? L.T("لا عروض بعد", "No offers yet") : L.T("لا عروض هنا", "No offers here"))</h2>
+      @if (offers.Count == 0 && !ForAdmin)
+      {
+          <p>@L.T("أعجبكم عمل طالب؟ أرسلوا إليه عرضاً من صفحة حله، أو ببريده.", "Do you like a student's work? Send an offer from the page of the solution, or by email address.")</p>
+      }
+    </section>
+}
+else
+{
+    <p class="found" role="status">@L.Count(Found.Count, Noun.JobOffer)</p>
+    <ul>
+      @foreach (var offer in Found.Skip((Shown - 1) * PageSize).Take(PageSize))
+      {
+          <JobOfferCard @key="offer.Id" Offer="offer" ForAdmin="ForAdmin" SolutionsAddress="@SolutionsAddress" OnChanged="Replace" />
+      }
+    </ul>
+    <Pager Page="Shown" Pages="LastPage" Address="@(number => AddressOf(tab, search, number))" />
+}
+
+@code {
+    private const string All = "all", Waiting = "waiting", Accepted = "accepted"; // as in the address
+    private const int PageSize = 10;
+
+    /// <summary>The address of the page with this list.</summary>
+    [Parameter, EditorRequired] public string Address { get; set; } = "";
+    /// <summary>The address of a solution without its number, such as "company/solutions".</summary>
+    [Parameter, EditorRequired] public string SolutionsAddress { get; set; } = "";
+    /// <summary>The page that sends an offer. An Admin has none.</summary>
+    [Parameter] public string? NewAddress { get; set; }
+    [Parameter] public bool ForAdmin { get; set; }
+
+    [SupplyParameterFromQuery(Name = "show")] private string? TabInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "search")] private string? SearchInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private string? PageInAddress { get; set; }
+    /// <summary>The offer that was sent a moment ago (SendJobOffer).</summary>
+    [SupplyParameterFromQuery(Name = "sent")] private string? SentInAddress { get; set; }
+
+    private string tab = All;
+    private string? search, typed;
+    private int page = 1;
+    private List<JobOfferResponse>? offers; // the newest first
+    private ApiError? error;
+
+    private List<JobOfferResponse> Found => offers!.Where(IsShown).ToList();
+    private int LastPage => Math.Max(1, (Found.Count + PageSize - 1) / PageSize);
+    private int Shown => Math.Clamp(page, 1, LastPage);
+
+    private IEnumerable<(string Value, string Icon, string Text)> Tabs =>
+    [
+        (All, "layers", L.T("الكل", "All")), (Waiting, "hourglass", L.T("تنتظر رداً", "Waiting")), (Accepted, "circle-check", L.T("قبلها طلاب", "Accepted")),
+    ];
+
+    private bool IsShown(JobOfferResponse offer) =>
+        (tab != Waiting || offer.Waits)
+        && (tab != Accepted || offer.Recipients.Any(r => r.Status == JobOfferStatus.Accepted))
+        && (search is null || ArabicText.Matches(string.Join(' ', [offer.Title, ForAdmin ? offer.Company.Name : "", .. offer.Recipients.SelectMany(r => new[] { r.FullName, r.Email })]), search));
+
+    protected override void OnParametersSet()
+    {
+        tab = TabInAddress is Waiting or Accepted ? TabInAddress : All;
+        typed = search = string.IsNullOrWhiteSpace(SearchInAddress) ? null : SearchInAddress.Trim();
+        page = int.TryParse(PageInAddress, out var number) ? number : 1;
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        var result = await Api.GetAsync<List<JobOfferResponse>>(JobOfferResponse.List, ct: Leaving);
+        (offers, error) = (result.Value, result.Error);
+    }
+
+    private void Replace(JobOfferResponse changed)
+    {
+        var place = offers!.FindIndex(o => o.Id == changed.Id);
+        if (place >= 0)
+            offers[place] = changed;
+    }
+
+    private void Go() => Nav.NavigateTo(AddressOf(tab, typed?.Trim(), 1));
+
+    private string AddressOf(string tab, string? search, int page) => Query.Of(Address, new()
+    {
+        ["show"] = tab == All ? null : tab,
+        ["search"] = search,
+        ["page"] = page > 1 ? page : null,
+    });
+}

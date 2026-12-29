@@ -621,6 +621,7 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect) [lang="en"], html[lang="en"] :
   font-family: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
 }
 .confirm-box .confirm-yes { background: #c62a2f; border-color: #c62a2f; color: #fff; }
+.confirm-box .confirm-yes.good { background: var(--primary); border-color: var(--primary); }
 .confirm-box button:disabled { opacity: .5; cursor: not-allowed; }
 
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 26px; font-size: 14px; color: var(--text-light); }
@@ -813,6 +814,21 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect) [lang="en"], html[lang="en"] :
 .panel > .small-note + :is(.btn, .confirm-box) { margin-top: 14px; }
 .panel > p + .btn { margin-top: 14px; }
 .rewards ~ .small-note, .panel > .btn + .notice { margin-top: 14px; }
+
+/* job offers (D119) */
+.offer > * + * { margin-top: 14px; }
+.offer > ul { border-top: 1px solid var(--border); }
+.offer > ul + * { margin-top: 4px; }
+.offer-form { max-width: 760px; }
+.offer-form :is(.field, .api-problem) { margin-bottom: 18px; }
+.panel > .people + .small-note { margin-top: 16px; }
+.offer-form fieldset { border: 0; padding: 0; min-width: 0; }
+.members legend { margin-bottom: 8px; font-weight: 600; font-size: 14px; color: var(--navy); }
+.members .tick { padding: 8px 0; }
+.members .tick > span { min-width: 0; overflow-wrap: anywhere; }
+.members .tick strong { color: var(--navy); }
+.members .tick small { color: var(--text-light); font-size: 13px; }
+.page-title p a { color: var(--primary); font-weight: 600; }
 
 /* a university's requests, transfers, students and colleges (D117) */
 .review-head h2 { margin: 0; font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; }

@@ -1,0 +1,11 @@
+@* Only for the evaluators of a company: a university sends no job offers (D21). *@
+@page "/evaluator/new-offer"
+@attribute [Translated]
+@layout EvaluatorLayout
+@using TalentBridge.Api
+
+<main class="page">
+  <RoleGuard Roles="@Roles.Evaluator" When="@((a => a.AtCompany))">
+    <SendJobOffer Address="evaluator/offers" SolutionsAddress="evaluator/solutions" />
+  </RoleGuard>
+</main>

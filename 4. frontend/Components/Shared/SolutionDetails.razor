@@ -140,6 +140,11 @@ else
         <section class="panel">
           <h2><Icon Name="users" />@L.T("الفريق", "The team")</h2>
           <SolutionMembers Members="solution.Team.Members" WithEmail="true" />
+          @if (OfferAddress is not null && solution.Status is SubmissionStatus.Winner or SubmissionStatus.NotSelected)
+          {
+              <p class="small-note">@L.T("أعجبكم عمل الفريق؟ تصل عروض العمل إلى أعضائه كلهم أو بعضهم.", "Do you like the team's work? You can send a job offer to all of its members or to some of them.")</p>
+              <a href="@Query.Of(OfferAddress, new() { [SendJobOffer.SolutionKey] = solution.Id })" class="btn btn-outline"><Icon Name="briefcase" />@L.T("إرسال عرض عمل", "Send a job offer")</a>
+          }
         </section>
       </aside>
     </div>
@@ -151,6 +156,8 @@ else
     [Parameter, EditorRequired] public string Address { get; set; } = "";
     /// <summary>For an evaluator, who scores it: the address of a solution without its number, such as "evaluator/solutions".</summary>
     [Parameter] public string? SolutionsAddress { get; set; }
+    /// <summary>For a company: the page that sends a job offer (D119).</summary>
+    [Parameter] public string? OfferAddress { get; set; }
     /// <summary>For an Admin, who can change the rewards (D52).</summary>
     [Parameter] public bool ForAdmin { get; set; }
 

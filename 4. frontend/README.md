@@ -147,6 +147,13 @@ The student's pages are the example (`Components/Pages/Student`).
 - `<PersonRow>` works for Admins too: without a `Path` it disables, enables and resets by email address.
 - `/admin/fields` holds the categories. The Arabic of the 27 default ones is in `Data/CategoryNames.cs`; a new or renamed one is shown as typed, in both languages.
 
+### Job offers (D119)
+
+- `<JobOffers>` is the list for a company and for an Admin, `<SendJobOffer>` the form. With `?solution=…` in its address the form shows the members of that team, otherwise a field for email addresses (`Data/EmailList.cs` reads them).
+- `<ReceivedOffer>` is an offer as the student sees it. After a refusal it calls `OnAnswered` with null: read the offers again.
+- `<ConfirmButton Good="true">` is for something that is final but takes nothing away: its button is not red.
+- A page for part of a role puts a `<RoleGuard When="…">` around its content, such as `EvaluatorOffers` for the evaluators of a company.
+
 ## Arabic and English (D95)
 
 Every header has the switch (`Components/Shared/LanguageSwitch.razor`). It works without a reload and keeps what was typed. The choice is kept in the browser (`tb-language` in local storage); the default is Arabic.

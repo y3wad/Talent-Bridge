@@ -1,4 +1,4 @@
-@* The student's home page: invitations, the teams that still work, challenges for the student and the newest results (D101). *@
+@* The student's home page: job offers and invitations that wait, the teams that still work, challenges for the student and the newest results (D101). *@
 @page "/dashboard"
 @attribute [Translated]
 @inherits DataPage
@@ -49,6 +49,19 @@
 
     <!-- ================= Main column ================= -->
     <div class="dash-col">
+      @if (offers.Any(o => o.Waits || answered.Contains(o.Id)))
+      {
+          <section class="box">
+            <div class="box-head">
+              <h2><Icon Name="briefcase" />@L.T("عروض عمل لك", "Job offers for you")</h2>
+              <a href="offers" class="box-link">@L.T("كل العروض", "All offers") <Icon Name="arrow-left" /></a>
+            </div>
+            @foreach (var offer in offers.Where(o => o.Waits || answered.Contains(o.Id)).Take(OffersShown))
+            {
+                <ReceivedOffer @key="offer.Id" Offer="offer" OnAnswered="now => AnsweredAsync(offer, now)" />
+            }
+          </section>
+      }
       @if (invitations.Count > 0)
       {
           <section class="box">
@@ -147,12 +160,14 @@
 </main>
 
 @code {
-    private const int TeamsShown = 4, ChallengesShown = 4, ResultsShown = 5;
+    private const int TeamsShown = 4, ChallengesShown = 4, ResultsShown = 5, OffersShown = 3;
     private const string Newest = "fallback"; // the AI service was not available, so the API gives the newest challenges
 
     private List<TeamResponse>? teams;
     private List<SubmissionResponse> submissions = []; // the newest first
     private List<InvitationResponse> invitations = [];
+    private List<ReceivedJobOfferResponse> offers = [];
+    private readonly HashSet<int> answered = []; // their cards stay, to show the answer
     private RecommendationsResponse? recommended;
     private ApiError? error, recommendedError;
 
@@ -168,11 +183,21 @@
         var mine = Api.GetAsync<List<TeamResponse>>("api/teams", ct: Leaving);
         var sent = Api.GetAsync<List<SubmissionResponse>>("api/submissions/mine", ct: Leaving);
         var invited = Api.GetAsync<List<InvitationResponse>>("api/invitations", ct: Leaving);
-        await Task.WhenAll(mine, sent, invited);
-        error = mine.Result.Error ?? sent.Result.Error ?? invited.Result.Error;
+        var offered = Api.GetAsync<List<ReceivedJobOfferResponse>>(ReceivedJobOfferResponse.List, ct: Leaving);
+        await Task.WhenAll(mine, sent, invited, offered);
+        error = mine.Result.Error ?? sent.Result.Error ?? invited.Result.Error ?? offered.Result.Error;
         if (error is null)
-            (teams, submissions, invitations) = (mine.Result.Value!, sent.Result.Value!, invited.Result.Value!);
+            (teams, submissions, invitations, offers) = (mine.Result.Value!, sent.Result.Value!, invited.Result.Value!, offered.Result.Value!);
         StateHasChanged(); // the recommended challenges may take longer
+    }
+
+    // Without an answer the API refused: the company has withdrawn the offer in the meantime.
+    private async Task AnsweredAsync(ReceivedJobOfferResponse offer, ReceivedJobOfferResponse? now)
+    {
+        answered.Add(offer.Id);
+        offers = now is null
+            ? (await Api.GetAsync<List<ReceivedJobOfferResponse>>(ReceivedJobOfferResponse.List, ct: Leaving)).Value ?? offers
+            : offers.Select(o => o.Id == now.Id ? now : o).ToList();
     }
 
     // On its own: the AI service orders them, and the rest of the page does not wait for it.

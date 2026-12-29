@@ -176,7 +176,7 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 3f. University representative | **Done** 29 Dec 2026 (D117) |
 | 4 and 5. Answers and documents | Each with its part |
 | 6a. Closing challenges, fields, and the Admin's remaining tools | **Done** 30 Dec 2026 (D118) |
-| 6b. Job offers | Not started |
+| 6b. Job offers | **Done** 30 Dec 2026 (D119) |
 | 6c. Support chat | Not started |
 | 6d. Home pages, profiles, Settings with password and two-factor for every role, "not found" and error pages, and the test that compares the backend with the site | Not started |
 | 7. Features that need new backend work | Designs sent on 29 Dec 2026 as proposed decisions D102 to D112; nothing is built before the user approves them |
@@ -305,7 +305,8 @@ On branch `frontend`. Every backend feature gets a page before the release, role
    - **The Admin's review of ID applications (D116), done 29 Dec 2026** (step 18).
    - **The university representatives' pages (D117), done 29 Dec 2026** (step 19).
    - **Closing, fields and the rest of the Admin's work (D118), done 30 Dec 2026** (step 20).
-   - Next: parts 6b to 6d of the current work order.
+   - **Job offers (D119), done 30 Dec 2026** (step 21).
+   - Next: parts 6c and 6d of the current work order.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
    - Refused with 400 when the current password is wrong, the code is wrong or missing with 2FA on, or the new password breaks the password rules or equals the current one. 400, not 401, so the frontend does not take a wrong password for an expired session. A disabled account gets 403.
@@ -335,6 +336,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 18. **The Admin's review of ID applications (D116), done 29 Dec 2026** (frontend and `ai/id-service`). An Admin compares the picture of the card with what the student typed, reads what the check noticed, and approves with the university and the major on the card, or rejects with a note. The Admin's home page shows both queues; the last sample data of the Admin's pages is gone. University names may be in both languages, and both faults of `check_university` are fixed. Checked: all frontend tests (75 new) and those of the ID service (9 new), the real ID service with made-up cards, and 26 checks in Edge against the real backend, in both languages, three widths and dark mode.
 19. **The university representatives' pages (D117), done 29 Dec 2026** (frontend only). Representatives answer the teams that ask to represent the university, keep the colleges and majors and link majors to fields, see their students and change a major, and handle transfers between colleges. A college representative sees and does this only for the own college. An Admin can manage the colleges and students of any university, because one that came from an ID application has no representatives at first. The university's home page shows what waits. Checked: all frontend tests (90 new) and 35 checks in Edge against the real backend, in both languages, three widths and dark mode.
 20. **Closing a challenge, its fields, and the rest of the Admin's work (D118), done 30 Dec 2026** (frontend only). Everyone who posts can close an open challenge and choose its fields. An Admin can do this with any challenge, change its text, read its solutions, change or remove a reward, change an organization, make another representative the lead of a university, manage the other Admins and the list of fields, and send the text AI what its index is missing. Checked: all frontend tests (54 new) and 25 checks in Edge against the real backend, in both languages, three widths and dark mode. One question for the user is in D118: should the backend refuse to close a challenge that is blocked or waits for a review?
+21. **Job offers (D119), done 30 Dec 2026** (frontend only). A company's representatives and evaluators send an offer to the members of a team, from the page of its solution, or to students by email address, and see each answer. Students accept or decline on their home page or at `/offers`. Representatives withdraw their company's offers and Admins those of any company. Checked: all frontend tests (83 new) and 23 checks in Edge against the real backend, in both languages, three widths and dark mode.
 
 ## Documentation audit (26 Dec 2026)
 

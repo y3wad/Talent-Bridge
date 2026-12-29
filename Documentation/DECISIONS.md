@@ -129,6 +129,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D116 | The Admin's review of ID applications, and university names in both languages | 29 Dec 2026 | Accepted |
 | D117 | Pages for university representatives: team requests, colleges and majors, students, transfers | 29 Dec 2026 | Accepted |
 | D118 | Closing a challenge, its fields, and the rest of the Admin's work | 30 Dec 2026 | Accepted |
+| D119 | Pages for job offers | 30 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1528,6 +1529,25 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Admins:** nobody can disable the own account or reset the own two-factor authentication here; the page shows no buttons on that row. A new Admin gets a first password, shown once, and sets up two-factor at the first sign-in.
   - **The text AI's index:** when the AI does not answer, the page says so and that the rest of the site works.
   - **Tests:** 54 new ones in `frontend.Tests`. In Edge against the real backend: 25 checks as an evaluator, a student, two representatives and two Admins, in both languages, three widths and dark mode.
+
+### D119. Pages for job offers
+- **Decision:**
+  - **A company's representatives and evaluators** see the company's offers with every student's answer at `/company/offers` and `/evaluator/offers`, and send new ones at `/company/new-offer` and `/evaluator/new-offer`. Representatives can withdraw an offer; evaluators cannot (D21).
+  - **An offer is sent in two ways:** from the page of a solution, to all members of the team or some of them; or by email address, to 1 to 50 students.
+  - **Students** find offers on their home page and at `/offers`, and accept or decline each once.
+  - **Admins** see the offers of all companies at `/admin/offers` and can withdraw any of them.
+  - Universities have no offers (D21), so their representatives and evaluators do not see these pages.
+- **Why:** the backend has had job offers since step 5 (D51), but no page showed them (D93).
+- **Source:** the user's work order of 29 Dec 2026, part 6. The details of the pages were chosen while building them, for the user to review.
+- **Changes:** no earlier decision.
+- **Affects:** the frontend and its README, `FRONTEND_GAPS.md`, CHANGE_PLAN, PROJECT_PLAN. No change in `backend/`.
+- **Details (as built, 30 Dec 2026):**
+  - The page of a solution leads to an offer once the solution has a result, for the winner and for teams that were not selected, but not for a rejected solution. Such an offer can belong to one of the win's rewards (D51); an internship is proposed first. Without a reward it stands on its own.
+  - Accepting and declining ask once more, because the answer is final. When the company withdrew the offer in the meantime, the student reads that.
+  - An unknown email address is named, and what was typed stays.
+  - The form tells the company that the student gets no email about the offer. Notifications are part 7 (D104).
+  - The list has tabs (all, waiting, accepted), a search for a job or a student, and for an Admin also for a company.
+  - **Tests:** 83 new ones in `frontend.Tests`. In Edge against the real backend: 23 checks as an evaluator and a representative of a company, four students, an Admin and a university's evaluator, in both languages, three widths and dark mode.
 
 ## Proposed decisions (29 Dec 2026)
 

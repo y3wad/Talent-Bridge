@@ -7,7 +7,7 @@
 {
     <span class="confirm-box" role="group" aria-label="@Question">
         <span>@Question</span>
-        <button type="button" class="confirm-yes" disabled="@working" @onclick="ConfirmAsync">@Answer</button>
+        <button type="button" class="confirm-yes @(Good ? "good" : "")" disabled="@working" @onclick="ConfirmAsync">@Answer</button>
         <button type="button" class="confirm-no" disabled="@working" @onclick="Close" @ref="no">@L.T("إلغاء", "Cancel")</button>
     </span>
 }
@@ -22,6 +22,8 @@ else
     [Parameter, EditorRequired] public string Answer { get; set; } = "";
     [Parameter, EditorRequired] public EventCallback OnConfirmed { get; set; }
     [Parameter] public string? Class { get; set; }
+    /// <summary>It is final but takes nothing away, such as accepting an offer: the button is not red.</summary>
+    [Parameter] public bool Good { get; set; }
     /// <summary>What the button does, when it shows only an icon.</summary>
     [Parameter] public string? Title { get; set; }
     [Parameter] public bool Disabled { get; set; }

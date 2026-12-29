@@ -128,5 +128,23 @@ public sealed class Samples(string language)
     /// <summary>The student typed a university that is not in the list, and the automatic check did not work.</summary>
     public VerificationResponse TypedUniversity => Application with { University = null, NewUniversityName = T("جامعة التلال", "Hills University"), Major = null, AiCheck = null };
 
+    /// <summary>A solution that won, with a cash prize and an internship.</summary>
+    public SubmissionResponse Win => Solution with
+    {
+        Status = SubmissionStatus.Winner,
+        Rewards = [new(80, RewardType.Cash, T("للفريق كله", "For the whole team"), 500), new(81, RewardType.Internship, T("تدريب ثلاثة أشهر", "Three months"), null)],
+    };
+
+    /// <summary>An offer that came with <see cref="Win"/>: one student has accepted, the other has not answered.</summary>
+    public JobOfferResponse Offer => new(51, T("مهندسة بيانات", "Data engineer"), Company, "rep@company.example", Now.AddDays(-2), new(Solution.Id, 81, ChallengeId, Challenge.Title),
+        [new(Friend, Colleague.FullName, JobOfferStatus.Accepted, Now.AddDays(-1)), new(Me, Leader.FullName, JobOfferStatus.Pending, null)]);
+
+    /// <summary>One that stands on its own, and that every student has answered.</summary>
+    public JobOfferResponse OldOffer => new(50, T("محلل نظم", "Systems analyst"), Company, "eva@company.example", Now.AddDays(-9), null,
+        [new("rana@uni.example", T("رنا سامي", "Rana Sami"), JobOfferStatus.Declined, Now.AddDays(-8))]);
+
+    /// <summary><see cref="Offer"/> as <see cref="Me"/> sees it.</summary>
+    public ReceivedJobOfferResponse Received => new(51, Offer.Title, Company, Offer.SentAt, Offer.Win, JobOfferStatus.Pending, null);
+
     public static string Json(object answer) => JsonSerializer.Serialize(answer, ApiClient.Json);
 }

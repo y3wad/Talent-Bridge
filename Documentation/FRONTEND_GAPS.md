@@ -53,6 +53,7 @@ The rule for the release (D96): every page shows real data, in both languages. A
 | Evaluator: home, challenges, posting one, one challenge, one solution | `/evaluator`, `/evaluator/challenges`, `/new-challenge`, `/challenges/{id}`, `/solutions/{id}` | Both | **Real** (D115) |
 | Admin: challenges, organizations, accounts | `/admin/challenges`, `/admin/organizations`, both with `/{id}`, `/admin/users` | Both | **Real** (D113) |
 | Admin: the students of a university | `/admin/organizations/{id}/students` | Both | **Real** (D117) |
+| Job offers | `/company/offers`, `/company/new-offer`, `/evaluator/offers`, `/evaluator/new-offer`, `/offers`, `/admin/offers` | Both | **Real** (D119) |
 | Admin: the solutions of a challenge, the fields | `/admin/solutions/{id}`, `/admin/fields` | Both | **Real** (D118) |
 | Admin: home, ID applications | `/admin`, `/admin/applications`, `/admin/applications/{id}` | Both | **Real** (D116) |
 | Error page | `/Error` | English | The framework's default text |
@@ -99,7 +100,7 @@ Built on 26 December 2026 (D88 to D91), except the 2FA settings section, which c
 | Submit a solution link; replace it before the deadline | `POST /api/challenges/{id}/submissions`, `PUT /api/submissions/{id}` | `SubmitSolution` (`/team/{id}/solution`) | None | Done |
 | My submissions and results (won or not) | `GET /api/submissions/mine`, `GET /api/submissions/{id}` | `Projects` (`/projects`), with the teams that have not submitted yet | None | Done |
 | Feedback after the result (no scores or names) | `GET /api/submissions/{id}/feedback` | `SubmitSolution`, under the result | None | Done |
-| Job offers received: accept or decline | `GET /api/job-offers/received`, `PUT /api/job-offers/{id}/response` | None | New page | 6 |
+| Job offers received: accept or decline | `GET /api/job-offers/received`, `PUT /api/job-offers/{id}/response` | `Offers` (`/offers`) and `Dashboard` (D119) | None | Done |
 | Profile: account, university, college, major, submissions and wins | `GET /api/auth/me`, `GET /api/submissions/mine` | `Profile` (mock, with fields the backend lacks) | Read-only profile from real data | 6; skills and setup: 7 |
 
 ## Representative
@@ -121,7 +122,7 @@ A representative belongs to a **company** or a **university**. A university has 
 |---|---|---|---|---|
 | Evaluators: add, rename, disable or enable. A company's representatives for the company; a college's representatives for their college; the lead for a college with no representative (D64). | `GET /api/organizations/{id}`, `POST .../evaluators`, `PUT .../evaluators/{id}`, `.../active` | `CompanyPeople` (`/company/people`), `UniversityPeople` (`/university/people`) (D113) | None | Done |
 | Organization details: representatives, colleges | `GET /api/organizations/{id}` | `CompanyProfile`, `UniversityProfile` (mock) | Read-only, from real data | 6 |
-| Job offers (companies): send to one or more students, optionally for a win; list with each answer; withdraw | `POST /api/job-offers`, `GET /api/job-offers`, `GET /api/job-offers/{id}`, `/withdraw` | None | New page | 6 |
+| Job offers (companies): send to one or more students, optionally for a win; list with each answer; withdraw | `POST /api/job-offers`, `GET /api/job-offers`, `GET /api/job-offers/{id}`, `/withdraw` | `CompanyOffers` (`/company/offers`), `CompanyNewOffer` (`/company/new-offer`), and a link on `CompanySolution` (D119) | None | Done |
 | Support chat with the Admins: threads, live messages | `/api/support/threads` and `/hubs/support` (SignalR) | None | New page with the live hub | 6 |
 
 ### University only
@@ -146,7 +147,7 @@ An evaluator belongs to a company, or to a university college.
 | Review a submission: start reviewing after the deadline, score 0–100 with "what worked well" and "what to improve", edit their own evaluation | `POST /api/submissions/{id}/review`, `POST .../evaluations`, `PUT /api/evaluations/{id}`, `GET .../evaluations` | `EvaluatorSolution` (`/evaluator/solutions/{id}`) | None | Done |
 | Reject an invalid submission, with feedback; change that feedback | `POST /api/submissions/{id}/reject`, `PUT .../rejection-feedback` | `EvaluatorSolution` | None | Done |
 | Select the winner with at least one reward (Cash, Internship, Certificate, Prize); the challenge closes | `POST /api/submissions/{id}/winner` | `EvaluatorSolution` | None | Done |
-| Job offers (company evaluators) | As for representatives | None | Reuse the representatives' offers page | 6 |
+| Job offers (company evaluators) | As for representatives, without withdrawing | `EvaluatorOffers` (`/evaluator/offers`), `EvaluatorNewOffer` (`/evaluator/new-offer`) (D119) | None | Done |
 
 ## Admin
 
@@ -161,7 +162,7 @@ An evaluator belongs to a company, or to a university college.
 | Accounts: disable, enable, reset 2FA (by email) | `POST /api/admin/accounts/{email}/disable`, `/enable`, `/2fa/reset` | `AdminUsers` (`/admin/users`), and on each person of an organization | None | Done |
 | Categories: add, rename | `GET/POST/PUT /api/categories` | `AdminFields` (`/admin/fields`) (D118) | None | Done |
 | Rewards override: change or delete a reward | `PUT/DELETE /api/rewards/{id}` | `AdminSolution` (`/admin/solutions/{id}`) (D118) | None | Done |
-| All job offers; withdraw | `GET /api/job-offers`, `/withdraw` | None | New | 6 |
+| All job offers; withdraw | `GET /api/job-offers`, `/withdraw` | `AdminOffers` (`/admin/offers`) (D119) | None | Done |
 | Support threads: all threads, take or assign, reply live, close, reopen | `/api/support/threads...`, `/hubs/support` | None | With the support chat | 6 |
 | Re-sync the text AI's index | `POST /api/ai/index-sync` | `AdminFields`, "Recommendations" (D118) | None | Done |
 | Dashboard | the lists above | `AdminDashboard` (`/admin`), with both queues (D116) | None | Done; statistics: 7 |
