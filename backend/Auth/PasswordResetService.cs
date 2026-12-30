@@ -17,7 +17,7 @@ namespace backend.Auth;
 /// </summary>
 public class PasswordResetService(
     AppDbContext db, IEmailSender sender, BackgroundEmails emails, EmailCodeService codes, PasswordService passwords, AuthService auth,
-    IOptions<EmailCodeOptions> options, ILogger<PasswordResetService> logger)
+    TwoFactorResetRules twoFactorResets, IOptions<EmailCodeOptions> options, TimeProvider time, ILogger<PasswordResetService> logger)
 {
     private readonly EmailCodeOptions _o = options.Value;
 
@@ -64,6 +64,9 @@ public class PasswordResetService(
         if (await codes.UseAsync(attempt, ct) is { } used) // together with the password: a code is not lost when that fails
             return ServiceResult<string>.Fail(used.Error, used.Message);
         locked.Account.PasswordHash = newHash;
+        // D108: whoever has only the mailbox must not get past the password and the second step. A request that waits ends too.
+        locked.Account.PasswordResetAt = time.GetUtcNow().UtcDateTime;
+        await twoFactorResets.CancelWaitingAsync(locked.Account.Email, ct);
         await auth.RevokeAllAsync(locked, ct);
         await db.SaveChangesAsync(ct);
         await locked.CommitAsync(ct);

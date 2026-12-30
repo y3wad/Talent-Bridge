@@ -30,7 +30,8 @@ public static class ApiTitles
     // What the backend adds to its 429 titles. The page counts the wait down itself (ApiProblem).
     private static readonly string[] Waits = [" Try again in ", " Try again later."];
 
-    // The code that confirms the email address (D100) or allows a new password (D103). These say everything: they are shown without the message by status.
+    // The code that confirms the email address (D100), allows a new password (D103) or turns two-factor authentication off (D108).
+    // These say everything: they are shown without the message by status.
     private static readonly Dictionary<string, string> EmailCodes = new()
     {
         [EmailNotConfirmed] = "أكّد بريدك الإلكتروني أولاً.",
@@ -48,6 +49,13 @@ public static class ApiTitles
         ["We could not send the email. Check the address and try again."] = "تعذّر إرسال الرسالة. تأكد من البريد وحاول مرة أخرى.",
         ["Registration is not possible yet: this site cannot send emails."] = "التسجيل غير متاح بعد: لا يستطيع الموقع إرسال الرسائل.",
         ["A new password cannot be set yet: this site cannot send emails."] = "لا يمكن اختيار كلمة مرور جديدة بعد: لا يستطيع الموقع إرسال الرسائل.",
+        ["This is not possible yet: this site cannot send emails."] = "هذا غير متاح بعد: لا يستطيع الموقع إرسال الرسائل.",
+        ["Only an Admin can reset two-factor authentication for your role."] = "لا يلغي التحقق بخطوتين لحسابك إلا مسؤول المنصة.",
+        ["A reset of two-factor authentication was already asked for."] = "طُلب إيقاف التحقق بخطوتين من قبل. سجّل الدخول لترى موعده.",
+        ["You chose a new password by email a short time ago, so two-factor authentication cannot be reset by email yet."] = "اخترت كلمة مرور جديدة عن طريق البريد قبل وقت قصير، فلا يمكن إيقاف التحقق بخطوتين عن طريق البريد بعد.",
+        ["We could not send the email that confirms this, so nothing was changed. Try again."] = "تعذّر إرسال الرسالة التي تؤكد ذلك، فلم يتغيّر شيء. حاول مرة أخرى.",
+        ["This link no longer works."] = "هذا الرابط لم يعد يعمل.",
+        ["Two-factor authentication is already turned off."] = "توقف التحقق بخطوتين من قبل.",
     };
 
     private static readonly Dictionary<string, string> Arabic = new(EmailCodes)

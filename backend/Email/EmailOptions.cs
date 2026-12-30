@@ -43,6 +43,9 @@ public class EmailOptions
     /// <summary>The sign-in page of the website.</summary>
     public string SignInAddress() => SiteAddress.Trim().TrimEnd('/') + "/login";
 
+    /// <summary>The page with the button that cancels a reset of two-factor authentication (D108).</summary>
+    public string KeepTwoFactorAddress(string token) => SiteAddress.Trim().TrimEnd('/') + "/keep-two-step?token=" + Uri.EscapeDataString(token);
+
     /// <summary>The settings still missing before an email can go to the mail server, as environment variables.</summary>
     public IReadOnlyList<string> Missing()
     {

@@ -33,7 +33,8 @@ public record AuthResult(AuthOutcome Outcome, TokenResponse? Tokens = null, Appl
 }
 
 /// <summary>Registration, login, token refresh and logout (sequence flows 1, 2 and 12).</summary>
-public class AuthService(AppDbContext db, PasswordService passwords, TokenService tokens, TwoFactorTokens twoFactorTokens, TwoFactorPolicy twoFactor, EmailProofs emailProofs)
+public class AuthService(AppDbContext db, PasswordService passwords, TokenService tokens, TwoFactorTokens twoFactorTokens, TwoFactorPolicy twoFactor, EmailProofs emailProofs,
+    TwoFactorResetRules twoFactorResets)
 {
     // Checked when no account or application matches, so a wrong email takes about as long as a wrong password.
     private static readonly Lazy<string> DummyHash = new(() => new PasswordService().Hash(Guid.NewGuid().ToString()));
@@ -136,11 +137,12 @@ public class AuthService(AppDbContext db, PasswordService passwords, TokenServic
         {
             await db.SaveChangesAsync(ct);
             await locked.CommitAsync(ct);
+            var selfReset = account.TwoFactorEnabled ? await twoFactorResets.ForAsync(account, ct) : null; // D108
             var (outcome, purpose, step) = account.TwoFactorEnabled
                 ? (AuthOutcome.TwoFactorRequired, TwoFactorTokens.Verify, "Required")
                 : (AuthOutcome.TwoFactorSetupRequired, TwoFactorTokens.Setup, "SetupRequired");
             var (token, expiresAt) = twoFactorTokens.Create(account, purpose);
-            return new AuthResult(outcome, TwoFactor: new TwoFactorChallengeResponse(step, token, expiresAt, account.Email, account.Role.ToString()));
+            return new AuthResult(outcome, TwoFactor: new TwoFactorChallengeResponse(step, token, expiresAt, account.Email, account.Role.ToString(), selfReset));
         }
 
         return new AuthResult(AuthOutcome.Success, await SignInAsync(locked, ct));

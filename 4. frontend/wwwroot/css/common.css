@@ -482,6 +482,9 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect, .both) [lang="en"], html[lang=
 .one-card form:not(.first-major) { display: flex; flex-direction: column; gap: 18px; }
 .one-card .code-input input { font-size: 20px; letter-spacing: .3em; }
 .one-card .resend { margin-top: 12px; }
+.one-card .points { margin: 0 0 22px; padding-inline-start: 22px; list-style: disc; font-size: 14.5px; }
+.one-card ol.points { list-style: decimal; }
+.one-card .points li + li { margin-top: 8px; }
 .one-card .help { margin-top: 16px; font-size: 14px; color: var(--text-light); }
 .one-card .help summary { font-weight: 600; color: var(--primary); cursor: pointer; }
 .one-card .help ul { margin: 8px 0 0; padding-inline-start: 20px; list-style: disc; }

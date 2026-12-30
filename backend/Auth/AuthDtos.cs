@@ -60,9 +60,30 @@ public record ApplicationStatusResponse(string Status, string? ReviewNote, DateT
 
 /// <summary>
 /// The answer to a correct password when a code is needed (<c>Required</c>) or 2FA must be set up first
-/// (<c>SetupRequired</c>, D86). The token works only on the 2FA endpoints.
+/// (<c>SetupRequired</c>, D86). The token works only on the 2FA endpoints. <c>SelfReset</c> is there when a code is asked from
+/// a student or an evaluator.
 /// </summary>
-public record TwoFactorChallengeResponse(string TwoFactor, string TwoFactorToken, DateTime ExpiresAt, string Email, string Role);
+public record TwoFactorChallengeResponse(string TwoFactor, string TwoFactorToken, DateTime ExpiresAt, string Email, string Role,
+    TwoFactorSelfReset? SelfReset = null);
+
+/// <summary>
+/// For somebody who lost the phone and the recovery codes (D108): how long a reset by email takes, when one that was asked
+/// for takes effect (null: none waits), and from when one can be asked for after a password reset by email (null: now).
+/// </summary>
+public record TwoFactorSelfReset(int WaitMinutes, DateTime? TakesEffectAt, DateTime? PossibleFrom);
+
+public record TwoFactorResetRequest([Required, AllowedValues("ar", "en")] string Language);
+
+public record ConfirmTwoFactorResetRequest(
+    [Required] Guid? AttemptId,
+    [Required, MaxLength(32)] string Code,
+    [Required, AllowedValues("ar", "en")] string Language);
+
+/// <summary>When two-factor authentication will be turned off.</summary>
+public record TwoFactorResetResponse(DateTime TakesEffectAt);
+
+/// <summary>The secret from the link in the email.</summary>
+public record CancelTwoFactorResetRequest([Required, MaxLength(100)] string Token);
 
 public record TwoFactorSetupResponse(string OtpAuthUri, string ManualKey, byte[] QrCodePng, string Issuer, string Account);
 

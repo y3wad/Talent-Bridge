@@ -1,18 +1,21 @@
 using System.Security.Claims;
 using backend.Auth;
+using backend.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace backend.Controllers;
 
 /// <summary>
 /// Two-factor authentication (D86): setting it up, signing in with a code or a recovery code, new recovery codes,
-/// and turning it off. Every code attempt is limited per account and per IP address.
+/// turning it off, and a reset by email for a student or an evaluator who lost everything (D108). Every code attempt is
+/// limited per account and per IP address.
 /// </summary>
 [ApiController]
 [Route("api/auth/2fa")]
-public class TwoFactorController(TwoFactorService twoFactor, TwoFactorAttemptLimiter limits) : ControllerBase
+public class TwoFactorController(TwoFactorService twoFactor, TwoFactorResetService resets, TwoFactorAttemptLimiter limits) : ControllerBase
 {
     private const string PasswordChangedTitle = "Your password was changed. Sign in again.";
     private const string NormalOrTwoFactor = JwtBearerDefaults.AuthenticationScheme + "," + TwoFactorTokens.Scheme;
@@ -174,6 +177,41 @@ public class TwoFactorController(TwoFactorService twoFactor, TwoFactorAttemptLim
                 return Problem(statusCode: 409, title: "Two-factor authentication is not on.");
         }
     }
+
+    /// <summary>
+    /// For a student or an evaluator who lost the phone and the recovery codes (D108): sends a code to the account's email
+    /// address. Takes the token of the sign-in step, so the password was right. Refused (409) for the other roles, while a
+    /// reset is already waiting, and for 7 days after a password reset by email.
+    /// </summary>
+    [HttpPost("reset")]
+    [Authorize(AuthenticationSchemes = TwoFactorTokens.Scheme)]
+    [EnableRateLimiting(AuthRateLimitPolicies.TwoFactorReset)]
+    [ProducesResponseType<EmailCodeResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SendResetCode(TwoFactorResetRequest request, CancellationToken ct) => Purpose != TwoFactorTokens.Verify
+        ? Forbid()
+        : this.ToActionResult(await resets.SendCodeAsync(Email, request.Language, AuthRateLimitPolicies.ClientAddress(HttpContext), ct), Ok);
+
+    /// <summary>
+    /// The code from the email (D108). Two-factor authentication is turned off 48 hours later, at the time in the answer. A
+    /// second email goes out first, with that time and a link to cancel; if it cannot be sent, nothing is changed (503).
+    /// </summary>
+    [HttpPost("reset/confirm")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimitPolicies.TwoFactorResetConfirm)]
+    [ProducesResponseType<TwoFactorResetResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ConfirmReset(ConfirmTwoFactorResetRequest request, CancellationToken ct) =>
+        this.ToActionResult(await resets.ConfirmAsync(request, ct), Ok);
+
+    /// <summary>
+    /// Cancels a reset that still waits, with the secret from the link in the email (D108). Cancelling it again answers the
+    /// same; once two-factor authentication is off it is too late (409).
+    /// </summary>
+    [HttpPost("reset/cancel")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimitPolicies.TwoFactorResetConfirm)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> CancelReset(CancelTwoFactorResetRequest request, CancellationToken ct) =>
+        this.ToActionResult(await resets.CancelAsync(request.Token, ct), _ => NoContent());
 
     private ObjectResult TooMany((string Title, TimeSpan Wait) blocked)
     {

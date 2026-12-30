@@ -118,7 +118,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D105 | Statistics on the dashboards | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D106 | A searchable list of all accounts for Admins | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D107 | Changing Admin profiles and representatives' names | 29 Dec 2026 | Accepted 30 Dec 2026; built |
-| D108 | Two-factor self-reset for students and evaluators | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D108 | Two-factor self-reset for students and evaluators | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D109 | A closed tab stays signed out when it is reopened | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D110 | The API's error titles in Arabic | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D111 | AI models stored on the server | 29 Dec 2026 | Accepted 30 Dec 2026; built |
@@ -1142,6 +1142,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - The break-glass command takes its arguments before the web host is built, so the host never sees them, and returns before the seeders, the startup warnings and the web server.
   - Tests (`TwoFactorTests`, 14): setup of the first Admin through the setup token; the setup token and the 2FA token refused elsewhere; the short token after a password; replay of the same and an earlier step; six parallel requests with one code (exactly one passes); recovery codes once each, recorded and logged, and replaced only with a current code; old sessions of a required role ending; an optional role turning it on and off; a required role refused turning it off; the Admin reset (sessions ended, recorded with the Admin and the time, own account refused); the break-glass command run as a separate `dotnet backend.dll` process; the limits per account and per address; wrong settings stopping the startup; the warning without Admin; and a log scan at Trace level for secrets, keys, URIs, codes, recovery codes and 2FA tokens. The redaction rule tests cover the new patterns.
   - The test API runs without required roles (`TwoFactor:RequiredRoles` empty) with its own keys folder; the 2FA tests use the default roles and a manual clock.
+- **Changed by D108 (30 Dec 2026):** students and evaluators who lost the phone and the recovery codes can have two-factor authentication turned off by email, after 48 hours. For Admins and Representatives nothing changes.
 - **Changed by:** D87 (starting setup with a normal access token needs the password), D94 (the 2FA and setup tokens stop working when the password changes; turning 2FA on after a setup token and signing in are one transaction).
 - **Why:** an Admin or Representative account controls other people's data and organizations; a password alone is too weak for them. TOTP needs no SMS provider or email delivery and works offline with common apps.
 - **Source:** Step 6, item 7a, asked for by the user after item 7.
@@ -1365,6 +1366,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
     - A version that cannot be built, and one that does not contain the installed version: refused, nothing changed.
     - The update ended by force in the middle of the start: every other command refused, and `rollback` put the old version back.
     - A restore with a wrong key: it stopped before anything was stopped or deleted.
+- **Extended by D108 (30 Dec 2026):** `staging mailbox <address>` prints the newest email to an invented person, and a reset of two-factor authentication by email takes 15 minutes there instead of 48 hours.
 
 ### D100. A code confirms the email address before a registration or an ID application
 - **Decision (the user's):** nobody gets an account or sends an ID application without proving that the email address is theirs.
@@ -1388,6 +1390,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Page:** what was confirmed is kept in the tab's session storage, encrypted (as in D90). The name, the passwords and the picture are not kept there. A proof that ran out leads back to the first step, with everything typed still there. The API's titles about the code stand alone, without the message by status above them (D91).
   - **Tests:** 44 new ones in `backend.Tests` against a fake mail server and a real SMTP conversation, and 29 for the page. In Edge against the real backend: both ways in both languages, reloads in both steps, a wrong code, an address corrected, Arabic digits, phone width and dark mode. Together 19 checks in Edge, and 16 with requests sent at the same moment. All 259 backend and 330 frontend tests pass.
 - **Extended by D103 (30 Dec 2026):** the same codes also let somebody choose a new password. A code works only for what it was sent for.
+- **Extended by D108 (30 Dec 2026):** the same codes are also for a lost phone, and an email with a link follows.
 
 ### D101. The student's pages, and the major in `GET /api/auth/me`
 - **Decision:**
@@ -1655,6 +1658,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Without a mail server** the answer is 503: "A new password cannot be set yet: this site cannot send emails."
   - **The page** `/forgot-password` takes over the email typed on the sign-in page. A reload or a lost connection goes on at the same step; the new password is never kept.
   - **Tests:** 17 new ones in `backend.Tests` and 16 for the page. In Edge against the real backend: 18 checks in both languages, dark mode and phone width.
+- **Extended by D108 (30 Dec 2026):** the account remembers when its password was last changed this way. For 7 days after that, two-factor authentication cannot be reset by email, and a reset that waits ends.
 
 ### D104. Notifications on the site, and an email with the result of the ID application
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026: "as designed, with the bell, the notification list and the email with the ID application result". Built on 30 Dec 2026.
@@ -1686,6 +1690,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - `GET /api/notifications` also takes `unread=true`, for the tab.
   - Migration `NotificationsAndWaitingEmails`: two tables and one column.
   - **Tests:** `NotificationTests` (10) and `OutgoingEmailTests` (9) in `backend.Tests`; `NotificationsTests` and others in `frontend.Tests` (72 new). In Edge against the real backend: 24 checks as a team leader, an invited student, an evaluator, a university's lead, a college's representative, a company and an Admin, in both languages, three widths and dark mode, with the emails for an accepted and a rejected application.
+- **Extended by D108 (30 Dec 2026):** a second kind of email without a code, about a reset of two-factor authentication. It is sent at once and only counted here.
 
 ### D105. Statistics on the dashboards
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. **Built on 30 Dec 2026,** with the home pages (D121).
@@ -1733,7 +1738,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Tests:** one new test each for the two endpoints in `backend.Tests` (`AuthTests`, `OrganizationsTests`), 3 in `frontend.Tests`. In Edge against the real backend: 10 checks as an Admin, a university's lead and a renamed representative, in both languages, on a phone and in dark mode.
 
 ### D108. Two-factor self-reset for students and evaluators
-- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026, built on 30 Dec 2026.
 - **What a user gets:** on the page that asks for the code, "I lost my phone and my recovery codes". After the right password and a code sent by email, two-factor authentication is turned off, but only 48 hours later. This follows what D86 already planned.
 - **Safety:**
   - A second email goes out at once with the time and a link to cancel. If it cannot be sent, the request is not accepted.
@@ -1743,6 +1748,19 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - The request, a cancellation and the end are recorded with the other two-factor events.
 - **Not for Admins and Representatives:** they keep the way through an Admin (D86), because their accounts control other people's data.
 - **How:** a table `TwoFactorResets` (one migration), three endpoints, and the code service of D100 with its own purpose.
+- **Affects:** DATABASE_V2 and DOMAIN_MODEL_V2 (`TwoFactorResets`, `Accounts.PasswordResetAt`, three enums), SEQUENCE_DIAGRAMS (flow 19, and flows 2 and 14), FUNCTION_DIAGRAM, USE_CASE_DIAGRAM (UC62), `backend/Readme.md`, Swagger, the frontend and its README, the staging files, FRONTEND_GAPS, CHANGE_PLAN, PROJECT_PLAN.
+- **Details (as built, 30 Dec 2026):**
+  - **Endpoints:** `POST /api/auth/2fa/reset` takes the two-factor token of the sign-in (so the password was right in the last 5 minutes) and sends the code. `/reset/confirm` takes the code; it needs no token, because looking for the email can take longer than 5 minutes, and only the browser that asked has the attempt's ID. `/reset/cancel` takes the secret from the link.
+  - **The answer to a sign-in** has `selfReset` for students and evaluators: how long the wait is, whether a request waits, and from when one is possible. It is told only to somebody with the right password.
+  - **The second email goes out before anything is saved.** If the mail server refuses it, nothing is kept, and the same code can be tried again. The email counts in the 270 of the day, but the limit does not stop it, because the code before it was already let through.
+  - **What ends a request:** the button behind the link, a valid code or recovery code, a new password by email, an Admin's reset, or a disabled account. A new password chosen in the Settings needs a code anyway. The end is recorded as `ResetCancelled`; when the time comes, `ResetByOwner`.
+  - **Cancelled or done, never both:** each is one statement that changes only a request that still waits, so the first one wins.
+  - **When the time comes** a job turns it off, at the latest a minute later. It does the same as an Admin's reset: the secret and the recovery codes are deleted and every session ends. No second message is sent; the first one named the time.
+  - **The link** has 32 random bytes; the database has only their hash. It can do nothing but cancel this one request, says the same when it is used again, and stops working 30 days after the request ended.
+  - **The pages:** `/lost-phone` explains the wait before anything is sent, and shows the time in the visitor's time zone. The email has it in UTC, because an email does not know where it is read. `/keep-two-step` has the button, and then advises to change the password of the mailbox and of the account.
+  - **Two settings:** `TwoFactor:ResetWait` and `TwoFactor:NoResetAfterNewPassword`. The staging site waits 15 minutes, so that the end can be tried there; the real site keeps 48 hours.
+  - **For trying it on the staging site:** `staging mailbox <address>` prints the newest email to an invented person.
+  - **Tests:** 15 new ones in `backend.Tests` (`TwoFactorResetTests`) and 23 for the pages (`LostPhoneTests`); the other new frontend tests are the general ones, which take in every new page, endpoint and record. In Edge against the real backend: 26 checks as a student, an evaluator and a representative, in both languages, dark mode and phone width.
 
 ### D109. A closed tab stays signed out when it is reopened
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.

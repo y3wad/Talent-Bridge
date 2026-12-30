@@ -163,12 +163,14 @@ classDiagram
     class OutgoingEmailKind {
         <<enumeration>>
         ApplicationDecided
+        TwoFactorReset
     }
 
     class EmailCodePurpose {
         <<enumeration>>
         Registration
         PasswordReset
+        TwoFactorReset
     }
 
     class TwoFactorEventKind {
@@ -179,6 +181,9 @@ classDiagram
         RecoveryCodesReplaced
         ResetByAdmin
         ResetByServerCommand
+        ResetRequested
+        ResetCancelled
+        ResetByOwner
     }
 
     %% ==================== ENTITIES ====================
@@ -192,6 +197,7 @@ classDiagram
         +string? TwoFactorSecret
         +DateTime? TwoFactorEnabledAt
         +long? TwoFactorLastTimeStep
+        +DateTime? PasswordResetAt
         +bool TwoFactorEnabled
         --
         +Admin? Admin
@@ -269,6 +275,18 @@ classDiagram
         +TwoFactorEventKind Kind
         +string? ByAdminEmail
         +DateTime At
+        --
+        +Account Account
+    }
+
+    class TwoFactorReset {
+        +int Id
+        +string AccountEmail
+        +DateTime RequestedAt
+        +DateTime TakesEffectAt
+        +string CancelTokenHash
+        +DateTime? CancelledAt
+        +DateTime? DoneAt
         --
         +Account Account
     }
@@ -729,6 +747,7 @@ classDiagram
     RefreshToken "0..1" o-- "0..1" RefreshToken : replacedBy
     Account "1" *-- "0..*" TwoFactorRecoveryCode : "recovery codes"
     Account "1" o-- "0..*" TwoFactorEvent : "2FA history"
+    Account "1" *-- "0..*" TwoFactorReset : "lost the phone"
     Account "1" *-- "0..*" Notification : "is told"
 
     Admin "0..1" o-- "0..*" StudentVerification : reviewed
@@ -816,13 +835,14 @@ classDiagram
 
 | Entity | Table | Primary Key | Description |
 | :--- | :--- | :--- | :--- |
-| `Account` | `Accounts` | `Email` (string) | One login for every user: email, password hash, `AccountRole`, `IsActive`, and with two-factor authentication the encrypted secret, when it was turned on and the last accepted time step (D86). |
+| `Account` | `Accounts` | `Email` (string) | One login for every user: email, password hash, `AccountRole`, `IsActive`, and with two-factor authentication the encrypted secret, when it was turned on and the last accepted time step (D86). `PasswordResetAt` is the last new password chosen with a code by email (D103, D108). |
 | `RefreshToken` | `RefreshTokens` | `Id` (int) | One signed-in session's refresh token, stored only as a SHA-256 hash. Replaced on every refresh and revoked on logout, when the password is changed (D92), or when the account is disabled or its two-factor authentication is reset. Deleted 30 days after it expired (D106). |
-| `EmailConfirmation` | `EmailConfirmations` | `Id` (Guid) | One code sent to an address, stored only as a keyed hash: before a registration or an ID application (D100), or for a forgotten password (D103). Works once, for its own purpose and with its own attempt, for 15 minutes and 5 tries; deleted after 24 hours. `SendsEmail` is false for an address without an active account: the row only counts in the limits. No relationship: most of these addresses have no account. |
+| `EmailConfirmation` | `EmailConfirmations` | `Id` (Guid) | One code sent to an address, stored only as a keyed hash: before a registration or an ID application (D100), for a forgotten password (D103), or for a lost phone (D108). Works once, for its own purpose and with its own attempt, for 15 minutes and 5 tries; deleted after 24 hours. `SendsEmail` is false for an address without an active account: the row only counts in the limits. No relationship: most of these addresses have no account. |
 | `TwoFactorRecoveryCode` | `TwoFactorRecoveryCodes` | `Id` (int) | One of an account's 10 one-time recovery codes, stored only as a SHA-256 hash; `UsedAt` marks a used one (D86). |
-| `TwoFactorEvent` | `TwoFactorEvents` | `Id` (int) | The history of an account's two-factor authentication: turned on or off, a recovery code used, codes replaced, reset by an Admin or by the server command (D86). |
+| `TwoFactorEvent` | `TwoFactorEvents` | `Id` (int) | The history of an account's two-factor authentication: turned on or off, a recovery code used, codes replaced, reset by an Admin or by the server command (D86), and a reset by the owner: asked for, cancelled, done (D108). |
+| `TwoFactorReset` | `TwoFactorResets` | `Id` (int) | A student's or evaluator's request to turn two-factor authentication off after losing the phone and the recovery codes, with the time when it takes effect and the hash of the secret that cancels it (D108). At most one waits per account; deleted 30 days after it ended. |
 | `Notification` | `Notifications` | `Id` (long) | One line in an account's list of notifications, with the names it needs and the ID of the page it leads to (D104). The website writes the text. Deleted after 90 days. |
-| `OutgoingEmail` | `OutgoingEmails` | `Id` (int) | An email without a code, which waits until the day's emails have room for it (D104). |
+| `OutgoingEmail` | `OutgoingEmails` | `Id` (int) | An email without a code, which waits until the day's emails have room for it (D104), or one that was sent at once and only counts (D108). |
 | `Admin` | `Admins` | `Id` (int) | Profile of a TalentBridge staff member (site moderator or manager), with name and job title. |
 | `Organization` | `Organizations` | `Id` (int) | A company or a university (`OrganizationType`). `IsPartner` marks a university that signed a collaboration agreement. |
 | `Representative` | `Representatives` | `Id` (int) | Maintains an organization's presence and relations, manages its evaluators, posts challenges, and sends job offers for companies. Logs in through `Account`. A university has one lead (`IsLead`); its other representatives each belong to one `College` (D55). |
@@ -917,7 +937,7 @@ All C# enums (`AccountRole`, `OrganizationType`, `VerificationMethod`, `Verifica
 Because `Account.Email` and `Student.Email` are keys and foreign keys in several tables, normalize emails (trim, lowercase) before saving. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it to the migration SQL for the foreign keys that reference `Accounts.Email` or `Students.Email`. The full list is in `DATABASE_V2.md`.
 
 ### 10. Delete Behavior (Composition vs. Aggregation)
-- **Cascade Delete (`*--`):** Dependent child entities that have no standalone lifecycle: `TeamMember` and `TeamInvitation` with their `Team`, `SubmissionMember` with its `Submission`, `StudentSkill` with its `Student`, `ChallengeCategory` and `ChallengeSkill` with their `Challenge`, `JobOfferRecipient` with its `JobOffer`, `SupportMessage` with its `SupportThread`, and `RefreshToken` and `TwoFactorRecoveryCode` with their `Account`. `RefreshToken.ReplacedByToken` is set to null when the replacing token is deleted.
+- **Cascade Delete (`*--`):** Dependent child entities that have no standalone lifecycle: `TeamMember` and `TeamInvitation` with their `Team`, `SubmissionMember` with its `Submission`, `StudentSkill` with its `Student`, `ChallengeCategory` and `ChallengeSkill` with their `Challenge`, `JobOfferRecipient` with its `JobOffer`, `SupportMessage` with its `SupportThread`, and `RefreshToken`, `TwoFactorRecoveryCode` and `TwoFactorReset` with their `Account`. `RefreshToken.ReplacedByToken` is set to null when the replacing token is deleted.
 - **Restrict / SetNull (`o--`):** Historical and audit-sensitive records, such as `Submission`, `Evaluation`, `StudentVerification`, `JobOffer`, `SupportThread` and `TwoFactorEvent`, use `DeleteBehavior.Restrict` so deleting a `Team`, `Student`, `Evaluator` or `Admin` does not erase historical data. Accounts with history are disabled (`IsActive = false`) instead of deleted. `Challenge.CompletedByTeam` also uses `Restrict`, so a team that won a challenge cannot be deleted without resolving that link first.
 - **Rewards:** `Reward` uses `Restrict` and is never deleted by cascade. Rewards stay with their submission after the challenge is finished. Only an `Admin` (TalentBridge site moderators and managers) can change or delete a reward, through an explicit override in the API (D52): `UpdateByAdmin` applies the same rules as granting and records the Admin and the time; any reward can be deleted, including a winner's last one, and an offer attached to a deleted reward is kept as an offer on its own. The constructor checks the description and the amount rule (`Reward.AmountError`).
 
@@ -955,3 +975,4 @@ Login returns a short-lived access token (JWT with the email and role, not store
 - **A student's skills (D102):** picked from the list, at most 20, replaced as a whole while the student's row is held. A student can pick the starting skills and those of challenges that are or were open. A skill that only a blocked or waiting challenge names is not offered. One the student already has may stay. `Student.ProfileSetupCompleted` is set by finishing the setup, which needs one skill. Representatives, evaluators and Admins get no student's skills from any endpoint.
 - **Two-factor authentication (D86, D87):** the roles in `TwoFactor:RequiredRoles` (Admin and Representative) must use it; the others may. `Account.TwoFactorSecret` holds the TOTP secret, encrypted with Data Protection, from the moment setup starts; `TwoFactorEnabledAt` is set only when the first code is confirmed. A code is accepted only when its time step is later than `TwoFactorLastTimeStep`, checked and stored in one statement, so a code works once. The 10 recovery codes are stored as hashes and work once each. Between the password and the code the user holds only a short-lived two-factor or setup token, which nothing else accepts and which stops working when the password changes (D94). A code or recovery code is used up even if the sign-in is then refused. Until a required role has set it up, its access tokens are refused and its refresh tokens end.
 - **Resets:** an Admin resets another account's two-factor authentication, never their own; `reset-2fa` on the server does it for a locked-out last Admin. Both clear the secret and the codes, revoke the account's refresh tokens and write a `TwoFactorEvent`.
+- **A lost phone (D108):** a student or an evaluator, never an Admin or a representative, can ask for the same with the password and a code by email. It takes effect 48 hours later (`TwoFactor:ResetWait`). A second email with the time and a link to cancel goes out first; if it cannot be sent, nothing is saved. Until then the request ends with the button behind the link, a valid code or recovery code, a new password by email, an Admin's reset, or a disabled account. For 7 days after a new password by email (`Account.PasswordResetAt`) it cannot be asked for, so the mailbox alone does not open an account with two-factor authentication.

@@ -70,6 +70,7 @@ builder.Services.AddSingleton(twoFactorPolicy);
 builder.Services.AddSingleton<TwoFactorTokens>();
 builder.Services.AddSingleton<TotpService>();
 builder.Services.AddSingleton<TwoFactorAttemptLimiter>();
+builder.Services.AddScoped<TwoFactorResetRules>(); // D108
 builder.Services.AddScoped<TwoFactorService>();
 builder.Services.AddScoped<PasswordChangeService>(); // D92
 
@@ -84,6 +85,8 @@ builder.Services.AddHostedService<EmailCodeCleanup>();
 builder.Services.AddSingleton<BackgroundEmails>();
 builder.Services.AddHostedService(services => services.GetRequiredService<BackgroundEmails>());
 builder.Services.AddScoped<PasswordResetService>(); // D103
+builder.Services.AddScoped<TwoFactorResetService>(); // D108
+builder.Services.AddHostedService<TwoFactorResetWorker>();
 builder.Services.AddScoped<OutgoingEmailService>(); // D104: emails that wait for their turn
 builder.Services.AddHostedService<OutgoingEmailWorker>();
 
@@ -256,8 +259,10 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy(AuthRateLimitPolicies.Login, context => PerAddress(context, authLimits.LoginPerIp, authLimits.LoginPerIpWindowMinutes));
     // Addresses in a trusted network (for example a partner campus) register with their own, higher limit.
     // The email code before it and a forgotten password have the same numbers, each step with a counter of its own (D100, D103).
+    // Two-factor authentication reset by email, too (D108).
     foreach (var policy in new[] { AuthRateLimitPolicies.Register, AuthRateLimitPolicies.EmailCode, AuthRateLimitPolicies.EmailCodeConfirm,
-                 AuthRateLimitPolicies.PasswordReset, AuthRateLimitPolicies.PasswordResetConfirm })
+                 AuthRateLimitPolicies.PasswordReset, AuthRateLimitPolicies.PasswordResetConfirm,
+                 AuthRateLimitPolicies.TwoFactorReset, AuthRateLimitPolicies.TwoFactorResetConfirm })
         options.AddPolicy(policy, context =>
             AuthRateLimitPolicies.ClientAddress(context) is { } address && trustedNetworks.Any(n => n.Contains(address))
                 ? PerAddress(context, authLimits.RegisterPerTrustedIp, authLimits.RegisterWindowMinutes)
@@ -345,6 +350,8 @@ if (!app.Environment.IsDevelopment())
     StartupChecks.WarnAboutOpenSettings(app.Configuration, app.Logger);
     if (!twoFactorPolicy.IsRequired(backend.Models.AccountRole.Admin))
         app.Logger.LogWarning("TwoFactor:RequiredRoles does not include Admin: Admins can sign in with a password alone (D86).");
+    if (app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TwoFactorOptions>>().Value.ResetWait is var wait && wait < TimeSpan.FromHours(24))
+        app.Logger.LogWarning("TwoFactor:ResetWait is only {Wait}: the owner of an account has little time to cancel a two-factor reset (D108).", wait);
 }
 
 await AdminSeeder.SeedAsync(app.Services, app.Configuration, app.Logger);

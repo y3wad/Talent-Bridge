@@ -82,6 +82,9 @@ public static class AuthRateLimitPolicies
     /// <summary>The same two steps for a forgotten password (D103), again with the numbers of registration.</summary>
     public const string PasswordReset = "auth-password-reset";
     public const string PasswordResetConfirm = "auth-password-reset-confirm";
+    /// <summary>And for two-factor authentication reset by email: asking for the code, and confirming or cancelling (D108).</summary>
+    public const string TwoFactorReset = "auth-two-factor-reset";
+    public const string TwoFactorResetConfirm = "auth-two-factor-reset-confirm";
     public const string Refresh = "auth-refresh";
     public const string Password = "auth-password";
 
@@ -190,6 +193,7 @@ public static class RateLimitAnswers
         AuthRateLimitPolicies.Login => "Too many sign-in attempts from this network. " + TryAgainIn(retryAfter),
         AuthRateLimitPolicies.Register or AuthRateLimitPolicies.EmailCode or AuthRateLimitPolicies.EmailCodeConfirm => "Too many registrations from this network. " + TryAgainIn(retryAfter),
         AuthRateLimitPolicies.PasswordReset or AuthRateLimitPolicies.PasswordResetConfirm => "Too many password resets from this network. " + TryAgainIn(retryAfter),
+        AuthRateLimitPolicies.TwoFactorReset or AuthRateLimitPolicies.TwoFactorResetConfirm => "Too many two-factor attempts from this network. " + TryAgainIn(retryAfter),
         AuthRateLimitPolicies.Refresh => "Too many session refreshes from this network. " + TryAgainIn(retryAfter),
         AuthRateLimitPolicies.Password => "Too many password changes from this network. " + TryAgainIn(retryAfter),
         HealthEndpoint.RateLimitPolicy => "Too many health checks from this address. " + TryAgainIn(retryAfter),

@@ -109,6 +109,7 @@ sequenceDiagram
         A-->>C: 403 Forbidden
     else Valid, 2FA on (D86)
         SV->>SV: Create a 2FA token (own audience, 5 minutes)
+        Note over SV,A: For a student or evaluator also the state of a reset by email (flow 19)
         A-->>C: 200 OK with twoFactor Required and the 2FA token, no access or refresh token
     else Valid, 2FA required for the role but not set up (D86)
         SV->>SV: Create a setup token (own audience, 15 minutes)
@@ -1331,7 +1332,7 @@ Admins and Representatives must use two-factor authentication (the roles in `Two
 - **Limits (D86):** code attempts are limited per account (5 wrong codes in 15 minutes; a success resets them) and per IP address (30 attempts in 15 minutes); over either, 429 with a Retry-After header.
 - **Replay:** the last accepted time step is stored per account; a code of the same or an earlier step is refused, in one database statement.
 - **Used stays used (D94):** a code or recovery code is used up and saved before the account's row is held for the sign-in. If the sign-in is then refused, because the password changed or 2FA was reset in that moment, the code cannot be used again.
-- **Lost authenticator and recovery codes:** an Admin resets the account (for a Representative, after confirming with the organization's lead representative). For a locked-out last Admin, `dotnet backend.dll reset-2fa <email>` runs in a shell on the server.
+- **Lost authenticator and recovery codes:** an Admin resets the account (for a Representative, after confirming with the organization's lead representative). For a locked-out last Admin, `dotnet backend.dll reset-2fa <email>` runs in a shell on the server. A student or an evaluator can also do it alone, with a wait (flow 19).
 
 ```mermaid
 sequenceDiagram
@@ -1670,6 +1671,87 @@ sequenceDiagram
 
 ---
 
+## 19. A Lost Phone: Two-Factor Authentication Reset by Email
+
+A student or an evaluator who lost the phone and the recovery codes can have two-factor authentication turned off without an Admin (D108). It needs the password and a code from the account's mailbox, and it happens only 48 hours later (`TwoFactor:ResetWait`). Admins and Representatives still go to an Admin (flow 14), because their accounts control other people's data.
+
+- **The owner is told before it counts.** The second email has the time and a link to cancel. If it cannot be sent, nothing is saved, not even that the code was used.
+- **Opening the link changes nothing,** because programs that check emails for viruses open links by themselves. The page behind it has a button, and only that cancels.
+- **Whoever finds the phone or a recovery code** signs in with it, and the request ends.
+- **The mailbox alone is not enough:** for 7 days after a new password by email (flow 16, `TwoFactor:NoResetAfterNewPassword`) nobody can ask for this, and a new password ends a request that waits.
+- **The code** comes from the same service as in flow 15, with the same lifetime, tries and limits, and works only for this.
+
+```mermaid
+sequenceDiagram
+    actor U as Student or evaluator
+    participant C as Client
+    participant A as API
+    participant SV as TwoFactorResetService
+    participant DB as DbContext
+    participant M as Mail server
+
+    U->>C: Sign in with the password (flow 2, the answer says Required)
+    U->>C: Lost your phone and your recovery codes?
+    C->>A: POST /api/auth/2fa/reset (2FA token, language)
+    A->>SV: SendCode(account)
+    alt Another role, a request already waits, or a new password by email in the last 7 days
+        A-->>C: 409 Conflict
+    else Email is not set up, or the email cannot be sent
+        A-->>C: 503 Service Unavailable
+    else Over a limit
+        A-->>C: 429 Too Many Requests
+    else
+        SV->>DB: Add EmailConfirmation (TwoFactorReset), cancel the older ones
+        SV->>M: The email with the code
+        M-->>U: Email with the code
+        A-->>C: 200 OK (attempt ID, until when it works, when to ask again)
+    end
+    U->>C: Type the code
+    C->>A: POST /api/auth/2fa/reset/confirm (attempt ID, code, language)
+    A->>SV: Confirm(request)
+    SV->>DB: Count the try, then read the attempt
+    alt Unknown attempt, or a code for something else
+        A-->>C: 404 Not Found
+    else Wrong, expired, used, replaced or tried too often, or the account was disabled
+        A-->>C: 400 Bad Request (says which)
+    else Right
+        SV->>DB: Hold the account's row, use the code, add TwoFactorReset, TwoFactorEvent ResetRequested and the count of the email
+        SV->>M: The email with the time and the link
+        alt It cannot be sent
+            SV->>DB: Roll everything back
+            A-->>C: 503 Service Unavailable, the same code still works
+        else Sent
+            SV->>DB: Commit
+            M-->>U: Email with the time and the link
+            A-->>C: 200 OK (when it takes effect)
+        end
+    end
+
+    alt The link in the email
+        U->>C: Open the link (nothing happens), press the button
+        C->>A: POST /api/auth/2fa/reset/cancel (the secret from the link)
+        A->>SV: Cancel(secret)
+        alt Unknown secret, or ended more than 30 days ago
+            A-->>C: 404 Not Found
+        else Two-factor authentication is already off
+            A-->>C: 409 Conflict
+        else
+            SV->>DB: Set CancelledAt if it still waits, add TwoFactorEvent ResetCancelled
+            A-->>C: 204 No Content
+        end
+    else A valid code or recovery code at the sign-in (flow 14), or a new password by email (flow 16)
+        A->>DB: Set CancelledAt, add TwoFactorEvent ResetCancelled
+    else Nobody cancels
+        loop Every minute, and at startup
+            SV->>DB: Requests whose time has come
+            SV->>DB: Hold the account's row, set DoneAt if it still waits, clear the secret and recovery codes, revoke every refresh token, add TwoFactorEvent ResetByOwner
+        end
+        U->>C: Sign in with the password alone, and set it up again in the Settings
+    end
+```
+
+---
+
 ## Flow Summary
 
 | # | Flow | Main actor | Entities touched |
@@ -1692,6 +1774,7 @@ sequenceDiagram
 | 16 | Choose a new password with a code by email | All roles, mail server | `EmailConfirmation`, `Account`, `RefreshToken` |
 | 17 | A student's profile, skills and the setup after the first sign-in | Student | `Student`, `StudentSkill`, `Skill`, `Major`, `Challenge` |
 | 18 | Notifications on the site, and emails that wait for room | Student, representative, evaluator, mail server | `Notification`, `OutgoingEmail`, `EmailConfirmation`, `Challenge` |
+| 19 | A lost phone: two-factor authentication turned off with the password, a code by email and a wait of 48 hours; the link that cancels | Student, evaluator, mail server | `TwoFactorReset`, `TwoFactorEvent`, `EmailConfirmation`, `Account`, `OutgoingEmail` |
 
 ---
 
@@ -1717,6 +1800,9 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `POST /api/auth/2fa/setup` | Any signed-in user, or a setup token | 14 | Start setup: QR code and key |
 | `POST /api/auth/2fa/confirm` | Any signed-in user, or a setup token | 14 | Confirm the first code; returns the recovery codes |
 | `POST /api/auth/2fa/verify` | A two-factor token | 14 | Finish signing in with a code or a recovery code |
+| `POST /api/auth/2fa/reset` | A two-factor token of a student or evaluator | 19 | After a lost phone: send the code to the account's email |
+| `POST /api/auth/2fa/reset/confirm` | Anyone with the attempt's ID | 19 | Give the code; two-factor authentication is turned off 48 hours later |
+| `POST /api/auth/2fa/reset/cancel` | Anyone with the secret from the email | 19 | Cancel that |
 | `POST /api/auth/2fa/recovery-codes` | Any signed-in user | 14 | Replace the recovery codes |
 | `POST /api/auth/2fa/disable` | Any signed-in user | 14 | Turn it off (roles that may) |
 | `GET /api/admin/staff` | Admin | 12 | List the Admins |

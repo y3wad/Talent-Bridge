@@ -46,6 +46,7 @@ public class AppDbContext : DbContext
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<TwoFactorRecoveryCode> TwoFactorRecoveryCodes => Set<TwoFactorRecoveryCode>();
     public DbSet<TwoFactorEvent> TwoFactorEvents => Set<TwoFactorEvent>();
+    public DbSet<TwoFactorReset> TwoFactorResets => Set<TwoFactorReset>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -97,8 +98,17 @@ public class AppDbContext : DbContext
             e.Property(v => v.ByAdminEmail).HasMaxLength(256);
             e.HasOne(v => v.Account).WithMany().HasForeignKey(v => v.AccountEmail).OnDelete(DeleteBehavior.Restrict);
         });
+        modelBuilder.Entity<TwoFactorReset>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.CancelTokenHash).HasMaxLength(64);
+            e.HasIndex(r => r.CancelTokenHash).IsUnique();
+            // At most one per account waits for its time.
+            e.HasIndex(r => r.AccountEmail).IsUnique().HasFilter("\"CancelledAt\" IS NULL AND \"DoneAt\" IS NULL").HasDatabaseName("IX_TwoFactorResets_Waiting");
+            e.HasOne(r => r.Account).WithMany().HasForeignKey(r => r.AccountEmail).OnDelete(DeleteBehavior.Cascade);
+        });
 
-        // ---------- EmailConfirmations (D100, D103): codes sent to an address, kept 24 hours; most have no account yet ----------
+        // ---------- EmailConfirmations (D100, D103, D108): codes sent to an address, kept 24 hours; most have no account yet ----------
         modelBuilder.Entity<EmailConfirmation>(e =>
         {
             e.HasKey(c => c.Id);

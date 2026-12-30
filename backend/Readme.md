@@ -111,6 +111,8 @@ Every setting the backend reads, with its default. "Code" in the last column mea
 | `TwoFactor:PendingTokenMinutes` | 5 | Time to give the code after the password | |
 | `TwoFactor:SetupTokenMinutes` | 15 | Time to finish a required setup | |
 | `TwoFactor:Issuer` | `TalentBridge` | The name authenticator apps show | |
+| `TwoFactor:ResetWait` | `2.00:00:00` (48 hours) | After a lost phone: how long after the code by email two-factor authentication is turned off (D108) | Zero or less stops the startup; below 24 hours a warning outside Development |
+| `TwoFactor:NoResetAfterNewPassword` | `7.00:00:00` (7 days) | For how long after a new password by email that cannot be asked for (D108) | |
 | `DataProtection:KeysPath` | empty | Folder of the keys that encrypt two-factor secrets | Required outside Development |
 | `FileStorage:RootPath` | empty (`App_Data/private`) | Folder of the student ID images (D11) | Required outside Development |
 | `Verification:RetentionDays` | 30 | Days after the decision until the ID image is deleted (D53) | 30 or less |
@@ -142,7 +144,7 @@ Limits, all under `RateLimits` (D70, D77, D82, D86, D92). Over a limit the answe
 
 | Setting | Default | What it limits |
 |---|---|---|
-| `EmailCodes:SecondsBetweenCodes`, `EmailCodes:PerEmailPerHour`, `EmailCodes:PerEmailPerDay` | 60, 5, 10 | Codes sent to one email address, for registration and forgotten passwords together (D100, D103). These, and the two rows below, are not under `RateLimits` |
+| `EmailCodes:SecondsBetweenCodes`, `EmailCodes:PerEmailPerHour`, `EmailCodes:PerEmailPerDay` | 60, 5, 10 | Codes sent to one email address, for registration, forgotten passwords and lost phones together (D100, D103, D108). These, and the two rows below, are not under `RateLimits` |
 | `EmailCodes:PerIpPerDay`, `EmailCodes:PerTrustedIpPerDay` | 100, 1000 | Codes a day for one IP address, and for one in `TrustedNetworks` |
 | `EmailCodes:DailyTotal` | 270 | Emails of every kind that the whole site sends in 24 hours. Keep it below what the mail service allows. A warning in the log from 80% on |
 | `EmailCodes:KeptForCodes` | 100 | How many of them only codes may use (D104). The other emails wait until fewer than the total minus this number went out. Below 0, or not below `DailyTotal`, stops the startup |
@@ -258,6 +260,8 @@ The Admin and the representative set up two-factor authentication at their first
 
 **The VM's processor is old** (an Intel i3-3227U, two cores, without AVX2), so two settings differ there. The text AI gets 30 seconds for an answer instead of 10 (`Ai__TimeoutSeconds`); posting a challenge can take that long. The ID AI does not read the text on the card (`ID_AI_OCR=false`), because that took over 3 minutes for one card. So it does not compare the name, the university or the numbers there; it still checks whether the picture was generated or edited. The real server needs a processor with AVX2.
 
+**A lost phone (D108):** two-factor authentication is turned off after 15 minutes there instead of 48 hours (`TwoFactor__ResetWait`), so that the end can be tried. The pages and emails say 15 minutes, and the backend warns about it at every start.
+
 **The commands** are run on the VM as `~/talentbridge-staging/staging <command>`, or from another machine:
 
 ```bash
@@ -273,13 +277,14 @@ ssh tb-staging talentbridge-staging/staging update <commit>
 | `backup` | An encrypted backup in `~/talentbridge-staging/backups`, kept for 14 days. |
 | `email` | Asks for the mail service's SMTP login and key, without showing them, and writes them to `.env`. Needs a terminal: `ssh -t tb-staging talentbridge-staging/staging email`. |
 | `test-email <address> [ar\|en]` | Sends a test email and prints what the mail server said. |
+| `mailbox <address>` | Prints the newest email to an invented person, whose address ends in `.test`. Codes and links can be tried with it. |
 | `real-email <domain>` | Adds a partner university for real addresses of this domain, so a registration can be tried with one's own mailbox. The domain is kept only on the VM. While it is set, an ID application with such an address is refused, as for every partner's domain. |
 | `rollback` | Only after an update was interrupted (a lost connection, a restart of the VM): puts the old version and its database back. |
 | `compose …` | `docker compose` for this site, for example `compose ps` or `compose logs --tail 50 backend`. |
 
 **An update** builds the images one after the other while the site keeps running, and the AI images only when `ai/` changed. It also downloads the AI models' files that are missing, which are usually none (D111). Then it stops the site, backs it up, runs the migrations, starts the new version and runs `check`. If anything fails, it shows what the containers say and puts the old version back, with the database, files and keys of that backup, so nothing that was entered is lost. It refuses a version that does not contain the installed one, because the database may not fit it. Everyone may have to sign in again after an update that was put back.
 
-**Emails (D100):** the invented students have addresses ending in `.test`. Their emails are not sent: the backend keeps them in memory (`Email:TestFolder`), where the test data script reads the codes. Every other address gets a real email, at most 20 in 24 hours, because the real site uses the same account at the mail service.
+**Emails (D100):** the invented students have addresses ending in `.test`. Their emails are not sent: the backend keeps them in memory (`Email:TestFolder`), where the test data script and the command `mailbox` read them, until the backend is started again. Every other address gets a real email, at most 20 in 24 hours, because the real site uses the same account at the mail service.
 
 **The data stays** between updates; no command deletes a volume. The people, organizations and the ID picture in it are invented. Do not enter real ones: the VM is a test machine, and the key that opens its backups is on it.
 
@@ -327,7 +332,7 @@ The backend believes `X-Forwarded-For` and `X-Forwarded-Proto` only from the pro
 
 ## Email
 
-The backend sends 6-digit codes: to confirm an address before a registration or an ID application (D100), and for a forgotten password (D103). **Without a working mail server nobody can register, apply or replace a forgotten password;** the backend starts, and warns in the log.
+The backend sends 6-digit codes: to confirm an address before a registration or an ID application (D100), for a forgotten password (D103), and to turn off two-factor authentication after a lost phone (D108). **Without a working mail server nobody can register, apply, replace a forgotten password or do the last one;** the backend starts, and warns in the log.
 
 In Development nothing is sent: each email is written to `App_Data/emails` (git-ignored) as a `.txt` and an `.html` file. Open the newest one for the code.
 
@@ -409,7 +414,15 @@ Admins and Representatives must use two-factor authentication with an authentica
 
 ### Lost authenticator and recovery codes
 
-There is no self-service reset in this release, because no email is sent yet (D27). An Admin resets the account with `POST /api/admin/accounts/{email}/2fa/reset`, which clears the secret and the recovery codes, ends the account's sessions and records the reset (`TwoFactorEvents`, with the Admin and the time). The user sets 2FA up again at the next sign-in.
+**A student or an evaluator** can do it alone (D108): on the page that asks for the code, "Lost your phone and your recovery codes?".
+
+1. `POST /api/auth/2fa/reset` with the two-factor token of the sign-in and `{ "language": "en" }` sends a code to the account's email.
+2. `POST /api/auth/2fa/reset/confirm` with `{ "attemptId": "…", "code": "123456", "language": "en" }` answers with the time when two-factor authentication is turned off, 48 hours later (`TwoFactor:ResetWait`). A second email tells the owner first; if it cannot be sent, the answer is 503 and nothing is saved.
+3. Until then it ends with the button on the page behind that email's link (`POST /api/auth/2fa/reset/cancel` with `{ "token": "…" }`), with a valid code or recovery code at the sign-in, with a new password by email, or with an Admin's reset. Opening the link alone changes nothing.
+
+It is refused for 7 days after a new password by email, so that whoever has only the mailbox cannot open the account. A job looks once a minute for requests whose time has come. `TwoFactorEvents` has `ResetRequested`, `ResetCancelled` and `ResetByOwner`.
+
+**Everybody else,** and whoever cannot wait: an Admin resets the account with `POST /api/admin/accounts/{email}/2fa/reset`, which clears the secret and the recovery codes, ends the account's sessions cancels a request that waits, and records the reset (`TwoFactorEvents`, with the Admin and the time). The user sets 2FA up again at the next sign-in.
 
 - **A Representative:** before resetting, confirm the request with the organization's lead representative (for the lead, with another representative of the organization or a known contact at the organization), by a channel other than the request itself, for example a phone call to a number on record. Do not reset on the strength of an email or a support message alone.
 - **An Evaluator or a Student:** confirm the person through their organization or university the same way when in doubt.

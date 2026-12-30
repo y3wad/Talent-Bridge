@@ -41,6 +41,7 @@ flowchart LR
             UC52(["Reset two-factor authentication"])
             UC59(["See own numbers"])
             UC61(["Read notifications"])
+            UC62(["Turn off two-factor authentication after a lost phone"])
         end
 
         subgraph G9["Student Verification"]
@@ -126,6 +127,7 @@ flowchart LR
     ST --- UC60
     ST --- UC59
     ST --- UC61
+    ST --- UC62
     ST --- UC3
     ST --- UC29
     ST --- UC30
@@ -173,6 +175,7 @@ flowchart LR
     EV --- UC60
     EV --- UC59
     EV --- UC61
+    EV --- UC62
     EV --- UC7
     EV --- UC8
     EV --- UC9
@@ -338,3 +341,4 @@ flowchart LR
 | UC59 | See own numbers | Student, Representative, Evaluator, Admin | See numbers about the own work on the home page: what waits, what is open and what was reached. Each role gets its own, for exactly what it may see (a college's representatives and evaluators only their college); an Admin also gets registrations and submissions per week (D105). | `Challenge`, `Submission`, `Team`, `JobOfferRecipient`, `Student`, `StudentVerification`, `SupportThread` |
 | UC60 | Set a new password with an email code | Student, Representative, Evaluator, Admin | For a forgotten password: ask for a code, then give it with a new password. The answer is the same for an address without an account, which gets no email. Every session of the account ends; two-factor authentication stays on (D103). | `EmailConfirmation`, `Account`, `RefreshToken` |
 | UC61 | Read notifications | Student, Representative, Evaluator | See what others did that concerns the own work: invitations and answers, decisions, results, offers, requests that wait. The bell shows how many are unread. Each one leads to its page and is then read; all can be marked at once. They are deleted after 90 days (D104). | `Notification` |
+| UC62 | Turn off two-factor authentication after a lost phone | Student, Evaluator | For somebody without the phone and the recovery codes: after the password, ask for a code by email and give it. It is turned off 48 hours later. A second email has the time and a link; the page behind it cancels the request with a button. A valid code cancels it too. Refused for 7 days after a new password by email. Admins and Representatives go to an Admin (UC52) (D108). | `TwoFactorReset`, `EmailConfirmation`, `Account`, `TwoFactorRecoveryCode`, `TwoFactorEvent` |

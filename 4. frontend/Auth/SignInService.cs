@@ -40,6 +40,9 @@ public sealed class SignInService(ApiClient api, AuthSession session)
     /// <summary>The email that this tab has just used: registered, typed at the sign-in, or given a new password. The next page fills it in once.</summary>
     public string? NewEmail { get; set; }
 
+    /// <summary>The sign-in step of somebody without the phone and the recovery codes, for the page that helps them (D108). It takes it once.</summary>
+    public TwoFactorChallengeResponse? LostPhone { get; set; }
+
     public async Task<SignInResult> SignInAsync(string email, string password, bool remember, CancellationToken ct = default)
     {
         var response = await api.SendRawAsync(HttpMethod.Post, "api/auth/login", new { email, password }, ApiAuth.None, ct: ct);

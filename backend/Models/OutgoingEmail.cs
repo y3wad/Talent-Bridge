@@ -4,11 +4,14 @@ namespace backend.Models;
 public enum OutgoingEmailKind
 {
     /// <summary>An Admin has decided on an ID application. The email does not say how: the applicant sees it after signing in.</summary>
-    ApplicationDecided
+    ApplicationDecided,
+    /// <summary>Two-factor authentication will be turned off, with the link that cancels it (D108). It never waits: it goes out before the request is accepted.</summary>
+    TwoFactorReset
 }
 
 /// <summary>
-/// An email that may wait for its turn (D104): it goes out only while enough of the day's emails are left for codes.
+/// An email without a code. One that may wait for its turn (D104) goes out only while enough of the day's emails are left
+/// for codes; one that cannot wait is here already sent, only to count in the day's emails (D108).
 /// Deleted 24 hours after it went out, until when it counts in the day's emails, or 7 days after it was made.
 /// </summary>
 public class OutgoingEmail

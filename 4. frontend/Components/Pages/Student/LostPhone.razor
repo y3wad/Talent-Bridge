@@ -1,0 +1,240 @@
+@* For a student or an evaluator who lost the phone and the recovery codes (D108, UC62): a code by email, and two-step
+   verification is turned off, but only after the waiting time. The sign-in page leads here after the right password. What
+   was started is kept in the tab: on a phone the page is often loaded again after a look into the mailbox. *@
+@page "/lost-phone"
+@layout PublicLayout
+@attribute [Translated]
+@inherits TranslatedComponent
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inject ApiClient Api
+@inject AuthSession Session
+@inject SignInService SignIn
+@inject ITabStore<StartedTwoFactorReset> Kept
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+@inject TimeProvider Time
+@inject VisitorClock Clock
+
+<PageTitle>@Title | TalentBridge</PageTitle>
+<main class="container one-card">
+  <section>
+    @if (stage == Stage.Explain)
+    {
+        var wait = L.WaitTime(TimeSpan.FromMinutes(challenge!.SelfReset!.WaitMinutes));
+        <h1 @ref="title" tabindex="-1">@Title</h1>
+        <p class="lead">@L.T("إن فقدت هاتفك ورموز الاسترداد معاً، نوقف التحقق بخطوتين في حسابك:", "If you have lost both your phone and your recovery codes, we turn off two-step verification for your account:")
+          <bdi class="sent-to" dir="ltr">@challenge.Email</bdi></p>
+        <ol class="points">
+          <li>@L.T("نرسل إلى بريدك رمزاً من 6 أرقام، وتدخله هنا.", "We send a 6-digit code to your email, and you enter it here.")</li>
+          <li>@L.T($"يتوقف التحقق بخطوتين بعد {wait}، وليس فوراً. يحميك هذا إن كان من يطلبه شخصاً غيرك.", $"Two-step verification is turned off after {wait}, not at once. That protects you if it is somebody else who asks.")</li>
+          <li>@L.T("تصلك في الحال رسالة ثانية فيها الموعد ورابط لإلغاء الطلب.", "A second email comes right away, with the time and a link to cancel.")</li>
+          <li>@L.T("بعد ذلك تسجّل الدخول بكلمة مرورك وحدها، ثم تفعّل التحقق بخطوتين من جديد على هاتفك الجديد.", "After that you sign in with your password alone. Then turn two-step verification on again with your new phone.")</li>
+        </ol>
+        @if (challenge.SelfReset.PossibleFrom is { } from && from > Now)
+        {
+            <p class="notice"><Icon Name="info" />@L.T($"اخترت كلمة مرور جديدة عن طريق البريد قبل وقت قصير. لحماية حسابك لا يمكن هذا قبل {When(from)}. إن لم تستطع الانتظار فتواصل مع مسؤول المنصة.", $"You chose a new password by email a short time ago. To protect your account, this is possible only from {When(from)}. If you can't wait, ask an admin of the platform.")</p>
+        }
+        else
+        {
+            <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+            @if (stepEnded)
+            {
+                <a href="login" class="btn btn-primary btn-block btn-lg" @onclick="ToSignIn" @onclick:preventDefault>@L.T("تسجيل الدخول من جديد", "Sign in again")</a>
+            }
+            else
+            {
+                <button type="button" class="btn btn-primary btn-block btn-lg" disabled="@(working || ApiProblem.Blocks(error, Time))" @onclick="SendAsync">
+                  @if (working)
+                  {
+                      <Icon Name="loader" class="spin" />@L.T("جارٍ الإرسال...", "Sending...")
+                  }
+                  else
+                  {
+                      <Icon Name="mail" />@L.T("إرسال الرمز", "Send the code")
+                  }
+                </button>
+            }
+        }
+        <p class="below"><a href="login" @onclick="ToSignIn" @onclick:preventDefault>@L.T("العودة لتسجيل الدخول", "Back to sign-in")</a></p>
+    }
+    else if (stage == Stage.Code)
+    {
+        <h1 @ref="title" tabindex="-1">@Title</h1>
+        <p class="lead" id="l-code-note">@L.T("أرسلنا رمزاً من 6 أرقام إلى:", "We sent a 6-digit code to:")
+          <bdi class="sent-to" dir="ltr">@started!.Email</bdi>
+          @if (started.CodeExpiresAt - Now is { Ticks: > 0 } left)
+          {
+              @L.T($"الرمز صالح لمدة {L.WaitTime(left)}.", $"It works for {L.WaitTime(left)}.")
+          }
+        </p>
+        @if (sentAgain)
+        {
+            <p class="notice" role="status"><Icon Name="mail" />@L.T("أرسلنا رمزاً جديداً. الرمز السابق لم يعد صالحاً.", "We sent a new code. The one before it no longer works.")</p>
+        }
+        <form @onsubmit="ConfirmAsync">
+          <div class="field code-input">
+            <label for="l-code">@L.T("الرمز", "Code")</label>
+            <div class="input-box"><Icon Name="shield-check" /><input id="l-code" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code"
+                 maxlength="16" required @bind="code" aria-describedby="l-code-note"></div>
+          </div>
+          <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+          <button type="submit" class="btn btn-primary btn-block btn-lg" disabled="@(working || !fromResend && ApiProblem.Blocks(error, Time))">@L.T("طلب إيقاف التحقق بخطوتين", "Ask to turn off two-step verification")</button>
+        </form>
+        @if (challenge is not null && !stepEnded)
+        {
+            <div class="resend"><WaitButton Until="ResendAt" Disabled="working" OnClick="SendAgainAsync">@L.T("إرسال رمز جديد", "Send a new code")</WaitButton></div>
+        }
+        <details class="help">
+          <summary>@L.T("لم تصلك الرسالة؟", "No email?")</summary>
+          <ul>
+            <li>@L.T("قد تتأخر دقيقة. انظر أيضاً في مجلد الرسائل غير المرغوبة (Spam).", "It can take a minute. Look in the spam or junk folder too.")</li>
+            <li>@L.T("إن انتهت مدة الرمز فسجّل الدخول من جديد واطلب رمزاً آخر.", "If the code has expired, sign in again and ask for another one.")</li>
+          </ul>
+        </details>
+        <p class="below"><a href="login" @onclick="ToSignIn" @onclick:preventDefault>@L.T("العودة لتسجيل الدخول", "Back to sign-in")</a></p>
+    }
+    else if (stage == Stage.Done)
+    {
+        <span class="done-mark"><Icon Name="hourglass" /></span>
+        <h1 @ref="title" tabindex="-1">@Title</h1>
+        <p class="lead">@L.T("يتوقف التحقق بخطوتين في حسابك في هذا الموعد:", "Two-step verification is turned off for your account at this time:")
+          <b class="sent-to">@When(takesEffectAt)</b></p>
+        <ul class="points">
+          <li>@L.T("بعد هذا الموعد سجّل الدخول ببريدك وكلمة مرورك، ثم فعّل التحقق بخطوتين من جديد في الإعدادات.", "From then on, sign in with your email and password. Then turn two-step verification on again in the settings.")</li>
+          <li>@L.T("إن وجدت هاتفك أو أحد رموز الاسترداد قبله فسجّل الدخول به كالمعتاد، فيُلغى الطلب.", "If you find your phone or a recovery code before that, sign in with it as usual: that cancels the request.")</li>
+          <li>@L.T("أرسلنا إليك رسالة فيها الموعد ورابط الإلغاء.", "We sent you an email with the time and a link to cancel.")</li>
+        </ul>
+        <a href="" class="btn btn-primary btn-block btn-lg">@L.T("الصفحة الرئيسية", "Home page")</a>
+    }
+  </section>
+</main>
+
+@code {
+    /// <summary>Loading: whether this tab has asked for a code already is not known yet.</summary>
+    private enum Stage { Loading, Explain, Code, Done }
+
+    private Stage stage;
+    private TwoFactorChallengeResponse? challenge; // of the sign-in page; not there after a reload
+    private StartedTwoFactorReset? started;
+    private DateTime takesEffectAt;
+    private string? code;
+    private bool working, sentAgain, fromResend; // a new code is on its way; the error is about asking for one
+    private bool stepEnded;                      // the password was checked too long ago for another code
+    private bool toTitle;
+    private string? toField;
+    private ApiError? error;
+    private ElementReference title;
+
+    private DateTime Now => Time.GetUtcNow().UtcDateTime;
+    private DateTime? ResendAt => fromResend && error?.RetryAt is { } later && later > started!.ResendAt ? later : started!.ResendAt;
+    private string When(DateTime utc) => L.DateAndTime(Clock.ToLocal(utc));
+
+    private string Title => stage switch
+    {
+        Stage.Code => L.T("أدخل الرمز من بريدك", "Enter the code from your email"),
+        Stage.Done => L.T("وصل طلبك", "Your request is in"),
+        _ => L.T("فقدت هاتفك؟", "Lost your phone?"),
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.Account is { } account) // signed in: it is turned off in the Settings
+        {
+            Nav.NavigateTo(account.HomePath);
+            return;
+        }
+        (challenge, SignIn.LostPhone) = (SignIn.LostPhone, null);
+        started = await Kept.LoadAsync();
+        if (started?.CodeExpiresAt <= Now || challenge is not null && !Same(started?.Email, challenge.Email))
+            started = null;
+        if (started is not null)
+            stage = Stage.Code;
+        else if (challenge?.SelfReset is not null)
+            stage = Stage.Explain;
+        else
+            Nav.NavigateTo("login"); // the password comes first
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (toTitle)
+        {
+            toTitle = false;
+            await Js.InvokeVoidAsync("tb.showResult", title);
+        }
+        if (toField is { } field)
+        {
+            toField = null;
+            await Js.InvokeVoidAsync("tb.focusProblem", field);
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        if (!working && await SendCodeAsync(again: false)) // pressed twice before the button was drawn as disabled
+            (stage, toField) = (Stage.Code, "l-code");
+    }
+
+    private async Task SendAgainAsync()
+    {
+        if (!working && await SendCodeAsync(again: true))
+            (code, sentAgain, fromResend, toField) = (null, true, false, "l-code");
+    }
+
+    private async Task<bool> SendCodeAsync(bool again)
+    {
+        (working, error, fromResend, sentAgain) = (true, null, again, false);
+        try
+        {
+            var answer = await Api.PostWithTokenAsync<EmailCodeResponse>("api/auth/2fa/reset", challenge!.TwoFactorToken, new { language = L.Current });
+            error = answer.Error;
+            if (answer.Error is { Status: 401 } ended) // the 5 minutes of the sign-in step are over
+                (stepEnded, error) = (true, ended with { Title = ApiTitles.StepExpired });
+            if (answer.Value is not { } sent)
+                return false;
+            started = new(sent.Email, sent.AttemptId, sent.ExpiresAt, sent.ResendAt);
+            await Kept.SaveAsync(started);
+            return true;
+        }
+        finally
+        {
+            working = false;
+        }
+    }
+
+    private async Task ConfirmAsync()
+    {
+        if (working)
+            return;
+        (working, error, fromResend, sentAgain) = (true, null, false, false);
+        try
+        {
+            var answer = await Api.PostAsync<TwoFactorResetResponse>("api/auth/2fa/reset/confirm",
+                new { attemptId = started!.AttemptId, code = code!.Trim(), language = L.Current }, ApiAuth.None);
+            error = answer.Error;
+            if (answer.Value is not { } asked)
+            {
+                if (error?.IsRateLimited != true)
+                    toField = "l-code";
+                return;
+            }
+            takesEffectAt = asked.TakesEffectAt;
+            await Kept.ClearAsync();
+            (stage, toTitle) = (Stage.Done, true);
+        }
+        finally
+        {
+            working = false;
+        }
+    }
+
+    // the sign-in page fills in the address
+    private void ToSignIn()
+    {
+        SignIn.NewEmail = started?.Email ?? challenge?.Email;
+        Nav.NavigateTo("login");
+    }
+
+    private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+}

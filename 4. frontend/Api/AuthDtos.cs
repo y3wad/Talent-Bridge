@@ -14,7 +14,16 @@ public sealed record TokenResponse(
     bool FirstSignIn = false);
 
 /// <summary>A correct password when a code is needed ("Required") or 2FA must be set up first ("SetupRequired").</summary>
-public sealed record TwoFactorChallengeResponse(string TwoFactor, string TwoFactorToken, DateTime ExpiresAt, string Email, string Role);
+public sealed record TwoFactorChallengeResponse(string TwoFactor, string TwoFactorToken, DateTime ExpiresAt, string Email, string Role,
+    TwoFactorSelfReset? SelfReset = null);
+
+/// <summary>
+/// Turning two-factor authentication off by email, for a student or an evaluator who lost everything (D108): how long it takes, when a
+/// request that waits takes effect, and from when one can be made after a password reset by email.
+/// </summary>
+public sealed record TwoFactorSelfReset(int WaitMinutes, DateTime? TakesEffectAt, DateTime? PossibleFrom);
+
+public sealed record TwoFactorResetResponse(DateTime TakesEffectAt);
 
 /// <summary>The answer (403) to an applicant whose ID application is not approved yet.</summary>
 public sealed record ApplicationStatusResponse(string Status, string? ReviewNote, DateTime SubmittedAt);

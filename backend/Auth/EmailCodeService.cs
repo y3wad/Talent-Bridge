@@ -12,7 +12,8 @@ namespace backend.Auth;
 /// <summary>
 /// Confirms that an email address belongs to the person who wants to register or apply (D100): sends a code to it, and
 /// gives a signed proof for the right code. Nobody gets an account or sends an ID application without that proof.
-/// The codes themselves, with their limits, are also those of a forgotten password (D103, <see cref="PasswordResetService"/>).
+/// The codes themselves, with their limits, are also those of a forgotten password (D103, <see cref="PasswordResetService"/>)
+/// and of a lost phone (D108, <see cref="TwoFactorResetService"/>).
 /// </summary>
 public class EmailCodeService(
     AppDbContext db, IEmailSender sender, EmailProofs proofs, EmailCodeLimiter limiter,
@@ -31,20 +32,26 @@ public class EmailCodeService(
             return refusal;
         if (!sender.CanSendTo(email))
             return Fail<EmailCodeResponse>(ServiceError.Unavailable, "Registration is not possible yet: this site cannot send emails.");
+        return await SendCodeAsync(email, EmailCodePurpose.Registration, (code, minutes) => EmailTexts.Code(email, code, minutes, request.Language), address, ct);
+    }
 
+    /// <summary>Makes a code within the limits and sends it. The caller has checked that emails can be sent to the address.</summary>
+    internal async Task<ServiceResult<EmailCodeResponse>> SendCodeAsync(
+        string email, EmailCodePurpose purpose, Func<string, int, EmailMessage> text, IPAddress? address, CancellationToken ct)
+    {
         var code = EmailProofs.NewCode();
-        var (attempt, limit) = await ReserveAsync(email, code, EmailCodePurpose.Registration, sendsEmail: true, address, ct);
+        var (attempt, limit) = await ReserveAsync(email, code, purpose, sendsEmail: true, address, ct);
         if (attempt is null)
             return limit!;
 
         try
         {
-            await sender.SendAsync(EmailTexts.Code(email, code, _o.LifetimeMinutes, request.Language));
+            await sender.SendAsync(text(code, _o.LifetimeMinutes));
         }
         catch (EmailNotSentException ex)
         {
-            logger.LogWarning(ex, "A confirmation email was not sent (may have arrived all the same: {MaybeSent}).", ex.MaybeSent);
-            // What certainly did not go out does not count, so the student can try again at once.
+            logger.LogWarning(ex, "An email with a code was not sent (may have arrived all the same: {MaybeSent}).", ex.MaybeSent);
+            // What certainly did not go out does not count, so the visitor can try again at once.
             if (!ex.MaybeSent)
             {
                 await db.EmailConfirmations.Where(c => c.Id == attempt.Id).ExecuteDeleteAsync(CancellationToken.None);

@@ -41,6 +41,9 @@ namespace backend.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("PasswordResetAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1298,6 +1301,48 @@ namespace backend.Migrations
                     b.ToTable("TwoFactorRecoveryCodes");
                 });
 
+            modelBuilder.Entity("backend.Models.TwoFactorReset", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AccountEmail")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("CancelTokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DoneAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("TakesEffectAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountEmail")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TwoFactorResets_Waiting")
+                        .HasFilter("\"CancelledAt\" IS NULL AND \"DoneAt\" IS NULL");
+
+                    b.HasIndex("CancelTokenHash")
+                        .IsUnique();
+
+                    b.ToTable("TwoFactorResets");
+                });
+
             modelBuilder.Entity("backend.Models.Admin", b =>
                 {
                     b.HasOne("backend.Models.Account", "Account")
@@ -1895,6 +1940,17 @@ namespace backend.Migrations
                 });
 
             modelBuilder.Entity("backend.Models.TwoFactorRecoveryCode", b =>
+                {
+                    b.HasOne("backend.Models.Account", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountEmail")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Account");
+                });
+
+            modelBuilder.Entity("backend.Models.TwoFactorReset", b =>
                 {
                     b.HasOne("backend.Models.Account", "Account")
                         .WithMany()

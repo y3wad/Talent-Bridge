@@ -37,6 +37,8 @@ services:
       EmailCodes__KeptForCodes: "10"
       # Emails to the invented students, whose addresses end in .test: seed.py reads their codes there. In memory only.
       Email__TestFolder: /data/test-emails
+      # Nobody can try out the end of a wait of 48 hours (D108). The backend warns about this at every start.
+      TwoFactor__ResetWait: "00:15:00"
     tmpfs:
       - /data/test-emails:uid=1654,gid=1654,mode=0700
 

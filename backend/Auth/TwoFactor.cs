@@ -30,6 +30,12 @@ public class TwoFactorOptions
 
     /// <summary>The name authenticator apps show.</summary>
     public string Issuer { get; set; } = "TalentBridge";
+
+    /// <summary>How long after its owner asked for it by email two-factor authentication is turned off (D108).</summary>
+    public TimeSpan ResetWait { get; set; } = TimeSpan.FromHours(48);
+
+    /// <summary>For how long after a password reset by email that cannot be asked for: the mailbox alone must not open both locks (D108).</summary>
+    public TimeSpan NoResetAfterNewPassword { get; set; } = TimeSpan.FromDays(7);
 }
 
 /// <summary>Which roles must use 2FA, parsed once; a wrong role name stops the startup.</summary>
@@ -46,6 +52,9 @@ public sealed class TwoFactorPolicy
             roles.Add(role);
         }
         RequiredRoles = roles;
+        if (options.Value.ResetWait <= TimeSpan.Zero)
+            throw new InvalidOperationException(
+                $"{TwoFactorOptions.SectionName}:ResetWait must be longer than zero, for example 2.00:00:00 for 48 hours: the owner needs time to cancel a reset.");
     }
 
     public IReadOnlySet<AccountRole> RequiredRoles { get; }
@@ -227,7 +236,7 @@ public record TwoFactorResult<T>(TwoFactorOutcome Outcome, T? Value = default)
 /// <summary>Setup, codes, recovery codes, turning off and resets of two-factor authentication (D86).</summary>
 public class TwoFactorService(
     AppDbContext db, TotpService totp, AuthService auth, PasswordService passwords, TwoFactorPolicy policy, TwoFactorTokens twoFactorTokens,
-    IOptions<TwoFactorOptions> options, TimeProvider time, ILogger<TwoFactorService> logger)
+    TwoFactorResetRules resets, IOptions<TwoFactorOptions> options, TimeProvider time, ILogger<TwoFactorService> logger)
 {
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
@@ -403,12 +412,32 @@ public class TwoFactorService(
         return TwoFactorOutcome.Success;
     }
 
-    /// <summary>False when no account has the email.</summary>
-    private async Task<bool> ResetAsync(string email, TwoFactorEventKind kind, string? adminEmail, CancellationToken ct)
+    /// <summary>
+    /// The time of a reset by the owner has come (D108). False when it was cancelled at the last moment, or the account was
+    /// disabled meanwhile, which ends the request.
+    /// </summary>
+    public async Task<bool> FinishResetByOwnerAsync(string email, int resetId, CancellationToken ct)
+    {
+        if (!await ResetAsync(email, TwoFactorEventKind.ResetByOwner, null, ct, resetId))
+            return false;
+        logger.LogWarning("Two-factor authentication of account {AccountRef} was turned off: its owner asked for it by email and nobody cancelled it. Its sessions were ended.",
+            AuthAttemptLimiter.AccountRef(email));
+        return true;
+    }
+
+    /// <summary>False when no account has the email, or when the owner's request (<paramref name="ownReset"/>) no longer waits.</summary>
+    private async Task<bool> ResetAsync(string email, TwoFactorEventKind kind, string? adminEmail, CancellationToken ct, int? ownReset = null)
     {
         await using var locked = await AccountLock.TakeAsync(db, email, ct);
         if (locked is null)
             return false;
+        if (ownReset is { } id && !(locked.Account.IsActive && await resets.FinishAsync(id, ct)))
+        {
+            await resets.CancelWaitingAsync(email, ct); // only for a disabled account: its owner cannot sign in to cancel it
+            await db.SaveChangesAsync(ct);
+            await locked.CommitAsync(ct);
+            return false;
+        }
         await ClearAsync(locked.Account, ct);
         await auth.RevokeAllAsync(locked, ct);
         Record(email, kind, adminEmail);
@@ -423,6 +452,7 @@ public class TwoFactorService(
         account.TwoFactorEnabledAt = null;
         account.TwoFactorLastTimeStep = null;
         db.TwoFactorRecoveryCodes.RemoveRange(await db.TwoFactorRecoveryCodes.Where(c => c.AccountEmail == account.Email).ToListAsync(ct));
+        await resets.CancelWaitingAsync(account.Email, ct); // or it would turn off what is set up next
     }
 
     /// <summary>
@@ -445,7 +475,19 @@ public class TwoFactorService(
         var updated = await db.Accounts
             .Where(a => a.Email == account.Email && (a.TwoFactorLastTimeStep == null || a.TwoFactorLastTimeStep < step))
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.TwoFactorLastTimeStep, step), ct);
-        return updated == 1;
+        if (updated != 1)
+            return false;
+        await CancelResetAsync(account.Email, ct);
+        return true;
+    }
+
+    /// <summary>Whoever has a valid code or recovery code has not lost them, so a reset by email that still waits ends (D108).</summary>
+    private async Task CancelResetAsync(string email, CancellationToken ct)
+    {
+        if (!await resets.CancelWaitingAsync(email, ct))
+            return;
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("The two-factor reset of account {AccountRef} was cancelled by a valid code.", AuthAttemptLimiter.AccountRef(email));
     }
 
     private async Task<bool> UseRecoveryCodeAsync(string email, string recoveryCode, CancellationToken ct)
@@ -460,6 +502,7 @@ public class TwoFactorService(
             return false;
         Record(email, TwoFactorEventKind.RecoveryCodeUsed);
         await db.SaveChangesAsync(ct);
+        await CancelResetAsync(email, ct);
         var left = await db.TwoFactorRecoveryCodes.CountAsync(c => c.AccountEmail == email && c.UsedAt == null, ct);
         logger.LogWarning("A recovery code was used to sign in to account {AccountRef}; {Left} left.", AuthAttemptLimiter.AccountRef(email), left);
         return true;

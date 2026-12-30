@@ -6,12 +6,14 @@ public enum EmailCodePurpose
     /// <summary>Confirms a new address before a registration or an ID application (D100).</summary>
     Registration,
     /// <summary>Lets the owner of an account choose a new password (D103).</summary>
-    PasswordReset
+    PasswordReset,
+    /// <summary>Asks to turn two-factor authentication off, after the right password (D108).</summary>
+    TwoFactorReset
 }
 
 /// <summary>
-/// One code sent to an email address: before a registration or an ID application (D100), or for a forgotten password
-/// (D103). The code itself is never stored, only a keyed hash that also covers the attempt's id. Rows are deleted 24
+/// One code sent to an email address: before a registration or an ID application (D100), for a forgotten password (D103),
+/// or for a lost phone (D108). The code itself is never stored, only a keyed hash that also covers the attempt's id. Rows are deleted 24
 /// hours after they were made; until then they are also what the limits per address and for the whole site are counted from.
 /// </summary>
 public class EmailConfirmation

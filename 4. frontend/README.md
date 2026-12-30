@@ -90,6 +90,13 @@ Some titles say everything: `ApiTitles.SaysItAll`, for now those about the email
 - `Auth/TabStore.cs` keeps an object in the tab's session storage, encrypted. The registration (`StartedRegistration`) and the new password (`StartedPasswordReset`) use it, so a reload goes on at the same step. Passwords and codes are never kept.
 - The styles of `.one-card` in `wwwroot/css/common.css` are for a page with one small form in the middle.
 
+## A lost phone (D108)
+
+On the page that asks for the two-factor code, a student or an evaluator finds "Lost your phone and your recovery codes?". It leads to `/lost-phone`, which explains the wait, sends a code and takes it. The sign-in page hands over its two-factor token in memory (`SignInService.LostPhone`), so the page works only after the right password. What was asked for is kept in the tab (`StartedTwoFactorReset`): after a reload the code can still be entered, but another one needs the password again.
+
+- `/keep-two-step?token=…` is the page behind the link in the second email. Opening it sends nothing; only its button calls the API, because programs that check emails open links by themselves. The backend writes this address (`EmailOptions.KeepTwoFactorAddress`), so change both together.
+- While a request waits, the sign-in page shows its time. For Admins and representatives, whose accounts only an Admin can reset, it says so.
+
 ## Forms (D98)
 
 - **Text fields use `@bind`**, or `@bind` with `@bind:event="oninput"` where the page must react to every key. Never `value="@text"` with `@oninput`: over a real network the server's answer is older than what the field holds by then, and letters get lost. On localhost it looks fine. `InputTests` fails on such a field.

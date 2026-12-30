@@ -26,6 +26,9 @@ public class Account
     /// <summary>The last sign-in with password, and code where needed; a refresh does not count (D106). Null: never, or not since the column exists.</summary>
     public DateTime? LastSignInAt { get; set; }
 
+    /// <summary>The last time a new password was chosen with a code by email (D103). For 7 days after it, two-factor authentication cannot be reset by email too (D108).</summary>
+    public DateTime? PasswordResetAt { get; set; }
+
     /// <summary>The TOTP secret, encrypted with Data Protection (D86). Set when setup starts; null when 2FA is off.</summary>
     public string? TwoFactorSecret { get; set; }
 

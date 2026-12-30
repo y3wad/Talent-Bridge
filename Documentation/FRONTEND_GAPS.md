@@ -42,6 +42,7 @@ The rule for the release (D96): every page shows real data, in both languages. A
 | Sign-in | `/login` | Both | **Real** |
 | Registration and ID application | `/register`, `/apply` | Both | **Real** (D98, D100) |
 | Forgotten password | `/forgot-password` | Both | **Real** (D103) |
+| Lost phone, and the link that cancels it | `/lost-phone`, `/keep-two-step` | Both | **Real** (D108) |
 | Settings of every role | `/settings`, and `/settings` under `/company`, `/university`, `/evaluator`, `/admin` | Both | **Real** (D121) |
 | Student: dashboard, challenges, challenge details, team, solution and result, projects | `/dashboard`, `/challenges`, `/challenges/{id}`, `/team`, `/team/{id}`, `/team/{id}/solution`, `/projects` | Both | **Real** (D101) |
 | Student: setup after the first sign-in | `/welcome` | Both | **Real** (D102) |
@@ -88,6 +89,7 @@ Built on 26 December 2026 (D88 to D91); the 2FA settings came with the Settings 
 | ID application for other universities: pick a listed university or type one, major, ID image (JPEG, PNG or WebP, 5 MB) | `GET /api/universities?search=`, `GET .../colleges`, `POST /api/verifications` (multipart) | Built on 28 December 2026: the same page, also at `/apply` (D98) | None | Done, with the email code (D100) |
 | Confirming the email address before both: a 6-digit code | `POST /api/auth/email-code`, `/email-code/confirm` | The first step of `Register` (D100) | None | Done |
 | A forgotten password, for every role: a code by email, then a new password | `POST /api/auth/password-reset`, `/password-reset/confirm` | `ForgotPassword` (`/forgot-password`), from the sign-in page (D103) | None | Done |
+| A lost phone, for students and evaluators: a code by email, then two-factor authentication is turned off after 48 hours; cancelling it | `POST /api/auth/2fa/reset`, `/reset/confirm`, `/reset/cancel` | `LostPhone` (`/lost-phone`), from the page that asks for the code, and `KeepTwoStep` (`/keep-two-step`), from the email (D108) | None | Done |
 | Application result at login: Pending, Rejected (with the note), Approved (then signs in) | `POST /api/auth/login` (403 with the application) | None | Handled in the sign-in flow | Done; an email with the result: 7 |
 
 ## Student

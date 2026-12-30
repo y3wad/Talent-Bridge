@@ -86,6 +86,7 @@ public static partial class FieldErrors
         ["TeamId"] = "الفريق",
         ["Title"] = "العنوان",
         ["ToMajorId"] = "التخصص الجديد",
+        ["Token"] = "الرابط",
         ["Type"] = "النوع",
         ["UniversityId"] = "الجامعة",
         ["UpToId"] = "الإشعار",

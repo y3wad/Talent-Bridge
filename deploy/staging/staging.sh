@@ -13,6 +13,7 @@
 #   staging.sh email               asks for the mail service's SMTP login and key, without showing them
 #   staging.sh test-email <address> [ar|en]
 #                                  sends a test email and shows the mail server's answer
+#   staging.sh mailbox <address>   the newest email to an invented person, whose address ends in .test
 #   staging.sh real-email <domain> adds a partner university for real addresses of this domain, to try a registration
 #   staging.sh rollback            after an interrupted update: puts the old version and its database back
 #   staging.sh compose ...         docker compose for this site, for example: compose logs --tail 50 backend
@@ -225,6 +226,14 @@ email() {
   echo "Saved in $home/.env. Now send a test email: $home/staging test-email <address>"
 }
 
+# Emails to invented people are not sent; the backend keeps them in memory until it stops (D100).
+mailbox() {
+  [[ $1 == *@*.test ]] || fail "$1 does not end in .test: its emails were really sent."
+  docker compose exec -T backend sh -c \
+    'cd /data/test-emails && file=$(grep -lixF -- "To: $1" *.txt 2> /dev/null | tail -1) && [ -n "$file" ] && cat -- "$file"' sh "$1" \
+    || fail "No email to $1 since the backend was last started."
+}
+
 # Kept only in this VM's settings: a tester's own email domain does not belong in the repository.
 real_email() {
   [[ $1 =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || fail "$1 is not a domain."
@@ -421,6 +430,7 @@ case $command in
   backup) use_installed; lock; backup ;;
   email) use_installed; lock; no_interrupted_update; email ;;
   test-email) use_installed; docker compose exec -T backend dotnet backend.dll send-test-email "${1:?an address}" "${2:-ar}" ;;
+  mailbox) use_installed; mailbox "${1:?the address of an invented person, ending in .test}" ;;
   real-email) use_installed; lock; no_interrupted_update; real_email "${1:?a domain, for example example.com}" ;;
   rollback) lock; rollback ;;
   compose) use_installed; docker compose "$@" ;;

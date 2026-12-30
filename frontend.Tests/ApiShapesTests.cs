@@ -37,6 +37,7 @@ public partial class ApiShapesTests
         typeof(JobOfferWinRef), typeof(JobOfferRecipientResponse), typeof(JobOfferResponse), typeof(ReceivedJobOfferResponse),
         typeof(RepresentativeRef), typeof(StaffRef), typeof(ReportedStudentRef), typeof(ThreadSummaryResponse), typeof(MessageResponse), typeof(ThreadDetailResponse),
         typeof(TwoFactorStatusResponse), typeof(TwoFactorSetupResponse), typeof(TwoFactorEnabledResponse), typeof(RecoveryCodesResponse),
+        typeof(TwoFactorChallengeResponse), typeof(TwoFactorSelfReset), typeof(TwoFactorResetResponse),
         typeof(StatisticsResponse), typeof(StudentStatistics), typeof(RepresentativeStatistics), typeof(JobOfferStatistics), typeof(UniversityStatistics),
         typeof(EvaluatorStatistics), typeof(AdminStatistics), typeof(WaitingStatistics), typeof(TotalStatistics), typeof(WeekStatistics),
         typeof(NotificationResponse), typeof(UnreadNotificationsResponse));
