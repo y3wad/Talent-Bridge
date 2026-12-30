@@ -274,12 +274,12 @@ public class SettingsTests
 
     public static TheoryData<string> OtherRoles => ["company", "university", "admin", "evaluator"];
 
-    /// <summary>Representatives and Admins cannot turn it off; an evaluator can.</summary>
+    /// <summary>Only Admins cannot turn it off (D123).</summary>
     [Theory]
     [MemberData(nameof(OtherRoles))]
     public void Every_role_has_what_it_may_do(string role)
     {
-        var required = role != "evaluator";
+        var required = role == "admin";
         var status = new TwoFactorStatusResponse(true, required, 10);
         var (text, turnOff, renew, password) = role switch
         {
@@ -290,7 +290,12 @@ public class SettingsTests
         };
 
         Assert.Equal((!required, true, true), (turnOff, renew, password));
-        Assert.Contains(role switch { "admin" => "ask another Admin to reset it", "evaluator" => "Turn it off while you still have the old one", _ => "on the Support page" }, text);
+        Assert.Contains(role switch
+        {
+            "admin" => "ask another Admin to reset it",
+            "evaluator" => "the sign-in page helps you with a code to your email",
+            _ => "an Admin of the platform resets it", // a representative who lost the phone (D108, D123)
+        }, text);
 
         static (string, bool, bool, bool) Read<TRig, T>(TRig rig, Func<TRig, IRenderedComponent<T>> open) where TRig : SignedInRig<TRig> where T : IComponent
         {

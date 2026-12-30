@@ -87,7 +87,8 @@ public record CancelTwoFactorResetRequest([Required, MaxLength(100)] string Toke
 
 public record TwoFactorSetupResponse(string OtpAuthUri, string ManualKey, byte[] QrCodePng, string Issuer, string Account);
 
-public record TwoFactorStatusResponse(bool Enabled, bool Required, int RecoveryCodesLeft);
+/// <summary>Suggested: for the home page of a Representative without it who has not dismissed the suggestion (D123).</summary>
+public record TwoFactorStatusResponse(bool Enabled, bool Required, int RecoveryCodesLeft, bool Suggested);
 
 /// <summary>Recovery codes are shown once; tokens are included when setup finished a sign-in.</summary>
 public record TwoFactorEnabledResponse(IReadOnlyList<string> RecoveryCodes, TokenResponse? Tokens);

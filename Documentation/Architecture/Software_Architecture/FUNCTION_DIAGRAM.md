@@ -36,7 +36,7 @@ flowchart TB
         F15["Role-based authorization (Student, Representative, Evaluator, Admin)"]
         F16["Find any account by name, email, role or organization, and disable or re-enable it (Admin; takes effect at once)"]
         F17["Add, list and change admin staff profiles (Admin; first Admin seeded from configuration)"]
-        F18["Two-factor authentication: set up with a QR code, sign in with a code or a recovery code, new recovery codes, turn off (required for Admins and Representatives)"]
+        F18["Two-factor authentication: set up with a QR code, sign in with a code or a recovery code, new recovery codes, turn off (required for Admins, suggested to Representatives)"]
         F19["Reset a user's two-factor authentication (Admin); server command for a locked-out last Admin"]
         F1A["Limit sign-ins, registrations, refreshes, codes and password changes per address, email or account"]
         F1B["Health check of the database and the AI services (hosts and monitoring)"]
@@ -189,7 +189,7 @@ flowchart TB
 ## Key Business Rules
 
 - Every login is one `Account`, identified by its normalized email, with one `AccountRole` and one matching profile. Admins have a staff profile (name, job title). A disabled account cannot log in, and its open sessions stop working at once. A session uses a short-lived access token and a refresh token that is replaced on every use. A replaced token used again ends every session of the account, except within 10 seconds, when several tabs renewing together get the same new one (D94).
-- Admins and Representatives must use two-factor authentication with an authenticator app; Evaluators and Students may (D86). A code works once, 10 one-time recovery codes replace a lost app, and an Admin can reset another account. Turning it on needs the password (D87).
+- Admins must use two-factor authentication with an authenticator app; Representatives, Evaluators and Students may (D86, D123). A representative's home page suggests it until it is on or the suggestion is dismissed. A code works once, 10 one-time recovery codes replace a lost app, and an Admin can reset another account. Turning it on needs the password (D87).
 - Changing the password needs the current one, and a code with two-factor authentication on. It ends every other session of the account (D92) and every sign-in still in progress with the old password (D94).
 - A forgotten password is replaced with a code sent to the account's email address (D103). The answer never shows whether an address has an account, and takes the same time. Every session ends, and two-factor authentication stays on.
 - A student or an evaluator who lost the phone and the recovery codes can have two-factor authentication turned off with the password and a code by email, 48 hours later (D108). A second email tells the time and has a link whose page cancels it with a button; a valid code cancels it too. Not possible for 7 days after a new password by email, and never for Admins and Representatives.

@@ -164,7 +164,7 @@ The user's list, complete, so that nothing is lost. Same way of working as befor
 | Part | Status |
 |---|---|
 | 1. Emails on staging: new tries, a second name server, `.test` addresses not counted | **Done** 30 Dec 2026 (D122); the check on the VM follows with its next update |
-| 2. Two-factor authentication required for Admins only | Planned (D123) |
+| 2. Two-factor authentication required for Admins only | **Done** 30 Dec 2026 (D123) |
 | 3. Profile photo and background for every role | Planned (D124) |
 | 4. The first click on the menu after typing in a search field | Planned |
 | 5a. Security review | Planned (D125) |
@@ -429,6 +429,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 33. **Swagger: a summary and an example everywhere (D112), done 30 Dec 2026** (descriptions in the backend only; nothing in how the API works). All 126 endpoints have a summary, and all request bodies an example with invented people. New tests fail when one is missing, or when the API would refuse an example. Checked: all backend tests (342, 5 new), and the Swagger page in Edge.
 34. **The finished platform on the staging site, done 30 Dec 2026** (D99). The site has the version with every part of the work order, and invented accounts for every role: an Admin, a company's representative and evaluator, a university's lead, college representative and evaluator, two students and one applicant. Every step of the test lists was first tried in Edge against the local backend with the same test data. On the site itself: the update's own checks (health with both AI services, HTTPS, the home page, sign-in and sign-out), and a forgotten password with its email. Not tried there yet: emails to real addresses, until the user has entered the mail service's login on the VM.
 35. **Emails on staging (D122), done 30 Dec 2026.** The user's `test-email` failed because the VM's network lost the name lookup. Reaching the mail server is now tried up to five times within the same 20 seconds, and the email itself goes out once. The staging backend has a second name server. Emails to `.test` addresses no longer count towards the day's total. New: `staging check-email [times]`, which signs in to the mail service without sending anything. For faster tests on one computer, `backend.Tests` can run in parts at the same time, each with its own test database (`TALENTBRIDGE_TEST_PART`).
+36. **Two-factor authentication for Admins only (D123), done 30 Dec 2026.** Representatives turn it on and off like students and evaluators. Their home page suggests it until it is on or dismissed. A representative who lost the phone still goes through an Admin.
 
 ## Documentation audit (26 Dec 2026)
 

@@ -47,10 +47,10 @@ APPLICANT = "applicant@mail.test"
 # For the accounts file: role, email, who it is.
 FOR_TESTING = [
     ("Admin", ADMIN, "Yours: the script never signs in with it. Asks you to set up two-factor authentication."),
-    ("Representative", REPRESENTATIVE, "Rania Example, Example Company. Asks you to set up two-factor authentication."),
+    ("Representative", REPRESENTATIVE, "Rania Example, Example Company. The dashboard suggests two-factor authentication."),
     ("Evaluator", EVALUATOR, "Omar Sample, Example Company. Posted both challenges."),
-    ("Representative", LEAD, "Layla Example, lead of Test University. Asks you to set up two-factor authentication."),
-    ("Representative", COLLEGE_REPRESENTATIVE, "Yousef Sample, Test University, Information Technology only. Asks for two-factor authentication too."),
+    ("Representative", LEAD, "Layla Example, lead of Test University."),
+    ("Representative", COLLEGE_REPRESENTATIVE, "Yousef Sample, Test University, Information Technology only."),
     ("Evaluator", UNIVERSITY_EVALUATOR, "ريم تجربة, Test University, Information Technology."),
     ("Student", STUDENT_1, "Sara Example, Test University, Software Engineering."),
     ("Student", STUDENT_2, "آدم تجربة, Test University, Computer Science."),

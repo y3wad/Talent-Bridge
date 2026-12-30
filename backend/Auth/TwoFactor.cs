@@ -19,8 +19,8 @@ public class TwoFactorOptions
 {
     public const string SectionName = "TwoFactor";
 
-    /// <summary>Comma-separated roles that must use 2FA. Empty means none (the test API).</summary>
-    public string RequiredRoles { get; set; } = "Admin,Representative";
+    /// <summary>Comma-separated roles that must use 2FA: only Admins (D123). Empty means none (the test API).</summary>
+    public string RequiredRoles { get; set; } = "Admin";
 
     /// <summary>Lifetime of the token that waits for a code after a correct password.</summary>
     public int PendingTokenMinutes { get; set; } = 5;
@@ -246,7 +246,18 @@ public class TwoFactorService(
         if (account is null)
             return null;
         var left = await db.TwoFactorRecoveryCodes.CountAsync(c => c.AccountEmail == email && c.UsedAt == null, ct);
-        return new TwoFactorStatusResponse(account.TwoFactorEnabled, policy.IsRequired(account.Role), account.TwoFactorEnabled ? left : 0);
+        var required = policy.IsRequired(account.Role);
+        // Representatives control the data of their organization, so it is suggested to them until it is on (D123).
+        var suggested = account is { Role: AccountRole.Representative, TwoFactorEnabled: false, TwoFactorSuggestionDismissedAt: null } && !required;
+        return new TwoFactorStatusResponse(account.TwoFactorEnabled, required, account.TwoFactorEnabled ? left : 0, suggested);
+    }
+
+    /// <summary>The suggestion is not shown again to this account, on any device (D123).</summary>
+    public async Task DismissSuggestionAsync(string email, CancellationToken ct)
+    {
+        var now = Now;
+        await db.Accounts.Where(a => a.Email == email && a.TwoFactorSuggestionDismissedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.TwoFactorSuggestionDismissedAt, now), ct);
     }
 
     /// <summary>

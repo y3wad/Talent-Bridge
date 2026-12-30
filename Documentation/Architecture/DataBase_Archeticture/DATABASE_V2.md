@@ -90,6 +90,7 @@ erDiagram
         DateTime TwoFactorEnabledAt "nullable"
         long TwoFactorLastTimeStep "nullable"
         DateTime PasswordResetAt "nullable"
+        DateTime TwoFactorSuggestionDismissedAt "nullable"
     }
     EmailConfirmations {
         Guid Id PK
@@ -421,6 +422,7 @@ One row for every login. Store the email normalized (trimmed, lowercase).
 | TwoFactorEnabledAt | DateTime? | timestamptz | | When two-factor authentication was turned on by the first valid code (UTC); null while off or during setup |
 | TwoFactorLastTimeStep | long? | bigint | | The last accepted TOTP time step; a code of this step or an earlier one is refused (replay protection) |
 | PasswordResetAt | DateTime? | timestamptz | | When a new password was last chosen with a code by email (UTC, D103). For 7 days after that, two-factor authentication cannot be reset by email (D108). Null when it never happened since the column was added on 30 December 2026 |
+| TwoFactorSuggestionDismissedAt | DateTime? | timestamptz | | When a representative dismissed the suggestion to turn two-factor authentication on (UTC, D123). Null: it is still shown while two-factor authentication is off |
 
 ### RefreshTokens
 
@@ -992,6 +994,7 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 - **Notifications and waiting emails (D104):** the migration `NotificationsAndWaitingEmails` adds both tables and `StudentVerifications.Language` (`ar` for older applications). `Notifications` cascades from `Accounts`. The emails of the last 24 hours are the rows of `EmailConfirmations` that send one, together with those of `OutgoingEmails` that were sent; both are counted under the same lock.
 - **Two-factor authentication (D86):** TOTP secrets are kept in `Accounts`, encrypted with ASP.NET Core Data Protection, whose keys live in a folder outside the database (`DataProtection:KeysPath`). A database backup without that folder cannot decrypt the secrets, so both are backed up together. Recovery codes are stored hashed; the history of changes is in `TwoFactorEvents`.
 - **A lost phone (D108):** the migration `TwoFactorSelfReset` adds `TwoFactorResets` and `Accounts.PasswordResetAt`. `DoneAt` and `CancelledAt` are set with one statement each that only touches a row where both are empty, so a request is either cancelled or done, never both. The request, the use of the code and the count of the second email are saved in one transaction, which commits only after that email was sent.
+- **Two-factor authentication for Admins only (D123):** the migration `TwoFactorSuggestion` adds `Accounts.TwoFactorSuggestionDismissedAt`.
 - **Primary key types:** `Challenges.Id` and `Teams.Id` are `Guid` (`uuid` in PostgreSQL), generated in the application. `Accounts.Email` and `Students.Email` are email keys, so every reference to a student (`Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `TeamInvitations.StudentEmail`, `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`) is an email.
 - **Email keys:** always trim and lowercase emails before saving, so the key stays consistent across tables. A changed email must propagate from `Accounts` to every referencing table, including through `Students`. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it in the migration SQL for every foreign key that references `Accounts.Email` or `Students.Email` (see "Working with the schema"). `StudentVerifications.Email` is a plain column, kept as it was at application time.
 - **Partner universities:** only a university can be a partner. A partner needs an `EmailDomain`. Students of non-partner universities can use the whole site except `University` challenges.

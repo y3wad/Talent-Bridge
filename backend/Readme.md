@@ -72,7 +72,7 @@ Depending on the setup:
 | `ASPNETCORE_HTTP_PORTS` | The port the API listens on behind a proxy, for example `8080`. |
 | `ForwardedHeaders__KnownProxies__0`, `ForwardedHeaders__KnownNetworks__0`, `ForwardedHeaders__ForwardLimit` | The reverse proxy or proxies (D71). |
 | `Hsts__MaxAgeDays` | `7` for the first deployment, then `365` (D74). |
-| `TwoFactor__RequiredRoles` | The roles that must use two-factor authentication, separated by commas (default `Admin,Representative`, D86). An unknown role stops the startup; leaving `Admin` out logs a warning. |
+| `TwoFactor__RequiredRoles` | The roles that must use two-factor authentication, separated by commas (default `Admin`, D86, D123). An unknown role stops the startup; leaving `Admin` out logs a warning. |
 | `Ai__BaseUrl`, `IdVerificationAi__BaseUrl` | The two AI services, for example `http://text-ai:8765`; empty means the backend works without them. |
 | `Logging__LogLevel__Default` | `Information` by default; logs are redacted at every level (D73). |
 
@@ -107,7 +107,7 @@ Every setting the backend reads, with its default. "Code" in the last column mea
 | `Jwt:RefreshTokenDays` | 14 | How long an unused session lasts (D29) | Must be above 0 |
 | `Jwt:RefreshReuseGraceSeconds` | 10 | How long a refresh token that was just swapped still gets the same new one, so tabs that renew together stay signed in (D94). Later, a second use ends every session of the account | 0 to 60; 0 turns it off; anything else stops the startup |
 | `Seed:AdminEmail`, `AdminPassword`, `AdminName`, `AdminJobTitle` | none; job title `Administrator` | The first Admin (D31) | First start only |
-| `TwoFactor:RequiredRoles` | `Admin,Representative` | Roles that must use two-factor authentication (D86) | An unknown role stops the startup |
+| `TwoFactor:RequiredRoles` | `Admin` | Roles that must use two-factor authentication (D86, D123) | An unknown role stops the startup |
 | `TwoFactor:PendingTokenMinutes` | 5 | Time to give the code after the password | |
 | `TwoFactor:SetupTokenMinutes` | 15 | Time to finish a required setup | |
 | `TwoFactor:Issuer` | `TalentBridge` | The name authenticator apps show | |
@@ -256,7 +256,7 @@ The whole platform on our test VM, to try every finished part in a browser (D99)
 ssh tb-staging cat talentbridge-staging-accounts.txt
 ```
 
-The Admin and the representative set up two-factor authentication at their first sign-in. The script has an Admin account of its own, so yours stays yours.
+The Admin sets up two-factor authentication at the first sign-in. The script has an Admin account of its own, so yours stays yours.
 
 **The VM's processor is old** (an Intel i3-3227U, two cores, without AVX2), so two settings differ there. The text AI gets 30 seconds for an answer instead of 10 (`Ai__TimeoutSeconds`); posting a challenge can take that long. The ID AI does not read the text on the card (`ID_AI_OCR=false`), because that took over 3 minutes for one card. So it does not compare the name, the university or the numbers there; it still checks whether the picture was generated or edited. The real server needs a processor with AVX2.
 
@@ -272,7 +272,7 @@ ssh tb-staging talentbridge-staging/staging update <commit>
 |---|---|
 | `update <commit or branch>` | Moves the site to a newer version, in one go (below). |
 | `check` | The API with its database and both AI services (`/health`), HTTPS with the right certificate, the redirect from port 80, and, in a real browser, the home page, signing in and signing out. |
-| `reset` | Deletes everything except the Admin accounts, with their two-factor authentication, and makes the test data again with the same passwords. Asks first, and makes a backup. The representatives set up two-factor authentication again. |
+| `reset` | Deletes everything except the Admin accounts, with their two-factor authentication, and makes the test data again with the same passwords. Asks first, and makes a backup. |
 | `seed` | Makes the test data that is missing and writes the accounts file again. |
 | `backup` | An encrypted backup in `~/talentbridge-staging/backups`, kept for 14 days. |
 | `email` | Asks for the mail service's SMTP login and key, without showing them, and writes them to `.env`. Needs a terminal: `ssh -t tb-staging talentbridge-staging/staging email`. |
@@ -415,7 +415,7 @@ Whoever has `Jwt:SigningKey` can make access tokens for any account. With a refr
 
 ## Two-factor authentication
 
-Admins and Representatives must use two-factor authentication with an authenticator app (TOTP, as in Google Authenticator); Evaluators and Students may turn it on (D86). The roles come from `TwoFactor:RequiredRoles`.
+Admins must use two-factor authentication with an authenticator app (TOTP, as in Google Authenticator); Representatives, Evaluators and Students may turn it on (D86, D123). The roles come from `TwoFactor:RequiredRoles`.
 
 - **Sign-in:** with 2FA on, `POST /api/auth/login` answers `{ "twoFactor": "Required", "twoFactorToken": … }` instead of the tokens. Send the code to `POST /api/auth/2fa/verify` with that token as the bearer token, as `{ "code": "123456" }` or `{ "recoveryCode": "XXXX-XXXX-XXXX-XXXX" }`, within 5 minutes. If the password changes in the meantime, the token stops working (401) and the user signs in again; a code that was already accepted stays used (D94).
 - **Setup:** a role that must use 2FA and has not set it up gets `"twoFactor": "SetupRequired"` and a setup token (15 minutes) that works only for `POST /api/auth/2fa/setup` (the QR code, the `otpauth://` URI and the key to type in) and `POST /api/auth/2fa/confirm` (the first code; answers with the 10 recovery codes, shown once, and the tokens). Its old sessions stop working until setup is done. The first Admin, seeded from configuration, sets it up at the first sign-in. Other roles start setup with their normal access token and their password, `{ "password": "…" }` (D87), so a stolen access token alone cannot turn 2FA on; a wrong password counts against the code limit.

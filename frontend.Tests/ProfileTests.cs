@@ -227,10 +227,11 @@ public class ProfileTests
         using (var rig = new CompanyRig(language))
         {
             var s = rig.Sample;
-            rig.Answer("api/challenges", Samples.Page(s.Challenge, s.Blocked)).Answer("api/job-offers", new[] { s.Offer });
+            rig.Answer("api/challenges", Samples.Page(s.Challenge, s.Blocked)).Answer("api/job-offers", new[] { s.Offer })
+                .Answer("api/auth/2fa", new TwoFactorStatusResponse(false, false, 0, Suggested: true));
             Read(Ready(rig.Open<CompanyProfile>()));
             var home = rig.Open<CompanyDashboard>();
-            home.WaitForAssertion(() => Assert.True(home.Has(".numbers-time") && home.Has(".row-card")));
+            home.WaitForAssertion(() => Assert.True(home.Has(".numbers-time") && home.Has(".row-card") && home.Has(".setup-card")));
             Read(home);
         }
         using (var rig = new UniversityRig(language: language))

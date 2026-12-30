@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using backend.Auth;
 using backend.Models;
 using backend.Tests.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
@@ -242,6 +243,54 @@ public class TwoFactorTests(ApiFactory api) : ApiTest(api)
         api.NextStep();
         Expect(await api.Call(POST, "/api/auth/2fa/disable", new { password = ApiFactory.AdminPassword, code = api.Code(admin.Secret) }, admin.AccessToken),
             409, "required for your role");
+    }
+
+    // ---------- only Admins must, and the suggestion for Representatives (D123) ----------
+
+    [Fact]
+    public async Task By_default_only_Admins_must_use_it_and_Representatives_turn_it_on_and_off()
+    {
+        Assert.Equal("Admin", new TwoFactorOptions().RequiredRoles);
+        var rep = await AddRepresentative(await CreateCompany());
+        await using var api = new TwoFactorTestApi(Api, ("TwoFactor:RequiredRoles", new TwoFactorOptions().RequiredRoles));
+        Assert.Equal("SetupRequired", (await api.Login(ApiFactory.AdminEmail, ApiFactory.AdminPassword))["twoFactor"].GetString());
+
+        Expect(await api.Call(GET, "/api/auth/me", token: rep.AccessToken), 200);
+        Assert.False(string.IsNullOrEmpty((await api.Login(rep.Email, Password))["accessToken"].GetString()));
+        var account = await api.SetUp(rep.Email, Password, rep.AccessToken);
+        api.NextStep();
+        Assert.Equal("Required", (await api.Login(rep.Email, Password))["twoFactor"].GetString());
+        Expect(await api.Call(POST, "/api/auth/2fa/disable", new { password = Password, code = api.Code(account.Secret) }, rep.AccessToken), 204);
+        Assert.False(string.IsNullOrEmpty((await api.Login(rep.Email, Password))["accessToken"].GetString()));
+    }
+
+    [Fact]
+    public async Task A_representative_gets_the_suggestion_until_it_is_on_or_dismissed()
+    {
+        var (company, setsUp, dismisses) = (await CreateCompany(), default(Session)!, default(Session)!);
+        (setsUp, dismisses) = (await AddRepresentative(company), await AddRepresentative(company));
+        var (uni, domain) = await CreatePartnerUniversity();
+        var student = await RegisterStudent(uni, domain);
+        await using var api = new TwoFactorTestApi(Api, ("TwoFactor:RequiredRoles", "Admin"));
+        async Task<bool> Suggested(string token) => (await api.Call(GET, "/api/auth/2fa", token: token))["suggested"].GetBoolean();
+
+        Assert.True(await Suggested(setsUp.AccessToken));
+        var account = await api.SetUp(setsUp.Email, Password, setsUp.AccessToken);
+        Assert.False(await Suggested(setsUp.AccessToken));
+        api.NextStep();
+        Expect(await api.Call(POST, "/api/auth/2fa/disable", new { password = Password, code = api.Code(account.Secret) }, setsUp.AccessToken), 204);
+        Assert.True(await Suggested(setsUp.AccessToken)); // off again, and never dismissed
+
+        Expect(await api.Call(POST, "/api/auth/2fa/suggestion/dismiss", token: dismisses.AccessToken), 204);
+        Expect(await api.Call(POST, "/api/auth/2fa/suggestion/dismiss", token: dismisses.AccessToken), 204);
+        Assert.False(await Suggested(dismisses.AccessToken));
+        Assert.True(await Suggested(setsUp.AccessToken)); // only for this account
+        await api.SetUp(dismisses.Email, Password, dismisses.AccessToken); // still possible
+
+        Assert.False(await Suggested(student.AccessToken));
+        var admin = await api.SetUpRequired(ApiFactory.AdminEmail, ApiFactory.AdminPassword);
+        Assert.False(await Suggested(admin.AccessToken));
+        Expect(await api.Call(POST, "/api/auth/2fa/suggestion/dismiss"), 401);
     }
 
     // ---------- resets ----------

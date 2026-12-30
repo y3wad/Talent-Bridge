@@ -4,6 +4,7 @@ using frontend.Tests.Infrastructure;
 using Microsoft.AspNetCore.Components;
 using TalentBridge.Api;
 using TalentBridge.Components.Pages.Company;
+using TalentBridge.Components.Pages.University;
 using TalentBridge.Components.Shared;
 using TalentBridge.Services;
 
@@ -137,6 +138,41 @@ public class HomeNumbersTests
         var page = rig.Open<CompanyDashboard>();
         page.WaitForAssertion(() => Assert.Contains("Open to students", page.Text()));
         return page;
+    }
+
+    // ---------- the suggestion to turn on two-step verification (D123) ----------
+
+    private const string TwoFactor = "api/auth/2fa", Dismiss = $"{TwoFactor}/suggestion/dismiss";
+
+    [Fact]
+    public void Representatives_see_the_suggestion_until_they_dismiss_it()
+    {
+        using var rig = new CompanyRig();
+        rig.Answer(TwoFactor, new TwoFactorStatusResponse(false, false, 0, Suggested: true)).Refuse(Dismiss, HttpStatusCode.InternalServerError, "An unexpected error occurred.");
+        var page = OpenHome(rig);
+        page.WaitForAssertion(() => Assert.True(page.Has(".setup-card")));
+        Assert.Equal("company/settings#two-step", page.Find(".setup-card a").GetAttribute("href"));
+
+        page.Button("Don't show this again").Click();
+        page.WaitForAssertion(() => Assert.True(page.Has(".setup-card .api-problem"))); // it stays, with the reason
+        rig.On(Dismiss, _ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        page.Button("Don't show this again").Click();
+        page.WaitForAssertion(() => Assert.False(page.Has(".setup-card")));
+        Assert.Equal(2, rig.Calls(Dismiss).Count);
+
+        using var university = new UniversityRig();
+        university.Answer(TwoFactor, new TwoFactorStatusResponse(false, false, 0, Suggested: true));
+        var home = university.Open<UniversityDashboard>();
+        home.WaitForAssertion(() => Assert.Equal("university/settings#two-step", home.Find(".setup-card a").GetAttribute("href")));
+    }
+
+    [Fact]
+    public void Without_the_suggestion_or_an_answer_nothing_is_shown()
+    {
+        using var rig = new CompanyRig();
+        Assert.False(OpenHome(rig).Has(".setup-card")); // the API does not answer
+        rig.Answer(TwoFactor, new TwoFactorStatusResponse(true, false, 10));
+        Assert.False(OpenHome(rig).Has(".setup-card"));
     }
 
     /// <summary>The API's list of challenges, by the status that is asked for.</summary>

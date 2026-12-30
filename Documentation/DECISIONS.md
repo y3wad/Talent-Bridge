@@ -96,7 +96,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D83 | Faster tests: shared instances per limit configuration, slow limit tests marked, a fast local run | 17 Dec 2026 | Accepted; changed by D84 |
 | D84 | Faster tests from measurements: a delete-based reset and a smaller counter test instead of shared instances | 17 Dec 2026 | Accepted |
 | D85 | Startup checks outside Development: a writable ID image folder is required; open settings are warned about | 17 Dec 2026 | Accepted |
-| D86 | Two-factor authentication with TOTP: required for Admins and Representatives, optional for the others | 17 Dec 2026 | Accepted; changed by D87, D94 |
+| D86 | Two-factor authentication with TOTP: required for Admins and Representatives, optional for the others | 17 Dec 2026 | Accepted; changed by D87, D94 and D123: required for Admins only |
 | D87 | Starting 2FA setup with a normal access token requires the password | 17 Dec 2026 | Accepted |
 | D88 | The frontend stays Blazor Server for the first release; it forwards each user's address to the API | 26 Dec 2026 | Accepted |
 | D89 | The frontend moves to .NET 10 | 26 Dec 2026 | Accepted |
@@ -133,6 +133,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D120 | Pages for the support chat | 30 Dec 2026 | Accepted |
 | D121 | Settings, profiles and home pages for every role, unknown addresses, and a test that no endpoint is forgotten | 30 Dec 2026 | Accepted |
 | D122 | A mail server that cannot be reached is tried again, and invented addresses do not count | 30 Dec 2026 | Accepted |
+| D123 | Two-factor authentication is required for Admins only, and suggested to representatives | 30 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1143,6 +1144,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - The break-glass command takes its arguments before the web host is built, so the host never sees them, and returns before the seeders, the startup warnings and the web server.
   - Tests (`TwoFactorTests`, 14): setup of the first Admin through the setup token; the setup token and the 2FA token refused elsewhere; the short token after a password; replay of the same and an earlier step; six parallel requests with one code (exactly one passes); recovery codes once each, recorded and logged, and replaced only with a current code; old sessions of a required role ending; an optional role turning it on and off; a required role refused turning it off; the Admin reset (sessions ended, recorded with the Admin and the time, own account refused); the break-glass command run as a separate `dotnet backend.dll` process; the limits per account and per address; wrong settings stopping the startup; the warning without Admin; and a log scan at Trace level for secrets, keys, URIs, codes, recovery codes and 2FA tokens. The redaction rule tests cover the new patterns.
   - The test API runs without required roles (`TwoFactor:RequiredRoles` empty) with its own keys folder; the 2FA tests use the default roles and a manual clock.
+- **Changed by D123 (30 Dec 2026):** only Admins must use it. Representatives turn it on and off like everyone else, and their home page suggests it.
 - **Changed by D108 (30 Dec 2026):** students and evaluators who lost the phone and the recovery codes can have two-factor authentication turned off by email, after 48 hours. For Admins and Representatives nothing changes.
 - **Changed by:** D87 (starting setup with a normal access token needs the password), D94 (the 2FA and setup tokens stop working when the password changes; turning 2FA on after a setup token and signing in are one transaction).
 - **Why:** an Admin or Representative account controls other people's data and organizations; a password alone is too weak for them. TOTP needs no SMS provider or email delivery and works offline with common apps.
@@ -1849,3 +1851,17 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Name servers on staging:** the VM's own first (read from `/etc/resolv.conf` at every command), then 1.1.1.1, with 3 seconds and 5 attempts per lookup. Measured on the VM with a first server that never answers: the address came after 4 seconds, before that not at all. Only the backend and `ai-models` have this. The others look up only each other, which Docker answers itself.
   - **The count:** only with `Email:TestFolder` set, and only for addresses ending in `.test`. Such an address also gets its email when the day's total is used up. Without that setting, as on the real site, every email counts.
   - **Tests:** 12 new ones against a small mail server with TLS that breaks off at every step (`FakeMailServer`): each time the email arrived once. One new test for the count.
+
+### D123. Two-factor authentication is required for Admins only, and suggested to representatives
+- **Decision (the user's):** only Admins must use two-factor authentication, on the staging site too. Everyone else can turn it on and off. The representatives' home page suggests it until it is on, and the suggestion can be dismissed. A representative who lost the phone still goes through an Admin.
+- **Why:** the user's decision. Representatives control the data of their organization, so they are still told about it (D86).
+- **Source:** the user's work order of 30 Dec 2026, part 2.
+- **Changes:** D86 (who must use it). D108 stays: no reset by email for Admins and Representatives.
+- **Affects:** DATABASE_V2 and DOMAIN_MODEL_V2 (`Accounts.TwoFactorSuggestionDismissedAt`), SEQUENCE_DIAGRAMS (flow 14), FUNCTION_DIAGRAM, USE_CASE_DIAGRAM (UC49), `backend/Readme.md`, the frontend and its README, CHANGE_PLAN. The Word documents later.
+- **Details (as built, 30 Dec 2026):**
+  - `TwoFactor:RequiredRoles` is `Admin` by default. It stays a setting, so another role can be required again without new code. No site sets it, so it applies to staging too.
+  - **Accounts that have it on keep it on.** A representative can turn it off with the password and a code.
+  - `GET /api/auth/2fa` has a new field `suggested`: true for a representative without two-factor authentication who has not dismissed the suggestion. `POST /api/auth/2fa/suggestion/dismiss` dismisses it for the account, on every device. It is stored in `Accounts.TwoFactorSuggestionDismissedAt` (migration `TwoFactorSuggestion`).
+  - **On the site:** a card on both representatives' home pages, with "Turn it on", which leads to the settings, and "Don't show this again". If the state cannot be read, the card is left out.
+  - The settings now say how each role gets back in after a lost phone: students and evaluators with a code by email on the sign-in page (D108), representatives through an Admin.
+  - **Tests:** 2 new ones in `TwoFactorTests`, 2 new ones for the page.

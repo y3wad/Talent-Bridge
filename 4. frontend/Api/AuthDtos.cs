@@ -32,7 +32,7 @@ public sealed record TwoFactorSetupResponse(string OtpAuthUri, string ManualKey,
 
 public sealed record TwoFactorEnabledResponse(IReadOnlyList<string> RecoveryCodes, TokenResponse? Tokens);
 
-public sealed record TwoFactorStatusResponse(bool Enabled, bool Required, int RecoveryCodesLeft);
+public sealed record TwoFactorStatusResponse(bool Enabled, bool Required, int RecoveryCodesLeft, bool Suggested = false);
 
 public sealed record RecoveryCodesResponse(IReadOnlyList<string> RecoveryCodes);
 

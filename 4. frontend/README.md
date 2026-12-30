@@ -215,7 +215,7 @@ Form messages such as "This field is required" are in `wwwroot/js/app.js`, becau
 
 ## Sign-in and roles
 
-`/login` signs in every role. After the password it asks for a code from the authenticator app or a recovery code, or, for Admins and Representatives whose two-factor authentication is not set up yet, shows the QR code, confirms the first code and shows the 10 recovery codes once (D86). ID applicants whose application is not approved see its status. Each role has its layout and home page; a layout shows its pages only to its role (`RoleGuard`) and sends others to their own home page:
+`/login` signs in every role. After the password it asks for a code from the authenticator app or a recovery code, or, for Admins whose two-factor authentication is not set up yet (D123), shows the QR code, confirms the first code and shows the 10 recovery codes once (D86). ID applicants whose application is not approved see its status. Each role has its layout and home page; a layout shows its pages only to its role (`RoleGuard`) and sends others to their own home page:
 
 | Role | Home | Layout |
 |---|---|---|

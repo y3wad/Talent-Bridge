@@ -17,6 +17,7 @@
     <a href="company/new-challenge" class="btn btn-primary"><Icon Name="circle-plus" />@L.T("نشر تحدٍ جديد", "Post a challenge")</a>
   </div>
 
+  <TwoFactorSuggestion Path="company" />
   <HomeNumbers />
 
   @if (company is null || pending is null || blocked is null || offers is null)

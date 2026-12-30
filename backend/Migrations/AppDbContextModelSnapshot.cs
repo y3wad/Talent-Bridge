@@ -57,6 +57,9 @@ namespace backend.Migrations
                     b.Property<string>("TwoFactorSecret")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("TwoFactorSuggestionDismissedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Email");
 
                     b.ToTable("Accounts");

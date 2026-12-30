@@ -25,11 +25,24 @@ public class TwoFactorController(TwoFactorService twoFactor, TwoFactorResetServi
     private string? PasswordStamp => User.FindFirstValue(TwoFactorTokens.PasswordClaim);
     private string Address => AuthRateLimitPolicies.ClientAddress(HttpContext)?.ToString() ?? "unknown";
 
-    /// <summary>Whether 2FA is on, whether the role requires it, and how many recovery codes are left.</summary>
+    /// <summary>
+    /// Whether 2FA is on, whether the role requires it, how many recovery codes are left, and whether to suggest it: to a
+    /// Representative who has not turned it on and has not dismissed the suggestion (D123).
+    /// </summary>
     [HttpGet]
     [Authorize]
     public async Task<IActionResult> Status(CancellationToken ct) =>
         await twoFactor.StatusAsync(Email, ct) is { } status ? Ok(status) : Unauthorized();
+
+    /// <summary>The suggestion to turn 2FA on is not shown to this account again (D123). Turning it on stays possible.</summary>
+    [HttpPost("suggestion/dismiss")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DismissSuggestion(CancellationToken ct)
+    {
+        await twoFactor.DismissSuggestionAsync(Email, ct);
+        return NoContent();
+    }
 
     /// <summary>
     /// Starts setup: a new secret as an otpauth:// URI, a key to type in, and a QR code (PNG, Base64 in JSON).

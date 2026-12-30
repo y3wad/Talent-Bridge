@@ -38,6 +38,9 @@ public class Account
     /// <summary>The last accepted TOTP time step; a code of this step or an earlier one is refused (replay, D86).</summary>
     public long? TwoFactorLastTimeStep { get; set; }
 
+    /// <summary>When a representative dismissed the suggestion to turn 2FA on (D123); null while it is still shown.</summary>
+    public DateTime? TwoFactorSuggestionDismissedAt { get; set; }
+
     public bool TwoFactorEnabled => TwoFactorEnabledAt is not null;
 
     public Admin? Admin { get; set; }

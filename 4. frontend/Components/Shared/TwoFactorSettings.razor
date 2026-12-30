@@ -125,7 +125,9 @@
     // An account whose role needs it cannot turn it off, so somebody else has to reset it for a new phone (D86).
     private string NewPhone => Session.Account switch
     {
-        _ when !Status.Required => L.T("عند تغيير الهاتف: أوقفه وأنت ما زلت تملك القديم، ثم فعّله من جديد. وإذا فقدت الهاتف، يعيد ضبطه أحد مسؤولي المنصة.", "New phone? Turn it off while you still have the old one, then on again. If you lost the phone, an Admin of the platform resets it."),
+        _ when !Status.Required => L.T("عند تغيير الهاتف: أوقفه وأنت ما زلت تملك القديم، ثم فعّله من جديد.", "New phone? Turn it off while you still have the old one, then on again.") + " " + (Session.Account is { IsStudent: true } or { IsEvaluator: true }
+            ? L.T("وإذا فقدت الهاتف ورموز الاسترداد، تساعدك صفحة تسجيل الدخول برمز إلى بريدك.", "If you lost the phone and the recovery codes, the sign-in page helps you with a code to your email.")
+            : L.T("وإذا فقدت الهاتف ورموز الاسترداد، يعيد ضبطه أحد مسؤولي المنصة.", "If you lost the phone and the recovery codes, an Admin of the platform resets it.")),
         { IsAdmin: true } => L.T("يتطلبه حسابك، فلا يمكن إيقافه. عند تغيير الهاتف اطلب من مسؤول آخر إعادة ضبطه، ثم فعّله على الهاتف الجديد عند الدخول.", "Your account needs it, so it can't be turned off. For a new phone, ask another Admin to reset it; you then set it up again when you sign in."),
         _ => L.T("يتطلبه حسابك، فلا يمكن إيقافه. عند تغيير الهاتف اكتب إلى فريق المنصة من صفحة الدعم ليعيد ضبطه، ثم فعّله على الهاتف الجديد عند الدخول.", "Your account needs it, so it can't be turned off. For a new phone, write to the platform's team on the Support page to have it reset; you then set it up again when you sign in."),
     };
