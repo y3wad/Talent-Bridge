@@ -169,7 +169,7 @@ The user's list, complete, so that nothing is lost. Same way of working as befor
 | 4. The first click on the menu after typing in a search field | **Done** 30 Dec 2026 (done before part 3) |
 | 5a. Security review | **Done** 30 Dec 2026 (D125); four questions to the user are open |
 | 5b. Draft of the privacy policy and the terms | **Done** 30 Dec 2026 (D126); the contact address and one question to the user are open |
-| 5c. Both Word documents | Planned |
+| 5c. Both Word documents | **Done** 30 Dec 2026 |
 | 5d. The VM updated, and a test list for what changed. Then wait for the user's yes before merging into `main` | Planned |
 
 1. **Emails on staging.** The login and key are entered. `test-email` says "The mail server could not be reached: Resource temporarily unavailable", so the name lookup fails inside the container. The user checks the VM's network.
@@ -434,6 +434,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 38. **A photo and a profile background for every account (D124), done 30 Dec 2026.** Every role uploads, replaces and removes both on the profile page; without a photo the initials are shown. The photo is wherever the site already showed the person, and evaluators never get students' photos. The server draws its own small WebP images (SkiaSharp, MIT) and keeps nothing else of the upload. They are in a folder and a volume of their own (`pictures`), in the backup and the restore, and can be read only with a ticket for one account. Admins remove an unsuitable one in the list of accounts, and its owner is told. Found on the way and corrected before the commit: the new table's key to the account did not follow a changed address; a new test now checks every such key. Checked in Edge for all five roles in both languages, on phone widths and in dark mode.
 39. **Security review (D125), done 30 Dec 2026.** Every endpoint's access rule is now written down in a test and tried with every role, and by people of the right role from elsewhere. Five faults were found and fixed: a crafted sign-in link that led to another site, missing protective headers, limits that a visitor with IPv6 could escape, ID pictures that unpack to gigabytes, and base images on the staging site that never got newer. No secret is in the repository or its history, and no .NET package has a known vulnerability. Checked: all backend tests (389, 10 new), all website tests (1626, 11 new), and every role's work in Edge.
 40. **Drafts of the privacy policy and the terms (D126), done 30 Dec 2026** (frontend only). `/privacy` and `/terms` in Arabic and English, marked as drafts for legal review, linked in the footer, at registration and in the settings. The policy lists what the site stores, why, for how long, who sees it, which other services get something, and how to ask for deletion. What only the owner or a lawyer can decide is marked in the text. Tests compare the policy's times with the backend, and fail when a new table is not covered. The containers' logs are limited now. Checked in Edge: both pages, both languages, light and dark, computer and phone.
+41. **Both Word documents, done 30 Dec 2026.** `TalentBridge Backend Chapter.docx` describes the state of 30 December 2026: every section of the list below, a new chapter 10 about deployment and operation, 133 endpoints in Appendix A and decisions D1 to D126 in Appendix B. `TalentBridge AI Model.docx` describes the text AI as built and marks what is still a plan; the ID verification AI has a section of its own. Both keep their look. Checked: the structure of the files, every page as Word shows it, and by script Appendix A against the access rules that `AccessRulesTests` holds. That showed three wrong entries of the old chapter: who may log out, who may open a job offer, and the number of endpoints.
 
 ## Documentation audit (26 Dec 2026)
 
@@ -447,39 +448,10 @@ The backend code was compared with every document in `CLAUDE.md`, and the gaps w
 
 ## After the frontend phase: the Word documents
 
-Once the frontend work is done, update `Documentation/TalentBridge Backend Chapter.docx` and `Documentation/TalentBridge AI Model.docx` from the Markdown docs. Until then they are not edited (`CLAUDE.md`): every backend change adds the sections it affects to this running list.
+Both were updated on 30 December 2026 from the Markdown docs (step 41): `Documentation/TalentBridge Backend Chapter.docx` (covers D1 to D126) and `Documentation/TalentBridge AI Model.docx`. The list of what had to change then is in this file's history (commit `88cd86e`).
 
-**TalentBridge Backend Chapter.docx** (last updated 17 Dec 2026, covers D1 to D68):
+From here on the rule in `CLAUDE.md` applies again: they are not edited with every change. A backend change adds the sections it affects to this running list, for the next update.
 
-| Section | What to change | Source |
+| Document and section | What to change | Source |
 |---|---|---|
-| 1, 1.2, 1.3 | The date of the state described; the client is Blazor Server in `4. frontend/`, not Blazor WebAssembly in `FrontEnd/`; the number of decisions | D88, DECISIONS |
-| 2.1, 2.3 | Two-factor authentication required for Admins and optional for everyone else; a photo and a background for every account; non-functional requirements for deployment, health, backups and CI | D69–D87 |
-| 3 (Table 3) | New rows: Otp.NET and QRCoder, Data Protection, Docker, GitHub Actions, `age` for backups, SkiaSharp for photos; the test project's row | D78–D80, D86, D124 |
-| 4.1 (Table 4) | The client is Blazor Server: the frontend server calls the API, forwards each user's address and holds the live connection to the support hub; `/health` | D71, D77, D88, D120 |
-| 4.3 | Errors as ProblemDetails with a trace id; log redaction; configuration through environment variables; startup checks; forwarded headers; CORS; under "Races and transactions": new skills are added by one request at a time | D69, D71–D75, D85, D114 |
-| 5.2, 5.5 | `TwoFactorRecoveryCodes`, `TwoFactorEvents`, `EmailConfirmations`, the two-factor columns of `Accounts` and `LastSignInAt`; `Notifications`, `OutgoingEmails` and `StudentVerifications.Language`; `TwoFactorResets` and `Accounts.PasswordResetAt`; `AccountPictures` and `Accounts.TwoFactorSuggestionDismissedAt`; the migrations `TwoFactorAuthentication`, `EmailConfirmations`, `EmailCodePurpose`, `NotificationsAndWaitingEmails`, `LastSignIn`, `TwoFactorSelfReset`, `TwoFactorSuggestion` and `AccountPictures`; migrations as a deploy step from a bundle | D76, D86, D100, D104, D106, D108, D123, D124 |
-| 6.1 | The code that confirms the email address before a registration or an ID application, and its signed proof; two-factor sign-in, setup and recovery codes; changing the password, and choosing a new one with a code by email when it is forgotten; the grace window for a swapped refresh token, the successor computed from it, and one change at a time per account | D86, D87, D92, D94, D100 |
-| 6.3 | Admin reset of two-factor authentication and the server command; the reset by email for students and evaluators, with its wait, its two emails and what cancels it | D86, D108 |
-| 6.4 | Limits on login, registration, refresh, two-factor codes, email codes (per address, per network and for the whole site a day), password changes, photo uploads and `/health`; HSTS; how an uploaded photo is checked and drawn anew, and the tickets that open one; the headers of every answer, IPv6 counted by network, the pixels of an ID image, and the test of every access rule | D70, D74, D77, D82, D86, D92, D100, D124, D125 |
-| 6.5 | What never reaches the logs; the 30-day limit on ID images in the backups | D73, D79 |
-| 7.1 | Two-factor endpoints, password change, forgotten password, Admin reset, two-factor reset by email (and `selfReset` in the answer to a sign-in), the email code; `emailProof` in the registration and the ID application; the major, its college and `mayChooseMajor` in `GET /api/auth/me`; a student's profile, skills and setup, and `firstSignIn` in the answer to a sign-in; `Language` in the ID application, and the email when there is a decision; photos and backgrounds, and who sees them | D86, D87, D92, D100, D101, D102, D104, D108, D123, D124 |
-| 7.3 | Only an open challenge can be closed; the list of skills starts with common ones of every field | D118, D102 |
-| 9.1, 9.2, Appendix A | Error format, 429 with `Retry-After`; Swagger has a summary for every endpoint and an example for every request body; the new endpoints: `/api/auth/2fa` (6), `/api/auth/2fa/reset`, `/reset/confirm` and `/reset/cancel`, `/api/auth/password`, `/api/admin/accounts/{email}/2fa/reset`, `/health`, `/api/auth/email-code` and `/confirm`, `/api/auth/password-reset` and `/confirm`, `/api/statistics` (numbers for each role's home page, kept for one minute), `/api/students/me/profile`, `/skills`, `/skill-suggestions` and `/setup/finish`, `/api/notifications` (4), `GET /api/admin/accounts`, `PUT /api/admin/staff/{id}`, `PUT /api/organizations/{id}/representatives/{representativeId}`, `/api/auth/2fa/suggestion/dismiss`, `/api/account/pictures` (3), `GET /api/pictures/{ticket}`, `/api/admin/accounts/{email}/pictures` (2) | D72, D77, D86, D92, D100, D102, D104, D105, D106, D107, D123, D124 |
-| New section after 9 | Deployment: Docker Compose with the website's container, the step that downloads the AI models, the staging site, reverse proxy, health, migrations bundle, backups and restore, deployment checklist, sending emails (server, login, DNS records), what to do when the signing key leaks | D71, D74–D79, D85, D88, D94, D99, D100 |
-| 10 (Table 14) | The suites and totals (89 then), the faster test setup, CI | D61, D80, D83, D84 |
-| 11 (Table 15) | Step 6 (completion pass) and the frontend phase | CHANGE_PLAN |
-| 12 (Table 16) | Built since: forgot password, in-app notifications, two-factor self-reset, AI models without internet at startup. Still open: the installable PWA | D27, D86, D88, D93 |
-| Appendix B | Decisions from D69 on | DECISIONS |
-
-**TalentBridge AI Model.docx** (notes added 15 and 16 Dec 2026):
-
-| Section | What to change | Source |
-|---|---|---|
-| 1, 3, 4, 7 | The built service classifies into the platform's categories (seeded with majors, edited by Admins), judged by z-score, at most three; the recommendation bonuses for the student's major and past categories | D34, D58 |
-| 2 | CPU, not CUDA; the challenge is compared as "query", and stored as "passage" for recommendations | D58 |
-| 5.1 | The template rules run in the backend and are stricter | D37, D41 |
-| 5.2, 5.3 | The calibrated thresholds; copies are blocked only within the same organization (the same college at a university), other matches become an Admin note; a low-effort challenge is blocked, not only warned about | D16, D58, D60, D65 |
-| 8 | Vectors are kept by the service in SQLite and re-synced by the backend, not saved in the main database; `/index/missing` and `/index` | D58 |
-| 8 or the new section below | The models are 12 files in fixed versions with checksums; a step downloads them before the services start, and the services have no internet access | D111 |
-| New section | The ID verification AI is a separate service; it needs a processor with AVX2 to read the text on a card; a university's name may be in both languages | D53, D59, D99, D116 |
+| | | |

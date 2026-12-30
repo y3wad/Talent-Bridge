@@ -94,6 +94,7 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 | Photo and background | 30 Dec | Done | Every account can have a photo and a profile background; the photo is shown wherever the person was shown before, but not to evaluators for students; Admins can remove one (D124) |
 | Security review | 30 Dec | Done | Every endpoint, uploads, sessions, secrets and packages were checked; five faults were fixed, and a test now holds the access rule of every endpoint (D125) |
 | Privacy policy and terms | 30 Dec | Draft | Pages in both languages that say what the site stores, why and for how long; waiting for the contact address and a legal review (D126) |
+| Word documents | 30 Dec | Done | The backend chapter and the AI document describe the state of 30 December 2026 |
 | Every page real and in both languages | 30 Dec | Done | No page was taken out instead of being finished (D96) |
 | Installable PWA, offline shell | not included | Future work | Moved out of the first release (D88) |
 
