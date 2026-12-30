@@ -163,13 +163,13 @@ The user's list, complete, so that nothing is lost: a new address for the test V
 
 | Part | Status |
 |---|---|
-| 1. The staging site: new address, lighter load, the command `address` | **Done** 30 Dec 2026 (D127); the lighter load reaches the VM with part 6 |
+| 1. The staging site: new address, lighter load, the command `address` | **Done** 30 Dec 2026 (D127); on the VM since part 6 |
 | 2. The contact address, and the deployment checklist | **Done** 30 Dec 2026 (D126). To do by the user: a mailbox and an MX record for the address |
 | 3. The fonts on our own site | **Done** 30 Dec 2026 (D128) |
 | 4. The password standard | **Done** 30 Dec 2026 (D129) |
 | 5. Archive an account, and delete it permanently | **Done** 30 Dec 2026 (D130) |
 | 5a. Delete a rejected ID application (added by the user on 30 Dec 2026, night) | **Done** 30 Dec 2026 (D132) |
-| 6. The VM updated; `check`, `check-email 10`, the new fingerprint and a test list | Planned: the VM's name lookup works again, so it comes next |
+| 6. The VM updated; `check`, `check-email 10`, the new fingerprint and a test list | **Done** 30 Dec 2026, night: version `98ef2bb` with everything except PyTorch, in one try of 33 minutes. `check` and all ten email sign-ins passed. The VM stood still 22 times while it built, for 18 seconds at most (43 before). The user has the fingerprint and the test list |
 | 7. PyTorch in both AI services, as its own update of the VM | Built on the branch `pytorch-update` (D131); only after the user has tested the rest |
 | 8. `frontend` merged into `main` | Only after the user's yes |
 
@@ -209,7 +209,7 @@ The user's list, complete, so that nothing is lost. Same way of working as befor
 | 5a. Security review | **Done** 30 Dec 2026 (D125); its four questions are answered in the current work order |
 | 5b. Draft of the privacy policy and the terms | **Done** 30 Dec 2026 (D126); its two questions are answered in the current work order |
 | 5c. Both Word documents | **Done** 30 Dec 2026 |
-| 5d. The VM updated, and a test list for what changed. Then wait for the user's yes before merging into `main` | Goes on in the current work order above, parts 6 and 8 |
+| 5d. The VM updated, and a test list for what changed. Then wait for the user's yes before merging into `main` | The VM: **done** 30 Dec 2026, night. The merge: part 8 of the current work order above |
 
 1. **Emails on staging.** The login and key are entered. `test-email` says "The mail server could not be reached: Resource temporarily unavailable", so the name lookup fails inside the container. The user checks the VM's network.
    - When the lookup or the connection fails before anything was sent, try again a few times within the time limit. Never send the same email twice. With tests.
