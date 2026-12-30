@@ -5,8 +5,17 @@
 # See backend/Readme.md, "Docker". docker-compose.staging.yml adds nginx with HTTPS for the staging VM (D99).
 name: talentbridge
 
+# Docker keeps a container's log for ever unless it is told otherwise. The privacy policy says that old lines are replaced (D126).
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
+
 services:
   db:
+    <<: *logging
     image: postgres:18
     restart: unless-stopped
     environment:
@@ -26,6 +35,7 @@ services:
 
   # The migrations bundle (D76): runs once before every backend start and exits; a failure stops the backend from starting.
   migrate:
+    <<: *logging
     build:
       context: ./backend
       target: migrate
@@ -39,6 +49,7 @@ services:
     networks: [talentbridge]
 
   backend:
+    <<: *logging
     build:
       context: ./backend
       target: runtime
@@ -94,6 +105,7 @@ services:
   # The website (Blazor Server, D88, D99). It calls the backend inside this network; browsers reach it only through the
   # reverse proxy. Its health check is in the image.
   frontend:
+    <<: *logging
     build: "./4. frontend"
     image: talentbridge-frontend:${IMAGE_TAG:-latest}
     restart: unless-stopped
@@ -106,6 +118,8 @@ services:
       # The reverse proxy, on this network or on the host: only its X-Forwarded-For is believed (D71, D88).
       ForwardedHeaders__KnownNetworks__0: ${DOCKER_SUBNET:-172.30.0.0/24}
       Hsts__MaxAgeDays: ${HSTS_MAX_AGE_DAYS:-7}
+      # Named in the privacy policy and the terms (D126).
+      Contact__Email: ${CONTACT_EMAIL:-}
       # Set by the image: ASPNETCORE_HTTP_PORTS=8080, DataProtection__KeysPath=/data/keys.
     volumes:
       - frontend-keys:/data/keys
@@ -118,6 +132,7 @@ services:
   # and compares every file with ai/models/models.json. Before an update, while the old version still runs:
   #   docker compose --profile ai run --rm ai-models
   ai-models:
+    <<: *logging
     build: ./ai/models
     image: talentbridge-ai-models:${AI_IMAGE_TAG:-latest}
     profiles: [ai, text-ai, id-ai]
@@ -128,6 +143,7 @@ services:
     networks: [talentbridge]
 
   text-ai:
+    <<: *logging
     build: &ai-build
       context: ./ai/text-service
       # The list of model files and the script that checks them, shared by both services.
@@ -145,6 +161,7 @@ services:
     networks: [ai]
 
   id-ai:
+    <<: *logging
     build:
       <<: *ai-build
       context: ./ai/id-service

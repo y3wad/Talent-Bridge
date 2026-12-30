@@ -28,6 +28,7 @@ public sealed partial class PageRig : IAsyncDisposable
     {
         Language.SetLanguage(language);
         services = new ServiceCollection()
+            .AddOptions()
             .AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance)
             .AddSingleton(Language)
             .AddSingleton<IJSRuntime>(Js)

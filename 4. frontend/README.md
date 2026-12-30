@@ -28,6 +28,7 @@ Set them as environment variables (a double underscore for each `:`):
 | `Sessions__EndWhenUnused` | No (08:00:00) | How long such a sign-in lasts when no tab is connected and none said that it closed: a sleeping computer, a lost connection, a browser that crashed (D109). |
 | `ForwardedHeaders__KnownProxies__0`, `ForwardedHeaders__KnownNetworks__0`, `ForwardedHeaders__ForwardLimit` | Behind a reverse proxy | The proxy in front of **this** server, as for the backend (D71). Only its `X-Forwarded-For` is believed. |
 | `AllowedHosts` | Outside Development | The frontend's public host name. |
+| `Contact__Email` | No, but the privacy policy needs it | The address that the privacy policy and the terms name, for questions and for asking that an account be deleted (D126). While it is empty, both pages say that it is missing. A value that is not an email address stops the startup. |
 | `Hsts__MaxAgeDays` | No (365) | How long browsers keep to HTTPS after a visit (D74). 7 for a first deployment, 365 once HTTPS has been stable for a few weeks. |
 
 ## Docker and the staging site (D99)
@@ -225,6 +226,14 @@ The search field of a list needs no code for a click on a link right after typin
 Form messages such as "This field is required" are in `wwwroot/js/app.js`, because the browser would write them in its own language.
 
 `frontend.Tests/TranslationTests.cs` checks the marked pages, the layouts and the shared components: it fails when Arabic text is outside `T(...)`, and when a page drawn in one language shows text in the other.
+
+## Privacy policy and terms (D126)
+
+`/privacy` and `/terms` are drafts for legal review, in both languages. `Components/Shared/LegalPage.razor` holds the note that says so and the date of the last change: set it with every change of either text.
+
+- **The policy must describe what the site does.** Whoever changes what is stored, for how long, who sees it, or which other service gets it, changes the policy in the same commit. `LegalPagesTests` notices a changed time and a new table of the database.
+- `<OpenPoint>` marks what is still to be decided. Before the pages come into force there must be none left.
+- `<LegalLinks>` are the links to both, in the footer, under the registration and in the settings.
 
 ## Sign-in and roles
 

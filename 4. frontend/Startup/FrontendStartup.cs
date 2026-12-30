@@ -1,7 +1,9 @@
 using System.Net;
+using System.Net.Mail;
 using Microsoft.AspNetCore.HttpOverrides;
 using TalentBridge.Api;
 using TalentBridge.Auth;
+using TalentBridge.Services;
 
 namespace TalentBridge.Startup;
 
@@ -43,6 +45,16 @@ public static class FrontendStartup
             throw new InvalidOperationException(
                 $"{setting} is not a folder the app can write to ({ex.GetType().Name}). Set the {variable} environment variable to a private folder {reason} that the app's account can write to.");
         }
+    }
+
+    /// <summary>The address that the privacy policy and the terms name (D126). It may be missing, but not wrong.</summary>
+    public static IServiceCollection AddContactFromConfiguration(this IServiceCollection services, IConfiguration configuration)
+    {
+        var email = configuration.GetSection(ContactOptions.SectionName).Get<ContactOptions>()?.Email?.Trim();
+        if (!string.IsNullOrEmpty(email) && !MailAddress.TryCreate(email, out _))
+            throw new InvalidOperationException(
+                "Contact:Email is not an email address. Set the Contact__Email environment variable to the address people can write to, or leave it empty.");
+        return services.Configure<ContactOptions>(options => options.Email = email);
     }
 
     /// <summary>The sign-ins without "Remember me" that this server keeps in memory (D97).</summary>

@@ -131,8 +131,8 @@ build() {
     # On the newest images of .NET, for their security fixes (D125). The AI services keep theirs until something in ai/
     # changes: building them anew takes hours here, and they can neither reach the internet nor be reached from it.
     case $service in
-      migrate|backend|frontend) if timeout --foreground 20m bash -c 'docker compose --progress plain build --pull "$1" > "$2" 2>&1' \
-        build "$service" "$home/build.log"; then continue; fi
+      migrate|backend|frontend)
+        if timeout --foreground 20m docker compose --progress plain build --pull "$service" > "$home/build.log" 2>&1; then continue; fi
         echo "The newest .NET images could not be used; trying with those this VM has." >&2 ;;
     esac
     COMPOSE_PROFILES=ai,check retry build_image "$service" || return 1

@@ -51,6 +51,7 @@ builder.Services.AddForwardedHeadersFromConfiguration(builder.Configuration);
 builder.Services.AddHstsFromConfiguration(builder.Configuration);
 builder.Services.AddHealthChecks();
 
+builder.Services.AddContactFromConfiguration(builder.Configuration); // for the privacy policy and the terms (D126)
 builder.Services.AddScoped<LanguageState>();      // Arabic / English (D95)
 builder.Services.AddScoped<VisitorClock>();       // the browser's time zone (D101)
 builder.Services.AddScoped<ISupportLive, SupportLive>(); // news about support conversations as they happen (D120)

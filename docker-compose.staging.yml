@@ -7,6 +7,11 @@ services:
   nginx:
     image: nginx:stable-alpine
     restart: unless-stopped
+    logging: # as every service in docker-compose.yml; this log has the visitors' IP addresses (D126)
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
     depends_on:
       - frontend
     environment:

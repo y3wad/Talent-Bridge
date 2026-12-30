@@ -527,7 +527,8 @@ Before the first release, and after every change to the servers:
 10. **First Admin:** signed in with two-factor authentication set up and the recovery codes stored offline; `SEED_ADMIN_*` removed afterwards (D86).
 11. **HSTS:** 7 days for the first weeks, then 365, for the API and the website (D74).
 12. **Email (D100):** `EMAIL_LOGIN` and `EMAIL_KEY` set, the server reaches the mail server (the test command under "Email"), and a test email arrived outside the spam folder. A test email reached a real address at a university **before** it is marked as a partner.
-13. **Staging first:** the same commit runs on the staging site and passes its `check` there (D99, "Staging site"). The staging site's settings, certificate, accounts and backup key are never used for the real site.
+13. **Privacy policy and terms (D126):** `CONTACT_EMAIL` set, the legal review done, and nothing marked as open in either page.
+14. **Staging first:** the same commit runs on the staging site and passes its `check` there (D99, "Staging site"). The staging site's settings, certificate, accounts and backup key are never used for the real site.
 
 ## Health
 
@@ -551,6 +552,8 @@ Before the first release, and after every change to the servers:
 ## Logs
 
 Every log entry is redacted before it is written (D73), whatever the log level: tokens (including the hub's `access_token` in request URLs), passwords, emails, file paths, ID image keys and long random values become `[redacted]`, and logged exceptions keep their types and stack frames with their messages redacted. Names cannot be recognized in free text, so the backend never puts one in a log message or an exception message. Keep `Logging:LogLevel:Microsoft.AspNetCore` at `Warning` (the default) in production; the redaction still applies if it is raised to find a problem.
+
+Docker keeps at most five files of 10 MB for each container and then replaces the oldest lines (`x-logging` in `docker-compose.yml`, D126). The proxy's log has the visitors' IP addresses, so limit it on the real server too, and leave out the query strings, as in `deploy/staging/nginx`. The privacy policy describes both.
 
 ## Errors
 

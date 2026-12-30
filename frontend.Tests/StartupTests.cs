@@ -260,6 +260,7 @@ public sealed class StartupTests : IDisposable
     [InlineData("Api:BaseUrl", "backend:8080", "Api__BaseUrl")]
     [InlineData("DataProtection:KeysPath", null, "DataProtection__KeysPath")]
     [InlineData("Hsts:MaxAgeDays", "0", "Hsts__MaxAgeDays")]
+    [InlineData("Contact:Email", "nobody at example", "Contact__Email")]
     [InlineData("Sessions:MaxTabSessions", "0", "Sessions__MaxTabSessions")]
     [InlineData("Sessions:EndAfterClosing", "00:00:05", "Sessions__EndAfterClosing")]
     [InlineData("Sessions:EndWhenUnused", "00:00:30", "Sessions__EndWhenUnused")]

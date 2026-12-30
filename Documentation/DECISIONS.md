@@ -136,6 +136,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D123 | Two-factor authentication is required for Admins only, and suggested to representatives | 30 Dec 2026 | Accepted |
 | D124 | A photo and a profile background for every account | 30 Dec 2026 | Accepted |
 | D125 | Security review before the release | 30 Dec 2026 | Accepted; four questions are open |
+| D126 | Drafts of the privacy policy and the terms of use | 30 Dec 2026 | Drafts, waiting for the contact address and a legal review |
 
 ## Decisions
 
@@ -1920,3 +1921,19 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   3. Update PyTorch? The VM would build the AI images anew, which takes hours there, and both services must be checked on its old processor.
   4. The repository is public. GitHub can warn its owner about vulnerable packages and refuse a push that contains a secret. Only the owner can see whether both are on, under *Settings*, *Advanced Security*.
 - **Tests:** 10 new ones for the backend, 11 for the website, and more cases in an existing one. Every role's work was gone through in Edge with the new headers: no page had anything blocked.
+
+### D126. Drafts of the privacy policy and the terms of use
+- **Decision (the user's):** a draft of a privacy policy and of a terms page, in Arabic and English, linked in the footer and at registration. They describe only what the site really stores, photos included, why, for how long, and how to ask for deletion. They are marked as drafts for legal review. The user gives the contact address.
+- **Why:** people hand over a picture of their ID and personal data, and must be able to read what happens to it.
+- **Source:** the user's work order of 30 Dec 2026, part 5.
+- **Affects:** the frontend and its README, `docker-compose.yml`, `docker-compose.staging.yml`, `.env.example`, `backend/Readme.md` (Logs, Deployment checklist), CHANGE_PLAN, PROJECT_PLAN. No table, entity or endpoint changes.
+- **Details (as built, 30 Dec 2026):**
+  - **Pages:** `/privacy` and `/terms`, for everyone, also without signing in. Linked in the footer of the public pages, under the forms of `/register` and `/apply` (there in a new tab, because leaving the page would lose the password and the picture), and on every role's settings page.
+  - **The registration only links to them.** It does not say that somebody agrees, because the texts are not in force. Whether an agreement must be asked for and recorded is a question for the legal review.
+  - **Marked as open in the texts**, for the owner or a lawyer: who runs the platform, the contact address, where the servers are, how long applications, solutions, conversations and technical records are kept, within how many days a deletion is done and what the law requires to keep, the authority for complaints, the rights in a solution, liability, the law that applies, and how people hear about changes.
+  - **The contact address is a setting** (`Contact__Email`, `CONTACT_EMAIL` with Docker Compose), so it stands nowhere in the repository. While it is empty, both pages say that it is missing. A value that is not an email address stops the startup.
+  - **The containers' logs are limited** to five files of 10 MB for each container. Docker kept them without an end before, and nginx's log has the visitors' IP addresses.
+  - **Tests** (`LegalPagesTests`): the times in the policy are compared with the backend's settings and the backup script, and every table of the database must be assigned to a part of the policy, so a new table fails until the policy covers it. 16 new ones, and more cases in existing ones.
+- **Questions to the user:**
+  1. The contact address.
+  2. **The site has no function that deletes an account.** The policy promises a deletion on request. Today somebody would have to do it by hand in the database, where team solutions, reviews and conversations refer to the account. Build a function for Admins that deletes an account and leaves what belongs to others without the name?
