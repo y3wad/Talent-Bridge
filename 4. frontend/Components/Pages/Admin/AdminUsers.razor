@@ -1,4 +1,4 @@
-@* Every account, with search, filters and what an Admin may do with it (UC39, UC52, D30, D86, D106), and in its own tab the Admins
+@* Every account, with search, filters and what an Admin may do with it (UC39, UC52, UC65, UC66, D30, D86, D106, D130), and in its own tab the Admins
    (D118). The filters are in the page's address, so Back, a reload and a shared link open the same list. *@
 @page "/admin/users"
 @attribute [Translated]
@@ -14,7 +14,7 @@
   <div class="page-title">
     <div>
       <h1><Icon Name="users" />@L.T("الحسابات", "Accounts")</h1>
-      <p>@L.T("كل من له حساب في المنصة. أوقف حساباً أو فعّله، أو ألغِ التحقق بخطوتين لمن فقد هاتفه.", "Everybody with an account. Disable or enable one, or reset two-factor for somebody who lost their phone.")</p>
+      <p>@L.T("كل من له حساب في المنصة. أوقف حساباً أو فعّله، أو ألغِ التحقق بخطوتين لمن فقد هاتفه، أو أرشِف حساباً، أو احذفه إن طلب صاحبه ذلك.", "Everybody with an account. Disable or enable one, reset two-factor for somebody who lost their phone, archive an account, or delete it when its owner asks for it.")</p>
     </div>
   </div>
 
@@ -56,14 +56,24 @@
           <label for="u-state">@L.T("الحالة", "State")</label>
           <div class="input-box"><Icon Name="ban" />
             <select id="u-state" value="@(shown.State ?? "")" @onchange="e => Open(shown with { State = Clean(e.Value), Page = 1 })">
-              <option value="">@L.T("الكل", "All")</option>
+              <option value="">@L.T("الكل ما عدا المؤرشفة", "All except archived")</option>
               <option value="@Active">@L.T("المفعّلة", "Enabled")</option>
               <option value="@Disabled">@L.T("الموقوفة", "Disabled")</option>
+              <option value="@Archived">@L.T("المؤرشفة", "Archived")</option>
             </select>
           </div>
         </div>
       </div>
 
+      @if (moved is { } done)
+      {
+          <p class="notice" role="status" tabindex="-1" @ref="notice"><Icon Name="circle-check" /><span>@Told(done.Name, done.Step)
+            @if (done.Step == AccountStep.Archived)
+            {
+                <a href="@AddressOf(shown with { State = Archived, Page = 1 })">@L.T("الحسابات المؤرشفة", "Archived accounts")</a>
+            }
+          </span></p>
+      }
       @if (found is null)
       {
           <Loading Error="error" OnRetry="LoadAsync" />
@@ -80,15 +90,16 @@
       {
           <p class="found" role="status">@L.Count(found.Total, Noun.Account)</p>
           <section class="panel">
-            <p class="small-note">@L.T("قبل إلغاء التحقق بخطوتين تأكد من هوية من يطلب ذلك. ولممثل جهة، اسأل ممثلها الرئيسي.", "Before you reset two-factor, make sure who is asking. For a representative, ask the organization's lead.")</p>
+            <p class="small-note">@(shown.State == Archived
+                ? L.T("لا يستطيع أصحاب هذه الحسابات الدخول، ولا تظهر في أي قائمة أخرى. يبقى كل ما فيها إلى أن تستعيدها أو تحذفها، ما عدا صور البطاقات الجامعية: تُحذف بعد 30 يوماً من القرار.", "Nobody can sign in with these accounts, and no other list shows them. Everything in them stays until you restore or delete them, except pictures of university IDs: those are deleted 30 days after the decision.")
+                : L.T("الإيقاف يمنع الدخول فقط. والأرشفة تخفي الحساب من القوائم أيضاً. قبل إلغاء التحقق بخطوتين أو الحذف تأكد من هوية من يطلب ذلك. ولممثل جهة، اسأل ممثلها الرئيسي.", "Disabling only stops the sign-in; archiving also hides the account from the lists. Before you reset two-factor or delete an account, make sure who is asking. For a representative, ask the organization's lead."))</p>
             <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
             <ul class="people">
               @foreach (var account in found.Items)
               {
                   var own = string.Equals(account.Email, Session.Account?.Email, StringComparison.OrdinalIgnoreCase);
                   var role = RoleNames.FirstOrDefault(r => r.Role == account.Role).One ?? account.Role;
-                  <PersonRow @key="account.Email" Person="account" Mark="@(own ? L.T("أنت", "You") : null)" CanManage="!own" ByAdmin="account.TwoFactorEnabled" OnChanged="ReadAsync"
-                             Below="@(account.HasPictures ? PicturesOf(account) : null)">
+                  <AccountRow @key="account.Email" Account="account" Own="own" OnChanged="ReadAsync" OnMoved="step => MovedAsync(account.Name, step)">
                     <Facts>
                       <span><Icon Name="user" />@role</span>
                       @if (account.Organization is { } place)
@@ -96,10 +107,14 @@
                           <span><Icon Name="landmark" /><a href="@($"admin/organizations/{place.Id}")"><bdi>@place.Name</bdi></a></span>
                       }
                       <span><Icon Name="calendar" />@L.T($"أُنشئ في {Day(account.CreatedAt)}", $"Created {Day(account.CreatedAt)}")</span>
+                      @if (account.ArchivedAt is { } archived)
+                      {
+                          <span><Icon Name="archive" />@L.T($"أُرشف في {Day(archived)}", $"Archived {Day(archived)}")</span>
+                      }
                       <span><Icon Name="clock" />@(account.LastSignInAt is { } last ? L.T($"آخر دخول: {When(last)}", $"Last sign-in: {When(last)}") : L.T("لا دخول مسجّل", "No sign-in on record"))</span>
                       <span><Icon Name="@(account.TwoFactorEnabled ? "shield-check" : "shield")" />@(account.TwoFactorEnabled ? L.T("التحقق بخطوتين مفعّل", "Two-factor on") : L.T("بلا تحقق بخطوتين", "Two-factor off"))</span>
                     </Facts>
-                  </PersonRow>
+                  </AccountRow>
               }
             </ul>
           </section>
@@ -109,7 +124,7 @@
 </main>
 
 @code {
-    private const string AdminsTab = "admins", Active = "active", Disabled = "disabled"; // as in the address
+    private const string AdminsTab = "admins", Active = "active", Disabled = "disabled", Archived = "archived"; // as in the address
 
     /// <summary>What the list shows, as it is in the page's address.</summary>
     private sealed record Filter(string? Search, string? Role, int? Organization, string? State, int Page);
@@ -123,7 +138,9 @@
 
     private Filter shown = new(null, null, null, null, 1);
     private Filter? asked; // on its way to the address
-    private bool loaded, admins;
+    private bool loaded, admins, toNotice;
+    private (string Name, AccountStep Step)? moved; // the account that left the list last
+    private ElementReference notice;
     private string? typed; // what is in the search field
     private Picked<OrganizationSummaryResponse>? organization;
     private OrganizationSearch organizations = default!;
@@ -138,7 +155,12 @@
         (Roles.Admin, L.T("مسؤول المنصة", "Platform admin"), L.T("مسؤولو المنصة", "Platform admins")),
     ];
 
-    private RenderFragment PicturesOf(AccountSummaryResponse account) =>@<AccountPictures Email="@account.Email" Name="@account.Name" OnChanged="ReadAsync" />;
+    private string Told(string name, AccountStep step) => step switch
+    {
+        AccountStep.Archived => L.T($"أُرشف حساب {name}، وانتهت جلسات دخوله.", $"The account of {name} is archived and signed out everywhere."),
+        AccountStep.Restored => L.T($"استُعيد حساب {name}، ويستطيع صاحبه الدخول بكلمة مروره السابقة.", $"The account of {name} is restored. Its owner can sign in with the same password as before."),
+        _ => L.T($"حُذف حساب {name} نهائياً.", $"The account of {name} is permanently deleted."),
+    };
 
     protected override void OnInitialized() => organizations = new OrganizationSearch(Api);
 
@@ -149,11 +171,11 @@
         if (admins)
             return;
         var wanted = new Filter(Clean(SearchInAddress), RoleNames.FirstOrDefault(r => r.Role.Equals(RoleInAddress, StringComparison.OrdinalIgnoreCase)).Role,
-            int.TryParse(OrganizationInAddress, out var id) ? id : null, StateInAddress is Active or Disabled ? StateInAddress : null,
+            int.TryParse(OrganizationInAddress, out var id) ? id : null, StateInAddress is Active or Disabled or Archived ? StateInAddress : null,
             int.TryParse(PageInAddress, out var page) ? Math.Max(1, page) : 1);
         if (loaded && wanted == shown)
             return;
-        (loaded, shown, asked, typed) = (true, wanted, null, wanted.Search);
+        (loaded, shown, asked, typed, moved) = (true, wanted, null, wanted.Search, null);
         await Task.WhenAll(LoadAsync(), NameOrganizationAsync());
     }
 
@@ -173,11 +195,27 @@
             ["role"] = wanted.Role,
             ["organizationId"] = wanted.Organization,
             ["active"] = wanted.State switch { Active => "true", Disabled => "false", _ => null },
+            ["archived"] = wanted.State == Archived ? "true" : null,
             ["page"] = wanted.Page,
         }), ct: Leaving);
         if (wanted == shown) // else: the answer for an earlier filter
             (found, error) = (result.Value ?? found, result.Error);
         StateHasChanged(); // the organization's name may take longer
+    }
+
+    // The row and its buttons are gone, so the focus moves to what is said about it.
+    private Task MovedAsync(string name, AccountStep step)
+    {
+        (moved, toNotice) = ((name, step), true);
+        return ReadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!toNotice)
+            return;
+        toNotice = false;
+        await notice.FocusAsync();
     }
 
     // The address has only the organization's number.

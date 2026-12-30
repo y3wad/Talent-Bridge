@@ -42,7 +42,7 @@ public partial class OrganizationService(AppDbContext db, PasswordService passwo
             return Fail<OrganizationDetailResponse>(ServiceError.NotFound, "Organization not found.");
 
         var representatives = await db.Representatives.AsNoTracking()
-            .Where(r => r.OrganizationId == id)
+            .Where(r => r.OrganizationId == id && r.Account.ArchivedAt == null) // D130
             .OrderByDescending(r => r.IsLead).ThenBy(r => r.College == null ? "" : r.College.Name).ThenBy(r => r.Name)
             .Select(r => new RepresentativeResponse(
                 r.Id, r.Email, r.Name, r.IsLead,
@@ -53,11 +53,11 @@ public partial class OrganizationService(AppDbContext db, PasswordService passwo
             .Where(c => c.UniversityId == id)
             .OrderBy(c => c.Name)
             .Select(c => new CollegeSummaryResponse(
-                c.Id, c.Name, c.Majors.Count, c.Representatives.Count,
-                db.Students.Count(s => s.Major != null && s.Major.CollegeId == c.Id)))
+                c.Id, c.Name, c.Majors.Count, c.Representatives.Count(r => r.Account.ArchivedAt == null),
+                db.Students.Count(s => s.Major != null && s.Major.CollegeId == c.Id && s.Account.ArchivedAt == null)))
             .ToListAsync(ct);
         var evaluators = await db.Evaluators.AsNoTracking()
-            .Where(e => e.OrganizationId == id)
+            .Where(e => e.OrganizationId == id && e.Account.ArchivedAt == null)
             .OrderBy(e => e.College == null ? "" : e.College.Name).ThenBy(e => e.Name)
             .Select(EvaluatorProjection)
             .ToListAsync(ct);
@@ -158,7 +158,7 @@ public partial class OrganizationService(AppDbContext db, PasswordService passwo
         Viewer viewer, int organizationId, int representativeId, RenameRepresentativeRequest request, CancellationToken ct)
     {
         var representative = await db.Representatives.Include(r => r.Organization)
-            .FirstOrDefaultAsync(r => r.Id == representativeId && r.OrganizationId == organizationId, ct);
+            .FirstOrDefaultAsync(r => r.Id == representativeId && r.OrganizationId == organizationId && r.Account.ArchivedAt == null, ct);
         if (representative is null || !CanSee(viewer, organizationId))
             return Fail<RepresentativeResponse>(ServiceError.NotFound, "Representative not found.");
         if (!viewer.IsAdmin && !IsLeadOf(viewer, representative.Organization))
@@ -180,7 +180,7 @@ public partial class OrganizationService(AppDbContext db, PasswordService passwo
         Viewer viewer, int organizationId, int representativeId, int collegeId, CancellationToken ct)
     {
         var representative = await db.Representatives.Include(r => r.Organization)
-            .FirstOrDefaultAsync(r => r.Id == representativeId && r.OrganizationId == organizationId, ct);
+            .FirstOrDefaultAsync(r => r.Id == representativeId && r.OrganizationId == organizationId && r.Account.ArchivedAt == null, ct);
         if (representative is null || !CanSee(viewer, organizationId))
             return Fail<RepresentativeResponse>(ServiceError.NotFound, "Representative not found.");
         if (!viewer.IsAdmin && !IsLeadOf(viewer, representative.Organization))
@@ -215,7 +215,7 @@ public partial class OrganizationService(AppDbContext db, PasswordService passwo
         if (university.Type != OrganizationType.University)
             return Fail<RepresentativeResponse>(ServiceError.Validation, "Only a university has a lead representative.");
 
-        var target = await db.Representatives.FirstOrDefaultAsync(r => r.Id == request.RepresentativeId && r.OrganizationId == organizationId, ct);
+        var target = await db.Representatives.FirstOrDefaultAsync(r => r.Id == request.RepresentativeId && r.OrganizationId == organizationId && r.Account.ArchivedAt == null, ct);
         if (target is null)
             return Fail<RepresentativeResponse>(ServiceError.NotFound, "Representative not found at this university.");
         if (target.IsLead)
@@ -235,6 +235,10 @@ public partial class OrganizationService(AppDbContext db, PasswordService passwo
         // Two saves in one transaction: the old lead steps down before the new one takes the single lead place.
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
+            // Held, so that the account is not archived or deleted while it becomes the lead (D130).
+            await using var held = await AccountLock.TakeAsync(db, target.Email, ct);
+            if (held is null || held.Account.ArchivedAt is not null)
+                return Fail<RepresentativeResponse>(ServiceError.NotFound, "Representative not found at this university.");
             if (current is not null)
             {
                 current.IsLead = false;
@@ -265,7 +269,7 @@ public partial class OrganizationService(AppDbContext db, PasswordService passwo
         Viewer viewer, int organizationId, int representativeId, bool isActive, CancellationToken ct)
     {
         var representative = await db.Representatives.AsNoTracking().Include(r => r.Organization)
-            .FirstOrDefaultAsync(r => r.Id == representativeId && r.OrganizationId == organizationId, ct);
+            .FirstOrDefaultAsync(r => r.Id == representativeId && r.OrganizationId == organizationId && r.Account.ArchivedAt == null, ct);
         if (representative is null || !CanSee(viewer, organizationId))
             return Fail<RepresentativeResponse>(ServiceError.NotFound, "Representative not found.");
         if (!viewer.IsAdmin)
@@ -338,7 +342,7 @@ public partial class OrganizationService(AppDbContext db, PasswordService passwo
         Viewer viewer, int organizationId, int evaluatorId, RenameEvaluatorRequest request, CancellationToken ct)
     {
         var evaluator = await db.Evaluators.Include(e => e.Organization)
-            .FirstOrDefaultAsync(e => e.Id == evaluatorId && e.OrganizationId == organizationId, ct);
+            .FirstOrDefaultAsync(e => e.Id == evaluatorId && e.OrganizationId == organizationId && e.Account.ArchivedAt == null, ct);
         if (evaluator is null || !CanSee(viewer, organizationId))
             return Fail<EvaluatorResponse>(ServiceError.NotFound, "Evaluator not found.");
         var denied = await CheckEvaluatorManagerAsync(viewer, evaluator.Organization, evaluator.CollegeId, ct);
@@ -358,7 +362,7 @@ public partial class OrganizationService(AppDbContext db, PasswordService passwo
         Viewer viewer, int organizationId, int evaluatorId, bool isActive, CancellationToken ct)
     {
         var evaluator = await db.Evaluators.AsNoTracking().Include(e => e.Organization)
-            .FirstOrDefaultAsync(e => e.Id == evaluatorId && e.OrganizationId == organizationId, ct);
+            .FirstOrDefaultAsync(e => e.Id == evaluatorId && e.OrganizationId == organizationId && e.Account.ArchivedAt == null, ct);
         if (evaluator is null || !CanSee(viewer, organizationId))
             return Fail<EvaluatorResponse>(ServiceError.NotFound, "Evaluator not found.");
         var denied = await CheckEvaluatorManagerAsync(viewer, evaluator.Organization, evaluator.CollegeId, ct);
@@ -415,7 +419,7 @@ public partial class OrganizationService(AppDbContext db, PasswordService passwo
     private static IQueryable<OrganizationSummaryResponse> Summaries(IQueryable<Organization> organizations) =>
         organizations.Select(o => new OrganizationSummaryResponse(
             o.Id, o.Name, o.Type, o.IsPartner, o.City, o.EmailDomain,
-            o.Representatives.Count, o.Colleges.Count, o.CreatedAt));
+            o.Representatives.Count(r => r.Account.ArchivedAt == null), o.Colleges.Count, o.CreatedAt));
 
     private record OrganizationFields(string Name, string? City, bool IsPartner, string? EmailDomain);
 

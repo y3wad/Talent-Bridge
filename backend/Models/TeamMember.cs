@@ -22,7 +22,7 @@ public class TeamMember
     public Guid TeamId { get; private set; }
     public Guid ChallengeId { get; private set; }
     public string StudentEmail { get; private set; } = string.Empty;
-    public MemberRole MemberRole { get; private set; }
+    public MemberRole MemberRole { get; internal set; }
     public DateTime JoinedAt { get; private set; }
 
     public Team Team { get; private set; } = null!;

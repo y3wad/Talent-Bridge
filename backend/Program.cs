@@ -60,6 +60,7 @@ builder.Services.AddSingleton<PasswordService>();
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<StaffService>();
+builder.Services.AddScoped<AccountArchiveService>();
 builder.Services.AddHostedService<RefreshTokenCleanup>(); // D106
 
 // ---------- Two-factor authentication (D86) ----------

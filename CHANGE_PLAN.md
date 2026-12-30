@@ -167,7 +167,7 @@ The user's list, complete, so that nothing is lost: a new address for the test V
 | 2. The contact address, and the deployment checklist | **Done** 30 Dec 2026 (D126). To do by the user: a mailbox and an MX record for the address |
 | 3. The fonts on our own site | **Done** 30 Dec 2026 (D128) |
 | 4. The password standard | **Done** 30 Dec 2026 (D129) |
-| 5. Archive an account, and delete it permanently | Planned |
+| 5. Archive an account, and delete it permanently | **Done** 30 Dec 2026 (D130) |
 | 6. The VM updated; `check`, `check-email 10`, the new fingerprint and a test list | Planned |
 | 7. PyTorch in both AI services, as its own update of the VM | Planned |
 | 8. `frontend` merged into `main` | Only after the user's yes |
@@ -492,3 +492,4 @@ From here on the rule in `CLAUDE.md` applies again: they are not edited with eve
 | Document and section | What to change | Source |
 |---|---|---|
 | Backend Chapter: signing in and accounts; registration; Appendix B | The password standard for every new password | D129 |
+| Backend Chapter: accounts and roles; the work of an Admin; the database (Accounts); use cases; backups; Appendix B | Archiving and permanently deleting an account | D130 |

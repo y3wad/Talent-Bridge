@@ -207,6 +207,8 @@ classDiagram
         +long? TwoFactorLastTimeStep
         +DateTime? PasswordResetAt
         +DateTime? TwoFactorSuggestionDismissedAt
+        +DateTime? ArchivedAt
+        +DateTime? DeletedAt
         +bool TwoFactorEnabled
         --
         +Admin? Admin
@@ -584,6 +586,7 @@ classDiagram
         +AcceptInvitation(TeamInvitation invitation) void
         +CancelPendingInvitations() void
         +RemoveMember(string studentEmail) void
+        +HandOverFrom(string studentEmail) bool
         +RequestRepresentation(int universityId) void
         +WithdrawRepresentation() void
         +ApproveRepresentation(string representativeEmail) void
@@ -855,7 +858,7 @@ classDiagram
 
 | Entity | Table | Primary Key | Description |
 | :--- | :--- | :--- | :--- |
-| `Account` | `Accounts` | `Email` (string) | One login for every user: email, password hash, `AccountRole`, `IsActive`, and with two-factor authentication the encrypted secret, when it was turned on and the last accepted time step (D86). `PasswordResetAt` is the last new password chosen with a code by email (D103, D108). |
+| `Account` | `Accounts` | `Email` (string) | One login for every user: email, password hash, `AccountRole`, `IsActive`, and with two-factor authentication the encrypted secret, when it was turned on and the last accepted time step (D86). `PasswordResetAt` is the last new password chosen with a code by email (D103, D108). `ArchivedAt` and `DeletedAt` say that an Admin archived it or deleted it permanently (D130). |
 | `RefreshToken` | `RefreshTokens` | `Id` (int) | One signed-in session's refresh token, stored only as a SHA-256 hash. Replaced on every refresh and revoked on logout, when the password is changed (D92), or when the account is disabled or its two-factor authentication is reset. Deleted 30 days after it expired (D106). |
 | `EmailConfirmation` | `EmailConfirmations` | `Id` (Guid) | One code sent to an address, stored only as a keyed hash: before a registration or an ID application (D100), for a forgotten password (D103), or for a lost phone (D108). Works once, for its own purpose and with its own attempt, for 15 minutes and 5 tries; deleted after 24 hours. `SendsEmail` is false for an address without an active account: the row only counts in the limits. No relationship: most of these addresses have no account. |
 | `TwoFactorRecoveryCode` | `TwoFactorRecoveryCodes` | `Id` (int) | One of an account's 10 one-time recovery codes, stored only as a SHA-256 hash; `UsedAt` marks a used one (D86). |
@@ -922,6 +925,7 @@ modelBuilder.Entity<TeamMember>()
 - A team is formed for one challenge (D46): the constructor takes the `ChallengeId`, which never changes, and adds the creator as the `Leader`, so a team always has at least one member. Each `TeamMember` copies the `ChallengeId`; the composite foreign key (`TeamId`, `ChallengeId`) → `Team (Id, ChallengeId)` keeps it right, and a unique index keeps a student in one team per challenge.
 - A student joins only by accepting an invitation (D42): `Invite` creates a `Pending` `TeamInvitation` (it rejects members and students who already have a pending invitation), and `AcceptInvitation` closes it and calls `AddMember`. The invited student can `Decline()`; the leader can `Cancel()`.
 - `AddMember` rejects duplicates, and `RemoveMember` rejects removing the leader.
+- `HandOverFrom(email)` makes the member who joined first the leader when `email` leads the team, and says whether anybody else is in it. Used only when an account is deleted permanently (D130).
 - Only the leader invites, cancels invitations, renames the team and removes members. `TeamService` checks that the caller's email equals `CreatedByEmail`. Any other member can leave.
 - The team's stage (`TeamStage`, computed by `TeamService.StageOf` from its submission and challenge, not stored) decides what can change (D46): `Forming` (no submission, challenge still taking submissions) allows inviting, accepting, removing, leaving and renaming; `Submitted` (result not given) fixes the members; `Finished` (`Winner`, `NotSelected` or `Rejected`) and `Missed` (the challenge stopped taking submissions first) close the team. `TeamService` refuses changes outside `Forming` with 409.
 - When a student joins, `TeamService` also checks the challenge's university rule, the team's representation and the maximum team size (pending invitations count when inviting).
@@ -959,7 +963,7 @@ Because `Account.Email` and `Student.Email` are keys and foreign keys in several
 
 ### 10. Delete Behavior (Composition vs. Aggregation)
 - **Cascade Delete (`*--`):** Dependent child entities that have no standalone lifecycle: `TeamMember` and `TeamInvitation` with their `Team`, `SubmissionMember` with its `Submission`, `StudentSkill` with its `Student`, `ChallengeCategory` and `ChallengeSkill` with their `Challenge`, `JobOfferRecipient` with its `JobOffer`, `SupportMessage` with its `SupportThread`, and `RefreshToken`, `TwoFactorRecoveryCode`, `TwoFactorReset`, `Notification` and `AccountPicture` with their `Account`. `RefreshToken.ReplacedByToken` is set to null when the replacing token is deleted.
-- **Restrict / SetNull (`o--`):** Historical and audit-sensitive records, such as `Submission`, `Evaluation`, `StudentVerification`, `JobOffer`, `SupportThread` and `TwoFactorEvent`, use `DeleteBehavior.Restrict` so deleting a `Team`, `Student`, `Evaluator` or `Admin` does not erase historical data. Accounts with history are disabled (`IsActive = false`) instead of deleted. `Challenge.CompletedByTeam` also uses `Restrict`, so a team that won a challenge cannot be deleted without resolving that link first.
+- **Restrict / SetNull (`o--`):** Historical and audit-sensitive records, such as `Submission`, `Evaluation`, `StudentVerification`, `JobOffer`, `SupportThread` and `TwoFactorEvent`, use `DeleteBehavior.Restrict` so deleting a `Team`, `Student`, `Evaluator` or `Admin` does not erase historical data. A permanently deleted account with such records keeps its row and its profile, for the name (D130). `Challenge.CompletedByTeam` also uses `Restrict`, so a team that won a challenge cannot be deleted without resolving that link first.
 - **Rewards:** `Reward` uses `Restrict` and is never deleted by cascade. Rewards stay with their submission after the challenge is finished. Only an `Admin` (TalentBridge site moderators and managers) can change or delete a reward, through an explicit override in the API (D52): `UpdateByAdmin` applies the same rules as granting and records the Admin and the time; any reward can be deleted, including a winner's last one, and an offer attached to a deleted reward is kept as an offer on its own. The constructor checks the description and the amount rule (`Reward.AmountError`).
 
 ### 11. Business Rules Checked in Services
@@ -977,7 +981,12 @@ Because `Account.Email` and `Student.Email` are keys and foreign keys in several
 - Support threads (D54, D55): every Admin reads and replies in every thread. A company's representatives see its threads. A university's thread belongs to a college (its representatives and the lead see it) or is university-wide (only the lead); a thread about a student belongs to the student's college. College representatives can make their thread university-wide; the lead and Admins move threads between colleges. Only Admins assign, close and reopen; a closed thread takes no messages. A reported student must be a student of the thread representative's university, and of their college for a college representative. Messages are stored before they are pushed through the hub, and the hub re-checks `IsActive` on every call.
 - Colleges (D55): an Admin appoints a university's one lead representative; the lead (or an Admin) adds colleges and college representatives; Admins, the lead and a college's representatives manage its majors. A student's college follows from their major. The lead sees all of the university's students; a college representative sees their college's.
 - Majors and transfers (D56): a student picks their own major only once, and a student verified by ID card never picks it (the Admin checked it at review; otherwise the lead or an Admin sets it). After that, a college representative changes it within their college, and a move to another college is a `MajorTransfer` that the receiving college's representatives, the lead or an Admin accept or decline; the requesting college, the lead or an Admin can cancel it. The lead and Admins change majors directly, which cancels a pending transfer. A transfer whose student has since changed major is not accepted: it is closed quietly as cancelled ("no longer needed"). Replacing a lead either moves the old lead to a college or removes them, which disables their account and keeps their history.
-- A disabled account (`IsActive = false`) cannot log in, and every authenticated request checks `IsActive`, so its access tokens stop working at once. Disabling also revokes its refresh tokens. An Admin cannot disable their own account.
+- A disabled account (`IsActive = false`) cannot log in, and every authenticated request checks `IsActive`, so its access tokens stop working at once. Disabling also revokes its refresh tokens. An Admin cannot disable their own account or the last Admin who can sign in.
+- **Archive and delete (D130):** only Admins do it, never to their own account, to the last Admin who can sign in, or to a university's lead (`AccountArchiveService`).
+  - **Archived** (`ArchivedAt`): nobody signs in with it, and it is in no list, count or search except the Admins' list of archived accounts. It cannot be invited, get a job offer, be moved to another college, appointed, enabled or have its two-factor authentication reset. Everything stays, shared work still shows the name, and a restored account is active again. The picture of a university ID is still deleted 30 days after the decision.
+  - **Deleted permanently**, when its owner asks for it: what belongs to the person alone is removed at once. Shared work (submitted solutions, reviews, challenges, answered job offers, conversations) keeps the name. The email address is replaced everywhere and can be registered again. It cannot be undone.
+  - **Teams** of a deleted student: one that has not submitted loses the student and is deleted when nobody else is in it; one that has submitted keeps the student's name. Until the result is given, the member who joined first leads it.
+  - A job offer the student has not answered becomes `Withdrawn`. An Admin's open support conversations wait for another Admin.
 - Only Admins see the list of all accounts, with search and filters (D106). `Account.LastSignInAt` is set when a sign-in is complete, so after the code where two-factor authentication is on; a refresh or a changed password does not set it.
 - The first Admin is created at startup from configuration when no Admin exists. Later Admins (staff profiles) are created by an Admin. Any Admin changes the name and job title of any Admin (D107).
 - Representatives are renamed by those who may add them: Admins, and a university's lead for its college representatives, not for the lead (D107).

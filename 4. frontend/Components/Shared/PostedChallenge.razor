@@ -34,7 +34,7 @@ else
           {
               <span><Icon Name="graduation-cap" /><bdi>@college.Name</bdi></span>
           }
-          <span><Icon Name="mail" /><bdi>@challenge.PostedByEmail</bdi></span>
+          <span><Icon Name="mail" /><PersonEmail Address="@challenge.PostedByEmail" /></span>
           @if (challenge.Status == ChallengeStatus.Open)
           {
               <span class="@(IsUrgent(challenge.Deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(challenge.Deadline)</span>

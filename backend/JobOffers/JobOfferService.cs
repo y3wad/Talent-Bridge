@@ -43,7 +43,7 @@ public class JobOfferService(AppDbContext db)
                 return Fail<JobOfferResponse>(ServiceError.Validation, "The win must be on one of your company's challenges.");
         }
 
-        var found = await db.Students.Where(s => emails.Contains(s.Email)).Select(s => s.Email).ToListAsync(ct);
+        var found = await db.Students.Where(s => emails.Contains(s.Email) && s.Account.ArchivedAt == null).Select(s => s.Email).ToListAsync(ct);
         var missing = emails.Except(found).OrderBy(e => e).ToList();
         if (missing.Count > 0)
             return Fail<JobOfferResponse>(ServiceError.NotFound, $"No student with these emails: {string.Join(", ", missing)}.");

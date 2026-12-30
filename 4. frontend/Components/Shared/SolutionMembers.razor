@@ -7,7 +7,7 @@
   {
       <li>
         <span class="tile round @Initial.Color(member.Email)" aria-hidden="true"><Photo Ticket="@PhotoOf?.Invoke(member.Email)" Name="@member.FullName" /></span>
-        <span><strong><bdi>@member.FullName</bdi></strong><small>@L.Label(member.Role)</small>@if (WithEmail) {<small><bdi>@member.Email</bdi></small>}</span>
+        <span><strong><bdi>@member.FullName</bdi></strong><small>@L.Label(member.Role)</small>@if (WithEmail) {<small><PersonEmail Address="@member.Email" /></small>}</span>
       </li>
   }
 </ul>

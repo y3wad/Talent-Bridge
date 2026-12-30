@@ -24,7 +24,11 @@
     {
         <span class="stage blue"><bdi>@Mark</bdi></span>
     }
-    @if (!Person.IsActive)
+    @if (Archived)
+    {
+        <span class="stage orange">@L.T("مؤرشف", "Archived")</span>
+    }
+    else if (!Person.IsActive)
     {
         <span class="stage red">@L.T("الحساب موقوف", "Disabled")</span>
     }
@@ -33,7 +37,7 @@
   {
       <div class="person-actions">
         @Actions
-        @if (Own) { }
+        @if (Own || Archived) { }
         else if (Person.IsActive)
         {
             <ConfirmButton Class="mini-btn danger" Disabled="working" Question="@L.T("إيقاف الحساب؟", "Disable this account?")" Answer="@L.T("إيقاف", "Disable")"
@@ -43,11 +47,12 @@
         {
             <button type="button" class="mini-btn" disabled="@working" @onclick="() => SetActiveAsync(true)"><Icon Name="circle-check" />@L.T("تفعيل", "Enable")</button>
         }
-        @if (ByAdmin && !Own)
+        @if (ByAdmin && !Own && !Archived)
         {
             <ConfirmButton Class="mini-btn" Disabled="working" Question="@L.T("إلغاء التحقق بخطوتين لهذا الحساب؟", "Reset two-factor for this account?")" Answer="@L.T("إلغاء التحقق", "Reset")"
                            OnConfirmed="ResetTwoFactorAsync"><Icon Name="shield-alert" />@L.T("التحقق بخطوتين", "Two-factor")</ConfirmButton>
         }
+        @LastActions
       </div>
   }
   @if (Below is not null || error is not null || wasReset)
@@ -79,9 +84,13 @@
     [Parameter] public bool ByAdmin { get; set; }
     /// <summary>The visitor's own account: only what <see cref="Actions"/> has, because nobody locks themselves out.</summary>
     [Parameter] public bool Own { get; set; }
+    /// <summary>Nobody can sign in with it until it is restored (D130), so there is nothing to disable or to reset.</summary>
+    [Parameter] public bool Archived { get; set; }
     /// <summary>More about the account, under the email.</summary>
     [Parameter] public RenderFragment? Facts { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
+    /// <summary>After the others: what takes the account out of the list.</summary>
+    [Parameter] public RenderFragment? LastActions { get; set; }
     [Parameter] public RenderFragment? Below { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
 

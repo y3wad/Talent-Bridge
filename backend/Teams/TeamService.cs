@@ -79,7 +79,7 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
             return Fail<InvitationResponse>(error.Value);
 
         var email = EmailNormalizer.Normalize(request.Email);
-        var invitee = await db.Students.AsNoTracking().Where(s => s.Email == email)
+        var invitee = await db.Students.AsNoTracking().Where(s => s.Email == email && s.Account.ArchivedAt == null)
             .Select(s => new { s.Email, s.OrganizationId }).FirstOrDefaultAsync(ct);
         if (invitee is null)
             return ServiceResult<InvitationResponse>.Fail(ServiceError.NotFound, "No student with that email.");

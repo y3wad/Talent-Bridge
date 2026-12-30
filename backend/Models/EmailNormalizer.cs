@@ -13,4 +13,7 @@ public static class EmailNormalizer
 
         return email.Trim().ToLowerInvariant();
     }
+
+    /// <summary>Null when there is nothing to normalize.</summary>
+    public static string? TryNormalize(string? email) => string.IsNullOrWhiteSpace(email) ? null : Normalize(email);
 }

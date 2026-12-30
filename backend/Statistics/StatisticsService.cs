@@ -75,11 +75,11 @@ public class StatisticsService(AppDbContext db, ChallengeService challenges, Tea
         var now = DateTime.UtcNow;
         var (universityId, college, all) = (viewer.OrganizationId, viewer.CollegeId, viewer.IsLead);
         return new UniversityStatistics(
-            Students: await db.Students.CountAsync(s => s.OrganizationId == universityId
+            Students: await db.Students.CountAsync(s => s.OrganizationId == universityId && s.Account.ArchivedAt == null
                 && (all || (s.Major != null && s.Major.CollegeId == college)), ct),
             TeamRequests: await teams.RepresentationRequestsFor(viewer).CountAsync(t => t.RepresentationStatus == RepresentationStatus.Pending
                 && t.Submissions.Count == 0 && t.Challenge.Status == ChallengeStatus.Open && t.Challenge.Deadline > now, ct), // still forming (D47)
-            MajorTransfers: await db.MajorTransfers.CountAsync(t => t.Status == MajorTransferStatus.Pending
+            MajorTransfers: await db.MajorTransfers.CountAsync(t => t.Status == MajorTransferStatus.Pending && t.Student.Account.ArchivedAt == null
                 && t.ToMajor.College.UniversityId == universityId && (all || t.ToMajor.CollegeId == college), ct));
     }
 
@@ -101,7 +101,7 @@ public class StatisticsService(AppDbContext db, ChallengeService challenges, Tea
             Challenges: await db.Challenges.CountAsync(c => c.Status == ChallengeStatus.PendingReview, ct),
             SupportThreads: await db.SupportThreads.CountAsync(t => t.Status == SupportThreadStatus.Open && t.AssignedAdminId == null, ct));
         var totals = new TotalStatistics(
-            Students: await db.Students.CountAsync(ct),
+            Students: await db.Students.CountAsync(s => s.Account.ArchivedAt == null, ct),
             Universities: await db.Organizations.CountAsync(o => o.Type == OrganizationType.University, ct),
             Companies: await db.Organizations.CountAsync(o => o.Type == OrganizationType.Company, ct),
             Challenges: await db.Challenges.CountAsync(ct),

@@ -27,7 +27,7 @@
   <StoredData Icon="user" Title="@L.T("حسابك", "Your account")"
               What="@L.T("بريدك الإلكتروني وكلمة مرورك ونوع حسابك، ومتى أُنشئ، ومتى دخلت آخر مرة. لا نحفظ كلمة المرور نفسها، بل صيغة مشفّرة لا يستطيع أحد قراءتها منها.", "Your email address, your password, the type of your account, when it was made and when you last signed in. We do not store the password itself, only a scrambled form from which nobody can read it.")"
               Why="@L.T("لتسجيل دخولك وحماية حسابك.", "To sign you in and to protect your account.")"
-              HowLong="@L.T("ما دام حسابك قائماً.", "As long as you have the account.")" />
+              HowLong="@L.T("ما دام حسابك قائماً، أو مؤرشفاً.", "As long as you have the account, also while it is archived.")" />
   <StoredData Icon="graduation-cap" Title="@L.T("ملفك", "Your profile")"
               What="@L.T("للطالب: الاسم والجامعة والتخصص والمهارات التي يختارها. لممثل الجهة والمقيّم: الاسم والجهة، والكلية في الجامعات. لمسؤول المنصة: الاسم والمسمى الوظيفي.", "For a student: the name, the university, the major and the skills they choose. For a representative or an evaluator: the name and the organization, and the college at a university. For an Admin of the platform: the name and the job title.")"
               Why="@L.T("ليعرف كل واحد مع من يتعامل، ولنعرض عليك تحديات تناسب تخصصك ومهاراتك.", "So that people know who they deal with, and to show you challenges that suit your major and your skills.")"
@@ -39,7 +39,7 @@
   <StoredData Icon="id-card" Title="@L.T("طلب التسجيل بالبطاقة الجامعية", "Application with a university ID")"
               What="@L.T("إن لم تكن جامعتك شريكة: اسمك وبريدك وجامعتك والتخصص إن اخترته، وصورة بطاقتك، ونتيجة فحص آلي للصورة، وقرارنا وسببه.", "If your university is not a partner: your name, email address and university, the major if you chose one, the picture of your ID, the result of an automatic check of that picture, and our decision with its reason.")"
               Why="@L.T("للتأكد من أنك طالب. يجري الفحص على خوادمنا، ونتيجته تنبيه فقط، والقرار لإنسان.", "To make sure that you are a student. The check runs on our own servers and only gives a hint; a person decides.")"
-              HowLong="@L.T("تُحذف الصورة بعد 30 يوماً من القرار، ومعها كلمة المرور إن رُفض الطلب. ويبقى الباقي.", "The picture is deleted 30 days after the decision, and with it the password if the application was refused. The rest stays.")">
+              HowLong="@L.T("تُحذف الصورة بعد 30 يوماً من القرار، حتى لو أُرشف حسابك، ومعها كلمة المرور إن رُفض الطلب. ويبقى الباقي إلى أن يُحذف حسابك.", "The picture is deleted 30 days after the decision, also when your account is archived, and with it the password if the application was refused. The rest stays until your account is deleted.")">
     <Open><OpenPoint>@L.T("المدة التي يبقى فيها الباقي", "how long the rest is kept")</OpenPoint></Open>
   </StoredData>
   <StoredData Icon="users-round" Title="@L.T("الفرق والحلول وعروض العمل", "Teams, solutions and job offers")"
@@ -107,11 +107,15 @@
   <ul>
     <li>@L.T("تغيّر صورتك وخلفيتك ومهاراتك وكلمة مرورك بنفسك من حسابك. ولتصحيح ما لا تستطيع تغييره، مثل اسمك، راسلنا.", "You change your photo, background, skills and password yourself, in your account. To correct what you cannot change, such as your name, write to us.")</li>
     <li>@L.T("لحذف حسابك راسلنا من البريد المسجّل فيه، وسنرد على العنوان نفسه لنتأكد من أنك صاحبه:", "To have your account deleted, write to us from its email address. We answer to the same address to make sure that it is you:") <ContactAddress /></li>
-    <li>@L.T("نحذف الحساب وما يخصك وحدك: ملفك وصورتك ومهاراتك وإشعاراتك وجلسات دخولك. أما ما يخص غيرك أيضاً، مثل حل أرسله فريقك أو تقييم أو محادثة، فيبقى دون اسمك.", "We delete the account and what is yours alone: your profile, photo, skills, notifications and sign-ins. What also belongs to others, such as a solution your team sent, a review or a conversation, stays without your name.") <OpenPoint>@L.T("خلال كم يوم، وما يوجب القانون الاحتفاظ به", "within how many days, and what the law requires us to keep")</OpenPoint></li>
+    <li>@L.T("نحذف حينها حسابك نهائياً ومعه ما يخصك وحدك: بريدك وملفك وصورتك وخلفيتك ومهاراتك وإشعاراتك وجلسات دخولك وطلب التسجيل بالبطاقة الجامعية. ولا يمكن التراجع عن ذلك.", "We then delete your account permanently, with what is yours alone: your email address, profile, photo, background, skills, notifications, sign-ins and the application with a university ID. This cannot be undone.") <OpenPoint>@L.T("خلال كم يوم، وما يوجب القانون الاحتفاظ به", "within how many days, and what the law requires us to keep")</OpenPoint></li>
+    <li>@L.T("أما ما يخص غيرك أيضاً فيبقى مع اسمك واسم جامعتك أو جهتك: حل أرسله فريقك، وتقييم أو تحدٍ كتبته، ومحادثة، وعرض عمل أُجيب عنه.", "What also belongs to others stays, with your name and that of your university or organization: a solution your team sent, a review or a challenge you wrote, a conversation, and a job offer that was answered.")</li>
     <li>@L.T("إن رُفض طلب تسجيلك فاطلب حذفه بالطريقة نفسها.", "If your application was refused, ask for its deletion in the same way.")</li>
-    <li>@L.T("تزول البيانات المحذوفة من النسخ الاحتياطية بعد 14 يوماً.", "What was deleted is gone from the backups 14 days later.")</li>
+    <li>@L.T("تزول البيانات المحذوفة من النسخ الاحتياطية بعد 14 يوماً. وإن استعدنا الموقع من نسخة أقدم من الحذف، حذفناها من جديد.", "What was deleted is gone from the backups 14 days later. If we have to bring the site back from a backup that is older than the deletion, we delete it again.")</li>
     <li><OpenPoint>@L.T("الجهة التي تتلقى الشكاوى", "the authority that takes complaints")</OpenPoint></li>
   </ul>
+
+  <h2>@L.T("الحسابات المؤرشفة", "Archived accounts")</h2>
+  <p>@L.T("قد يؤرشف فريقنا حساباً بدل حذفه، مثل حساب شخص غادر جهته. لا يستطيع صاحبه الدخول، ولا يظهر في القوائم، ويبقى كل ما فيه، ويظل اسمه على ما عمله مع غيره. ويستطيع فريقنا استعادته. ولصاحبه أن يطلب حذفه في أي وقت.", "Our team can archive an account instead of deleting it, for example that of somebody who left an organization. Its owner cannot sign in, and lists no longer show it. Everything in it stays, and the name stays on work done with others. Our team can restore it. Its owner can ask for its deletion at any time.")</p>
 
   <h2>@L.T("التعديلات", "Changes")</h2>
   <p>@L.T("يدل التاريخ في أعلى الصفحة على آخر تعديل.", "The date at the top of the page shows the last change.") <OpenPoint>@L.T("كيف نخبرك بتعديل مهم", "how you hear about an important change")</OpenPoint></p>

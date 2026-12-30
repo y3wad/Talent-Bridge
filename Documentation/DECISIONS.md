@@ -16,7 +16,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D3 | Email keys for accounts and students | 15 Dec 2026 | Accepted |
 | D4 | One `Accounts` table with four roles | 15 Dec 2026 | Accepted |
 | D5 | Admins are TalentBridge staff with a profile | 15 Dec 2026 | Accepted |
-| D6 | Disable accounts instead of deleting them | 15 Dec 2026 | Accepted |
+| D6 | Disable accounts instead of deleting them | 15 Dec 2026 | Accepted; changed by D130 |
 | D7 | Universities act through representatives and evaluators | 15 Dec 2026 | Accepted |
 | D8 | Partner universities and email-domain registration | 15 Dec 2026 | Accepted |
 | D9 | ID proof route for non-partner universities | 15 Dec 2026 | Accepted; changed by D53 |
@@ -140,6 +140,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D127 | The staging site has a new address and puts less load on its VM | 30 Dec 2026 | Accepted |
 | D128 | The fonts come from our own site | 30 Dec 2026 | Accepted |
 | D129 | The password standard | 30 Dec 2026 | Accepted |
+| D130 | Archiving an account, and deleting it permanently | 30 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -185,7 +186,8 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Evaluations, rewards and other records are kept (`Restrict`), so people who wrote them cannot be deleted. Representatives still need to remove evaluators from their organization.
 - **Source:** Step 3 review.
 - **Affects:** DATABASE_V2, sequence 2, UC39.
-- **Details (as built):** `StaffService.SetActiveAsync` (D30). No endpoint deletes an account.
+- **Changed by:** D130 (accounts can also be archived, and deleted permanently when their owner asks for it).
+- **Details (as built):** `StaffService.SetActiveAsync` (D30). No endpoint deleted an account until D130.
 
 ### D7. Universities act through representatives and evaluators
 - **Decision:** Universities have no login of their own. Like companies, they act through their representatives and evaluators.
@@ -374,6 +376,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** An Admin who disables an account expects it to stop working straight away. The check is one indexed primary-key lookup per request.
 - **Source:** Step 5 (user chose "Immediately").
 - **Affects:** DOMAIN_MODEL_V2 (business rules), sequence 12, FUNCTION_DIAGRAM.
+- **Changed by:** D130 (the last Admin who can sign in cannot be disabled, and an archived account is restored instead of enabled).
 - **Details (as built):** The JWT events in `Program.cs` read the account on every request, and every support hub call checks it again; `StaffService.SetActiveAsync` revokes the refresh tokens (`AuthTests`).
 
 ### D31. First Admin seeded from configuration
@@ -1946,6 +1949,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
 - **Answered by the user (30 Dec 2026, evening):**
   - The contact address is support@talentbridge.company. It is in the website's `appsettings.json` now, so `CONTACT_EMAIL` is gone from Docker Compose; `Contact__Email` can still replace it. The domain has no MX record yet, so the address cannot receive email; the deployment checklist says so.
   - Whether people must agree to the terms at registration stays open until the legal review. It is in the deployment checklist too.
+  - Two actions for Admins were built instead of one: archive and delete permanently (D130). Shared work keeps the name, so the policy no longer says "without your name".
 
 ### D127. The staging site has a new address and puts less load on its VM
 - **Decision (the user's):**
@@ -1997,3 +2001,30 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Suggested first passwords** (for accounts made by others) have capital letters now and always meet the standard.
   - **The staging site:** its accounts keep their passwords. A reset replaces those from before the standard.
 - **Tests:** `PasswordStandardTests` in the backend (35 cases) and for the website (7).
+
+### D130. Archiving an account, and deleting it permanently
+- **Decision (the user's):** two separate actions for Admins.
+  - **Archive:** the person cannot sign in and is hidden from lists. Everything is kept, shared work still shows the name, and an Admin can restore it.
+  - **Delete permanently,** for when the person asks for it: the profile, photo, background, skills, notifications, sessions and ID application are removed. Shared work stays with the name. The page asks for confirmation and says that it cannot be undone.
+  - Never the last Admin, and never a university's only lead.
+  - Pictures of university IDs are still deleted 30 days after the decision, also for archived accounts.
+  - The privacy policy describes both, and how long backups still hold the data.
+- **Why:** the policy promises a deletion on request, and nothing on the site could do it (question 2 of D126).
+- **Source:** the user's work order of 30 Dec 2026 (evening), answer 2.
+- **Changes:** D6 (accounts were only disabled), D30 (the last Admin cannot be disabled either), D126 (the text of the policy).
+- **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, SEQUENCE_DIAGRAMS (flow 21, flow 12, endpoint index), FUNCTION_DIAGRAM, USE_CASE_DIAGRAM (UC65, UC66, UC39), backend/Readme.md, Swagger, the frontend with the policy and the terms, CHANGE_PLAN, PROJECT_PLAN.
+- **Details (as built, 30 Dec 2026):**
+  - **Endpoints:** `POST /api/admin/accounts/{email}/archive`, `POST .../restore`, `DELETE /api/admin/accounts/{email}`, and `archived=true` for the list. All in `Auth/AccountArchiveService.cs`. Migration `ArchivedAccounts`: two columns and two checks.
+  - **Hidden means everywhere:** the lists of students, representatives, evaluators and Admins, their counts, the numbers on the home pages, transfers and applications that wait. Nobody can invite an archived student, send them a job offer or appoint an archived representative. Only the Admins' filter "Archived" shows these accounts.
+  - **A restored account is active,** also when it was disabled before it was archived.
+  - **What stays after a deletion, with the name:** submitted solutions, reviews, challenges, answered job offers, support conversations and decisions about others. The person's organization and role stay with it. If there is nothing of the kind, not a single row is left.
+  - **The email address goes too.** It is replaced by a random one that ends in `@deleted.invalid`, because other tables point to it. The site shows "Deleted account" in its place. The real address can be registered again.
+  - **Teams:** a team that has not submitted loses the person, and the member who joined first leads it. A team of one is deleted. A submitted solution keeps the name; until its result is given, the member who joined first leads the team.
+  - **A job offer that waits for an answer** ends as withdrawn. The person's transfer requests and invitations are removed.
+  - **An Admin's open support conversations** go back to those that nobody has taken.
+  - **The picture of a university ID is deleted first.** If that fails, nothing is changed and the Admin sees that it failed. Photo and background are deleted last; what fails there is found by the daily clean-up.
+  - **Two Admins at the same moment** cannot close each other's accounts: the rows of all active Admins are held.
+  - **On the site:** both actions are on each row of `/admin/users`. Archiving asks once. Deleting opens a box that says what goes, what stays and that it is final; the account's email address must be typed. The Admins' own tab and the pages of an organization offer only disabling, as before.
+  - **Backups** hold the data for 14 more days. After a restore the deletions since that backup must be done again; the requests are in the mailbox of the contact address (backend/Readme.md, "Restore").
+- **Tests:** `ClosedAccountTests` in the backend (11; one searches every text column of the database for the deleted address), three rows in `AccessRulesTests`, and new ones in `AdminAccountsTests`, `JobOffersTests` and `LegalPagesTests` for the website.
+- **Not covered:** somebody whose application was refused has no account, so this function does not find them. Their request for deletion is still work by hand in the database.

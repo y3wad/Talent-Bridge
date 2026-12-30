@@ -146,7 +146,8 @@ public class VerificationService(
     public async Task<IReadOnlyList<VerificationResponse>> ListAsync(
         VerificationStatus? status, VerificationMethod? method, CancellationToken ct)
     {
-        var query = WithDetails();
+        // The application of somebody whose account is archived is not in the list either (D130).
+        var query = WithDetails().Where(v => !db.Accounts.Any(a => a.Email == v.Email && a.ArchivedAt != null));
         if (status is not null)
             query = query.Where(v => v.Status == status);
         if (method is not null)

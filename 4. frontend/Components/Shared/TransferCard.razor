@@ -25,7 +25,7 @@
     <p><small>@L.T("إلى", "To")</small><strong><bdi>@Shown.To.Major.Name</bdi></strong><span><bdi>@Shown.To.College.Name</bdi></span></p>
   </div>
 
-  <p class="small-note">@L.T("طلبه", "Asked by") <bdi>@Shown.RequestedByEmail</bdi></p>
+  <p class="small-note">@L.T("طلبه", "Asked by") <PersonEmail Address="@Shown.RequestedByEmail" /></p>
   @if (!string.IsNullOrWhiteSpace(Shown.Note))
   {
       <p class="review-note">@Shown.Note</p>
@@ -37,7 +37,7 @@
           MajorTransferStatus.Accepted => L.T("قبله", "Accepted by"),
           MajorTransferStatus.Declined => L.T("رفضه", "Declined by"),
           _ => L.T("أُلغي بإجراء من", "Cancelled by"),
-      }) <bdi>@Shown.DecidedByEmail</bdi>@if (Shown.DecidedAt is { } decided) {@(L.T("، ", ", ") + Day(decided))}</p>
+      }) <PersonEmail Address="@Shown.DecidedByEmail" />@if (Shown.DecidedAt is { } decided) {@(L.T("، ", ", ") + Day(decided))}</p>
       @if (!string.IsNullOrWhiteSpace(Shown.DecisionNote))
       {
           <p class="review-note">@TransferNotes.Shown(Shown.DecisionNote, L.IsEnglish)</p>

@@ -16,7 +16,7 @@
             <span><Icon Name="building-2" /><a href="@($"admin/organizations/{Offer.Company.Id}")"><bdi>@Offer.Company.Name</bdi></a></span>
         }
         <span><Icon Name="calendar" />@L.T("أُرسل في", "Sent on") @When(Offer.SentAt)</span>
-        <span><Icon Name="mail" /><bdi>@Offer.SentByEmail</bdi></span>
+        <span><Icon Name="mail" /><PersonEmail Address="@Offer.SentByEmail" /></span>
         @if (Offer.Win is { } win)
         {
             <span><Icon Name="trophy" /><span>@L.T("مع الفوز في", "With the win in") <a href="@($"{SolutionsAddress}/{win.SubmissionId}")"><bdi>@win.ChallengeTitle</bdi></a></span></span>
@@ -32,7 +32,7 @@
           <span class="tile round @Initial.Color(student.Email)" aria-hidden="true"><Photo Ticket="@student.Photo" Name="@student.FullName" /></span>
           <div class="person-who">
             <strong><bdi>@student.FullName</bdi></strong>
-            <small><bdi>@student.Email</bdi></small>
+            <small><PersonEmail Address="@student.Email" /></small>
           </div>
           <div class="person-marks">
             @if (student.RespondedAt is { } answered)

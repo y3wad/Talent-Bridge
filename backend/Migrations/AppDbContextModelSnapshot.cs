@@ -28,7 +28,13 @@ namespace backend.Migrations
                     b.Property<string>("Email")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("IsActive")
@@ -62,7 +68,12 @@ namespace backend.Migrations
 
                     b.HasKey("Email");
 
-                    b.ToTable("Accounts");
+                    b.ToTable("Accounts", t =>
+                        {
+                            t.HasCheckConstraint("CK_Accounts_ArchivedIsInactive", "\"ArchivedAt\" IS NULL OR NOT \"IsActive\"");
+
+                            t.HasCheckConstraint("CK_Accounts_DeletedIsArchived", "\"DeletedAt\" IS NULL OR \"ArchivedAt\" IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("backend.Models.AccountPicture", b =>

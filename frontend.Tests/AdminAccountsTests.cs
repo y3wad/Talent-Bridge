@@ -37,6 +37,10 @@ public class AdminAccountsTests
         return page;
     }
 
+    /// <summary>The button in the first row that has it.</summary>
+    private static AngleSharp.Dom.IElement First(IRenderedComponent<AdminUsers> page, string text) =>
+        page.FindAll(".person button").First(b => Shown.Words(b.TextContent) == text);
+
     /// <summary>What the API was asked for last, without the page.</summary>
     private static string Asked(AdminRig rig) => Uri.UnescapeDataString(rig.Calls(Accounts).Last().Query.TrimStart('?')).Replace("&page=1", "").Replace("page=1", "");
 
@@ -62,9 +66,9 @@ public class AdminAccountsTests
         var page = Open(rig);
 
         string[] Buttons(int row) => [.. page.FindAll(".person")[row].QuerySelectorAll("button").Select(b => Shown.Words(b.TextContent))];
-        Assert.Equal(["Disable", "Two-factor"], Buttons(0));
-        Assert.Equal(["Enable"], Buttons(1)); // two-factor is off: nothing to reset
-        Assert.Equal(["Disable"], Buttons(2));
+        Assert.Equal(["Disable", "Two-factor", "Archive", "Delete permanently"], Buttons(0));
+        Assert.Equal(["Enable", "Archive", "Delete permanently"], Buttons(1)); // two-factor is off: nothing to reset
+        Assert.Equal(["Disable", "Archive", "Delete permanently"], Buttons(2));
         Assert.Empty(Buttons(3)); // nobody locks themselves out
     }
 
@@ -120,6 +124,114 @@ public class AdminAccountsTests
         Assert.Single(rig.Calls(Accounts));
     }
 
+    // ---------- archive, restore and delete (D130) ----------
+
+    private static AccountSummaryResponse Gone(Samples s) => Everybody(s)[0] with { IsActive = false, ArchivedAt = Samples.Now.AddDays(-1) };
+
+    [Fact]
+    public void Archiving_asks_first_and_then_says_where_the_account_is_now()
+    {
+        using var rig = Rig();
+        rig.Answer($"{OfSara}/archive", new AccountStatusResponse(Sara, "Student", false, true));
+        var page = Open(rig);
+
+        First(page, "Archive").Click();
+        Assert.Contains("You can restore it later.", page.Text(".person .confirm-box"));
+        Assert.Empty(rig.Calls($"{OfSara}/archive"));
+        rig.Answer(Accounts, Page(Everybody(rig.Sample)[1..]));
+        page.Find(".person .confirm-yes").Click();
+
+        page.WaitForAssertion(() => Assert.Equal(3, page.FindAll(".person").Count));
+        Assert.Contains("The account of Sara Ahmad is archived and signed out everywhere.", page.Text("main > .notice[role=status]"));
+        Assert.Equal("admin/users?state=archived", page.Find("main > .notice a").GetAttribute("href"));
+        Assert.Contains(rig.Rig.JSInterop.Invocations, call => call.Identifier == "Blazor._internal.domWrapper.focus"); // the pressed button is gone
+        Assert.Equal((1, HttpMethod.Post), (rig.Calls($"{OfSara}/archive").Count, rig.Calls($"{OfSara}/archive")[0].Method));
+
+        rig.Answer(Accounts, Page(Gone(rig.Sample)));
+        rig.Nav.NavigateTo("admin/users?state=archived");
+        page.WaitForAssertion(() => Assert.Contains("Archived 25 December 2026", page.Text(".person")));
+        Assert.False(page.Has("main > .notice")); // it was about the list before
+    }
+
+    [Fact]
+    public void An_archived_account_can_only_be_restored_or_deleted()
+    {
+        using var rig = Rig();
+        rig.Answer(Accounts, Page(Gone(rig.Sample))).Answer($"{OfSara}/restore", new AccountStatusResponse(Sara, "Student", true));
+        var page = Open(rig, "?state=archived");
+
+        Assert.Equal(["Restore", "Delete permanently"], page.FindAll(".person button").Select(b => Shown.Words(b.TextContent)));
+        Assert.Equal("Archived", page.Text(".person .stage"));
+        Assert.Contains("pictures of university IDs: those are deleted 30 days after the decision", page.Text(".small-note"));
+        rig.Answer(Accounts, Page());
+        page.Button("Restore").Click();
+
+        page.WaitForAssertion(() => Assert.True(page.Has(".empty-box")));
+        Assert.Contains("The account of Sara Ahmad is restored.", page.Text("main > .notice"));
+        Assert.Equal("archived=true", Asked(rig));
+    }
+
+    [Fact]
+    public void Deleting_says_that_it_is_final_and_wants_the_email_typed()
+    {
+        using var rig = Rig();
+        rig.On(OfSara, _ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = Open(rig);
+
+        First(page, "Delete permanently").Click();
+        var box = page.Text(".delete-account");
+        Assert.All(["This cannot be undone.", "only when its owner asked for it", "Stays, with the name", "14 days", Sara], text => Assert.Contains(text, box));
+        page.Find(".delete-account").Submit();
+        Assert.Contains("This is not the account's email address.", page.Text(".delete-account .field-problem"));
+        page.Find(".delete-account input").Change("sara@uni.example");
+        page.Find(".delete-account").Submit();
+        Assert.Empty(rig.Calls(OfSara)); // nearly right is not right
+
+        page.Find(".delete-account input").Change(" SARA+x@uni.example ");
+        rig.Answer(Accounts, Page(Everybody(rig.Sample)[1..]));
+        page.Find(".delete-account").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains("The account of Sara Ahmad is permanently deleted.", page.Text("main > .notice")));
+        Assert.Equal((1, HttpMethod.Delete), (rig.Calls(OfSara).Count, rig.Calls(OfSara)[0].Method));
+        Assert.False(page.Has(".delete-account"));
+        Assert.Equal(3, page.FindAll(".person").Count);
+    }
+
+    [Fact]
+    public void The_box_for_deleting_closes_without_doing_anything()
+    {
+        using var rig = Rig();
+        var page = Open(rig);
+
+        First(page, "Delete permanently").Click();
+        page.Button("Cancel").Click();
+
+        Assert.False(page.Has(".delete-account"));
+        Assert.Empty(rig.Calls(OfSara));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Conflict, "This is the last Admin who can sign in. Add another Admin first.", "هذا آخر مسؤول يستطيع الدخول. أضف مسؤولاً آخر أولاً.")]
+    [InlineData(HttpStatusCode.Conflict, "This is the only lead of a university. Appoint another lead first.", "هذا الممثل الرئيسي الوحيد لجامعة. عيّن غيره أولاً.")]
+    [InlineData(HttpStatusCode.NotFound, "Account not found.", "لا يوجد حساب بهذا البريد.")]
+    public void A_refusal_is_told_in_the_row_and_the_account_stays(HttpStatusCode status, string title, string shown)
+    {
+        using var rig = Rig(LanguageState.Arabic);
+        rig.Refuse($"{OfSara}/archive", status, title).Refuse(OfSara, status, title);
+        var page = Open(rig);
+
+        First(page, "أرشفة").Click();
+        page.Find(".person .confirm-yes").Click();
+        page.WaitForAssertion(() => Assert.Contains(shown, page.Text(".person .api-problem")));
+
+        First(page, "حذف نهائي").Click();
+        page.Find(".delete-account input").Change(Sara);
+        page.Find(".delete-account").Submit();
+        page.WaitForAssertion(() => Assert.Contains(shown, page.Text(".delete-account .api-problem")));
+        Assert.Single(rig.Calls(Accounts));
+        Assert.Equal(Sara, page.Find(".delete-account input").GetAttribute("value"));
+    }
+
     // ---------- the filters ----------
 
     [Theory]
@@ -127,6 +239,7 @@ public class AdminAccountsTests
     [InlineData("?search=%20sara%20ahmad%20", "search=sara ahmad")]
     [InlineData("?role=student&state=disabled", "role=Student&active=false")]
     [InlineData("?role=ADMIN&state=active", "role=Admin&active=true")]
+    [InlineData("?state=archived", "archived=true")]
     [InlineData("?organization=9", "organizationId=9")]
     [InlineData("?role=boss&state=gone&organization=x&page=-2", "")] // typed by hand
     public void The_address_says_what_is_shown(string address, string asked)
@@ -254,6 +367,8 @@ public class AdminAccountsTests
         using var rig = Rig(language);
         var page = Open(rig);
         page.Find(".person .mini-btn.danger").Click(); // the question too
+        First(page, language == LanguageState.English ? "Archive" : "أرشفة").Click();
+        First(page, language == LanguageState.English ? "Delete permanently" : "حذف نهائي").Click();
 
         var wrong = PageRig.Texts(page.Markup).Where(t => language == LanguageState.English ? RazorText.HasArabic(t) : t.Any(char.IsAsciiLetter) && !t.Contains('@') && t != "TalentBridge").Distinct().ToList();
         Assert.True(wrong.Count == 0, string.Join('\n', wrong));

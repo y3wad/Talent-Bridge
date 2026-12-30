@@ -12,7 +12,8 @@ public static class Notifier
     public static void Notify(this AppDbContext db, IEnumerable<string> accounts, NotificationKind kind, string title, string? name = null, Guid? target = null)
     {
         var now = DateTime.UtcNow;
-        db.Notifications.AddRange(accounts.Distinct().Select(email => new Notification
+        // Nobody reads those of a deleted account, whose row stays for its name (D130).
+        db.Notifications.AddRange(accounts.Distinct().Where(email => !email.EndsWith(Account.DeletedDomain, StringComparison.Ordinal)).Select(email => new Notification
         {
             AccountEmail = email, Kind = kind, Title = title, Name = name, TargetId = target?.ToString(), CreatedAt = now
         }));

@@ -1,0 +1,21 @@
+@* A person's email address, or that the account was deleted for good (D130): the backend then has a made-up address in its place.
+   Use:  <span><Icon Name="mail" /><PersonEmail Address="@offer.SentByEmail" /></span> *@
+@inherits TranslatedComponent
+
+@if (IsDeleted(Address))
+{
+    @L.T("حساب محذوف", "Deleted account")
+}
+else
+{
+    <bdi>@Address</bdi>
+}
+
+@code {
+    /// <summary>As in backend/Models/Account.cs.</summary>
+    public const string DeletedDomain = "@deleted.invalid";
+
+    [Parameter, EditorRequired] public string? Address { get; set; }
+
+    public static bool IsDeleted(string? address) => address?.EndsWith(DeletedDomain, StringComparison.OrdinalIgnoreCase) == true;
+}

@@ -299,6 +299,10 @@ public static class ApiTitles
         // accounts (UC39, D86)
         ["Account not found."] = "لا يوجد حساب بهذا البريد.",
         ["You cannot disable or enable your own account."] = "لا تستطيع إيقاف حسابك أو تفعيله.",
+        ["You cannot archive or delete your own account."] = "لا تستطيع أرشفة حسابك أو حذفه.",
+        ["This account is archived. Restore it first."] = "هذا الحساب مؤرشف. استعده أولاً.",
+        ["This is the last Admin who can sign in. Add another Admin first."] = "هذا آخر مسؤول يستطيع الدخول. أضف مسؤولاً آخر أولاً.",
+        ["This is the only lead of a university. Appoint another lead first."] = "هذا الممثل الرئيسي الوحيد لجامعة. عيّن غيره أولاً.",
         ["You cannot reset your own two-factor authentication."] = "لا تستطيع إلغاء التحقق بخطوتين لحسابك أنت.",
         // the rest of an Admin's work (D118)
         ["One or more categories do not exist."] = "أحد هذه المجالات لم يعد موجوداً.",

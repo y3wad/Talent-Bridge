@@ -44,6 +44,8 @@ flowchart LR
             UC62(["Turn off two-factor authentication after a lost phone"])
             UC63(["Manage own photo and background"])
             UC64(["Remove an account's photo or background"])
+            UC65(["Archive or restore account"])
+            UC66(["Delete account permanently"])
         end
 
         subgraph G9["Student Verification"]
@@ -218,6 +220,8 @@ flowchart LR
     AD --- UC37
     AD --- UC38
     AD --- UC39
+    AD --- UC65
+    AD --- UC66
     AD --- UC40
     AD --- UC43
 
@@ -325,7 +329,7 @@ flowchart LR
 | UC36 | Start review | Evaluator | Move a submission from `Submitted` to `UnderReview`. | `Submission` |
 | UC37 | Change or delete reward | Admin | Change a reward's type, description or amount, or delete it, through an explicit override. A change records the Admin; an offer attached to a deleted reward is kept on its own. | `Reward` |
 | UC38 | Withdraw job offer | Representative, Admin | Withdraw an offer. Every recipient who has not answered becomes `Withdrawn`. | `JobOffer`, `JobOfferRecipient` |
-| UC39 | Disable or enable account | Admin | Find an account in the list of all accounts, by name, email, role, organization or state (D106), and disable it so it cannot log in, or enable it again. Used instead of deleting accounts with history. | `Account` |
+| UC39 | Disable or enable account | Admin | Find an account in the list of all accounts, by name, email, role, organization or state (D106), and disable it so it cannot log in, or enable it again. It stays in the lists. Not for the own account or the last Admin who can sign in. | `Account` |
 | UC40 | Manage admin staff | Admin | Add TalentBridge staff accounts with their profile (name, job title), list them, and change the name and job title of any Admin, the own ones included (D107). | `Admin`, `Account` |
 | UC41 | Reject submission | Evaluator | Reject an invalid submission (off-topic, broken, against the rules), with optional feedback for the team. | `Submission` |
 | UC42 | View university students | Representative (university), Admin | See a read-only list of the university's students with their major, college and activity. The lead sees the whole university, a college representative only their college (D55). | `Student`, `Major`, `College`, `TeamMember`, `SubmissionMember`, `Reward`, `JobOfferRecipient` |
@@ -351,3 +355,5 @@ flowchart LR
 | UC62 | Turn off two-factor authentication after a lost phone | Student, Evaluator | For somebody without the phone and the recovery codes: after the password, ask for a code by email and give it. It is turned off 48 hours later. A second email has the time and a link; the page behind it cancels the request with a button. A valid code cancels it too. Refused for 7 days after a new password by email. Admins and Representatives go to an Admin (UC52) (D108). | `TwoFactorReset`, `EmailConfirmation`, `Account`, `TwoFactorRecoveryCode`, `TwoFactorEvent` |
 | UC63 | Manage own photo and background | Student, Representative, Evaluator, Admin | Upload, replace or remove a photo and a background on the profile page: a JPEG, PNG or WebP picture up to 5 MB. Without a photo the initials are shown. Those who already see the person see the photo; the background is seen only by its owner and by Admins (D124). | `AccountPicture` |
 | UC64 | Remove an account's photo or background | Admin | Open the pictures of an account in the list of accounts and remove an unsuitable one. Its owner gets a notification and may upload another one (D124). | `AccountPicture`, `Notification` |
+| UC65 | Archive or restore account | Admin | Close an account without losing anything: nobody can log in with it, no list shows it, and shared work still shows the name. The archived accounts have their own list, from which one is restored. Not for the own account, the last Admin who can sign in or a university's lead (D130). | `Account`, `RefreshToken` |
+| UC66 | Delete account permanently | Admin | When its owner asks for it: remove the profile, photo, background, skills, notifications, sessions and ID application. The page says what goes, what stays and that it cannot be undone, and asks for the account's email address. Shared work stays with the name. The same accounts are excepted as in UC65 (D130). | `Account`, the profiles, `StudentVerification`, `AccountPicture`, `Notification`, `RefreshToken`, `StudentSkill`, `Team` |

@@ -10,6 +10,7 @@ using TalentBridge.Components.Pages.Admin;
 using TalentBridge.Components.Pages.Company;
 using TalentBridge.Components.Pages.Evaluator;
 using TalentBridge.Components.Pages.Student;
+using TalentBridge.Components.Shared;
 using TalentBridge.Data;
 using TalentBridge.Services;
 
@@ -119,6 +120,51 @@ public class JobOffersTests
 
         Assert.Contains("The offer is sent.", page.Text("[role=status]"));
     }
+
+    // ---------- deleted accounts (D130) ----------
+
+    [Theory]
+    [InlineData(LanguageState.English, "Deleted account")]
+    [InlineData(LanguageState.Arabic, "حساب محذوف")]
+    public void A_deleted_account_keeps_the_name_and_has_no_address(string language, string shown)
+    {
+        using var rig = Company(language);
+        var offer = rig.Sample.Offer;
+        rig.Answer(Offers, new[] { offer with { SentByEmail = Deleted, Recipients = [offer.Recipients[0] with { Email = Deleted }, offer.Recipients[1]] } });
+        var page = Listed(rig.Open<CompanyOffers>(), 1);
+
+        Assert.Contains(shown, page.Text(".offer .row-facts"));
+        Assert.Equal([shown, offer.Recipients[1].Email], page.FindAll(".offer .person-who small").Select(s => Shown.Words(s.TextContent)));
+        Assert.Contains(offer.Recipients[0].FullName, page.Text(".offer .person-who"));
+        Assert.DoesNotContain("deleted.invalid", page.Markup);
+    }
+
+    [Fact]
+    public void An_offer_cannot_go_to_a_deleted_account()
+    {
+        using var rig = Company();
+        var members = rig.Sample.Win.Team.Members;
+        rig.Answer(TheSolution, rig.Sample.Win with { Team = rig.Sample.Win.Team with { Members = [members[0] with { Email = Deleted }, .. members.Skip(1)] } })
+            .Answer(Offers, rig.Sample.Offer);
+        var page = rig.OpenAt<CompanyNewOffer>("company/new-offer?solution=70");
+        page.WaitForAssertion(() => Assert.True(page.Has(".members input")));
+
+        var boxes = page.FindAll(".members input");
+        Assert.Equal((true, false), (boxes[0].HasAttribute("disabled"), boxes[0].HasAttribute("checked")));
+        Assert.Contains("Deleted account", page.Text(".members label"));
+        page.Find("#o-title").Change("Data engineer");
+        page.Find("form").Submit();
+
+        page.WaitForAssertion(() => Assert.True(rig.Calls(Offers).Count > 0));
+        Assert.DoesNotContain("deleted.invalid", rig.Calls(Offers)[0].Body);
+        Assert.Contains(members[1].Email, rig.Calls(Offers)[0].Body);
+    }
+
+    [Fact]
+    public void The_made_up_address_is_the_backends() =>
+        Assert.Contains($"DeletedDomain = \"{PersonEmail.DeletedDomain}\";", File.ReadAllText(Path.Combine(RazorText.Repository, "backend", "Models", "Account.cs")));
+
+    private const string Deleted = $"deleted-0123456789abcdef0123456789abcdef{PersonEmail.DeletedDomain}";
 
     // ---------- withdrawing ----------
 

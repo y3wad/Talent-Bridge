@@ -56,8 +56,8 @@ else
             @foreach (var (member, index) in solution.Team.Members.Select((m, i) => (m, i)))
             {
                 <label class="tick" @key="member.Email">
-                  <input type="checkbox" aria-invalid="@(NoneChosen && index == 0 ? "true" : null)" checked="@chosen.Contains(member.Email)" @onchange="@(e => Choose(member.Email, e.Value is true))">
-                  <span><strong><bdi>@member.FullName</bdi></strong> <small><bdi>@member.Email</bdi></small></span>
+                  <input type="checkbox" disabled="@PersonEmail.IsDeleted(member.Email)" aria-invalid="@(NoneChosen && index == 0 ? "true" : null)" checked="@chosen.Contains(member.Email)" @onchange="@(e => Choose(member.Email, e.Value is true))">
+                  <span><strong><bdi>@member.FullName</bdi></strong> <small><PersonEmail Address="@member.Email" /></small></span>
                 </label>
             }
             @if (NoneChosen)
@@ -155,7 +155,7 @@ else
         var result = await Api.GetAsync<SubmissionResponse>($"api/submissions/{Uri.EscapeDataString(SolutionInAddress!)}", ct: Leaving);
         (solution, error) = (result.Value, result.Error);
         chosen.Clear();
-        chosen.UnionWith(solution?.Team.Members.Select(m => m.Email) ?? []);
+        chosen.UnionWith(solution?.Team.Members.Select(m => m.Email).Where(email => !PersonEmail.IsDeleted(email)) ?? []);
         reward = (solution?.Rewards.FirstOrDefault(r => r.Type == RewardType.Internship) ?? solution?.Rewards.FirstOrDefault())?.Id.ToString();
     }
 

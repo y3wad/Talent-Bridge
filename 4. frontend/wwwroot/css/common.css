@@ -997,6 +997,7 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect, .both) [lang="en"], html[lang=
 .done-so-far { flex: 0 1 210px; font-size: 13px; color: var(--text-light); }
 .missing, .person-who small.missing { font-weight: 600; color: var(--orange-ink); }
 .person-below .notice { margin-bottom: 0; }
+.person-below .delete-account .notice { margin-bottom: 14px; }
 .major-form { padding: 16px; border-radius: 14px; background: var(--surface-2); }
 .major-form > * + * { margin-top: 12px; }
 .major-form .field { margin-bottom: 0; max-width: 520px; }

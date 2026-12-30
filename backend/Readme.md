@@ -401,6 +401,16 @@ docker compose exec backend dotnet backend.dll check-email-server 10
 
 **A forgotten password (D103):** `POST /api/auth/password-reset` with `{ "email": "…", "language": "en" }` sends a code, and `POST /api/auth/password-reset/confirm` with `{ "attemptId": "…", "code": "123456", "newPassword": "…" }` sets the new password, ends every session of the account and answers 204. The first call answers the same, after the same time, for an address without an account. If somebody says that no email comes, look in the log for "An email with a password code was not sent": the answer cannot say it.
 
+## Archiving and deleting accounts
+
+Admins do both in the list of all accounts (D130). Neither works for the own account, for the last Admin who can sign in, or for a university's lead: appoint another lead first.
+
+- **Archive:** `POST /api/admin/accounts/{email}/archive`. Nobody can sign in with the account, and no list shows it. Everything stays. `GET /api/admin/accounts?archived=true` lists the archived ones, and `POST /api/admin/accounts/{email}/restore` brings one back. Use it for somebody who left an organization. The ID retention job works for archived accounts too.
+- **Delete permanently:** `DELETE /api/admin/accounts/{email}`, only when the owner asks for it. Answer the request to the address of the account first, to be sure who is asking. It removes everything that belongs to the person alone; submitted solutions, reviews, challenges, answered job offers and conversations keep the name. It cannot be undone, and the backups still hold the data for 14 days.
+- The log has one line for each deletion, with the role and the Admin's reference, not the address.
+- Keep the request (the email) for at least 14 days: after a restore from a backup the deletion must be done again.
+- Somebody whose application was refused has no account. Their data is only in `StudentVerifications`, and has to be deleted there by hand.
+
 ## If the signing key leaks
 
 Whoever has `Jwt:SigningKey` can make access tokens for any account. With a refresh token they once saw, they can also work out the ones that followed it (D94). A new key stops the first at once, but not the second, because sessions go on with their refresh tokens. So do both, in this order:
@@ -473,7 +483,7 @@ The platform keeps its state in four places (D79, D90). Back them up together, e
 |---|---|---|
 | The database | PostgreSQL (`db-data` volume with Docker) | Everything except the files below. |
 | The ID images | `FileStorage:RootPath` (`id-files` volume, `/data/files`) | Pending applications need their image; decided ones are deleted 30 days after the decision (D53). |
-| The profile pictures | `Pictures:RootPath` (`pictures` volume, `/data/pictures`) | Photos and backgrounds of the accounts (D124). A removed one is in the backups for up to 14 more days. |
+| The profile pictures | `Pictures:RootPath` (`pictures` volume, `/data/pictures`) | Photos and backgrounds of the accounts (D124). A removed one is in the backups for up to 14 more days, and so is everything of a permanently deleted account (D130). |
 | The backend's Data Protection keys | `DataProtection:KeysPath` (`dataprotection-keys` volume, `/data/keys`) | They decrypt the two-factor secrets (D86). **Losing them locks every user out of two-factor authentication**: every code is refused and every account needs an Admin reset (the last Admin the break-glass command). A database restored without the matching keys has the same effect. ASP.NET adds a new key every 90 days and keeps the old ones, so always back up the whole folder. |
 | The frontend's Data Protection keys | The frontend's `DataProtection:KeysPath` (`frontend-keys` volume, `/data/keys`; D90) | They encrypt the sessions kept in browsers and protect the live connections. Losing them signs everyone out (no data is lost); back up the whole folder with the rest. With Docker it is the `frontend-keys` volume. |
 
@@ -517,7 +527,7 @@ It checks that every file decrypts, stops the website and the backend, replaces 
 
 Then remove the private key from the server, and check `/health` and an Admin sign-in with a two-factor code (that proves the keys match the database).
 
-Everything after the backup's time is lost, including security changes. Tell the Admins the backup's date and time so they can redo what happened since: accounts disabled, two-factor resets, staff changes, ID decisions. Users who used a recovery code since then can use it once more; they can generate new codes.
+Everything after the backup's time is lost, including security changes. Tell the Admins the backup's date and time so they can redo what happened since: accounts disabled or archived, two-factor resets, staff changes, ID decisions. **Accounts that were deleted permanently since then are back and must be deleted again** (D130): the requests are in the mailbox of the contact address. Users who used a recovery code since then can use it once more; they can generate new codes.
 
 ## Deployment checklist
 

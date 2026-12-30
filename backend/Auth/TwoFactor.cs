@@ -440,7 +440,7 @@ public class TwoFactorService(
     private async Task<bool> ResetAsync(string email, TwoFactorEventKind kind, string? adminEmail, CancellationToken ct, int? ownReset = null)
     {
         await using var locked = await AccountLock.TakeAsync(db, email, ct);
-        if (locked is null)
+        if (locked is null || locked.Account.DeletedAt is not null) // only a name is left (D130)
             return false;
         if (ownReset is { } id && !(locked.Account.IsActive && await resets.FinishAsync(id, ct)))
         {

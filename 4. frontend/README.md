@@ -142,7 +142,7 @@ The student's pages are the example (`Components/Pages/Student`).
 
 - The styles of these pages are in `wwwroot/css/common.css`, "Lists and boxes": `.page-title`, `.panel`, `.pill-tabs`, `.row-card`, `.review-head`, `.facts`, `.account-form`.
 - `<RepresentativesCard>` and `<EvaluatorsCard>` show and change the people of an organization, for an Admin, a company or a university. `<NewAccountForm>` adds one, `<AddedAccount>` shows the first password once, and `<RenameForm>` changes a name (and an Admin's job title, D107).
-- `<PersonRow>` is one account with its buttons, on those cards and in the list of all accounts at `/admin/users` (D106). There it also gets `Facts`: role, organization, dates and two-factor.
+- `<PersonRow>` is one account with its buttons, on those cards and in the list of all accounts at `/admin/users` (D106). There `<AccountRow>` wraps it, adds `Facts` (role, organization, dates and two-factor) and the buttons that archive, restore and delete an account (D130).
 - `<ChallengeText>` shows what a challenge says, for every role.
 - `Data/ReviewReasons.cs` has the Arabic of the automatic check's reasons. When a rule in the backend or a note in `ai/text-service` changes, `ReviewReasonsTests` fails until its Arabic is there.
 
@@ -182,6 +182,7 @@ The student's pages are the example (`Components/Pages/Student`).
 
 - `<JobOffers>` is the list for a company and for an Admin, `<SendJobOffer>` the form. With `?solution=…` in its address the form shows the members of that team, otherwise a field for email addresses (`Data/EmailList.cs` reads them).
 - `<ReceivedOffer>` is an offer as the student sees it. After a refusal it calls `OnAnswered` with null: read the offers again.
+- **Somebody else's email address** is shown with `<PersonEmail Address="@x" />` where the account may be deleted: on challenges, solutions, job offers and transfers. It then says "Deleted account" (D130).
 - `<ConfirmButton Good="true">` is for something that is final but takes nothing away: its button is not red.
 - A page for part of a role puts a `<RoleGuard When="…">` around its content, such as `EvaluatorOffers` for the evaluators of a company.
 

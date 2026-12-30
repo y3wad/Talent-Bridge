@@ -39,12 +39,15 @@ public sealed record OrganizationDetailResponse(
     IReadOnlyList<CollegeSummaryResponse> Colleges,
     IReadOnlyList<EvaluatorResponse> Evaluators);
 
-public sealed record AccountStatusResponse(string Email, string Role, bool IsActive);
+public sealed record AccountStatusResponse(string Email, string Role, bool IsActive, bool IsArchived = false);
+
+/// <summary>What an Admin did, after which an account is in another list, or in none (D130).</summary>
+public enum AccountStep { Archived, Restored, Deleted }
 
 /// <summary>One of all accounts, for an Admin (D106). An Admin's belongs to no organization.</summary>
 public sealed record AccountSummaryResponse(
     string Email, string Role, string Name, OrganizationRef? Organization,
-    bool IsActive, bool TwoFactorEnabled, DateTime CreatedAt, DateTime? LastSignInAt, bool HasPictures = false, string? Photo = null) : IOrganizationPerson
+    bool IsActive, bool TwoFactorEnabled, DateTime CreatedAt, DateTime? LastSignInAt, bool HasPictures = false, string? Photo = null, DateTime? ArchivedAt = null) : IOrganizationPerson
 {
     int IOrganizationPerson.Id => 0; // changed by its email
     CollegeRef? IOrganizationPerson.College => null;

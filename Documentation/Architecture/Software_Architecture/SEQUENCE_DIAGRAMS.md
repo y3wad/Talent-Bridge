@@ -1136,6 +1136,8 @@ sequenceDiagram
         A-->>AD: 400 Bad Request
     else Account not found
         A-->>AD: 404 Not Found
+    else The last Admin who can sign in, or the account is archived (flow 21)
+        A-->>AD: 409 Conflict
     else Account found
         ST->>DB: Hold the account's row, set IsActive false, revoke all its refresh tokens, SaveChanges
         A-->>AD: 200 OK
@@ -1810,6 +1812,61 @@ sequenceDiagram
     A-->>C: 200 with the pictures that are left
 ```
 
+---
+
+## 21. Archiving, Restoring and Permanently Deleting an Account
+
+Two ways in which an Admin closes an account (D130). Archiving hides it and keeps everything. Deleting is for when the person asks for it, and cannot be undone. Neither works for the Admin's own account, the last Admin who can sign in, or a university's lead.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor AD as Admin
+    participant C as Client
+    participant A as API
+    participant S as AccountArchiveService
+    participant FS as File storage
+    participant DB as Database
+
+    AD->>C: Archive an account in the list, confirm
+    C->>A: POST /api/admin/accounts/{email}/archive
+    A->>S: ArchiveAsync
+    S->>DB: Hold the rows of all active Admins (for an Admin's account) and the account's row
+    alt Admin's own account
+        A-->>C: 400 Bad Request
+    else Account not found, or deleted
+        A-->>C: 404 Not Found
+    else The last Admin who can sign in, or a university's lead
+        A-->>C: 409 with what to do first
+    else
+        S->>DB: Set ArchivedAt, IsActive false, revoke all refresh tokens
+        A-->>C: 200, the account is in no list any more
+    end
+
+    Note over AD,DB: Restore
+    C->>A: GET /api/admin/accounts?archived=true
+    A-->>C: The archived accounts
+    C->>A: POST /api/admin/accounts/{email}/restore
+    S->>DB: Clear ArchivedAt, IsActive true
+    A-->>C: 200, its owner signs in with the same password as before
+
+    Note over AD,DB: Delete permanently, because the owner asked for it
+    AD->>C: Read what goes and what stays, type the account's email
+    C->>A: DELETE /api/admin/accounts/{email}
+    A->>S: DeleteAsync, with the same rules as for archiving
+    S->>DB: Leave the teams without a submission, hand over the lead, withdraw offers that wait
+    S->>FS: Delete the pictures of the university ID
+    Note over S,FS: If one cannot be deleted, nothing is changed and the answer is 500
+    S->>DB: Delete the application, pictures, skills, notifications, sessions, codes and emails that wait
+    alt Nothing shared points to the person
+        S->>DB: Delete the profile and the account
+    else Submissions, reviews, challenges, answered offers or conversations
+        S->>DB: Keep the name, organization and role, replace the email with a random address, clear the rest
+    end
+    S->>FS: Delete the photo and the background
+    A-->>C: 204 No Content
+```
+
 At startup and once a day a job deletes files older than an hour that no row names, for example after a restore.
 
 ---
@@ -1838,6 +1895,7 @@ At startup and once a day a job deletes files older than an hour that no row nam
 | 18 | Notifications on the site, and emails that wait for room | Student, representative, evaluator, mail server | `Notification`, `OutgoingEmail`, `EmailConfirmation`, `Challenge` |
 | 19 | A lost phone: two-factor authentication turned off with the password, a code by email and a wait of 48 hours; the link that cancels | Student, evaluator, mail server | `TwoFactorReset`, `TwoFactorEvent`, `EmailConfirmation`, `Account`, `OutgoingEmail` |
 | 20 | Upload, replace, remove and show a photo or a profile background; removal by an Admin | All roles, Admin | `AccountPicture`, `Notification`, `Account` |
+| 21 | Archive, restore and permanently delete an account | Admin | `Account`, the profiles, and everything that belongs to the person |
 
 ---
 
@@ -1876,9 +1934,12 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `GET /api/admin/staff` | Admin | 12 | List the Admins |
 | `POST /api/admin/staff` | Admin | 12 | Add an Admin |
 | `PUT /api/admin/staff/{id}` | Admin | 12 | Change an Admin's name and job title |
-| `GET /api/admin/accounts` | Admin | 12 | Every account, with search, filters and pages |
+| `GET /api/admin/accounts` | Admin | 12, 21 | Every account, with search, filters and pages; the archived ones with `archived=true` |
 | `POST /api/admin/accounts/{email}/disable` | Admin | 12 | Disable an account and end its sessions |
 | `POST /api/admin/accounts/{email}/enable` | Admin | 12 | Enable it again |
+| `POST /api/admin/accounts/{email}/archive` | Admin | 21 | Archive an account: no sign-in, in no list |
+| `POST /api/admin/accounts/{email}/restore` | Admin | 21 | Restore an archived account |
+| `DELETE /api/admin/accounts/{email}` | Admin | 21 | Delete an account permanently, when its owner asked for it |
 | `POST /api/admin/accounts/{email}/2fa/reset` | Admin | 14 | Reset another account's two-factor authentication |
 | `GET /api/admin/accounts/{email}/pictures` | Admin | 20 | Tickets for the photo and background of an account |
 | `DELETE /api/admin/accounts/{email}/pictures/{kind}` | Admin | 20 | Remove one; the owner gets a notification |

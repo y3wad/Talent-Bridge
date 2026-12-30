@@ -179,7 +179,7 @@ public class CollegeService(AppDbContext db)
             collegeId = own;
         }
 
-        var query = db.Students.AsNoTracking().Where(s => s.OrganizationId == universityId);
+        var query = db.Students.AsNoTracking().Where(s => s.OrganizationId == universityId && s.Account.ArchivedAt == null); // D130
         if (collegeId is not null)
             query = query.Where(s => s.Major != null && s.Major.CollegeId == collegeId);
         if (!string.IsNullOrWhiteSpace(search))

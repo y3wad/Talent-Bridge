@@ -19,7 +19,7 @@
   }
   @if (Thread.ReportedStudent is { } student)
   {
-      <span><Icon Name="flag" /><span>@(L.T("عن الطالب", "About the student") + " ")@if (Links) {<a href="@StudentAddress(student)"><bdi>@student.FullName</bdi></a>} else {<bdi>@student.FullName</bdi>}</span></span>
+      <span><Icon Name="flag" /><span>@(L.T("عن الطالب", "About the student") + " ")@if (Links && !PersonEmail.IsDeleted(student.Email)) {<a href="@StudentAddress(student)"><bdi>@student.FullName</bdi></a>} else {<bdi>@student.FullName</bdi>}</span></span>
   }
   <span><Icon Name="user-check" />@if (Thread.AssignedAdmin is { } admin) {<span>@L.T("يتابعها", "Handled by") <bdi>@admin.Name</bdi></span>} else {@L.T("لم يستلمها أحد بعد", "Nobody has taken it yet")}</span>
   <span><Icon Name="clock" />@L.T("آخر رسالة", "Last message:") @When(Thread.LastMessageAt)</span>

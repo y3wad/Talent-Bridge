@@ -35,7 +35,7 @@ public class SupportService(
             if (request.RepresentativeId is null)
                 return Fail<ThreadDetailResponse>(ServiceError.Validation, "Choose the representative to talk to.");
             representative = await db.Representatives.Include(r => r.Organization)
-                .FirstOrDefaultAsync(r => r.Id == request.RepresentativeId, ct);
+                .FirstOrDefaultAsync(r => r.Id == request.RepresentativeId && r.Account.ArchivedAt == null, ct);
             if (representative is null)
                 return Fail<ThreadDetailResponse>(ServiceError.NotFound, "Representative not found.");
         }
@@ -264,7 +264,7 @@ public class SupportService(
             // Only the university's own students, and for a college representative only their college's; any other
             // email answers the same 404, so no other student is revealed (D54, D55).
             var student = await db.Students.AsNoTracking()
-                .Where(s => s.Email == email && s.OrganizationId == representative.OrganizationId)
+                .Where(s => s.Email == email && s.OrganizationId == representative.OrganizationId && s.Account.ArchivedAt == null)
                 .Select(s => new { CollegeId = s.Major == null ? (int?)null : s.Major.CollegeId })
                 .FirstOrDefaultAsync(ct);
             if (student is null || (!representative.IsLead && student.CollegeId != representative.CollegeId))

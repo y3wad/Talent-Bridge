@@ -27,11 +27,14 @@ public class AccessRulesTests(ApiFactory api) : ApiTest(api)
         DELETE api/account/pictures/{kind} | signed in
         PUT api/account/pictures/{kind} | signed in
         GET api/admin/accounts | Admin
+        DELETE api/admin/accounts/{email} | Admin
         POST api/admin/accounts/{email}/2fa/reset | Admin
+        POST api/admin/accounts/{email}/archive | Admin
         POST api/admin/accounts/{email}/disable | Admin
         POST api/admin/accounts/{email}/enable | Admin
         GET api/admin/accounts/{email}/pictures | Admin
         DELETE api/admin/accounts/{email}/pictures/{kind} | Admin
+        POST api/admin/accounts/{email}/restore | Admin
         GET api/admin/staff | Admin
         POST api/admin/staff | Admin
         PUT api/admin/staff/{id} | Admin

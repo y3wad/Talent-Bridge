@@ -88,6 +88,26 @@ public partial class LegalPagesTests
         Assert.Contains(rig.JSInterop.Invocations, call => call.Identifier == "tb.showPart"); // the browser alone does not scroll there
     }
 
+    // ---------- archived and deleted accounts (D130) ----------
+
+    [Fact]
+    public void The_policy_says_what_archiving_and_deleting_mean()
+    {
+        using var rig = new FormRig(LanguageState.English);
+        var text = TextOf<Privacy>(rig);
+
+        Assert.All([
+            "We then delete your account permanently, with what is yours alone: your email address, profile, photo, background, skills, notifications, sign-ins and the application with a university ID. This cannot be undone.",
+            "What also belongs to others stays, with your name and that of your university or organization",
+            "What was deleted is gone from the backups 14 days later.",
+            "Our team can archive an account instead of deleting it",
+            "Its owner cannot sign in, and lists no longer show it. Everything in it stays",
+            "The picture is deleted 30 days after the decision, also when your account is archived",
+        ], sentence => Assert.Contains(sentence, text));
+        Assert.DoesNotContain("without your name", text);
+        Assert.Contains("We delete an account permanently only when its owner asks for it.", TextOf<Terms>(rig));
+    }
+
     // ---------- what they say is what the site does ----------
 
     public static TheoryData<string, string, string> Times() => new()

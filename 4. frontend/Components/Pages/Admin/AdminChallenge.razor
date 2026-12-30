@@ -36,7 +36,7 @@
             {
                 <span><Icon Name="graduation-cap" /><bdi>@college.Name</bdi></span>
             }
-            <span><Icon Name="mail" /><bdi>@challenge.PostedByEmail</bdi></span>
+            <span><Icon Name="mail" /><PersonEmail Address="@challenge.PostedByEmail" /></span>
           </p>
         </div>
         <span class="stage @challenge.Status.Color()">@L.Label(challenge.Status)</span>

@@ -83,6 +83,12 @@ public class AppDbContext : DbContext
         {
             e.HasKey(a => a.Email);
             e.Ignore(a => a.TwoFactorEnabled);
+            // Closed accounts (D130): nobody signs in with one, and a deleted one is in no list either.
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Accounts_ArchivedIsInactive", "\"ArchivedAt\" IS NULL OR NOT \"IsActive\"");
+                t.HasCheckConstraint("CK_Accounts_DeletedIsArchived", "\"DeletedAt\" IS NULL OR \"ArchivedAt\" IS NOT NULL");
+            });
         });
 
         // ---------- Two-factor authentication (D86): hashed recovery codes and the event record ----------

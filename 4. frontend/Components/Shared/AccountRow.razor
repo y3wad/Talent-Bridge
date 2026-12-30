@@ -1,0 +1,58 @@
+@* One of all accounts, for an Admin (D106): a person's row (PersonRow), and with it the pictures (D124), and to archive, restore and
+   delete the account (D130). *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject ApiClient Api
+
+<PersonRow Person="Account" Mark="@(Own ? L.T("أنت", "You") : null)" CanManage="!Own" ByAdmin="Account.TwoFactorEnabled" Archived="Archived" OnChanged="OnChanged" Facts="Facts"
+           Below="@(Account.HasPictures || deleting || error is not null ? More : null)">
+  <LastActions>
+    @if (Archived)
+    {
+        <button type="button" class="mini-btn" disabled="@working" @onclick="() => MoveAsync(AccountStep.Restored)"><Icon Name="archive-restore" />@L.T("استعادة", "Restore")</button>
+    }
+    else
+    {
+        <ConfirmButton Class="mini-btn" Disabled="working" Question="@L.T("أرشفة الحساب؟ تستطيع استعادته لاحقاً.", "Archive this account? You can restore it later.")" Answer="@L.T("أرشفة", "Archive")"
+                       OnConfirmed="() => MoveAsync(AccountStep.Archived)"><Icon Name="archive" />@L.T("أرشفة", "Archive")</ConfirmButton>
+    }
+    <button type="button" class="mini-btn plain" aria-expanded="@(deleting ? "true" : "false")" disabled="@working" @onclick="() => deleting = !deleting"><Icon Name="trash-2" />@L.T("حذف نهائي", "Delete permanently")</button>
+  </LastActions>
+</PersonRow>
+
+@code {
+    [Parameter, EditorRequired] public AccountSummaryResponse Account { get; set; } = default!;
+    /// <summary>The visitor's own account: nobody locks themselves out.</summary>
+    [Parameter] public bool Own { get; set; }
+    [Parameter] public RenderFragment? Facts { get; set; }
+    /// <summary>Something about the account is different, but it stays in the list.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+    /// <summary>The account left this list.</summary>
+    [Parameter] public EventCallback<AccountStep> OnMoved { get; set; }
+
+    private bool working, deleting;
+    private ApiError? error;
+
+    private bool Archived => Account.ArchivedAt is not null;
+
+    private RenderFragment More =>@<text>
+        @if (Account.HasPictures)
+        {
+            <AccountPictures Email="@Account.Email" Name="@Account.Name" OnChanged="OnChanged" />
+        }
+        @if (deleting)
+        {
+            <DeleteAccount Email="@Account.Email" Name="@Account.Name" OnDeleted="() => OnMoved.InvokeAsync(AccountStep.Deleted)" OnCancelled="() => deleting = false" />
+        }
+        <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+    </text>;
+
+    private async Task MoveAsync(AccountStep step)
+    {
+        working = true;
+        var result = await Api.PostAsync<AccountStatusResponse>($"api/admin/accounts/{Uri.EscapeDataString(Account.Email)}/{(step == AccountStep.Restored ? "restore" : "archive")}");
+        (working, error) = (false, result.Error);
+        if (result.Succeeded)
+            await OnMoved.InvokeAsync(step);
+    }
+}

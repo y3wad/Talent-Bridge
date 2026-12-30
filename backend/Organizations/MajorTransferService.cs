@@ -62,7 +62,7 @@ public class MajorTransferService(AppDbContext db)
             return Fail<StudentMajorResponse>(ServiceError.NotFound, "University not found.");
         var email = NormalizeOrNull(studentEmail);
         var student = email is null ? null
-            : await db.Students.Include(s => s.Major).FirstOrDefaultAsync(s => s.Email == email && s.OrganizationId == universityId, ct);
+            : await db.Students.Include(s => s.Major).FirstOrDefaultAsync(s => s.Email == email && s.OrganizationId == universityId && s.Account.ArchivedAt == null, ct);
         var collegeRep = !viewer.IsAdmin && !viewer.IsLead;
         if (student is null || (collegeRep && (viewer.CollegeId is null || student.Major?.CollegeId != viewer.CollegeId)))
             return Fail<StudentMajorResponse>(ServiceError.NotFound,
@@ -100,7 +100,7 @@ public class MajorTransferService(AppDbContext db)
 
         var email = NormalizeOrNull(request.StudentEmail);
         var student = email is null ? null : await db.Students.AsNoTracking().Include(s => s.Major)
-            .FirstOrDefaultAsync(s => s.Email == email && s.OrganizationId == universityId, ct);
+            .FirstOrDefaultAsync(s => s.Email == email && s.OrganizationId == universityId && s.Account.ArchivedAt == null, ct);
         if (student?.Major is null || student.Major.CollegeId != ownCollege)
             return Fail<MajorTransferResponse>(ServiceError.NotFound, "No student of this college has that email.");
 
@@ -131,7 +131,7 @@ public class MajorTransferService(AppDbContext db)
     {
         if (!InUniversity(viewer, universityId))
             return Fail<IReadOnlyList<MajorTransferResponse>>(ServiceError.NotFound, "University not found.");
-        var query = db.MajorTransfers.AsNoTracking().Where(t => t.ToMajor.College.UniversityId == universityId);
+        var query = db.MajorTransfers.AsNoTracking().Where(t => t.ToMajor.College.UniversityId == universityId && t.Student.Account.ArchivedAt == null); // D130
         if (!viewer.IsAdmin && !viewer.IsLead)
         {
             var own = viewer.CollegeId ?? -1;
@@ -203,7 +203,7 @@ public class MajorTransferService(AppDbContext db)
         if (!InUniversity(viewer, universityId))
             return Fail<MajorTransfer>(ServiceError.NotFound, "University not found.");
         var transfer = await db.MajorTransfers.Include(t => t.FromMajor).Include(t => t.ToMajor).ThenInclude(m => m.College)
-            .FirstOrDefaultAsync(t => t.Id == id && t.ToMajor.College.UniversityId == universityId, ct);
+            .FirstOrDefaultAsync(t => t.Id == id && t.ToMajor.College.UniversityId == universityId && t.Student.Account.ArchivedAt == null, ct);
         var collegeRep = !viewer.IsAdmin && !viewer.IsLead;
         if (transfer is null
             || (collegeRep && viewer.CollegeId != transfer.FromMajor.CollegeId && viewer.CollegeId != transfer.ToMajor.CollegeId))
