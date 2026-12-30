@@ -59,4 +59,13 @@ public class VerificationsController(VerificationService verifications, ViewerRe
     [Authorize(Roles = Roles.Admin)]
     public Task<IActionResult> Review(int id, ReviewRequest request, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await verifications.ReviewAsync(v, id, request, ct), Ok), ct);
+
+    /// <summary>
+    /// Admin: delete a rejected application permanently, with its ID image, for example when the person asks for it (D132). It
+    /// cannot be undone. The person may apply again. 409 for an application that waits or was approved.
+    /// </summary>
+    [HttpDelete("api/verifications/{id:int}")]
+    [Authorize(Roles = Roles.Admin)]
+    public Task<IActionResult> Delete(int id, CancellationToken ct) =>
+        WithViewer(async v => this.ToActionResult(await verifications.DeleteRejectedAsync(v, id, ct), _ => NoContent()), ct);
 }

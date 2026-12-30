@@ -159,6 +159,7 @@ public class AccessRulesTests(ApiFactory api) : ApiTest(api)
         GET api/verifications/{id} | Admin
         GET api/verifications/{id}/proof | Admin
         PUT api/verifications/{id}/review | Admin
+        DELETE api/verifications/{id} | Admin
         GET health | anyone, limited
         HUB hubs/support | Representative, Admin
         HUB hubs/support/negotiate | Representative, Admin

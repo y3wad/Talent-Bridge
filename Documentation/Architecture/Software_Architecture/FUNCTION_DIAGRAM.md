@@ -130,6 +130,7 @@ flowchart TB
         F95["Email the applicant that there is a decision; show it when they log in"]
         F96["Reapply with new proof after a rejection"]
         F97["Delete ID images 30 days (configurable) after the decision"]
+        F99["Delete a rejected application permanently, with its image and everything in it (Admin)"]
     end
 
     subgraph M10["10. Support"]
@@ -173,7 +174,7 @@ flowchart TB
 | 6. Evaluation | `Evaluation`, `Submission` | Start review after the deadline, score with two feedback texts, reject invalid work, select the winner (others NotSelected), team feedback without scores |
 | 7. Rewards and Job Offers | `Reward`, `JobOffer`, `JobOfferRecipient` | Grant rewards; Admins change or delete them; send (to one, several or all of the winning team), answer and withdraw job offers |
 | 8. AI Services | `Challenge`, `ChallengeCategory`, `Category`, `Student`, `StudentVerification` | Recommend, classify, block low-effort challenges, re-send missing challenges to the index (text AI); flag suspicious ID images (separate ID verification AI) |
-| 9. Student Verification | `StudentVerification`, `Account`, `Student`, `Organization`, `Major` | Apply with ID proof and an optional major, Admin review checking the image and the major, create the account on approval, show the result at login, reapply, delete old images |
+| 9. Student Verification | `StudentVerification`, `Account`, `Student`, `Organization`, `Major` | Apply with ID proof and an optional major, Admin review checking the image and the major, create the account on approval, show the result at login, reapply, delete old images, delete a rejected application |
 | 10. Support | `SupportThread`, `SupportMessage`, `Representative`, `Admin`, `College` | Open threads in a college or university-wide, exchange real-time messages, move threads between scopes, assign, close and reopen threads, report students |
 
 ---
@@ -208,6 +209,7 @@ flowchart TB
 - A student of a partner university registers with an email that matches the university's `EmailDomain` and is verified at once.
 - An applicant from a non-partner university applies with a student ID image (JPEG, PNG or WebP, at most 5 MB). This route is refused if the email domain matches a partner university, or a partner university is picked or typed, and attempts are limited per applicant email (5 per 15 minutes) with a wider per-IP guard. The university list narrows as the applicant types; when nothing matches, the typed name is kept. The ID image check runs on a separate ID verification AI, not the text AI. An Admin reviews every application, and the AI check only adds a suspicious flag. A rejection needs a note for the applicant. The account, the student and (if typed in) the university are created on approval; the Admin may link a listed university instead, so no duplicate is created. The applicant sees the result by logging in with the email and password used to apply. A rejected applicant can apply again.
 - ID images are kept in private file storage on the server and deleted a set time after the decision.
+- An Admin can delete a rejected application permanently, with its image and everything in it, after a question that says that it cannot be undone. Pending and approved applications cannot be deleted this way. The person may apply again (D132).
 - Students of non-partner universities can use the whole site except `University` challenges.
 - A team is formed for one challenge, with its creator as the `Leader`; a student is in at most one team per challenge and forms new teams for other challenges (D46). Only the leader invites and removes members; a student joins only by accepting an invitation, and any member except the leader can leave (D42). Members change only while the team is forming: they are fixed from submission to result, and the team is closed afterwards (D46). A team of one is allowed, so solo and group work use the same functions.
 - Only a university's lead, or a representative of the college of the team leader's major, approves a team's request to represent it; every member must come from that university (D47, D66).

@@ -404,6 +404,108 @@ public class AdminApplicationsTests
         Assert.Equal("Not readable.", page.Find("#a-note").GetAttribute("value"));
     }
 
+    // ---------- deleting a rejected application (D132) ----------
+
+    private static VerificationResponse Rejected(AdminRig rig, int id = 31, string name = "Huda Omar Salem") =>
+        rig.Sample.Application with { Id = id, FullName = name, Status = VerificationStatus.Rejected, ReviewNote = "The picture is too dark." };
+
+    [Theory]
+    [InlineData(LanguageState.English, "Delete application", "This cannot be undone.", "Delete permanently", "The application of Huda Omar Salem is permanently deleted.")]
+    [InlineData(LanguageState.Arabic, "حذف الطلب", "لا يمكن التراجع عن ذلك.", "حذف نهائي", "حُذف طلب Huda Omar Salem نهائياً.")]
+    public void A_rejected_application_is_deleted_from_the_list_after_a_question(string language, string button, string warning, string answer, string told)
+    {
+        using var rig = Rig(language);
+        rig.Answer(All, new[] { Rejected(rig), Rejected(rig, 32, "Lina Aziz") }).On(One, _ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = rig.OpenAt<AdminApplications>("admin/applications?show=rejected");
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".row-card").Count));
+
+        page.FindAll(".row-card button").First(b => Shown.Words(b.TextContent) == button).Click();
+        Assert.Contains(warning, page.Text(".confirm-box"));
+        Assert.Empty(rig.Calls(One)); // only asked so far
+
+        page.Button(answer).Click();
+
+        page.WaitForAssertion(() => Assert.Contains(told, page.Text(".notice")));
+        Assert.Equal(HttpMethod.Delete, Assert.Single(rig.Calls(One)).Method);
+        Assert.Contains("Lina Aziz", Assert.Single(page.FindAll(".row-card")).TextContent);
+        Assert.Single(rig.Calls(All)); // the list is not asked for again
+    }
+
+    [Fact]
+    public void Only_rejected_applications_have_the_button()
+    {
+        using var rig = Rig();
+        rig.Answer(All, new[] { rig.Sample.Application, rig.Sample.Application with { Id = 40, Status = VerificationStatus.Verified }, Rejected(rig, 41, "Lina Aziz") });
+
+        var page = rig.OpenAt<AdminApplications>("admin/applications?show=all");
+
+        page.WaitForAssertion(() => Assert.Equal([false, false, true], page.FindAll(".row-card").Select(r => r.TextContent.Contains("Delete application"))));
+        foreach (var status in new[] { VerificationStatus.Pending, VerificationStatus.Verified })
+            Assert.DoesNotContain("Delete application", Open(rig, rig.Sample.Application with { Status = status }).Text());
+    }
+
+    [Fact]
+    public void The_page_of_a_deleted_application_keeps_the_other_attempts()
+    {
+        using var rig = Rig();
+        var page = Open(rig, Rejected(rig), new AttemptSummary(12, VerificationMethod.StudentIdProof, VerificationStatus.Rejected, Samples.Now.AddDays(-9), Samples.Now.AddDays(-8), "Not a card."));
+        rig.On(One, _ => new HttpResponseMessage(HttpStatusCode.NoContent));
+
+        page.Button("Delete application").Click();
+        page.Button("Delete permanently").Click();
+
+        page.WaitForAssertion(() => Assert.Contains("The application is permanently deleted", page.Text(".empty-box")));
+        Assert.Contains("can apply again", page.Text(".empty-box"));
+        Assert.False(page.Has(".review-head"));
+        Assert.Contains("Deleted", page.Text(".crumbs"));
+        Assert.Equal("admin/applications/12", page.Find(".row-card a").GetAttribute("href"));
+    }
+
+    [Fact]
+    public void Nobody_is_told_to_apply_again_who_has_an_account()
+    {
+        using var rig = Rig();
+        var page = Open(rig, Rejected(rig), new AttemptSummary(44, VerificationMethod.StudentIdProof, VerificationStatus.Verified, Samples.Now, Samples.Now, null));
+        rig.On(One, _ => new HttpResponseMessage(HttpStatusCode.NoContent));
+
+        page.Button("Delete application").Click();
+        page.Button("Delete permanently").Click();
+
+        page.WaitForAssertion(() => Assert.Contains("permanently deleted", page.Text(".empty-box")));
+        Assert.DoesNotContain("apply again", page.Text());
+    }
+
+    [Fact]
+    public void A_deletion_that_fails_says_so_and_the_application_stays()
+    {
+        using var rig = Rig(LanguageState.Arabic);
+        rig.Answer(All, new[] { Rejected(rig) }).Refuse(One, HttpStatusCode.Conflict, "Only a rejected application can be deleted.");
+        var page = rig.OpenAt<AdminApplications>("admin/applications?show=rejected");
+        page.WaitForAssertion(() => Assert.True(page.HasButton("حذف الطلب")));
+
+        page.Button("حذف الطلب").Click();
+        page.Button("حذف نهائي").Click();
+
+        page.WaitForAssertion(() => Assert.Contains("لا يُحذف إلا الطلب المرفوض.", page.Text(".api-problem")));
+        Assert.Single(page.FindAll(".row-card"));
+        Assert.False(page.Has(".notice"));
+    }
+
+    [Fact]
+    public void An_application_that_another_admin_deleted_first_is_gone_too()
+    {
+        using var rig = Rig();
+        rig.Answer(All, new[] { Rejected(rig) }).Refuse(One, HttpStatusCode.NotFound, "Application not found.");
+        var page = rig.OpenAt<AdminApplications>("admin/applications?show=rejected");
+        page.WaitForAssertion(() => Assert.True(page.HasButton("Delete application")));
+
+        page.Button("Delete application").Click();
+        page.Button("Delete permanently").Click();
+
+        page.WaitForAssertion(() => Assert.Contains("permanently deleted", page.Text(".notice")));
+        Assert.False(page.Has(".row-card"));
+    }
+
     // ---------- the home page and the sidebar ----------
 
     [Fact]

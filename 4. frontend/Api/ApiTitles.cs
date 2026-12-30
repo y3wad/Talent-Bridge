@@ -121,6 +121,7 @@ public static class ApiTitles
         // an Admin's review of the applications (D116)
         ["Application not found."] = "لم نجد هذا الطلب.",
         ["This application has already been reviewed."] = "قرر مشرف آخر في هذا الطلب قبلك.",
+        ["Only a rejected application can be deleted."] = "لا يُحذف إلا الطلب المرفوض.",
         ["Rejecting an application needs a note for the applicant."] = "اكتب للطالب سبب الرفض.",
         ["An account with this email already exists."] = "لهذا البريد حساب من قبل. ارفض الطلب واكتب ذلك لصاحبه.",
         ["A partner university's students register with their university email; link a non-partner university or reject."] = "يسجّل طلاب الجامعة الشريكة ببريدهم الجامعي. اختر جامعة غير شريكة أو ارفض الطلب.",

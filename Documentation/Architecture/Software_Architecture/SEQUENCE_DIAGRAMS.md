@@ -664,6 +664,7 @@ This route is **only** for applicants whose university is not a partner. If the 
 - **AI check:** a separate ID verification AI, not the text AI of the challenge flows, only adds a suspicious flag (`POST /verify-id`, D53). The backend sends the image with the applicant's name and university and waits up to 30 seconds. The service scores the face, a text area and the whole card with an AI-image detector and adds MRZ, barcode, name, metadata and screen-photo checks (D59). When it is unavailable the fields stay empty and the application still goes to an Admin.
 - **The result:** an email says that there is a decision, with a link to the sign-in page (flow 18). It says neither the decision nor the reason: the applicant sees both by logging in with the email and password used to apply (flow 2). A rejected applicant applies again with new proof through the same endpoint, which adds a new `StudentVerifications` row.
 - **Admin review:** Admins list applications (oldest first when listing `Pending` ones, otherwise newest first), open one with the AI flag and the same email's other attempts, and view the ID image while it is kept. A rejection needs a note for the applicant. On approval the Admin may link a listed non-partner university instead of the one chosen or typed, so no duplicate is created.
+- **Deleting a rejected application (D132):** an Admin deletes it permanently, in the list or on its own page, after a question that says that it cannot be undone. The image, the row, the used email code and the email about the decision are removed. The applicant has no account, so this is how a request for deletion is answered; they may apply again. A pending or approved application answers 409.
 - **The major (D56):** with a listed university the applicant may pick a major from its list. The Admin checks it against the ID image and may correct it on approval; the student gets the final major. When the Admin links another university, the major is matched by name there (D67). With a typed university there is no list yet, so the lead or an Admin sets the major later (flow 13).
 
 ```mermaid
@@ -790,6 +791,22 @@ sequenceDiagram
                 DB-->>SV: Committed
                 A-->>C: 200 OK
             end
+        end
+    end
+
+    opt Delete a rejected application (D132)
+        AD->>C: Delete application, then confirm
+        C->>A: DELETE /api/verifications/{id}
+        A->>SV: DeleteRejected(viewer, id)
+        SV->>DB: Begin transaction, SELECT application FOR UPDATE (row lock)
+        alt No such application
+            A-->>C: 404 Not Found
+        else Status is not Rejected
+            A-->>C: 409 Conflict
+        else Rejected
+            SV->>ST: Delete the image
+            SV->>DB: Delete the used email code, the email about the decision and the application, then commit
+            A-->>C: 204 No Content
         end
     end
 
@@ -1883,7 +1900,7 @@ At startup and once a day a job deletes files older than an hour that no row nam
 | 6 | Review after the deadline, evaluate (score and two feedback texts), reject invalid work, select a winner (others become NotSelected), team reads its feedback | Evaluator, Student | `Evaluation`, `Submission`, `SubmissionMember`, `Challenge`, `Reward` |
 | 7 | Send a job offer (attached ones only to recorded members), list received offers, answer, withdraw pending recipients | Company representative or evaluator, student, Admin | `JobOffer`, `JobOfferRecipient`, `Reward`, `SubmissionMember`, `Student` |
 | 8 | AI challenge recommendation | Student, AI service | `Challenge`, `ChallengeCategory`, `Student` |
-| 9 | Student application with ID proof (image checks, rate limit, AI flag, optional major), Admin review with the image and a required rejection note, checking and correcting the major, approval linking or creating the university, retention job | Applicant, Admin, AI service | `StudentVerification`, `Account`, `Student`, `Organization`, `Major` |
+| 9 | Student application with ID proof (image checks, rate limit, AI flag, optional major), Admin review with the image and a required rejection note, checking and correcting the major, approval linking or creating the university, deleting a rejected application, retention job | Applicant, Admin, AI service | `StudentVerification`, `Account`, `Student`, `Organization`, `Major` |
 | 10 | Edit or close a challenge, with re-check, Admin edit, unblock and manual check | Representative or evaluator, Admin, AI service | `Challenge`, `ChallengeCategory` |
 | 11 | Real-time support thread: open in a college or university-wide (optionally reporting a student), college-scoped access with the lead and shared staff, hub groups and events, move between scopes, assign, close and reopen | Representative (college or lead), Admin | `SupportThread`, `SupportMessage`, `Student`, `College` |
 | 12 | Refresh a session, log out, change the password, disable an account | All roles, Admin | `RefreshToken`, `Account` |
@@ -1954,6 +1971,7 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `GET /api/verifications/{id}` | Admin | 9 | One application with the email's other attempts |
 | `GET /api/verifications/{id}/proof` | Admin | 9 | The ID image, while it is kept |
 | `PUT /api/verifications/{id}/review` | Admin | 9 | Approve or reject |
+| `DELETE /api/verifications/{id}` | Admin | 9 | Delete a rejected application permanently |
 
 ### Organizations, colleges and majors
 

@@ -53,6 +53,7 @@ flowchart LR
             UC31(["Review student application"])
             UC32(["Check ID image authenticity"])
             UC45(["See application result"])
+            UC67(["Delete rejected application"])
         end
 
         subgraph G2["Organizations"]
@@ -209,6 +210,7 @@ flowchart LR
     AD --- UC46
     AD --- UC48
     AD --- UC31
+    AD --- UC67
     AD --- UC34
     AD --- UC35
     AD --- UC8
@@ -357,3 +359,4 @@ flowchart LR
 | UC64 | Remove an account's photo or background | Admin | Open the pictures of an account in the list of accounts and remove an unsuitable one. Its owner gets a notification and may upload another one (D124). | `AccountPicture`, `Notification` |
 | UC65 | Archive or restore account | Admin | Close an account without losing anything: nobody can log in with it, no list shows it, and shared work still shows the name. The archived accounts have their own list, from which one is restored. Not for the own account, the last Admin who can sign in or a university's lead (D130). | `Account`, `RefreshToken` |
 | UC66 | Delete account permanently | Admin | When its owner asks for it: remove the profile, photo, background, skills, notifications, sessions and ID application. The page says what goes, what stays and that it cannot be undone, and asks for the account's email address. Shared work stays with the name. The same accounts are excepted as in UC65 (D130). | `Account`, the profiles, `StudentVerification`, `AccountPicture`, `Notification`, `RefreshToken`, `StudentSkill`, `Team` |
+| UC67 | Delete rejected application | Admin | Remove a rejected ID application permanently, with the picture and everything in it. The page asks first and says that it cannot be undone. Pending and approved applications cannot be deleted this way. The person can apply again (D132). | `StudentVerification`, `EmailConfirmation`, `OutgoingEmail` |

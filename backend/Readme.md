@@ -409,7 +409,7 @@ Admins do both in the list of all accounts (D130). Neither works for the own acc
 - **Delete permanently:** `DELETE /api/admin/accounts/{email}`, only when the owner asks for it. Answer the request to the address of the account first, to be sure who is asking. It removes everything that belongs to the person alone; submitted solutions, reviews, challenges, answered job offers and conversations keep the name. It cannot be undone, and the backups still hold the data for 14 days.
 - The log has one line for each deletion, with the role and the Admin's reference, not the address.
 - Keep the request (the email) for at least 14 days: after a restore from a backup the deletion must be done again.
-- Somebody whose application was refused has no account. Their data is only in `StudentVerifications`, and has to be deleted there by hand.
+- Somebody whose ID application was rejected has no account. Delete the application itself: `DELETE /api/verifications/{id}`, on the site "Delete application" in the list of rejected applications or on its own page (D132). It removes the picture, the application, the used email code and the email about the decision, and answers 409 for an application that waits or was approved. If the address has several rejected applications, delete each one; the page lists the others. The person can apply again. It cannot be undone, and the backups hold the data for 14 days, as above.
 
 ## If the signing key leaks
 
@@ -527,7 +527,7 @@ It checks that every file decrypts, stops the website and the backend, replaces 
 
 Then remove the private key from the server, and check `/health` and an Admin sign-in with a two-factor code (that proves the keys match the database).
 
-Everything after the backup's time is lost, including security changes. Tell the Admins the backup's date and time so they can redo what happened since: accounts disabled or archived, two-factor resets, staff changes, ID decisions. **Accounts that were deleted permanently since then are back and must be deleted again** (D130): the requests are in the mailbox of the contact address. Users who used a recovery code since then can use it once more; they can generate new codes.
+Everything after the backup's time is lost, including security changes. Tell the Admins the backup's date and time so they can redo what happened since: accounts disabled or archived, two-factor resets, staff changes, ID decisions. **Accounts and ID applications that were deleted permanently since then are back and must be deleted again** (D130, D132): the requests are in the mailbox of the contact address. Users who used a recovery code since then can use it once more; they can generate new codes.
 
 ## Deployment checklist
 

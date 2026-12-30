@@ -21,7 +21,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D8 | Partner universities and email-domain registration | 15 Dec 2026 | Accepted |
 | D9 | ID proof route for non-partner universities | 15 Dec 2026 | Accepted; changed by D53 |
 | D10 | Only verified students get an account | 15 Dec 2026 | Accepted; changed by D53 |
-| D11 | ID images in private server file storage with retention | 15 Dec 2026 | Accepted; changed by D53 |
+| D11 | ID images in private server file storage with retention | 15 Dec 2026 | Accepted; changed by D53, D132 |
 | D12 | Student skills and profile setup | 15 Dec 2026 | Accepted; built 30 Dec 2026 as designed in D102 |
 | D13 | Recommendations learn contributed categories | 15 Dec 2026 | Accepted |
 | D14 | Who posts challenges, visibility, and who evaluates | 15 Dec 2026 | Accepted; changed by D64 |
@@ -140,7 +140,8 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D127 | The staging site has a new address and puts less load on its VM | 30 Dec 2026 | Accepted |
 | D128 | The fonts come from our own site | 30 Dec 2026 | Accepted |
 | D129 | The password standard | 30 Dec 2026 | Accepted |
-| D130 | Archiving an account, and deleting it permanently | 30 Dec 2026 | Accepted |
+| D130 | Archiving an account, and deleting it permanently | 30 Dec 2026 | Accepted; completed by D132 |
+| D132 | Deleting a rejected ID application | 30 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -227,7 +228,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Files do not belong in PostgreSQL. Cloud object storage is the right answer at scale but is out of budget for this release (D27); the `IFileStorage` interface lets it replace the disk storage later without other changes. Deleting ID images limits how long personal documents are kept.
 - **Source:** Step 3 review.
 - **Affects:** DATABASE_V2, sequence 9.
-- **Changed by:** D53 (retention set to 30 days by default; the job runs at startup and then daily).
+- **Changed by:** D53 (retention set to 30 days by default; the job runs at startup and then daily), D132 (an Admin can delete a rejected application, with its image, at any time).
 - **Details (as built):** `Storage/LocalFileStorage.cs` behind `IFileStorage`; `ProofRetentionService` deletes (`VerificationTests`). Outside Development an empty or unwritable folder stops the startup (D85).
 
 ### D12. Student skills and profile setup
@@ -2028,3 +2029,22 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Backups** hold the data for 14 more days. After a restore the deletions since that backup must be done again; the requests are in the mailbox of the contact address (backend/Readme.md, "Restore").
 - **Tests:** `ClosedAccountTests` in the backend (11; one searches every text column of the database for the deleted address), three rows in `AccessRulesTests`, and new ones in `AdminAccountsTests`, `JobOffersTests` and `LegalPagesTests` for the website.
 - **Not covered:** somebody whose application was refused has no account, so this function does not find them. Their request for deletion is still work by hand in the database.
+- **Completed by:** D132, which deletes a rejected application on the site.
+
+### D132. Deleting a rejected ID application
+- **Decision (the user's):** "Delete application" on the ID applications page, only for refused applications. It asks for confirmation and says that it cannot be undone. Everything the application stored is deleted, including the picture. The person can apply again afterwards.
+- **Why:** somebody whose application was refused has no account, so the deletion of accounts (D130) does not reach them, while the privacy policy promises it.
+- **Source:** the user's message of 30 Dec 2026 (night), after the question at the end of D130.
+- **Number:** D131 is the new PyTorch version, on the branch `pytorch-update` until its own update of the VM.
+- **Changes:** D11 (a rejected application was kept without an end), D126 (the text of the policy), D130.
+- **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, SEQUENCE_DIAGRAMS (flow 9, endpoint index), FUNCTION_DIAGRAM, USE_CASE_DIAGRAM (UC67), backend/Readme.md, Swagger, the frontend with the policy, CHANGE_PLAN, PROJECT_PLAN. No migration.
+- **Details (as built, 30 Dec 2026):**
+  - **Endpoint:** `DELETE /api/verifications/{id}`, Admins only (`VerificationService.DeleteRejectedAsync`). 204; 404 when there is none; 409 "Only a rejected application can be deleted." for one that waits or was approved.
+  - **What goes:** the picture, the application with the name, email address, university, password hash, result of the check, decision and note, the used code that confirmed the address, and the email about the decision, sent or not.
+  - **The picture is deleted first.** If that fails, nothing is changed and the Admin sees that it failed.
+  - **One application at a time.** Other applications of the same address stay, with the email about their own decision. The page of the deleted one still lists them, so that an Admin who answers a request finds all of them.
+  - **After it,** signing in with that address answers as for an unknown one, and the person can apply again at once. The limit of 5 attempts in 15 minutes still counts the earlier ones.
+  - **On the site:** the button is on each rejected row of `/admin/applications` and in "The decision" on the application's page. The first press asks, in the button's place. An application that another Admin deleted first counts as deleted.
+  - **The log** has one line, with the Admin's reference and without the address.
+  - **Backups** hold the data for 14 more days. After a restore the deletion must be done again (backend/Readme.md).
+- **Tests:** 4 new in `VerificationTests` and a row in `AccessRulesTests`; 7 new in `AdminApplicationsTests` for the website. In Edge against the real backend: 19 checks, in both languages, four widths, light and dark.

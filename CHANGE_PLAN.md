@@ -168,8 +168,9 @@ The user's list, complete, so that nothing is lost: a new address for the test V
 | 3. The fonts on our own site | **Done** 30 Dec 2026 (D128) |
 | 4. The password standard | **Done** 30 Dec 2026 (D129) |
 | 5. Archive an account, and delete it permanently | **Done** 30 Dec 2026 (D130) |
-| 6. The VM updated; `check`, `check-email 10`, the new fingerprint and a test list | Planned |
-| 7. PyTorch in both AI services, as its own update of the VM | Planned |
+| 5a. Delete a rejected ID application (added by the user on 30 Dec 2026, night) | **Done** 30 Dec 2026 (D132) |
+| 6. The VM updated; `check`, `check-email 10`, the new fingerprint and a test list | Planned: the VM's name lookup works again, so it comes next |
+| 7. PyTorch in both AI services, as its own update of the VM | Built on the branch `pytorch-update` (D131); only after the user has tested the rest |
 | 8. `frontend` merged into `main` | Only after the user's yes |
 
 1. **The staging site.** The VM has a new address, **10.0.30.20**. Another device uses 10.0.20.5 now. The VM froze for up to 43 seconds at a time, because its host is overloaded, and it has 3 processors now.
@@ -190,6 +191,7 @@ The user's list, complete, so that nothing is lost: a new address for the test V
    - Never the last Admin, and never a university's only lead.
    - ID pictures are still deleted 30 days after the decision, also for archived accounts.
    - The privacy policy describes both, and how long backups still hold the data.
+   - Added by the user in the night of 30 Dec 2026: **"Delete application"** on the ID applications page, only for refused applications. It asks for confirmation and says that it cannot be undone. Everything the application stored is deleted, including the picture, and the person can apply again. It goes to the VM with part 6.
 6. **The VM:** the newest version, `check`, `check-email 10`, then the new certificate fingerprint and the test list for what changed.
 7. **PyTorch** is updated in both AI services, last and as its own update of the VM. The AI results are compared before and after. If they change or the VM freezes, the old version comes back and the user is told.
 8. The user does the GitHub settings (alerts about packages, protection of secrets).
@@ -493,3 +495,4 @@ From here on the rule in `CLAUDE.md` applies again: they are not edited with eve
 |---|---|---|
 | Backend Chapter: signing in and accounts; registration; Appendix B | The password standard for every new password | D129 |
 | Backend Chapter: accounts and roles; the work of an Admin; the database (Accounts); use cases; backups; Appendix B | Archiving and permanently deleting an account | D130 |
+| Backend Chapter: verification of students; the work of an Admin; use cases; Appendix A (one more endpoint) and B | Deleting a rejected ID application | D132 |

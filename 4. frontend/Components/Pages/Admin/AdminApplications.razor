@@ -1,5 +1,5 @@
 @* The applications of students who registered with a picture of their university ID (UC30, UC31, D116): those that wait, oldest
-   first, then the decided ones. The API gives a whole list, so the search and the pages are made here. *@
+   first, then the decided ones. A rejected one can be deleted (UC67, D132). The API gives a whole list, so the search and the pages are made here. *@
 @page "/admin/applications"
 @attribute [Translated]
 @layout AdminLayout
@@ -28,6 +28,10 @@
     <div class="input-box"><Icon Name="search" /><input id="a-search" type="search" dir="auto" maxlength="200" placeholder="@L.T("اسم أو بريد أو جامعة", "A name, an email or a university")" @bind="typed" @bind:after="Search"></div>
   </form>
 
+  @if (deleted is not null)
+  {
+      <p class="notice" role="status" tabindex="-1" @ref="notice"><Icon Name="circle-check" /><span>@L.T($"حُذف طلب {deleted} نهائياً.", $"The application of {deleted} is permanently deleted.")</span></p>
+  }
   @if (all is null)
   {
       <Loading Error="error" OnRetry="LoadAsync" />
@@ -47,7 +51,7 @@
       <ul class="row-list">
         @foreach (var application in Found.Skip((page - 1) * PageSize).Take(PageSize))
         {
-            <ApplicationRow @key="application.Id" Application="application" />
+            <ApplicationRow @key="application.Id" Application="application" OnDeleted="() => Deleted(application)" />
         }
       </ul>
       <Pager Page="page" Pages="LastPage" Address="@(number => AddressOf(tab, search, number))" />
@@ -67,6 +71,9 @@
     private int page = 1;
     private IReadOnlyList<VerificationResponse>? all;
     private ApiError? error;
+    private string? deleted; // whose application left the list last
+    private bool toNotice;
+    private ElementReference notice;
 
     private IReadOnlyList<VerificationResponse> Found => search is null ? all! :
         all!.Where(a => ArabicText.Matches($"{a.FullName} {a.Email} {a.UniversityName}", search)).ToList();
@@ -83,6 +90,7 @@
         tab = TabInAddress is Waiting or Approved or Rejected or All ? TabInAddress : Waiting;
         typed = search = string.IsNullOrWhiteSpace(SearchInAddress) ? null : SearchInAddress.Trim();
         page = int.TryParse(PageInAddress, out var number) ? Math.Max(1, number) : 1;
+        deleted = null;
         if (loadedTab != tab)
             await LoadAsync();
         if (all is not null)
@@ -102,6 +110,22 @@
         }), ct: Leaving);
         if (wanted == tab)
             (all, error) = (result.Value, result.Error);
+    }
+
+    // The row and its button are gone, so the focus moves to what is said about it.
+    private void Deleted(VerificationResponse application)
+    {
+        all = all!.Where(a => a.Id != application.Id).ToList();
+        page = Math.Clamp(page, 1, Math.Max(1, LastPage));
+        (deleted, toNotice) = (application.FullName, true);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!toNotice)
+            return;
+        toNotice = false;
+        await notice.FocusAsync();
     }
 
     private void Search()

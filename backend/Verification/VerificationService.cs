@@ -293,6 +293,39 @@ public class VerificationService(
         return await GetAsync(id, ct);
     }
 
+    /// <summary>
+    /// Admin: delete a rejected application for good, with its ID image and the emails that belong to it (D132). There is no
+    /// account behind it, and the person may apply again. Other applications of the same address stay.
+    /// </summary>
+    public async Task<ServiceResult<bool>> DeleteRejectedAsync(Viewer admin, int id, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var application = (await db.StudentVerifications
+            .FromSqlInterpolated($"SELECT * FROM \"StudentVerifications\" WHERE \"Id\" = {id} FOR UPDATE")
+            .AsNoTracking().ToListAsync(ct)).SingleOrDefault();
+        if (application is null)
+            return Fail<bool>(ServiceError.NotFound, "Application not found.");
+        if (application.Status != VerificationStatus.Rejected)
+            return Fail<bool>(ServiceError.Conflict, "Only a rejected application can be deleted.");
+
+        // The image goes first: when it cannot be deleted, nothing is, and the Admin sees that it failed.
+        if (application.ProofReference is not null)
+            await files.DeleteAsync(application.ProofReference, ct);
+
+        var email = application.Email;
+        // The code that confirmed the address for this application; a newer one belongs to the next.
+        await db.EmailConfirmations
+            .Where(c => c.Email == email && c.Purpose == EmailCodePurpose.Registration && c.CreatedAt <= application.SubmittedAt)
+            .ExecuteDeleteAsync(ct);
+        // The email with the decision, unless a later decision has its own.
+        if (!await db.StudentVerifications.AnyAsync(v => v.Email == email && v.ReviewedAt > application.ReviewedAt, ct))
+            await db.OutgoingEmails.Where(e => e.Email == email && e.Kind == OutgoingEmailKind.ApplicationDecided).ExecuteDeleteAsync(ct);
+        await db.StudentVerifications.Where(v => v.Id == id).ExecuteDeleteAsync(ct);
+        await transaction.CommitAsync(ct);
+        logger.LogWarning("A rejected ID application was deleted by Admin {AdminRef}.", AuthAttemptLimiter.AccountRef(admin.Email));
+        return true;
+    }
+
     /// <summary>The email that there is a decision (D104) goes out within a minute, or later when the day's emails are used up. An older one that still waits says the same, so it is dropped.</summary>
     private async Task QueueDecisionEmailAsync(StudentVerification application, CancellationToken ct)
     {

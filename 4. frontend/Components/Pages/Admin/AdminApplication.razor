@@ -1,5 +1,5 @@
 @* One ID application (UC31, UC32, D116): the picture of the card next to what the student typed, what the automatic check noticed,
-   earlier attempts, and the decision. *@
+   earlier attempts, and the decision. A rejected application can be deleted (UC67, D132). *@
 @page "/admin/applications/{Id:int}"
 @attribute [Translated]
 @layout AdminLayout
@@ -12,12 +12,25 @@
   <nav class="crumbs" aria-label="@L.T("مكان الصفحة", "Where this page is")">
     <a href="admin/applications"><Icon Name="id-card" />@L.T("طلبات البطاقة الجامعية", "ID applications")</a>
     <Icon Name="chevron-left" />
-    <bdi>@(application?.FullName ?? "…")</bdi>
+    <bdi>@(application?.FullName ?? (deleted ? L.T("محذوف", "Deleted") : "…"))</bdi>
   </nav>
 
   @if (error?.Status == 404)
   {
       <section class="empty-box"><Icon Name="search-x" /><h1>@L.T("لم نجد هذا الطلب", "This application was not found")</h1></section>
+  }
+  else if (deleted)
+  {
+      <section class="empty-box">
+        <Icon Name="circle-check" />
+        <h1 tabindex="-1" @ref="title">@L.T("حُذف الطلب نهائياً", "The application is permanently deleted")</h1>
+        @if (others.All(o => o.Status == VerificationStatus.Rejected))
+        {
+            <p>@L.T("يستطيع صاحبه تقديم طلب جديد.", "The person can apply again.")</p>
+        }
+        <a href="admin/applications?show=rejected" class="btn btn-outline">@L.T("الطلبات المرفوضة", "Rejected applications")</a>
+      </section>
+      @OtherAttempts
   }
   else if (application is null)
   {
@@ -47,27 +60,7 @@
         <div>
           <IdPicture @key="application.Id" Application="application" />
           <IdCheck Check="application.AiCheck" />
-          @if (others.Count > 0)
-          {
-              <section class="panel">
-                <h2><Icon Name="layers" />@L.T("محاولات أخرى بالبريد نفسه", "Other attempts with this email")</h2>
-                <ul class="row-list">
-                  @foreach (var other in others)
-                  {
-                      <li class="row-card" @key="other.Id">
-                        <div class="row-main">
-                          <h3>@if (other.Method == VerificationMethod.EmailDomain) {@L.T("تسجيل بالبريد الجامعي", "Registration with a university email")} else {<a href="@($"admin/applications/{other.Id}")">@L.T("طلب", "Application of") @Day(other.SubmittedAt)</a>}</h3>
-                          @if (other.ReviewNote is not null)
-                          {
-                              <p class="row-note"><bdi>@other.ReviewNote</bdi></p>
-                          }
-                        </div>
-                        <span class="stage @other.Status.Color()">@L.Label(other.Status)</span>
-                      </li>
-                  }
-                </ul>
-              </section>
-          }
+          @OtherAttempts
         </div>
 
         <aside>
@@ -105,6 +98,10 @@
                     <h3>@L.T("الملاحظة", "Note")</h3>
                     <p class="long-text"><bdi>@reviewNote</bdi></p>
                 }
+                @if (application.Status == VerificationStatus.Rejected)
+                {
+                    <DeleteApplication @key="application.Id" Id="application.Id" Class="mini-btn danger" OnDeleted="Deleted" />
+                }
               </section>
           }
           @if (next is { } waiting)
@@ -122,9 +119,35 @@
     private VerificationResponse? application;
     private IReadOnlyList<AttemptSummary> others = [];
     private ApiError? error, problem;
-    private bool working;
+    private bool working, deleted, toTitle;
+    private ElementReference title;
     private string? done;
     private int? next, shownFor; // the oldest one that still waits, after a decision
+
+    // What the person sent more than once is deleted one by one, so these stay on the page after a deletion.
+    private RenderFragment OtherAttempts =>@<text>
+        @if (others.Count > 0)
+        {
+            <section class="panel">
+              <h2><Icon Name="layers" />@L.T("محاولات أخرى بالبريد نفسه", "Other attempts with this email")</h2>
+              <ul class="row-list">
+                @foreach (var other in others)
+                {
+                    <li class="row-card" @key="other.Id">
+                      <div class="row-main">
+                        <h3>@if (other.Method == VerificationMethod.EmailDomain) {@L.T("تسجيل بالبريد الجامعي", "Registration with a university email")} else {<a href="@($"admin/applications/{other.Id}")">@L.T("طلب", "Application of") @Day(other.SubmittedAt)</a>}</h3>
+                        @if (other.ReviewNote is not null)
+                        {
+                            <p class="row-note"><bdi>@other.ReviewNote</bdi></p>
+                        }
+                      </div>
+                      <span class="stage @other.Status.Color()">@L.Label(other.Status)</span>
+                    </li>
+                }
+              </ul>
+            </section>
+        }
+    </text>;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -136,7 +159,7 @@
 
     private async Task LoadAsync()
     {
-        (application, error, problem, done, next) = (null, null, null, null, null);
+        (application, error, problem, done, next, deleted) = (null, null, null, null, null, false);
         var wanted = Id;
         var result = await Api.GetAsync<VerificationDetailResponse>($"api/verifications/{wanted}", ct: Leaving);
         if (wanted != Id)
@@ -149,6 +172,16 @@
     {
         if (answer is not null)
             (application, others) = (answer.Application, answer.OtherAttempts);
+    }
+
+    private void Deleted() => (application, deleted, toTitle) = (null, true, true);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!toTitle)
+            return;
+        toTitle = false;
+        await title.FocusAsync();
     }
 
     private async Task DecideAsync(object decision)

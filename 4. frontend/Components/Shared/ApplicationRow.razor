@@ -1,4 +1,4 @@
-@* An ID application as a line of a list (D116). *@
+@* An ID application as a line of a list (D116). With OnDeleted, a rejected one can be deleted there (D132). *@
 @using TalentBridge.Api
 @inherits TranslatedComponent
 @inject VisitorClock Clock
@@ -25,8 +25,13 @@
   {
       <span class="stage red">@L.T("يحتاج إلى تدقيق", "Suspicious")</span>
   }
+  @if (Application.Status == VerificationStatus.Rejected && OnDeleted.HasDelegate)
+  {
+      <DeleteApplication Id="Application.Id" Class="mini-btn plain" OnDeleted="OnDeleted" />
+  }
 </li>
 
 @code {
     [Parameter, EditorRequired] public VerificationResponse Application { get; set; } = default!;
+    [Parameter] public EventCallback OnDeleted { get; set; }
 }
