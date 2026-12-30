@@ -71,7 +71,7 @@ public class PictureTests(ApiFactory api) : ApiTest(api)
     }
 
     /// <summary>A PNG of a few bytes that says it is as large as given.</summary>
-    private static byte[] PngThatSays(int width, int height)
+    internal static byte[] PngThatSays(int width, int height)
     {
         static byte[] Chunk(string type, byte[] data)
         {

@@ -59,6 +59,10 @@ public class LoginPathsTests
     [InlineData("/\\evil.example", null)]
     [InlineData("https://evil.example", null)]
     [InlineData("javascript:alert(1)", null)]
+    [InlineData("\u0001//evil.example", null)] // browsers skip what is invisible at the start (D125)
+    [InlineData("\u001f/\t/evil.example", null)]
+    [InlineData("\0\\\\evil.example", null)]
+    [InlineData("challenges\\..\\..\\evil.example", null)]
     [InlineData("", null)]
     public void Only_pages_of_this_site_are_returned_to(string returnUrl, string? expected) =>
         Assert.Equal(expected, LoginPaths.SafeReturn(returnUrl));

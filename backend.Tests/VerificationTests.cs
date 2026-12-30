@@ -138,7 +138,10 @@ public class VerificationTests(ApiFactory api) : ApiTest(api)
         Expect(await Apply(Form(NewEmail(), uniId, image: [])), 400);
         Expect(await Apply(Form(NewEmail(), uniId, image: "not an image at all"u8.ToArray(), fileName: "id.jpg")), 400, "JPEG, PNG or WebP");
         Expect(await Apply(Form(NewEmail(), uniId, image: [0xFF, 0xD8, 0xFF, .. new byte[6 * 1024 * 1024]])), 400, "at most 5 MB");
+        // Under a kilobyte, but it claims 10,000 × 7,001 pixels (D125).
+        Expect(await Apply(Form(NewEmail(), uniId, image: PictureTests.PngThatSays(10_000, 7_001))), 400, "too many pixels");
         Assert.Empty(Api.IdAi.Calls);
+        await ApplyOk(Form(NewEmail(), uniId, image: PictureTests.PngThatSays(10_000, 7_000)));
 
         // PNG and WebP are accepted; a typed name of a listed university counts as picking it.
         await ApplyOk(Form(NewEmail(), uniId, image: Png));

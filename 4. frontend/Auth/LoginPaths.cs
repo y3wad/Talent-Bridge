@@ -16,13 +16,14 @@ public static class LoginPaths
 
     /// <summary>
     /// A return path from the query string, kept only when it is a page of this site (a relative path), so a link
-    /// cannot send the user to another site after signing in.
+    /// cannot send the user to another site after signing in. Browsers skip control characters at the start of an address
+    /// and read "\" as "/", so neither may be anywhere in it (D125).
     /// </summary>
     public static string? SafeReturn(string? returnUrl)
     {
         if (string.IsNullOrWhiteSpace(returnUrl))
             return null;
         var path = returnUrl.Trim();
-        return path.StartsWith('/') || path.StartsWith('\\') || path.Contains("://") || path.Contains(':') ? null : path;
+        return path.StartsWith('/') || path.Any(c => c is ':' or '\\' || char.IsControl(c)) ? null : path;
     }
 }

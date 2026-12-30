@@ -103,6 +103,8 @@ public class VerificationService(
         // Checked by content, not by the file name or the declared type.
         if (ProofImage.Detect(bytes) is not { } format)
             return Fail<ApplicationReceivedResponse>(ServiceError.Validation, "The ID image must be a JPEG, PNG or WebP image.");
+        if (ProofImage.HasTooManyPixels(bytes))
+            return Fail<ApplicationReceivedResponse>(ServiceError.Validation, "The ID image has too many pixels, at most 70 million in all. Take the photo in the phone's normal size and upload it again.");
 
         string key;
         using (var content = new MemoryStream(bytes, writable: false))

@@ -188,6 +188,35 @@ public class AuthRateLimitTests(ApiFactory api) : ApiTest(api)
         Expect(await PostFrom(client, "192.0.2.30", "/api/auth/register", Body(40)), 429, "Too many registrations from this network. Try again in 15 minutes.");
     }
 
+    /// <summary>One connection has 2^64 IPv6 addresses: a new one for every try must not start a new count (D125).</summary>
+    [Fact]
+    public async Task IPv6_addresses_of_one_network_are_counted_together()
+    {
+        await using var limited = With(("RateLimits:RegisterPerIp", "2"), ("RateLimits:RegisterPerTrustedIp", "4"),
+            ("RateLimits:TrustedNetworks:0", "2001:db8:8::25/128"));
+        using var client = limited.CreateClient();
+        var number = 0;
+        async Task<int> From(string address)
+        {
+            var email = $"v6-{number++}@nowhere.test";
+            return (await PostFrom(client, address, "/api/auth/register",
+                new { email, password = Password, fullName = "Student", organizationId = 99999, emailProof = ProofOf(email) })).Code;
+        }
+
+        Assert.Equal(400, await From("2001:db8:7::1"));
+        Assert.Equal(400, await From("2001:db8:7::ffff:1"));
+        Assert.Equal(429, await From("2001:db8:7:0:1234:5678:9abc:def0"));
+        Assert.Equal(400, await From("2001:db8:7:1::1")); // another network
+        // A trusted network may be a single address.
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(400, await From("2001:db8:8::25"));
+        // IPv4 written as IPv6 stays one address.
+        Assert.Equal(400, await From("::ffff:192.0.2.77"));
+        Assert.Equal(400, await From("192.0.2.77"));
+        Assert.Equal(429, await From("192.0.2.77"));
+        Assert.Equal(400, await From("192.0.2.78"));
+    }
+
     [Fact]
     public void A_wrong_trusted_network_stops_the_startup()
     {

@@ -273,22 +273,15 @@ builder.Services.AddRateLimiter(options =>
                  AuthRateLimitPolicies.PasswordReset, AuthRateLimitPolicies.PasswordResetConfirm,
                  AuthRateLimitPolicies.TwoFactorReset, AuthRateLimitPolicies.TwoFactorResetConfirm })
         options.AddPolicy(policy, context =>
-            AuthRateLimitPolicies.ClientAddress(context) is { } address && trustedNetworks.Any(n => n.Contains(address))
+            AuthRateLimitPolicies.ExactAddress(context) is { } address && trustedNetworks.Any(n => n.Contains(address))
                 ? PerAddress(context, authLimits.RegisterPerTrustedIp, authLimits.RegisterWindowMinutes)
                 : PerAddress(context, authLimits.RegisterPerIp, authLimits.RegisterWindowMinutes));
     options.AddPolicy(AuthRateLimitPolicies.Refresh, context => PerAddress(context, authLimits.RefreshPerIp, authLimits.RefreshWindowMinutes));
     options.AddPolicy(AuthRateLimitPolicies.Password, context => PerAddress(context, authLimits.PasswordPerIp, authLimits.PasswordWindowMinutes));
     options.AddPolicy(HealthEndpoint.RateLimitPolicy, context => PerAddress(context, authLimits.HealthPerIp, authLimits.HealthWindowMinutes));
     // Anonymous uploads: a wide per-IP guard (campus networks share addresses); the per-email limit is in VerificationService.
-    options.AddPolicy(backend.Controllers.VerificationsController.ApplyRateLimitPolicy, context =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = Math.Max(1, verification.ApplyPerIpLimit),
-                Window = TimeSpan.FromMinutes(Math.Max(1, verification.ApplyWindowMinutes)),
-                QueueLimit = 0
-            }));
+    options.AddPolicy(backend.Controllers.VerificationsController.ApplyRateLimitPolicy,
+        context => PerAddress(context, verification.ApplyPerIpLimit, verification.ApplyWindowMinutes));
     options.OnRejected = async (context, ct) =>
     {
         var response = context.HttpContext.Response;
@@ -382,6 +375,7 @@ await SkillSeeder.SeedAsync(app.Services, app.Logger); // D102
 // Configure the HTTP request pipeline.
 // First: everything after it (HTTPS redirection, CORS, the per-IP rate limits) sees the real client address and scheme.
 app.UseForwardedHeaders();
+app.UseTalentBridgeSecurityHeaders(); // D125
 // Outside Development: exceptions and bodiless error codes become ProblemDetails with a trace id (D72).
 app.UseTalentBridgeErrors();
 // Outside Development: browsers are told to keep to HTTPS (D74). Sent only on HTTPS answers (behind a proxy, as told

@@ -30,6 +30,7 @@ Login, registration, refresh and `/health` are rate limited (D70, D82, D77); eve
 - Refresh: 120 per IP address per minute.
 - Two-factor codes (D86): 30 attempts per IP address and 5 wrong codes per account in 15 minutes.
 - Password change (D92): 10 per IP address in 15 minutes; wrong passwords count with the two-factor codes, 5 per account in 15 minutes.
+- An IPv6 address counts with its whole network of 64 bits (D125), because one connection can use any address in it.
 - The counters are kept in memory with at most `MaxTrackedKeys` entries per store. They belong to one server instance and start empty after a restart; running more than one instance needs a shared store such as Redis.
 
 Behind a reverse proxy (D71), list the proxy in `ForwardedHeaders:KnownProxies` (addresses) or `ForwardedHeaders:KnownNetworks` (CIDR ranges). Only requests that come straight from those get their client address and scheme from `X-Forwarded-For` and `X-Forwarded-Proto`; from anyone else, and with nothing listed, the headers are ignored, so a client cannot choose its own address to escape the rate limits. `ForwardedHeaders:ForwardLimit` (default 1) is the number of proxy hops to read; raise it only for a chain of known proxies.
@@ -39,7 +40,9 @@ In production (D74), set `AllowedHosts` to the API's public host names, separate
 - for the first deployment, set `Hsts:MaxAgeDays` to `7`;
 - raise it to `365` once HTTPS has been stable for a few weeks (certificate renewals included).
 
-The API's header covers the API's host only. The frontend's domain needs its own HSTS header, added by the proxy or web server that serves the frontend (nginx: `add_header Strict-Transport-Security "max-age=604800" always;` in its HTTPS server block, raised the same way).
+The API's header covers the API's host only. The website sends its own (`Hsts__MaxAgeDays` in `4. frontend/README.md`), raised the same way.
+
+Every answer, errors included, also carries `X-Content-Type-Options: nosniff`, a `Content-Security-Policy` that lets a browser show nothing of it, and `Cache-Control: no-store` unless the endpoint sets its own (D125, `Common/SecurityHeaders.cs`). The website has headers of its own; the proxy must not add others.
 
 The first Admin is created on startup when no Admin exists. To use the AI services, set `Ai:BaseUrl` (text service, for example `http://localhost:8765`) and `IdVerificationAi:BaseUrl` (ID service, for example `http://localhost:8766`).
 
@@ -274,7 +277,7 @@ ssh tb-staging talentbridge-staging/staging update <commit>
 
 | Command | What it does |
 |---|---|
-| `update <commit or branch>` | Moves the site to a newer version, in one go (below). |
+| `update <commit or branch>` | Moves the site to a newer version, in one go (below), on the newest images of .NET, PostgreSQL 18 and nginx (D125). When they cannot be downloaded, it uses those the VM has. |
 | `check` | The API with its database and both AI services (`/health`), HTTPS with the right certificate, the redirect from port 80, and, in a real browser, the home page, signing in and signing out. |
 | `reset` | Deletes everything except the Admin accounts, with their two-factor authentication, and makes the test data again with the same passwords. Asks first, and makes a backup. |
 | `seed` | Makes the test data that is missing and writes the accounts file again. |
@@ -568,7 +571,7 @@ The API tests in `backend.Tests` run the real HTTP pipeline against a separate d
 dotnet test backend.Tests
 ```
 
-Run it from the repository root. A full run takes about ten minutes (355 tests on 30 December 2026).
+Run it from the repository root. A full run takes about ten minutes (389 tests on 30 December 2026).
 
 Parts of it can run at the same time, each with its own database. Build once, then start each part in its own terminal with `TALENTBRIDGE_TEST_PART` set to a different value (letters and digits), for example `1`:
 

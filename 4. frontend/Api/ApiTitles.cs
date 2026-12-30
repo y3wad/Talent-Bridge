@@ -107,6 +107,7 @@ public static class ApiTitles
         ["Attach a photo or scan of your student ID."] = "أرفق صورة بطاقتك الجامعية.",
         ["The ID image must be at most 5 MB. Make it smaller (crop it or lower the photo quality) and upload it again."] = "أقصى حجم لصورة البطاقة 5 ميغابايت. صغّرها (قصّها أو خفّض جودتها) ثم ارفعها من جديد.",
         ["The ID image must be a JPEG, PNG or WebP image."] = "يجب أن تكون صورة البطاقة من نوع JPEG أو PNG أو WebP.",
+        ["The ID image has too many pixels, at most 70 million in all. Take the photo in the phone's normal size and upload it again."] = "عدد بكسلات صورة البطاقة كبير جداً، والحد الأقصى 70 مليوناً. التقط الصورة بالحجم العادي للهاتف ثم ارفعها من جديد.",
         ["The upload is too large. A picture must be at most 5 MB. Make it smaller and upload it again."] = "الملف كبير جداً. أقصى حجم للصورة 5 ميغابايت. صغّرها ثم ارفعها من جديد.",
         ["The picture must be at most 5 MB. Make it smaller and upload it again."] = "أقصى حجم للصورة 5 ميغابايت. صغّرها ثم ارفعها من جديد.",
         ["The picture must be a JPEG, PNG or WebP image."] = "يجب أن تكون الصورة من نوع JPEG أو PNG أو WebP.",

@@ -64,6 +64,7 @@ builder.Services.AddScoped<AdminCounts>();        // admin: the numbers in the s
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+app.UseSecurityHeaders(); // D125
 
 if (!app.Environment.IsDevelopment())
 {
@@ -94,7 +95,8 @@ app.MapHealthChecks("/health");
 app.MapPost(ClosedTabs.Path, ClosedTabs.ReceiveAsync).DisableAntiforgery();
 
 app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode();
+    // Blazor's own rule about frames is left out: SecurityHeaders has a stricter one.
+    .AddInteractiveServerRenderMode(options => options.ContentSecurityFrameAncestorsPolicy = null);
 
 app.Run();
 

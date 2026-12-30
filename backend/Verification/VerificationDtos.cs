@@ -96,6 +96,9 @@ public static class VerificationLimits
     /// <summary>Largest ID image, in bytes (5 MB).</summary>
     public const long MaxProofBytes = 5 * 1024 * 1024;
 
+    /// <summary>Most pixels of an ID image, width times height (D125).</summary>
+    public const long MaxProofPixels = 70_000_000;
+
     /// <summary>
     /// Largest request the server reads in full (25 MB, D57). It is well above <see cref="MaxProofBytes"/> on purpose:
     /// a photo straight from a phone is read to the end and refused with a clear "at most 5 MB" message the applicant

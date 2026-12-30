@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using frontend.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using TalentBridge.Auth;
+using TalentBridge.Startup;
 
 namespace frontend.Tests;
 
@@ -209,6 +211,48 @@ public sealed class StartupTests : IDisposable
         Assert.DoesNotContain("secret", html);
         Assert.DoesNotContain("InvalidOperationException", html);
         Assert.DoesNotContain("_framework/blazor", html); // its connection may be what has failed
+    }
+
+    /// <summary>
+    /// What the browser may load, and that no other site may show ours in a frame (D125): on pages, files, answers without a
+    /// page and the page for a failure, each header once.
+    /// </summary>
+    [Theory]
+    [InlineData("/", 200)]
+    [InlineData("/login", 200)]
+    [InlineData("/js/app.js", 200)]
+    [InlineData("/no-such-page", 404)]
+    [InlineData("/assets/missing.png", 404)]
+    [InlineData(BrokenPage.Address, 500)]
+    public async Task Every_answer_protects_the_browser(string address, int status)
+    {
+        using var site = Start();
+
+        var answer = await GetAsync(site, address, accept: address.Contains('.') ? "*/*" : Page);
+
+        Assert.Equal(status, answer.Response.StatusCode);
+        var headers = answer.Response.Headers;
+        Assert.Equal(SecurityHeaders.ContentPolicy, Assert.Single(headers.ContentSecurityPolicy));
+        Assert.Equal("nosniff", Assert.Single(headers.XContentTypeOptions));
+        Assert.Equal("DENY", Assert.Single(headers.XFrameOptions));
+        Assert.Equal("same-origin", Assert.Single(headers["Referrer-Policy"]));
+        Assert.Contains("camera=()", Assert.Single(headers["Permissions-Policy"]));
+    }
+
+    /// <summary>A place that a page loads something from and the policy does not name would silently stay empty.</summary>
+    [Fact]
+    public async Task The_policy_names_every_place_the_page_loads_from_and_allows_no_script_in_the_page()
+    {
+        using var site = Start();
+
+        var html = await TextAsync(await GetAsync(site, "/", accept: Page));
+
+        var places = Regex.Matches(html, "(?:href|src)=\"(https://[^/\"]+)").Select(m => m.Groups[1].Value).Distinct().ToArray();
+        Assert.Contains("https://fonts.googleapis.com", places);
+        Assert.All(places, place => Assert.Contains(place, SecurityHeaders.ContentPolicy));
+        Assert.DoesNotMatch("<script(?![^>]*\\bsrc=)", html);
+        Assert.DoesNotMatch(" on[a-z]+=\"", html);
+        Assert.Contains("script-src 'self';", SecurityHeaders.ContentPolicy);
     }
 
     [Theory]

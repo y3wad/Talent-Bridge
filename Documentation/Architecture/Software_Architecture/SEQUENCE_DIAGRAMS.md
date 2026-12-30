@@ -14,7 +14,7 @@ This document shows how the main flows of **TalentBridge** run through the ASP.N
 
 This route is for students of a **partner** university. The email must match the university's `EmailDomain`, and the account is created straight away. The email is the primary key of `Accounts` and `Students`, so it is normalized (trimmed, lowercase) before it is checked or saved. The student may name a major from the university's list (flow 13). Applicants from non-partner universities use flow 9. After the first sign-in the student sets up the profile (flow 17).
 
-- **Limits (D70, D82):** at most 100 registrations per IP address (more for addresses in a configured trusted network, such as a partner campus) and 5 attempts per email in 15 minutes; more answer 429 with a Retry-After header.
+- **Limits (D70, D82):** at most 100 registrations per IP address (more for addresses in a configured trusted network, such as a partner campus) and 5 attempts per email in 15 minutes; more answer 429 with a Retry-After header. An IPv6 address counts with its whole network of 64 bits, here and in every other limit per address (D125).
 
 ```mermaid
 sequenceDiagram
@@ -658,7 +658,7 @@ sequenceDiagram
 
 This route is **only** for applicants whose university is not a partner. If the email domain matches a partner university, or the applicant picks or types a partner university, the route is refused and the applicant is sent to flow 1. No account exists until an Admin approves: the application holds the applicant's data (D10). The applicant picks the university from the list or types a new one; a typed name that matches a listed university counts as picking it.
 
-- **The image (D53):** a JPEG, PNG or WebP image of at most 5 MB, recognised by its content. It is stored under a random key in private file storage (D11). The server reads uploads up to 25 MB, so a larger photo gets a clear 400 asking for a smaller image; above 25 MB the answer is 413 with the same advice (D57).
+- **The image (D53):** a JPEG, PNG or WebP image of at most 5 MB and 70 million pixels (D125), recognised by its content. It is stored under a random key in private file storage (D11). The server reads uploads up to 25 MB, so a larger photo gets a clear 400 asking for a smaller image; above 25 MB the answer is 413 with the same advice (D57).
 - **University list:** the form searches `GET /api/universities?search=` as the applicant types; the list narrows to universities whose name contains every typed word. When nothing matches, the typed name is kept, as GitHub Education and Gemini student verification do.
 - **Limits:** each applicant email may make 5 attempts per 15 minutes, refused ones included; a wider per-IP guard (30 per 15 minutes) stops floods without blocking students who share a campus network. More answer 429.
 - **AI check:** a separate ID verification AI, not the text AI of the challenge flows, only adds a suspicious flag (`POST /verify-id`, D53). The backend sends the image with the applicant's name and university and waits up to 30 seconds. The service scores the face, a text area and the whole card with an AI-image detector and adds MRZ, barcode, name, metadata and screen-photo checks (D59). When it is unavailable the fields stay empty and the application still goes to an Admin.
@@ -711,7 +711,7 @@ sequenceDiagram
         else Email proof missing, expired or for another email
             SV-->>A: Forbidden
             A-->>C: 403 Forbidden
-        else Image missing, over 5 MB, or not JPEG, PNG or WebP by content
+        else Image missing, over 5 MB or 70 million pixels, or not JPEG, PNG or WebP by content
             SV-->>A: Validation error
             A-->>C: 400 Bad Request ("make it smaller and upload it again")
         else Valid

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using backend.Common;
@@ -88,8 +89,22 @@ public static class AuthRateLimitPolicies
     public const string Refresh = "auth-refresh";
     public const string Password = "auth-password";
 
-    /// <summary>The address a client is counted under; IPv4 addresses written as IPv6 are read as IPv4.</summary>
+    /// <summary>
+    /// The address a client is counted under. For IPv6 it is the network of 64 bits: a home or a phone gets at least that
+    /// much, so whoever was counted by single addresses could take a new one for every try (D125).
+    /// </summary>
     public static IPAddress? ClientAddress(HttpContext context)
+    {
+        var address = ExactAddress(context);
+        if (address is not { AddressFamily: AddressFamily.InterNetworkV6 })
+            return address;
+        var bytes = address.GetAddressBytes();
+        bytes.AsSpan(8).Clear();
+        return new IPAddress(bytes);
+    }
+
+    /// <summary>The address as it is, for comparing it with configured networks; IPv4 written as IPv6 is read as IPv4.</summary>
+    public static IPAddress? ExactAddress(HttpContext context)
     {
         var address = context.Connection.RemoteIpAddress;
         return address is { IsIPv4MappedToIPv6: true } ? address.MapToIPv4() : address;

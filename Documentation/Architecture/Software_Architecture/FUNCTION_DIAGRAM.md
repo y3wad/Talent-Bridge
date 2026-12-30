@@ -120,7 +120,7 @@ flowchart TB
 
     subgraph M9["9. Student Verification"]
         direction TB
-        F91["Apply with a student ID image: JPEG, PNG or WebP up to 5 MB, with a clear error to upload a smaller one (non-partner university only, no account yet, limited per email and per IP)"]
+        F91["Apply with a student ID image: JPEG, PNG or WebP up to 5 MB and 70 million pixels, with a clear error to upload a smaller one (non-partner university only, no account yet, limited per email and per IP)"]
         F92["Pick university from the list as it narrows while typing, or keep the typed name when nothing matches"]
         F93["Review application with the AI flag and the image; approve, or reject with a required note (Admin)"]
         F94["Create account, student and new university on approval, or link a listed university instead"]

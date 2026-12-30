@@ -135,6 +135,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D122 | A mail server that cannot be reached is tried again, and invented addresses do not count | 30 Dec 2026 | Accepted |
 | D123 | Two-factor authentication is required for Admins only, and suggested to representatives | 30 Dec 2026 | Accepted |
 | D124 | A photo and a profile background for every account | 30 Dec 2026 | Accepted |
+| D125 | Security review before the release | 30 Dec 2026 | Accepted; four questions are open |
 
 ## Decisions
 
@@ -1891,3 +1892,31 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **On the site:** the server reads the pictures and writes them into the page, so they have no address in the browser. The initials are now those of the first and the last name. A representative's profile page is about the organization, so there the own card with photo and background stands further down.
   - **A backup** holds the pictures, so a removed one is in the backups for up to 14 more days.
   - **Tests:** 22 new ones for the backend, 37 new ones for the website.
+
+### D125. Security review before the release
+- **Decision (the user's):** review the access rules of every endpoint, uploads, sessions, secrets in the repository and its history, and vulnerable packages. Fix clear faults with tests. Ask the user about anything that changes how the site works.
+- **Why:** the platform holds ID pictures, passwords and personal data, and is about to be merged into `main`.
+- **Source:** the user's work order of 30 Dec 2026, part 5.
+- **Changes:** D53 (a limit on the pixels of an ID picture), D70 and D82 (how IPv6 addresses are counted), D90 (where a sign-in may lead back to), D99 (base images at an update).
+- **Affects:** SEQUENCE_DIAGRAMS (flows 1, 2 and 9), FUNCTION_DIAGRAM (F91), `backend/Readme.md`, the frontend's README, CHANGE_PLAN. No table, entity, endpoint or setting changes.
+- **Faults found and fixed (as built, 30 Dec 2026):**
+  - **A link to our sign-in page could lead to another site.** The address to return to was checked, but not for invisible control characters. Browsers skip those at the start, so `returnUrl=%01//other.example` opened that site after a real sign-in, which is what a phishing page needs. Tried in Edge before and after. Such characters and `\` are now refused anywhere in it (`Auth/LoginPaths.cs`).
+  - **The answers had no protective headers.** The website now sends a content policy (scripts only from the site itself, none written into a page), forbids frames, and passes our addresses to no other site (`Startup/SecurityHeaders.cs`). The API sends `nosniff`, a policy that shows nothing, and `no-store` (`Common/SecurityHeaders.cs`). Both also on error answers.
+  - **The limits per address counted single IPv6 addresses.** One connection has 2^64 of them, so a new one for each try escaped every limit per address, and somebody could have used up the day's emails. They are now counted by their network of 64 bits. IPv4 and `RateLimits:TrustedNetworks` work as before.
+  - **An ID picture had no limit on its pixels.** A file of a few kilobytes can unpack to gigabytes in the ID verification service. Above 70 million pixels it is now refused with a clear message, from its header alone. The largest pictures of common phones have 64 million.
+  - **The staging site never got newer base images.** Docker kept the first .NET, PostgreSQL and nginx images it had downloaded, without later security fixes. An update now asks for newer ones, and goes on with those it has when they cannot be downloaded. The AI images are left out, because building them takes hours on the VM.
+- **Checked, without a fault:**
+  - **All 136 endpoints:** who may call each one is written down in `AccessRulesTests` and compared with the running API, so a new or changed one fails the test until it is entered. Each answers 401 without a token and 403 to every wrong role. People with the right role from another university, company or team tried every address with an ID in it: nothing was shown and nothing changed. A planted gap was noticed.
+  - **Sessions:** tokens are never in reach of the page's scripts, the cookie is `HttpOnly`, `Secure` and `SameSite=Lax`, a disabled account is stopped at its next request and leaves the live chat at once, and a changed password ends the other sessions (D90, D92, D94, D97, D109).
+  - **Uploads:** checked by content, no SVG, random names, private folders, `no-store`, and given only to those who may see them (D53, D124).
+  - **Secrets:** all 2,151 files that were ever in the repository, on 10 branches: only placeholders, test passwords and `.env.example`. No real email address in a file either.
+  - **Packages:** none of the .NET packages, direct or indirect, has a known vulnerability. All workflow actions are pinned and may only read.
+- **Known and accepted for now:**
+  - **PyTorch 2.7.1** in both AI services has published vulnerabilities (for example CVE-2025-3730 and CVE-2026-24747). They need a harmful model file or access to the machine. Our model files are fixed versions compared with their checksums (D111), and the services have no way to the internet. Pillow 13.0.0 has one in a part that is not used.
+  - **Many connections at once:** every open page holds a connection and some memory on the server, also before signing in. nginx sets no limit per address, because a campus shares one. To be decided with the real server (item 14).
+- **Questions to the user (they change how something works):**
+  1. The site loads its fonts from Google, so Google sees the IP address of every visitor. Host the fonts on our own site? It would look the same.
+  2. Passwords need 8 characters, and "password1" is accepted. Refuse the most common ones?
+  3. Update PyTorch? The VM would build the AI images anew, which takes hours there, and both services must be checked on its old processor.
+  4. The repository is public. GitHub can warn its owner about vulnerable packages and refuse a push that contains a secret. Only the owner can see whether both are on, under *Settings*, *Advanced Security*.
+- **Tests:** 10 new ones for the backend, 11 for the website, and more cases in an existing one. Every role's work was gone through in Edge with the new headers: no page had anything blocked.

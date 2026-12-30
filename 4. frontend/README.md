@@ -71,6 +71,16 @@ The backend limits sign-in, registration, ID applications, two-factor codes and 
   - Opening another site in the same tab counts as closing it: "Back" works for a minute.
 - Tokens, session IDs, page keys and the cookie are never logged.
 
+## What the browser may do (D125)
+
+`Startup/SecurityHeaders.cs` sends the same headers with every answer. The content policy names every place a page loads something from:
+
+- **Scripts** come only from files of this site. A `<script>` with code in it, `onclick="…"` in the HTML and `eval` do not run. Put scripts in `wwwroot/js/app.js`.
+- **Fonts and their styles** may also come from Google Fonts, pictures from `data:` and `blob:` addresses. Anything from another place stays empty until it is added there; the browser's console names what was blocked.
+- No other site can show ours in a frame, and links to other sites do not tell them which page the user came from.
+
+A page to return to after signing in always goes through `LoginPaths.SafeReturn`, which only lets pages of this site through.
+
 ## Errors (D91)
 
 `Components/Shared/ApiProblem.razor` shows a failed call: a short message by status in the language of the page (validation 400, 401, 403, 404, 429, 500 and an unreachable API), the API's title, the field errors and the trace id to quote to support. For 429 it counts down `Retry-After` and the form stays disabled until then (`ApiProblem.Blocks`).
