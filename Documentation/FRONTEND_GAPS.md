@@ -2,7 +2,9 @@
 
 What the frontend in `4. frontend/` needs so that every backend feature can be used, role by role, compared with the pages that exist on 26 December 2026. **Everything here is built before the release** (D93, changed by the user on 29 December 2026), except what is marked **not included**. The last column of each table names the part of the work order that builds it (`CHANGE_PLAN.md`, "Current work order"), or says **Done**. The marks "1 January" and "after release" that stood there until then no longer apply.
 
-The existing pages are a design prototype: Arabic, with mock data from in-memory classes (`Services/*State.cs`) and no calls to the API. Their layout and CSS are kept. Their data, forms and actions are replaced with the real API, and some concepts differ from the backend (marked **outdated** below).
+**Since 30 December 2026 everything here is done**, except what is marked **not included**.
+
+The pages of 26 December were a design prototype: Arabic, with mock data from in-memory classes (`Services/*State.cs`) and no calls to the API. Their layout and CSS were kept. Their data, forms and actions were replaced with the real API, and some concepts differed from the backend (marked **outdated** below).
 
 ## Decisions needed first
 

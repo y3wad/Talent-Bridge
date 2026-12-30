@@ -542,7 +542,7 @@ Every error answer is a ProblemDetails body (`application/problem+json`, D72) wi
 - Swagger UI: `http://localhost:5076/swagger`
 - OpenAPI document: `http://localhost:5076/openapi/v1.json`
 
-Sign in with `POST /api/auth/login`, press **Authorize** and paste the `accessToken`. Locked endpoints show a padlock, and the main requests have example bodies. Neither page is served outside the Development environment.
+Sign in with `POST /api/auth/login`, press **Authorize** and paste the `accessToken`. Locked endpoints show a padlock. Every endpoint has a summary, and every request body has an example with invented people (D112). A new endpoint needs both: a `<summary>` on its action, and an example for its request type in `Common/OpenApiSetup.cs`. `ApiDocsTests` fails without them. Neither page is served outside the Development environment.
 
 ## Tests
 
@@ -552,7 +552,7 @@ The API tests in `backend.Tests` run the real HTTP pipeline against a separate d
 dotnet test backend.Tests
 ```
 
-Run it from the repository root. A full run takes about five minutes (215 tests on 26 December 2026).
+Run it from the repository root. A full run takes about ten minutes (342 tests on 30 December 2026).
 
 The rate-limit and forwarded-header tests are marked `Category=Limits` (D83), and the migrations bundle test, which builds a real bundle (about a minute) and needs `dotnet tool restore` to work, is marked `Category=Slow` (D76). While working on something else, run the rest only:
 

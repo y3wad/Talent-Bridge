@@ -188,8 +188,8 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 7.7 AI models stored on the server (D111) | **Done** 30 Dec 2026 (D111) |
 | 7.8 Two-factor self-reset (D108) | **Done** 30 Dec 2026 (D108) |
 | 7.9 A closed tab stays signed out (D109) | **Done** 30 Dec 2026 (D109) |
-| 7.10 Swagger summaries and examples (D112) | Not started |
-| Last: the VM updated, and one test list per role | Not started |
+| 7.10 Swagger summaries and examples (D112) | **Done** 30 Dec 2026 (D112) |
+| Last: the VM updated, and one test list per role | In progress |
 
 Parts 2 and "two remembered accounts" both come before the core loop. Until its turn, unfinished work is backed up on the branch `frontend-wip`, which is never merged.
 
@@ -338,6 +338,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
    - **AI models stored on the server (D111), done 30 Dec 2026** (step 30).
    - **Two-factor self-reset (D108), done 30 Dec 2026** (step 31).
    - **A closed tab stays signed out (D109), done 30 Dec 2026** (step 32).
+   - **Swagger: a summary and an example everywhere (D112), done 30 Dec 2026** (step 33). With it, every part of the work order is built.
    - Next: part 7 of the current work order.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
@@ -390,6 +391,8 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 
 32. **A closed tab stays signed out (D109), done 30 Dec 2026** (frontend only). Without "Remember me", a page tells the site's server when it closes. If no tab of that sign-in is back within a minute, the server ends it and revokes its token, so "Reopen closed tab" opens the sign-in page. Loading the page again, a copy of the tab, a sleeping laptop and a lost connection are not affected. A browser that crashed says nothing; such a sign-in ends after 8 hours without use. Two new settings, `Sessions__EndAfterClosing` and `Sessions__EndWhenUnused`. Checked: all frontend tests (1574, 24 new), and 18 checks in Edge against the real backend.
 
+33. **Swagger: a summary and an example everywhere (D112), done 30 Dec 2026** (descriptions in the backend only; nothing in how the API works). All 126 endpoints have a summary, and all request bodies an example with invented people. New tests fail when one is missing, or when the API would refuse an example. Checked: all backend tests (342, 5 new), and the Swagger page in Edge.
+
 ## Documentation audit (26 Dec 2026)
 
 The backend code was compared with every document in `CLAUDE.md`, and the gaps were fixed: as-built lines and statuses in the decision log, two-factor authentication in the domain model, function and use case documents, an endpoint index in `SEQUENCE_DIAGRAMS.md`, all settings in `backend/Readme.md`, and the frontend plan in `PROJECT_PLAN.md`. Five sequence diagrams (3, 9, 10, 12, 14) did not show at all because of a semicolon in their text; every diagram now parses. The tables, columns and constraints of `DATABASE_V2.md` already matched. Open, for the user:
@@ -398,7 +401,7 @@ The backend code was compared with every document in `CLAUDE.md`, and the gaps w
 2. **University staff emails (D8):** the API accepts any email for a partner university's representatives and evaluators. **Decided 29 Dec 2026:** not enforced in this release.
 3. **Admin staff profiles (UC40):** they can be added and listed, not edited. **Decided 30 Dec 2026:** they can be changed (D107).
 4. **Representatives (UC5):** they cannot be renamed; evaluators can. **Decided 30 Dec 2026:** they can be renamed (D107).
-5. **Swagger:** 12 endpoints have no summary and 41 request bodies have no example. Fixing it changes backend code.
+5. **Swagger:** 12 endpoints have no summary and 41 request bodies have no example. Fixing it changes backend code. **Decided 30 Dec 2026:** all of them get one (D112).
 
 ## After the frontend phase: the Word documents
 
@@ -420,7 +423,7 @@ Once the frontend work is done, update `Documentation/TalentBridge Backend Chapt
 | 6.5 | What never reaches the logs; the 30-day limit on ID images in the backups | D73, D79 |
 | 7.1 | Two-factor endpoints, password change, forgotten password, Admin reset, two-factor reset by email (and `selfReset` in the answer to a sign-in), the email code; `emailProof` in the registration and the ID application; the major, its college and `mayChooseMajor` in `GET /api/auth/me`; a student's profile, skills and setup, and `firstSignIn` in the answer to a sign-in; `Language` in the ID application, and the email when there is a decision | D86, D87, D92, D100, D101, D102, D104, D108 |
 | 7.3 | Only an open challenge can be closed; the list of skills starts with common ones of every field | D118, D102 |
-| 9.1, 9.2, Appendix A | Error format, 429 with `Retry-After`; the new endpoints: `/api/auth/2fa` (6), `/api/auth/2fa/reset`, `/reset/confirm` and `/reset/cancel`, `/api/auth/password`, `/api/admin/accounts/{email}/2fa/reset`, `/health`, `/api/auth/email-code` and `/confirm`, `/api/auth/password-reset` and `/confirm`, `/api/statistics` (numbers for each role's home page, kept for one minute), `/api/students/me/profile`, `/skills`, `/skill-suggestions` and `/setup/finish`, `/api/notifications` (4), `GET /api/admin/accounts`, `PUT /api/admin/staff/{id}`, `PUT /api/organizations/{id}/representatives/{representativeId}` | D72, D77, D86, D92, D100, D102, D104, D105, D106, D107 |
+| 9.1, 9.2, Appendix A | Error format, 429 with `Retry-After`; Swagger has a summary for every endpoint and an example for every request body; the new endpoints: `/api/auth/2fa` (6), `/api/auth/2fa/reset`, `/reset/confirm` and `/reset/cancel`, `/api/auth/password`, `/api/admin/accounts/{email}/2fa/reset`, `/health`, `/api/auth/email-code` and `/confirm`, `/api/auth/password-reset` and `/confirm`, `/api/statistics` (numbers for each role's home page, kept for one minute), `/api/students/me/profile`, `/skills`, `/skill-suggestions` and `/setup/finish`, `/api/notifications` (4), `GET /api/admin/accounts`, `PUT /api/admin/staff/{id}`, `PUT /api/organizations/{id}/representatives/{representativeId}` | D72, D77, D86, D92, D100, D102, D104, D105, D106, D107 |
 | New section after 9 | Deployment: Docker Compose with the website's container, the step that downloads the AI models, the staging site, reverse proxy, health, migrations bundle, backups and restore, deployment checklist, sending emails (server, login, DNS records), what to do when the signing key leaks | D71, D74–D79, D85, D88, D94, D99, D100 |
 | 10 (Table 14) | The suites and totals (89 then), the faster test setup, CI | D61, D80, D83, D84 |
 | 11 (Table 15) | Step 6 (completion pass) and the frontend phase | CHANGE_PLAN |

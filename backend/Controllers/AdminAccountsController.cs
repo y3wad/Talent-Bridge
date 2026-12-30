@@ -11,9 +11,11 @@ namespace backend.Controllers;
 [Authorize(Roles = Roles.Admin)]
 public class AdminAccountsController(StaffService staff, TwoFactorService twoFactor) : ControllerBase
 {
+    /// <summary>Every Admin with the job title, by name. Disabled ones are in the list too.</summary>
     [HttpGet("staff")]
     public async Task<IActionResult> ListStaff(CancellationToken ct) => Ok(await staff.ListStaffAsync(ct));
 
+    /// <summary>Adds an Admin (UC40). The first sign-in with this password asks to set up two-factor authentication.</summary>
     [HttpPost("staff")]
     public async Task<IActionResult> CreateStaff(CreateStaffRequest request, CancellationToken ct)
     {
@@ -36,9 +38,14 @@ public class AdminAccountsController(StaffService staff, TwoFactorService twoFac
     public async Task<IActionResult> ListAccounts([FromQuery] AccountListQuery query, CancellationToken ct) =>
         Ok(await staff.ListAccountsAsync(query, ct));
 
+    /// <summary>
+    /// Disables an account (UC39): it is signed out everywhere at once and cannot sign in. Nothing is deleted. Not possible
+    /// for your own account.
+    /// </summary>
     [HttpPost("accounts/{email}/disable")]
     public Task<IActionResult> Disable(string email, CancellationToken ct) => SetActive(email, false, ct);
 
+    /// <summary>Enables a disabled account again (UC39). Its owner signs in with the same password as before.</summary>
     [HttpPost("accounts/{email}/enable")]
     public Task<IActionResult> Enable(string email, CancellationToken ct) => SetActive(email, true, ct);
 

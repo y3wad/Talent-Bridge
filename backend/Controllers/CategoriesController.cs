@@ -13,14 +13,17 @@ namespace backend.Controllers;
 [Authorize]
 public class CategoriesController(CategoryService categories) : ControllerBase
 {
+    /// <summary>Every category (D34), by name. Challenges and majors are classified with them.</summary>
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct) => Ok(await categories.ListAsync(ct));
 
+    /// <summary>Admin: adds a category. 409 when the name exists, whatever its capital letters.</summary>
     [HttpPost]
     [Authorize(Roles = Roles.Admin)]
     public async Task<IActionResult> Create(CategoryRequest request, CancellationToken ct) =>
         this.ToActionResult(await categories.CreateAsync(request, ct), c => StatusCode(StatusCodes.Status201Created, c));
 
+    /// <summary>Admin: renames a category. Challenges and majors that use it keep it.</summary>
     [HttpPut("{id:int}")]
     [Authorize(Roles = Roles.Admin)]
     public async Task<IActionResult> Rename(int id, CategoryRequest request, CancellationToken ct) =>

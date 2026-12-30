@@ -71,7 +71,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D58 | The text AI service: multilingual-e5-base behind FastAPI, vectors kept by the service and re-synced | 16 Dec 2026 | Accepted; changed by D60 |
 | D59 | The ID verification AI service: Community Forensics multi-crop ensemble with deterministic checks | 16 Dec 2026 | Accepted; changed by D116 |
 | D60 | Copy check: only the same organization's open challenges block; matches across organizations are an Admin note | 17 Dec 2026 | Accepted; changed by D65 |
-| D61 | API tests in the repository against a separate local test database; Swagger UI in development only | 17 Dec 2026 | Accepted; changed by D80 |
+| D61 | API tests in the repository against a separate local test database; Swagger UI in development only | 17 Dec 2026 | Accepted; changed by D80 and D112 |
 | D62 | Admins edit, close and re-categorize any challenge without the checks, but do not post | 17 Dec 2026 | Accepted |
 | D63 | Evaluator accounts: Admins, a company's representatives and a university's lead add, disable and enable them | 17 Dec 2026 | Accepted; changed by D64 |
 | D64 | A university's challenges and evaluators belong to its colleges; college representatives manage their evaluators, who can be renamed | 17 Dec 2026 | Accepted |
@@ -122,7 +122,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D109 | A closed tab stays signed out when it is reopened | 29 Dec 2026 | Accepted, built 30 Dec 2026 |
 | D110 | The API's error titles in Arabic | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D111 | AI models stored on the server | 29 Dec 2026 | Accepted 30 Dec 2026; built |
-| D112 | Swagger: a summary and an example everywhere | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D112 | Swagger: a summary and an example everywhere | 29 Dec 2026 | Accepted, built 30 Dec 2026 |
 | D113 | Pages for challenge checks, organizations, their people, and accounts | 29 Dec 2026 | Accepted |
 | D114 | Pages to post a challenge and follow it, and the same new skill twice | 29 Dec 2026 | Accepted |
 | D115 | Pages for evaluators: score, reject and choose the winner | 29 Dec 2026 | Accepted |
@@ -815,7 +815,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **CI:** none for now. Tests run locally with `dotnet test` and `pytest`.
 - **Why:** the smoke scripts lived outside the repository and were lost when the scratch folder was cleared. Tests in the repository can be re-run after every change. A real PostgreSQL keeps the constraints, row locks and cascading updates under test, which an in-memory provider would skip. Keeping the API description out of production does not reveal its full surface.
 - **Source:** Step 5, before writing the tests. The user chose: "Separate local test DB", "Port all smoke suites", "Swagger UI, dev only", "Local only for now".
-- **Changed by:** D80 (the tests also run on GitHub Actions on every push).
+- **Changed by:** D80 (the tests also run on GitHub Actions on every push), D112 (every endpoint has a summary and every request body an example).
 - **Done:** 17 Dec 2026. 89 tests pass: eight suites and a check that the API documents stay out of production. The live hub is tested over WebSockets with the token in the query string, as browsers use it. Swagger UI uses `Swashbuckle.AspNetCore.SwaggerUI` over the built-in document; Swagger UI and the OpenAPI document are only mapped in Development.
 - **Affects:** CHANGE_PLAN, PROJECT_PLAN. No database change.
 
@@ -1816,6 +1816,14 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
 - **Changes:** D78 (the models at the first start), D80 (`ai-images.yml`), D99 (the staging script).
 
 ### D112. Swagger: a summary and an example everywhere
-- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026, built on 30 Dec 2026.
 - **Today:** 12 endpoints have no summary and 41 request bodies have no example.
 - **Proposal:** write them, with invented people only, and add a test that fails when an endpoint has no summary or a request body has no example. Only descriptions change, nothing in how the API works.
+- **Changes:** D61 (the main requests had an example, now all have one).
+- **Affects:** Swagger, `backend/Readme.md`, CHANGE_PLAN, PROJECT_PLAN. No table, entity, flow or setting changes.
+- **Details (as built, 30 Dec 2026):**
+  - **Summaries:** all 126 endpoints have one: the XML comment on the action. The 11 that were missing say who may use the endpoint and what others get. (The twelfth had got one with an earlier part.)
+  - **Examples:** `Common/OpenApiSetup.cs` has one list, by request type, for all of them. That includes the only form, the ID application, where Swagger UI fills each field, and bodies that may be left out.
+  - **Only invented people and places:** every address ends in ".example" or ".example.edu", which nobody can own. An older example named a project on github.com and was changed.
+  - **The tests** (`ApiDocsTests`, 5 new) read the document as Swagger UI gets it. They fail when an endpoint has no summary or a body no example, when an example leaves out a field, names one that does not exist or has a value that the API's own checks refuse, and when it names a real address. Mistakes of each kind were planted, and all were noticed.
+  - Checked in Edge on the Swagger page of a running backend: 126 summaries, and the examples in "Try it out".
