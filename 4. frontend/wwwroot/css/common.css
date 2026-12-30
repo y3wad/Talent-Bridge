@@ -159,6 +159,15 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 1.9; flex-shrink: 0; }
 html[data-theme="dark"] .field-problem { color: #ff8f8f; }
 .input-box input[aria-invalid="true"] { border-color: #e5484d; }
 
+/* the rules of a new password, under its field; a rule gets its tick while somebody types (D129) */
+.password-rules { display: grid; gap: 2px; font-size: 12.5px; color: var(--muted); }
+.password-rules li { display: flex; align-items: flex-start; gap: 6px; }
+.password-rules svg { flex: none; width: 14px; height: 14px; margin-top: 3.5px; }
+.password-rules .met { color: var(--green-ink); }
+.password-rules .wrong { color: var(--red-ink); }
+/* read out by a screen reader only */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 .input-box { position: relative; }
 .input-box > svg { /* icon at the start of the field */
   position: absolute; top: 50%; transform: translateY(-50%);
@@ -197,6 +206,7 @@ html[dir="ltr"] .input-box:has(.eye) input[dir] { padding-right: 44px; }
 }
 .eye:hover { background: var(--primary-soft); color: var(--primary); }
 .eye svg { width: 17px; height: 17px; }
+input::-ms-reveal { display: none; } /* Edge adds an eye of its own */
 
 /* =================== Footer =================== */
 .footer {

@@ -27,8 +27,8 @@ public static class AdminSeeder
             logger.LogWarning("No Admin account exists and Seed:AdminEmail, Seed:AdminPassword or Seed:AdminName is not set. No Admin was created.");
             return;
         }
-        if (password.Length < PasswordRules.MinLength)
-            throw new InvalidOperationException($"Seed:AdminPassword must be at least {PasswordRules.MinLength} characters.");
+        if (PasswordStandard.Broken(password, email, name) is { Count: > 0 } broken) // D129
+            throw new InvalidOperationException($"Seed:AdminPassword does not meet the password standard. {NewPassword.Problem(broken[0])}");
 
         var normalized = EmailNormalizer.Normalize(email);
         if (await db.Accounts.AnyAsync(a => a.Email == normalized, ct))

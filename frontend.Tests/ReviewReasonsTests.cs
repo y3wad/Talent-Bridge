@@ -60,7 +60,7 @@ public partial class ReviewReasonsTests
         var passwords = Enumerable.Range(0, 200).Select(_ => FirstPassword.Suggest()).ToList();
 
         Assert.Equal(200, passwords.Distinct().Count());
-        Assert.All(passwords, p => Assert.Matches("^[a-hjkmnp-z2-9]{4}(-[a-hjkmnp-z2-9]{4}){3}$", p));
+        Assert.All(passwords, p => Assert.Matches("^[a-hjkmnp-zA-HJ-NP-Z2-9]{4}(-[a-hjkmnp-zA-HJ-NP-Z2-9]{4}){3}$", p));
     }
 
     // ---------- the sidebar ----------

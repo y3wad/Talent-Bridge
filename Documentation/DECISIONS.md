@@ -139,6 +139,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D126 | Drafts of the privacy policy and the terms of use | 30 Dec 2026 | Drafts, waiting for a legal review |
 | D127 | The staging site has a new address and puts less load on its VM | 30 Dec 2026 | Accepted |
 | D128 | The fonts come from our own site | 30 Dec 2026 | Accepted |
+| D129 | The password standard | 30 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -388,6 +389,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** A standard, maintained algorithm with no extra package. Identical answers and timing make guessing registered emails harder.
 - **Source:** Step 5 (implementation choice within the approved plan).
 - **Affects:** DOMAIN_MODEL_V2 (section 12).
+- **Changed by D129:** every new password also has to meet the password standard.
 - **Details (as built):** `Auth/PasswordService.cs` and `PasswordRules` (8 to 128); `AuthService.LoginAsync` hashes a dummy password when the email is unknown (`AuthTests`).
 
 ### D33. Pinned patched Microsoft.Bcl.Cryptography
@@ -1973,3 +1975,25 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Poppins** (logo) and **Aref Ruqaa** (the welcome on the sign-in page): the parts Google Fonts makes, without the alphabets this site does not use. The names of both are not reserved.
   - The browser downloads a weight or a part only when the page needs it.
   - The content policy now lets nothing on a page come from another site, and a test fails when a page names one.
+
+### D129. The password standard
+- **Decision (the user's):** a new password
+  - has at least 8 characters, with a capital letter, a small letter and a number;
+  - is not one of the most common passwords, also when only capitals, or numbers and symbols at the end, are different;
+  - does not contain its owner's name or email address.
+  The page shows each rule and ticks it off while the password is typed, in Arabic and English, and says that the letters must be English. Existing accounts keep working.
+- **Where:** registration, ID applications, changing the password, a forgotten password, every account that an Admin or a representative makes, and the first Admin.
+- **Why:** "password1" was accepted (question 2 of D125).
+- **Source:** the user's work order of 30 Dec 2026 (evening), part 4.
+- **Changes:** D32 (8 to 128 characters was the only rule).
+- **Affects:** SEQUENCE_DIAGRAMS (flows 12 and 16), FUNCTION_DIAGRAM, USE_CASE_DIAGRAM (UC51, UC60), DATABASE_V2 (example of the settings), backend/Readme.md, Swagger, the frontend and its README, the staging script, CHANGE_PLAN, PROJECT_PLAN. No change of the database.
+- **Details (as built, 30 Dec 2026):**
+  - **The backend decides** (`[NewPassword]` on the request, `Auth/PasswordStandard.cs`); the page only helps. Both have the same file with the rules, and a test fails when they differ. The API answers 400 with the first rule that is broken.
+  - **Letters that are not English are refused,** not only counted as no letter. A password with Arabic letters could not be typed on a keyboard without them.
+  - **The common passwords:** 9,789 of the 10,000 most common ones from *Pwdb-Public* by Ata Hakçıl (MIT licence), kept inside the program. Nothing is sent to another service. The word is compared in small letters and without the numbers and symbols at its end, so `Password2026!` is refused as "password".
+  - **Name and email:** every part of the name and of the address before the @ that has three letters or more, compared without capitals. The part after the @ does not count: every student of a university shares it.
+  - **When the name is checked for a forgotten password:** only after the right code, because the answer would tell a stranger something about the name. The code still works for another password.
+  - **The page:** a rule that is met gets a tick. One that is only missing stays grey until the form is sent; a common password, a name in it or a letter that is not English is marked at once. A screen reader hears "met" or "not met". What is typed stays in the field and in the page's own connection to the server.
+  - **Suggested first passwords** (for accounts made by others) have capital letters now and always meet the standard.
+  - **The staging site:** its accounts keep their passwords. A reset replaces those from before the standard.
+- **Tests:** `PasswordStandardTests` in the backend (35 cases) and for the website (7).

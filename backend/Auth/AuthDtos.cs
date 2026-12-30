@@ -29,11 +29,11 @@ public record PasswordResetRequest(
 public record ConfirmPasswordResetRequest(
     [Required] Guid? AttemptId,
     [Required, MaxLength(32)] string Code,
-    [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string NewPassword);
+    [Required, NewPassword, MaxLength(PasswordRules.MaxLength)] string NewPassword);
 
 public record RegisterStudentRequest(
     [Required, EmailAddress, MaxLength(256)] string Email,
-    [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string Password,
+    [Required, NewPassword, MaxLength(PasswordRules.MaxLength)] string Password,
     [Required, MaxLength(200)] string FullName,
     [Range(1, int.MaxValue)] int OrganizationId,
     [Required, MaxLength(EmailProofRules.MaxLength)] string EmailProof,
@@ -110,7 +110,7 @@ public record TwoFactorDisableRequest(
 /// <summary>The code from the authenticator app is needed only when the account has two-factor authentication on (D92).</summary>
 public record ChangePasswordRequest(
     [Required, MaxLength(PasswordRules.MaxLength)] string CurrentPassword,
-    [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string NewPassword,
+    [Required, NewPassword, MaxLength(PasswordRules.MaxLength)] string NewPassword,
     [MaxLength(16)] string? Code = null);
 
 /// <summary>
@@ -128,6 +128,6 @@ public static class EmailProofRules
 
 public static class PasswordRules
 {
-    public const int MinLength = 8;
+    /// <summary>For every password that is sent; what a new one needs besides is in <see cref="PasswordStandard"/>.</summary>
     public const int MaxLength = 128;
 }

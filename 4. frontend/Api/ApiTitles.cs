@@ -23,6 +23,7 @@ public static class ApiTitles
     /// <summary>Two of the backend's titles for a password change (D92). The first is also shown for the password that turns on two-factor sign-in.</summary>
     public const string WrongPassword = "The current password is not correct.";
     public const string CodeMissing = "Enter the code from your authenticator app.";
+    public const string PersonalPassword = "The new password must not contain the name or the email address of its owner.";
 
     /// <summary>The backend's title of every unexpected error (D72).</summary>
     public const string ServerError = "Something went wrong on our side. Try again later.";
@@ -357,6 +358,7 @@ public static class ApiTitles
         [WrongPassword] = "كلمة المرور الحالية غير صحيحة.",
         [CodeMissing] = "أدخل الرمز من تطبيق المصادقة.",
         ["The current password or the code is not valid."] = "كلمة المرور الحالية أو الرمز غير صحيح. لا يُقبل الرمز نفسه مرتين.",
+        [PersonalPassword] = "يجب ألا تحتوي كلمة المرور الجديدة على اسم صاحبها أو بريده.",
         ["The new password must be different from the current one."] = "اختر كلمة مرور غير الحالية.",
         ["The password or the code is not valid."] = "كلمة المرور أو الرمز غير صحيح. لا يُقبل الرمز نفسه مرتين.",
         ["Two-factor authentication is not on."] = "التحقق بخطوتين غير مفعّل.",

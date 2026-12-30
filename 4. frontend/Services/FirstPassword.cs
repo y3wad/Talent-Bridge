@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using TalentBridge.Data;
 
 namespace TalentBridge.Services;
 
@@ -8,7 +9,16 @@ namespace TalentBridge.Services;
 /// </summary>
 public static class FirstPassword
 {
-    private const string Letters = "abcdefghjkmnpqrstuvwxyz23456789";
+    private const string Letters = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-    public static string Suggest() => string.Join('-', Enumerable.Range(0, 4).Select(_ => RandomNumberGenerator.GetString(Letters, 4)));
+    /// <summary>One that keeps the password standard (D129): most do, and the others are drawn again.</summary>
+    public static string Suggest()
+    {
+        while (true)
+        {
+            var password = string.Join('-', Enumerable.Range(0, 4).Select(_ => RandomNumberGenerator.GetString(Letters, 4)));
+            if (PasswordStandard.Broken(password, null, null).Count == 0)
+                return password;
+        }
+    }
 }

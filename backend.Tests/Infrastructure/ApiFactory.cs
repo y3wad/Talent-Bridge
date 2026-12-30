@@ -24,7 +24,7 @@ namespace backend.Tests.Infrastructure;
 public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string AdminEmail = "admin@talentbridge.test";
-    public const string AdminPassword = "Admin-Test-Passw0rd!";
+    public const string AdminPassword = "Seeded-Passw0rd-1!";
     public const string SigningKey = "talentbridge-tests-signing-key-0123456789-abcdefghij";
     /// <summary>The one browser origin the test API allows (D69).</summary>
     public const string ClientOrigin = "https://app.talentbridge.test";

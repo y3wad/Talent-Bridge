@@ -112,7 +112,7 @@ public abstract class ApiTest(ApiFactory api) : IAsyncLifetime
 
     protected Task<Session> Admin() => Login(ApiFactory.AdminEmail, ApiFactory.AdminPassword);
 
-    internal const string Password = "Test-Passw0rd!";
+    internal const string Password = "Valid-Passw0rd-1!";
 
     private static readonly EmailProofs Proofs = new(
         Options.Create(new JwtOptions { Issuer = "TalentBridge", Audience = "TalentBridge", SigningKey = ApiFactory.SigningKey }),

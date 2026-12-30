@@ -4,7 +4,7 @@
     seed.py first-start     prints the settings that make the backend create the script's Admin on its first start
     seed.py seed            makes what is missing and writes the accounts file
     seed.py account         prints the email and password that the browser check signs in with
-    seed.py forget          forgets what was made, but keeps the passwords (part of a reset)
+    seed.py forget          forgets what was made, but keeps the passwords that meet the standard (part of a reset)
 
 Every person, organization and ID picture here is invented; no real address can end in .test.
 
@@ -113,6 +113,11 @@ def multipart(form):
     return b"".join(parts) + f"--{boundary}--\r\n".encode(), f"multipart/form-data; boundary={boundary}"
 
 
+def meets_the_standard(password):
+    """The part of the backend's password standard (D129) that a random password can miss."""
+    return all(any(map(kind, password)) for kind in (str.isupper, str.islower, str.isdigit))
+
+
 class Notes:
     """test-data.json: passwords, the script's authenticator secret, and what was made already."""
 
@@ -127,12 +132,20 @@ class Notes:
         new.replace(self.path)
 
     def password(self, email):
-        """A random password that is easy to type: no letters or digits that look alike."""
-        if email not in self.data["passwords"]:
-            letters = "abcdefghjkmnpqrstuvwxyz23456789"
-            self.data["passwords"][email] = "-".join("".join(secrets.choice(letters) for _ in range(5)) for _ in range(3))
-            self.save()
+        """A random password that is easy to type: no letters or digits that look alike, and no vowels, so no name is in it."""
+        while email not in self.data["passwords"]:
+            letters = "bcdfghjkmnpqrstvwxyzBCDFGHJKMNPQRSTVWXYZ23456789"
+            password = "-".join("".join(secrets.choice(letters) for _ in range(5)) for _ in range(3))
+            if meets_the_standard(password):
+                self.data["passwords"][email] = password
+                self.save()
         return self.data["passwords"][email]
+
+    def renew_passwords(self, keep=()):
+        """Forgets the passwords from before the password standard (D129): those accounts are about to be made again."""
+        self.data["passwords"] = {email: password for email, password in self.data["passwords"].items()
+                                  if email in keep or meets_the_standard(password)}
+        self.save()
 
     def once(self, name, make):
         """Makes something once and remembers its ID, so an interrupted run goes on where it stopped."""
@@ -384,7 +397,8 @@ def write_accounts(path, notes, site, fingerprint, real_domain):
         "FOR THE SCRIPT (leave these as they are)",
         "",
         *rows(FOR_THE_SCRIPT),
-        "A reset makes all of them again with the same passwords, except the Admin accounts, which stay as they are.",
+        "A reset makes all of them again, except the Admin accounts, which stay as they are. The passwords stay the same;",
+        "only those from before the password standard (a capital letter, a small letter and a number) are replaced.",
         "",
     ])
     with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as file:
@@ -406,6 +420,7 @@ def main():
     notes = Notes(given.notes)
 
     if given.command == "first-start":
+        notes.renew_passwords()
         print(f"SEED_ADMIN_EMAIL={SCRIPT_ADMIN}\nSEED_ADMIN_PASSWORD={notes.password(SCRIPT_ADMIN)}\nSEED_ADMIN_NAME=Test data script")
     elif given.command == "account":
         if f"student {CHECK_STUDENT}" not in notes.data["made"]:
@@ -414,7 +429,7 @@ def main():
     elif given.command == "forget":
         kept = {name: made for name, made in notes.data["made"].items() if name == "Admin account"}
         notes.data["made"] = kept
-        notes.save()
+        notes.renew_passwords(keep=(ADMIN, SCRIPT_ADMIN))
     else:
         make_test_data(Api(given.api, given.host), notes, given.real_domain)
         write_accounts(given.accounts, notes, given.site, given.fingerprint, given.real_domain)

@@ -50,11 +50,11 @@ public class SettingsTests
         var page = Ready(rig.Open<Settings>());
         Assert.False(page.Has("#p-code"));
 
-        Type(page, ("p-current", "the old one"), ("p-new", "the new one"), ("p-repeated", "the new one"));
+        Type(page, ("p-current", "the old one"), ("p-new", "The-New-One-7"), ("p-repeated", "The-New-One-7"));
         Send(page, "password");
 
         page.WaitForAssertion(() => Assert.Contains("Your password is changed", page.Text("#password")));
-        Assert.Equal(("the old one", "the new one", null), (rig.Sent(Password, "currentPassword"), rig.Sent(Password, "newPassword"), rig.Sent(Password, "code")));
+        Assert.Equal(("the old one", "The-New-One-7", null), (rig.Sent(Password, "currentPassword"), rig.Sent(Password, "newPassword"), rig.Sent(Password, "code")));
         Assert.Equal("access-2", rig.Rig.Client.Session.Tokens!.AccessToken);
         Assert.All(new[] { "p-current", "p-new", "p-repeated" }, id => Assert.True(string.IsNullOrEmpty(page.Find($"#{id}").GetAttribute("value"))));
     }
@@ -65,7 +65,7 @@ public class SettingsTests
         using var rig = Student();
         var page = Ready(rig.Open<Settings>());
 
-        Type(page, ("p-current", "the old one"), ("p-new", "the new one"), ("p-repeated", "the mew one"));
+        Type(page, ("p-current", "the old one"), ("p-new", "The-New-One-7"), ("p-repeated", "The-Mew-One-7"));
         Assert.Contains("The two passwords are not the same.", page.Text("#p-repeated-note"));
         Assert.Equal("true", page.Find("#p-repeated").GetAttribute("aria-invalid"));
         Send(page, "password");
@@ -79,12 +79,12 @@ public class SettingsTests
         using var rig = Student().Refuse(Password, HttpStatusCode.BadRequest, ApiTitles.WrongPassword);
         var page = Ready(rig.Open<Settings>());
 
-        Type(page, ("p-current", "a wrong one"), ("p-new", "the new one"), ("p-repeated", "the new one"));
+        Type(page, ("p-current", "a wrong one"), ("p-new", "The-New-One-7"), ("p-repeated", "The-New-One-7"));
         Send(page, "password");
 
         page.WaitForAssertion(() => Assert.Contains(ApiTitles.WrongPassword, page.Text("#password .api-problem")));
         Assert.DoesNotContain("Your password is changed", page.Text("#password"));
-        Assert.Equal("the new one", page.Find("#p-new").GetAttribute("value"));
+        Assert.Equal("The-New-One-7", page.Find("#p-new").GetAttribute("value"));
         Assert.Equal("access-1", rig.Rig.Client.Session.Tokens!.AccessToken);
     }
 
@@ -95,7 +95,7 @@ public class SettingsTests
         NewTokens(rig);
         var page = Ready(rig.Open<Settings>());
 
-        Type(page, ("p-current", "the old one"), ("p-new", "the new one"), ("p-repeated", "the new one"), ("p-code", "123 456"));
+        Type(page, ("p-current", "the old one"), ("p-new", "The-New-One-7"), ("p-repeated", "The-New-One-7"), ("p-code", "123 456"));
         Send(page, "password");
 
         page.WaitForAssertion(() => Assert.Contains("Your password is changed", page.Text("#password")));
@@ -108,14 +108,14 @@ public class SettingsTests
     {
         using var rig = Student().Refuse(Password, HttpStatusCode.BadRequest, ApiTitles.CodeMissing);
         var page = Ready(rig.Open<Settings>());
-        Type(page, ("p-current", "the old one"), ("p-new", "the new one"), ("p-repeated", "the new one"));
+        Type(page, ("p-current", "the old one"), ("p-new", "The-New-One-7"), ("p-repeated", "The-New-One-7"));
         rig.Answer(TwoFactor, new TwoFactorStatusResponse(true, false, 10));
 
         Send(page, "password");
 
         page.WaitForAssertion(() => Assert.True(page.Has("#p-code")));
         Assert.Contains(ApiTitles.CodeMissing, page.Text("#password .api-problem"));
-        Assert.Equal("the new one", page.Find("#p-new").GetAttribute("value"));
+        Assert.Equal("The-New-One-7", page.Find("#p-new").GetAttribute("value"));
         Assert.Contains("On", page.Text("#two-step .stage"));
     }
 
@@ -130,7 +130,7 @@ public class SettingsTests
         });
         var page = Ready(rig.Open<Settings>());
 
-        Type(page, ("p-current", "a wrong one"), ("p-new", "the new one"), ("p-repeated", "the new one"));
+        Type(page, ("p-current", "a wrong one"), ("p-new", "The-New-One-7"), ("p-repeated", "The-New-One-7"));
         Send(page, "password");
 
         page.WaitForAssertion(() => Assert.True(page.Find("#password button[type=submit]").HasAttribute("disabled")));

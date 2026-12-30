@@ -1052,6 +1052,7 @@ The access token lasts a few minutes (`Jwt:AccessTokenMinutes`). The client then
 - **Limits (D70):** at most 120 refreshes per IP address per minute; more answer 429 with a Retry-After header. A refresh carries no email, so there is no per-email limit.
 - **Grace window (D94):** a token presented again less than 10 seconds after its swap (`Jwt:RefreshReuseGraceSeconds`) gets the same new refresh token and its own access token, as long as that new token is still active. Tabs of one browser that renew together stay signed in this way. The new token is computed from the used one with a key only the server has, because the database keeps only hashes.
 - **One change at a time (D94):** refresh, logout, password change, disabling and a two-factor reset hold the account's row first, so none of them works with sessions another one is changing.
+- **The password standard (D129):** every new password, here, in flows 1, 9 and 16, and for accounts that Admins and representatives make, has at least 8 characters with a capital letter, a small letter and a number, English letters only, is not one of the most common ones and does not contain the owner's name or email. Otherwise the answer is 400 with the rule. Existing passwords keep working.
 - **Changing the password (D92):** needs the current password, and a code when 2FA is on. It revokes every refresh token of the account and returns a new pair, so only the session that made the change goes on. At most 10 per IP address in 15 minutes; wrong passwords and codes share the account's limit of 5 in 15 minutes with the 2FA codes (flow 14).
 
 ```mermaid
@@ -1115,7 +1116,7 @@ sequenceDiagram
     C->>A: POST /api/auth/password with the current and new password (and a code when 2FA is on)
     Note over C,A: Over the per-IP or per-account limit: 429 Too Many Requests
     A->>SV: Change password (PasswordChangeService)
-    alt New password equal to the current one or against the rules, or code missing with 2FA on
+    alt New password equal to the current one or against the password standard, or code missing with 2FA on
         A-->>C: 400 Bad Request
     else Current password or code wrong, or another change was faster
         A-->>C: 400 Bad Request, counts against the account's limit
@@ -1534,12 +1535,15 @@ sequenceDiagram
     end
     U->>C: Type the code and the new password
     C->>A: POST /api/auth/password-reset/confirm (attempt ID, code, new password)
+    Note over C,A: Against the password standard: 400 Bad Request, and the try does not count
     A->>SV: Confirm(request)
     SV->>DB: Count the try, then read the attempt
     alt Unknown attempt, or a code for something else
         A-->>C: 404 Not Found
     else Wrong, expired, used, replaced or tried too often, or the account was disabled
         A-->>C: 400 Bad Request (says which)
+    else Right, but the new password contains the owner's name or email
+        A-->>C: 400 Bad Request, and the code still works
     else Right
         SV->>DB: Hold the account's row, set ConfirmedAt and the new hash, revoke every refresh token
         A-->>C: 204 No Content

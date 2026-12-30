@@ -130,6 +130,8 @@ public class AuthController(AuthService auth, AuthAttemptLimiter limits, Passwor
                 return Ok(result.Tokens);
             case PasswordChangeOutcome.SamePassword:
                 return Problem(statusCode: 400, title: "The new password must be different from the current one.");
+            case PasswordChangeOutcome.PersonalPassword:
+                return Problem(statusCode: 400, title: NewPassword.Personal);
             case PasswordChangeOutcome.CodeMissing:
                 return Problem(statusCode: 400, title: "Enter the code from your authenticator app.");
             case PasswordChangeOutcome.InvalidPassword:

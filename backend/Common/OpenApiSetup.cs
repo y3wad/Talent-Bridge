@@ -44,7 +44,9 @@ public static class OpenApiSetup
             document.Info.Description =
                 "Challenges, teams, submissions, evaluations, student verification and support for TalentBridge. " +
                 "Sign in with POST /api/auth/login, then press Authorize and paste the access token. " +
-                "The live support hub is at /hubs/support (SignalR; the token goes in the access_token query parameter).";
+                "The live support hub is at /hubs/support (SignalR; the token goes in the access_token query parameter). " +
+                "Every new password needs at least 8 characters with a capital letter, a small letter and a number; its letters are English, " +
+                "it is not one of the most common passwords, and it does not contain the name or the email address of its owner.";
             document.Components ??= new OpenApiComponents();
             document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
             document.Components.SecuritySchemes[BearerScheme] = new OpenApiSecurityScheme

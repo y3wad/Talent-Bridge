@@ -84,13 +84,13 @@ public sealed class EmailApi : IAsyncDisposable
     public Task<Answer> Register(string email, int universityId, string? emailProof) =>
         Call("/api/auth/register", new { email, password = Password, fullName = "Lina Haddad", organizationId = universityId, emailProof });
 
-    public Task<Answer> Apply(string email, int universityId, string? emailProof)
+    public Task<Answer> Apply(string email, int universityId, string? emailProof, string password = Password)
     {
         var image = new ByteArrayContent([0xFF, 0xD8, 0xFF, 0xE0, .. new byte[200]]);
         image.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
         var form = new MultipartFormDataContent
         {
-            { new StringContent(email), "email" }, { new StringContent(Password), "password" }, { new StringContent("Hala Nasser"), "fullName" },
+            { new StringContent(email), "email" }, { new StringContent(password), "password" }, { new StringContent("Hala Nasser"), "fullName" },
             { new StringContent(universityId.ToString()), "universityId" }, { image, "proof", "id.jpg" }
         };
         if (emailProof is not null)

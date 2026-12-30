@@ -1073,7 +1073,7 @@ Authentication needs two more secrets, and the first Admin is seeded from three 
   "Jwt": { "SigningKey": "AT_LEAST_32_RANDOM_CHARACTERS" },
   "Seed": {
     "AdminEmail": "admin@example.com",
-    "AdminPassword": "AT_LEAST_8_CHARACTERS",
+    "AdminPassword": "BY_THE_PASSWORD_STANDARD_D129",
     "AdminName": "First Admin"
   }
 }

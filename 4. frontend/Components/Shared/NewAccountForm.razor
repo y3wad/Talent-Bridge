@@ -4,6 +4,7 @@
 @typeparam TPerson where TPerson : class, IOrganizationPerson
 @inherits TranslatedComponent
 @inject ApiClient Api
+@inject IJSRuntime Js
 
 <form class="account-form" @onsubmit="SendAsync">
   <div class="field">
@@ -16,8 +17,8 @@
   </div>
   <div class="field">
     <label for="@Id-password">@L.T("كلمة المرور الأولى", "First password") <span class="req">*</span></label>
-    <div class="input-box"><Icon Name="lock" /><input id="@Id-password" type="text" dir="ltr" minlength="8" maxlength="128" required autocomplete="off" spellcheck="false" aria-describedby="@Id-password-hint" @bind="password"></div>
-    <p class="hint" id="@Id-password-hint">@L.T("اقتُرحت لك كلمة عشوائية. سلّمها لصاحب الحساب وحده.", "A random one is suggested. Give it only to the owner of the account.")</p>
+    <p class="hint">@L.T("اقتُرحت لك كلمة عشوائية. سلّمها لصاحب الحساب وحده.", "A random one is suggested. Give it only to the owner of the account.")</p>
+    <NewPasswordInput @ref="newPassword" Id="@($"{Id}-password")" @bind-Value="password" Shown="true" Autocomplete="off" ForSomebodyElse="true" Email="@email" Name="@name" />
   </div>
   @if (WithJob)
   {
@@ -76,6 +77,7 @@
 
     private string? name, email, place, job;
     private string? password = FirstPassword.Suggest();
+    private NewPasswordInput? newPassword;
     private bool working;
     private ApiError? error;
 
@@ -86,6 +88,11 @@
     {
         if (working)
             return;
+        if (!newPassword!.Accepts())
+        {
+            await Js.InvokeVoidAsync("tb.focusProblem", $"{Id}-password");
+            return;
+        }
         working = true;
         int? college = int.TryParse(place, out var id) ? id : null;
         var result = await Api.PostAsync<TPerson>(Path, WithJob

@@ -7,6 +7,7 @@ public enum PasswordChangeOutcome
 {
     Success,
     SamePassword,
+    PersonalPassword,
     CodeMissing,
     InvalidPassword,
     InvalidPasswordOrCode,
@@ -25,12 +26,14 @@ public class PasswordChangeService(
 {
     public async Task<PasswordChangeResult> ChangeAsync(string email, ChangePasswordRequest request, CancellationToken ct)
     {
-        // These two say nothing about the account's password, so they are answered before it is checked.
+        // These three say nothing about the account's password, so they are answered before it is checked.
         if (string.Equals(request.CurrentPassword, request.NewPassword, StringComparison.Ordinal))
             return new(PasswordChangeOutcome.SamePassword);
         var account = await db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.Email == email, ct);
         if (account is null || !account.IsActive)
             return new(PasswordChangeOutcome.AccountDisabled);
+        if (NewPassword.PersonalProblem(request.NewPassword, account.Email, await db.NameOfAsync(account.Email, ct)) is not null)
+            return new(PasswordChangeOutcome.PersonalPassword);
         if (account.TwoFactorEnabled && string.IsNullOrWhiteSpace(request.Code))
             return new(PasswordChangeOutcome.CodeMissing);
 

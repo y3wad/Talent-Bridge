@@ -17,7 +17,7 @@ public class ApplyRequest
     [Required, MaxLength(EmailProofRules.MaxLength)]
     public string EmailProof { get; set; } = string.Empty;
 
-    [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)]
+    [Required, NewPassword, MaxLength(PasswordRules.MaxLength)]
     public string Password { get; set; } = string.Empty;
 
     [Required, MaxLength(200)]

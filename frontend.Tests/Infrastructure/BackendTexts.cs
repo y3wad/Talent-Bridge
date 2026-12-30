@@ -106,7 +106,8 @@ public static class BackendTexts
         ObjectCreationExpressionSyntax made => made.Type.ToString() is var type && type.EndsWith("Exception") && type != "HubException"
             && !(type is "InvalidOperationException" or "KeyNotFoundException" && file.StartsWith("Models/")),
         AttributeSyntax => true,
-        MethodDeclarationSyntax method => method.Identifier.Text == "TryAgainIn",
+        MethodDeclarationSyntax method => method.Identifier.Text == "TryAgainIn"
+            || method.Identifier.Text == "Problem" && file == "Auth/NewPassword.cs", // a rule on a field: Api/FieldErrors.cs (PasswordStandardTests)
         _ => false,
     });
 

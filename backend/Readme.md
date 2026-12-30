@@ -18,7 +18,7 @@ dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Da
 dotnet user-secrets set "Jwt:SigningKey" "<a random string of at least 32 characters>"
 dotnet user-secrets set "Seed:AdminEmail" "<the first Admin's email>"
 dotnet user-secrets set "Seed:AdminName" "<the first Admin's name>"
-dotnet user-secrets set "Seed:AdminPassword" "<the first Admin's password>"
+dotnet user-secrets set "Seed:AdminPassword" "<the first Admin's password, by the password standard (D129)>"
 ```
 
 Browsers may call the API and the support hub only from the origins in `Cors:AllowedOrigins` (D69): exact origins such as `https://app.talentbridge.example`, no wildcard. Development allows the frontend's local addresses (`appsettings.Development.json`); with no origin listed, no cross-origin call is allowed. A wildcard or a value that is not an origin stops the startup.
@@ -111,7 +111,7 @@ Every setting the backend reads, with its default. "Code" in the last column mea
 | `Jwt:AccessTokenMinutes` | 15 | How long an access token works | Must be above 0 |
 | `Jwt:RefreshTokenDays` | 14 | How long an unused session lasts (D29) | Must be above 0 |
 | `Jwt:RefreshReuseGraceSeconds` | 10 | How long a refresh token that was just swapped still gets the same new one, so tabs that renew together stay signed in (D94). Later, a second use ends every session of the account | 0 to 60; 0 turns it off; anything else stops the startup |
-| `Seed:AdminEmail`, `AdminPassword`, `AdminName`, `AdminJobTitle` | none; job title `Administrator` | The first Admin (D31) | First start only |
+| `Seed:AdminEmail`, `AdminPassword`, `AdminName`, `AdminJobTitle` | none; job title `Administrator` | The first Admin (D31) | First start only. A password that does not meet the password standard (D129) stops that start |
 | `TwoFactor:RequiredRoles` | `Admin` | Roles that must use two-factor authentication (D86, D123) | An unknown role stops the startup |
 | `TwoFactor:PendingTokenMinutes` | 5 | Time to give the code after the password | |
 | `TwoFactor:SetupTokenMinutes` | 15 | Time to finish a required setup | |
@@ -396,6 +396,8 @@ docker compose exec backend dotnet backend.dll check-email-server 10
 ## Changing the password
 
 `POST /api/auth/password` with the access token and `{ "currentPassword": "…", "newPassword": "…" }`, plus `"code": "123456"` from the authenticator app when two-factor authentication is on (D92). It answers 200 with a new token pair and revokes every refresh token of the account, so every other session ends within 15 minutes (the access token's lifetime). Anything wrong answers 400 and changes nothing. A sign-in still in progress with the old password is refused, also one that waits for its two-factor code (D94).
+
+**The password standard (D129)** holds for every new password: registration, ID applications, password changes, forgotten passwords, accounts that Admins or representatives make, and the first Admin (`Seed:AdminPassword`). At least 8 characters with a capital letter, a small letter and a number; the letters are English; not one of the most common passwords, also when only capitals, or numbers and symbols at the end, are different; and without the name or the email address of its owner. A new password that breaks a rule answers 400 with the first rule it breaks. Passwords from before it keep working. The rules are in `Auth/PasswordStandard.cs`; the website has the same file, and a test fails when the two differ.
 
 **A forgotten password (D103):** `POST /api/auth/password-reset` with `{ "email": "…", "language": "en" }` sends a code, and `POST /api/auth/password-reset/confirm` with `{ "attemptId": "…", "code": "123456", "newPassword": "…" }` sets the new password, ends every session of the account and answers 204. The first call answers the same, after the same time, for an address without an account. If somebody says that no email comes, look in the log for "An email with a password code was not sent": the answer cannot say it.
 

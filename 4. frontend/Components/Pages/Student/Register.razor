@@ -207,9 +207,8 @@
             </div>
             <div class="field">
               <label for="s-pass">@L.T("كلمة المرور", "Password") <span class="req">*</span></label>
-              <PasswordInput Id="s-pass" Icon="lock" Placeholder="@L.T("أدخل كلمة المرور", "Enter a password")" @bind-Value="password"
-                             Autocomplete="new-password" Required="true" MinLength="8" DescribedBy="s-pass-note" />
-              <span class="hint" id="s-pass-note">@L.T("8 أحرف على الأقل", "At least 8 characters")</span>
+              <NewPasswordInput @ref="newPassword" Id="s-pass" Placeholder="@L.T("أدخل كلمة المرور", "Enter a password")" @bind-Value="password"
+                                Email="@started!.Email" Name="@fullName" />
             </div>
             <div class="field">
               <label for="s-pass2">@L.T("تأكيد كلمة المرور", "Confirm password") <span class="req">*</span></label>
@@ -333,6 +332,7 @@
     private bool sentAgain, fromResend;   // a new code is on its way; the error is about asking for one
     private SearchField<UniversityOption>? universityField;
     private SearchField<MajorChoice>? majorField;
+    private NewPasswordInput? newPassword;
     private Picked<UniversityOption>? university; // with no Item: a typed name that is not in the list
     private Picked<MajorChoice>? major;
     private IReadOnlyList<MajorChoice> majors = [];
@@ -598,7 +598,7 @@
             return;
         tried = true;
         error = null;
-        if (majorField is { Unresolved: true } && majors.Count > 0 || NameMissing || PasswordsDiffer || WithId && image is null)
+        if (majorField is { Unresolved: true } && majors.Count > 0 || NameMissing || !newPassword!.Accepts() || PasswordsDiffer || WithId && image is null)
         {
             toProblem = true;
             return;

@@ -95,7 +95,7 @@ public class RegisterTests
         }
 
         /// <summary>The second step.</summary>
-        public Page Fill(string name = "Sara Ahmad", string password = "correct horse", string? again = null)
+        public Page Fill(string name = "Sara Ahmad", string password = "Correct-Horse-7", string? again = null)
         {
             View.Find("#s-name").Change(name);
             View.Find("#s-pass").Change(password);
@@ -206,7 +206,7 @@ public class RegisterTests
 
         using var partner = new Page().Confirm("الأردنية");
         Assert.Equal(("Create a student account", "Create account", false), (partner.Title, partner.Button, partner.AsksForPicture));
-        Assert.Equal("8", partner.View.Find("#s-pass").GetAttribute("minlength")); // the browser checks it, as the API does
+        Assert.Equal(7, partner.View.FindAll("#s-pass-rules li").Count); // the password standard (D129)
     }
 
     [Fact]
@@ -261,7 +261,7 @@ public class RegisterTests
         page.View.WaitForElement("#s-major");
 
         Assert.Equal("", page.View.Find("#s-major").GetAttribute("value") ?? "");
-        Assert.Equal(("Sara Ahmad", "correct horse"), (page.View.Find("#s-name").GetAttribute("value"), page.View.Find("#s-pass").GetAttribute("value")));
+        Assert.Equal(("Sara Ahmad", "Correct-Horse-7"), (page.View.Find("#s-name").GetAttribute("value"), page.View.Find("#s-pass").GetAttribute("value")));
         Assert.Contains("Yarmouk University", page.View.Find(".confirmed").TextContent);
         Assert.Single(page.Api.Calls("api/auth/email-code"));
     }
@@ -480,7 +480,7 @@ public class RegisterTests
         page.Send();
         page.View.WaitForElement("#s-code");
         page.EnterCode();
-        Assert.Equal(("Sara Ahmad", "correct horse"), (page.View.Find("#s-name").GetAttribute("value"), page.View.Find("#s-pass").GetAttribute("value")));
+        Assert.Equal(("Sara Ahmad", "Correct-Horse-7"), (page.View.Find("#s-name").GetAttribute("value"), page.View.Find("#s-pass").GetAttribute("value")));
         Assert.Equal(2, page.Api.Calls("api/auth/email-code").Count);
     }
 
@@ -507,7 +507,7 @@ public class RegisterTests
         page.WaitForTitle("Your account is ready");
 
         var sent = Assert.Single(page.Api.Calls("api/auth/register"));
-        Assert.Equal(("sara@ju.example", "correct horse", "Sara Ahmad", "1", "101", "the-proof"),
+        Assert.Equal(("sara@ju.example", "Correct-Horse-7", "Sara Ahmad", "1", "101", "the-proof"),
             (Value(sent, "email"), Value(sent, "password"), Value(sent, "fullName"), Value(sent, "organizationId"), Value(sent, "majorId"), Value(sent, "emailProof")));
         Assert.Equal((null, "203.0.113.7"), (sent.Bearer, sent.ForwardedFor));
         Assert.Contains("sara@ju.example", page.Text);
@@ -647,7 +647,7 @@ public class RegisterTests
 
         var sent = Assert.Single(page.Api.Calls("api/verifications")).Form;
         Assert.Equal(["Email", "EmailProof", "FullName", "Language", "MajorId", "Password", "Proof", "UniversityId"], sent.Keys.Order());
-        Assert.Equal(("sara@mail.example", "the-proof", "Sara Ahmad", "correct horse", "2", "200"),
+        Assert.Equal(("sara@mail.example", "the-proof", "Sara Ahmad", "Correct-Horse-7", "2", "200"),
             (sent["Email"].Text, sent["EmailProof"].Text, sent["FullName"].Text, sent["Password"].Text, sent["UniversityId"].Text, sent["MajorId"].Text));
         Assert.Equal((type, "id-image"), (sent["Proof"].Type, sent["Proof"].FileName)); // the file's own name stays here
         Assert.Equal(picture, sent["Proof"].Bytes);

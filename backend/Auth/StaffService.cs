@@ -12,7 +12,7 @@ namespace backend.Auth;
 
 public record CreateStaffRequest(
     [Required, EmailAddress, MaxLength(256)] string Email,
-    [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string Password,
+    [Required, NewPassword, MaxLength(PasswordRules.MaxLength)] string Password,
     [Required, MaxLength(200)] string Name,
     [Required, MaxLength(100)] string JobTitle);
 

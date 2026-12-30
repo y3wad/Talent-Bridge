@@ -116,6 +116,7 @@ On the page that asks for the two-factor code, a student or an evaluator finds "
 ## Forms (D98)
 
 - **Text fields use `@bind`**, or `@bind` with `@bind:event="oninput"` where the page must react to every key. Never `value="@text"` with `@oninput`: over a real network the server's answer is older than what the field holds by then, and letters get lost. On localhost it looks fine. `InputTests` fails on such a field.
+- **A password that somebody chooses** has the field `Components/Shared/NewPasswordInput.razor`. It lists the rules of the password standard (D129) and ticks each off while the password is typed. The form calls its `Accepts()` before it sends anything. The rules are in `Data/PasswordStandard.cs`, the same file as in `backend/Auth/`; `PasswordStandardTests` fails when the two, or their lists of common passwords, differ.
 - The browser checks `required`, `type="email"` and `minlength` before the form is sent. What it cannot check goes under the field as `<p class="field-problem">`, with `aria-invalid="true"` on the field. After sending, `tb.focusProblem` puts the cursor in the first such field.
 - Keep the button disabled while the form is sent, and also return at once when the form is already being sent: two quick presses arrive before the button is drawn as disabled.
 - Picking from a list: `Components/Shared/SearchField.razor`. It finds the names through a function of the page, in the API or in a list the page already has.

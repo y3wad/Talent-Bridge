@@ -56,9 +56,12 @@ public class PasswordResetService(
         var (attempt, refusal) = await codes.CheckAsync(request.AttemptId!.Value, EmailCodePurpose.PasswordReset, request.Code, ct);
         if (refusal is { } wrong)
             return ServiceResult<string>.Fail(wrong.Error, wrong.Message);
+        // Only after the right code, or this would tell strangers the name. The code still works for another password.
+        if (NewPassword.PersonalProblem(request.NewPassword, attempt!.Email, await db.NameOfAsync(attempt.Email, ct)) is { } personal)
+            return ServiceResult<string>.Fail(ServiceError.Validation, personal);
 
         var newHash = passwords.Hash(request.NewPassword);
-        await using var locked = await AccountLock.TakeAsync(db, attempt!.Email, ct);
+        await using var locked = await AccountLock.TakeAsync(db, attempt.Email, ct);
         if (locked is null || !locked.Account.IsActive) // disabled since the code was sent
             return ServiceResult<string>.Fail(ServiceError.Validation, EmailCodeService.NoLongerWorks);
         if (await codes.UseAsync(attempt, ct) is { } used) // together with the password: a code is not lost when that fails

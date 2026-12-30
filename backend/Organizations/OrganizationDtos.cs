@@ -71,7 +71,7 @@ public record EvaluatorResponse(int Id, string Email, string Name, CollegeRef? C
 /// </summary>
 public record CreateEvaluatorRequest(
     [Required, EmailAddress, MaxLength(256)] string Email,
-    [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string Password,
+    [Required, NewPassword, MaxLength(PasswordRules.MaxLength)] string Password,
     [Required, MaxLength(200)] string Name,
     [Range(1, int.MaxValue)] int? CollegeId = null);
 
@@ -88,7 +88,7 @@ public record RenameEvaluatorRequest([Required, MaxLength(200)] string Name);
 /// </summary>
 public record CreateRepresentativeRequest(
     [Required, EmailAddress, MaxLength(256)] string Email,
-    [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string Password,
+    [Required, NewPassword, MaxLength(PasswordRules.MaxLength)] string Password,
     [Required, MaxLength(200)] string Name,
     bool IsLead = false,
     [Range(1, int.MaxValue)] int? CollegeId = null);

@@ -15,6 +15,7 @@ public class FieldErrorsTests
         ["Required"] = "The Name field is required.",
         ["MaxLength"] = "The field Name must be a string or array type with a maximum length of '200'.",
         ["MinLength"] = "The field Name must be a string or array type with a minimum length of '8'.",
+        ["NewPassword"] = "The new password needs at least 8 characters.", // and six more: PasswordStandardTests
         ["Range"] = "The field Name must be between 1 and 100.",
         ["EmailAddress"] = "The Name field is not a valid e-mail address.",
         ["AllowedValues"] = "The Name field does not equal any of the values specified in AllowedValuesAttribute.",

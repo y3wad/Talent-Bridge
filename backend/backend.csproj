@@ -11,6 +11,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Auth/common-passwords.gz" LogicalName="common-passwords.gz" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="MailKit" Version="5.2.1" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.12" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
