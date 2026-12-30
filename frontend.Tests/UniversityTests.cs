@@ -28,10 +28,7 @@ public class UniversityTests
     private static void Pick<T>(IRenderedComponent<T> page, string typed, string name) where T : IComponent
     {
         page.Find(".major-form input").Input(typed);
-        AngleSharp.Dom.IElement Line() => page.FindAll(".search-list li").First(li => Shown.Words(li.TextContent).StartsWith(name));
-        page.WaitForAssertion(() => Line());
-        Line().MouseDown();
-        page.WaitForAssertion(() => Assert.False(page.Has(".search-list")));
+        page.PressLine(text => text.StartsWith(name));
     }
 
     // ---------- the sidebar ----------

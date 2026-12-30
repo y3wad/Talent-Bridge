@@ -61,10 +61,7 @@ public class PostedChallengesTests
     {
         page.Find($"#{field}").Focus();
         page.Find($"#{field}").Input(typed);
-        AngleSharp.Dom.IElement Line() => page.FindAll(".search-list li").First(li => Shown.Words(li.TextContent) == name);
-        page.WaitForAssertion(() => Line());
-        Line().MouseDown();
-        page.WaitForAssertion(() => Assert.False(page.Has(".search-list")));
+        page.PressLine(text => text == name);
     }
 
     private static string[] SentList(RepresentativeRig rig, string path, string field) => JsonSerializer.Deserialize<string[]>(rig.Sent(path, field)!)!;

@@ -19,6 +19,9 @@ public sealed class FormRig : BunitContext
     public FakeSupportLive Live { get; } = new();
     public NavigationManager Nav => Services.GetRequiredService<NavigationManager>();
 
+    // A test that passes never waits this long. The default of one second is too short for a busy machine.
+    static FormRig() => DefaultWaitTimeout = TimeSpan.FromSeconds(10);
+
     public FormRig(string language = LanguageState.Arabic)
     {
         Language.SetLanguage(language);

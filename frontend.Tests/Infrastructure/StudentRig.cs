@@ -136,6 +136,18 @@ internal static class Shown
     public static AngleSharp.Dom.IElement Button<T>(this IRenderedComponent<T> page, string text) where T : IComponent =>
         Assert.Single(page.FindAll("button"), b => Words(b.TextContent) == text || b.GetAttribute("aria-label") == text);
 
+    /// <summary>
+    /// Presses a line of an open list as soon as it is there. It is found and pressed in one step on the page's own thread:
+    /// an answer that comes in between draws the list again, and the line that was found before is gone.
+    /// </summary>
+    public static void PressLine<T>(this IRenderedComponent<T> page, Func<string, bool> isIt) where T : IComponent
+    {
+        AngleSharp.Dom.IElement Line() => page.FindAll(".search-list li").First(li => isIt(Words(li.TextContent)));
+        page.WaitForAssertion(() => Line());
+        page.InvokeAsync(() => Line().MouseDown()).GetAwaiter().GetResult();
+        page.WaitForAssertion(() => Assert.False(page.Has(".search-list")));
+    }
+
     public static bool HasButton<T>(this IRenderedComponent<T> page, string text) where T : IComponent =>
         page.FindAll("button").Any(b => Words(b.TextContent) == text || b.GetAttribute("aria-label") == text);
 }

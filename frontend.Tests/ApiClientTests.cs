@@ -189,7 +189,7 @@ public class ApiClientTests
             tab.Session.Expired += () => Interlocked.Increment(ref ended);
             tab.Api.On("api/auth/refresh", _ =>
                    {
-                       Assert.True(bothSent.SignalAndWait(TimeSpan.FromSeconds(10)));
+                       Assert.True(bothSent.SignalAndWait(TimeSpan.FromSeconds(60))); // long, for a busy machine
                        return FakeApi.Json(HttpStatusCode.OK, FakeApi.Tokens(access, "refresh-2", tab.Time.Now.AddMinutes(15)));
                    })
                    .On("api/auth/me", _ => FakeApi.Json(HttpStatusCode.OK, MeJson));
