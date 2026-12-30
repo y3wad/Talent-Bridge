@@ -90,19 +90,20 @@ def record_id(result: dict, folder: str | None) -> None:
 
     analyzer = timed(result, "load", lambda: build_analyzer(Settings.from_env()))
     cards = {p.name: p.read_bytes() for p in sorted(Path(folder).iterdir())} if folder else drawn_cards()
-    read, predict = analyzer.reader.read, analyzer.detector.predict
-    seen = {}
-    analyzer.reader.read = lambda image: seen.setdefault("texts", read(image))
+    seen, predict = {}, analyzer.detector.predict
+    if analyzer.reader is not None:  # ID_AI_OCR=false turns it off
+        read = analyzer.reader.read
+        analyzer.reader.read = lambda image: seen.setdefault("texts", read(image))
     analyzer.detector.predict = lambda crops: seen.setdefault("probabilities", predict(crops))
     for name, card in cards.items():
         seen.clear()
         answer = timed(result, name, lambda: analyzer.analyze(card, "Layla Haddad", "Valley University"))
         result["answers"][name] = {
             "suspicious": answer.suspicious, "score": round(answer.score, 4), "reasons": answer.reasons, "crops": answer.crop_scores,
-            "read": [[t.text, t.left, t.top, t.right, t.bottom] for t in seen["texts"]],
+            "read": [[t.text, t.left, t.top, t.right, t.bottom] for t in seen.get("texts", [])],
         }
         result["numbers"][name] = seen["probabilities"]
-        result["numbers"][f"{name}, how sure of the texts"] = [t.confidence for t in seen["texts"]]
+        result["numbers"][f"{name}, how sure of the texts"] = [t.confidence for t in seen.get("texts", [])]
 
 
 def record(kind: str, service: str, out: str, folder: str | None = None) -> int:
