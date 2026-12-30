@@ -147,6 +147,36 @@ document.addEventListener("keydown", function (e) {
       e.target.matches('[role="combobox"][aria-expanded="true"]')) e.preventDefault();
 });
 
+// ---- a search field of a list, and then a click on a link ----
+// Leaving the field starts the search. Its answer came after the move to the link's page and led back to the list, so the
+// link needed a second click. The search now waits until it is clear that the link was not followed.
+(function () {
+  var link = null, held = null; // the link that is pressed, and the field whose search waits
+
+  function release() {
+    var field = held;
+    link = held = null;
+    if (field && field.isConnected) field.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  document.addEventListener("mousedown", function (e) {
+    link = e.button === 0 && e.target.closest ? e.target.closest("a[href]") : null;
+    // another filter of the same list keeps the search, and a new window leaves this page as it is
+    if (link && (link.pathname === location.pathname || link.target && link.target !== "_self")) link = null;
+  }, true);
+  document.addEventListener("change", function (e) {
+    if (!link || !e.target.matches('main input[type="search"]')) return;
+    e.stopImmediatePropagation();
+    held = e.target;
+  }, true);
+  document.addEventListener("click", function (e) {
+    if (held && link.contains(e.target) && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) link = held = null;
+  }, true);
+  ["mouseup", "dragend"].forEach(function (name) {
+    document.addEventListener(name, function () { setTimeout(release, 50); }, true);
+  });
+})();
+
 // ---- form messages in the page's language ----
 // The browser writes "Please fill out this field" in its own language, so the same checks get our own texts here.
 (function () {

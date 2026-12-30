@@ -209,6 +209,8 @@ Every header has the switch (`Components/Shared/LanguageSwitch.razor`). It works
 
 The box shown when the connection to the server is lost (`Components/ReconnectBox.razor`) and the error bar (`Components/App.razor`) work without that connection, so they hold both languages in the HTML and `common.css` shows one.
 
+The search field of a list needs no code for a click on a link right after typing: `js/app.js` holds the search back when the link is followed. It works for every `<input type="search">` inside `<main>`.
+
 Form messages such as "This field is required" are in `wwwroot/js/app.js`, because the browser would write them in its own language.
 
 `frontend.Tests/TranslationTests.cs` checks the marked pages, the layouts and the shared components: it fails when Arabic text is outside `T(...)`, and when a page drawn in one language shows text in the other.

@@ -166,7 +166,7 @@ The user's list, complete, so that nothing is lost. Same way of working as befor
 | 1. Emails on staging: new tries, a second name server, `.test` addresses not counted | **Done** 30 Dec 2026 (D122); the check on the VM follows with its next update |
 | 2. Two-factor authentication required for Admins only | **Done** 30 Dec 2026 (D123) |
 | 3. Profile photo and background for every role | Planned (D124) |
-| 4. The first click on the menu after typing in a search field | Planned |
+| 4. The first click on the menu after typing in a search field | **Done** 30 Dec 2026 (done before part 3) |
 | 5a. Security review | Planned (D125) |
 | 5b. Draft of the privacy policy and the terms | Planned (D126) |
 | 5c. Both Word documents | Planned |
@@ -430,6 +430,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 34. **The finished platform on the staging site, done 30 Dec 2026** (D99). The site has the version with every part of the work order, and invented accounts for every role: an Admin, a company's representative and evaluator, a university's lead, college representative and evaluator, two students and one applicant. Every step of the test lists was first tried in Edge against the local backend with the same test data. On the site itself: the update's own checks (health with both AI services, HTTPS, the home page, sign-in and sign-out), and a forgotten password with its email. Not tried there yet: emails to real addresses, until the user has entered the mail service's login on the VM.
 35. **Emails on staging (D122), done 30 Dec 2026.** The user's `test-email` failed because the VM's network lost the name lookup. Reaching the mail server is now tried up to five times within the same 20 seconds, and the email itself goes out once. The staging backend has a second name server. Emails to `.test` addresses no longer count towards the day's total. New: `staging check-email [times]`, which signs in to the mail service without sending anything. For faster tests on one computer, `backend.Tests` can run in parts at the same time, each with its own test database (`TALENTBRIDGE_TEST_PART`).
 36. **Two-factor authentication for Admins only (D123), done 30 Dec 2026.** Representatives turn it on and off like students and evaluators. Their home page suggests it until it is on or dismissed. A representative who lost the phone still goes through an Admin.
+37. **The first click after typing in a search field, done 30 Dec 2026.** Leaving the field starts the search, and its answer came after the move to the clicked page and led back to the list. The site's script now lets the search of a field that is left by pressing a link wait until it is clear that the link was not followed. Before: none of 5 first clicks arrived; now all of them, in Edge against the real backend. A click elsewhere, Enter, Tab, Ctrl+click and a link that is pressed but not followed still search.
 
 ## Documentation audit (26 Dec 2026)
 
