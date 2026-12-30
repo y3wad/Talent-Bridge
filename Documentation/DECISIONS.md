@@ -134,6 +134,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D121 | Settings, profiles and home pages for every role, unknown addresses, and a test that no endpoint is forgotten | 30 Dec 2026 | Accepted |
 | D122 | A mail server that cannot be reached is tried again, and invented addresses do not count | 30 Dec 2026 | Accepted |
 | D123 | Two-factor authentication is required for Admins only, and suggested to representatives | 30 Dec 2026 | Accepted |
+| D124 | A photo and a profile background for every account | 30 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1865,3 +1866,28 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **On the site:** a card on both representatives' home pages, with "Turn it on", which leads to the settings, and "Don't show this again". If the state cannot be read, the card is left out.
   - The settings now say how each role gets back in after a lost phone: students and evaluators with a code by email on the sign-in page (D108), representatives through an Admin.
   - **Tests:** 2 new ones in `TwoFactorTests`, 2 new ones for the page.
+
+### D124. A photo and a profile background for every account
+- **Decision (the user's requirements):**
+  - Every role can upload, replace and remove a photo and a background on the profile page. Without a photo the initials are shown.
+  - The photo appears where the site already shows that person: menu, teams, invitations, people pages, support chat. Nobody gets to see more people than before. Evaluators do not see students' photos when they score.
+  - JPEG, PNG or WebP up to 5 MB, checked by content, with a limit on the size in pixels. No SVG. The server makes new images at fixed sizes and keeps neither the original nor its metadata, such as the location.
+  - Stored apart from the ID pictures, under random names, given only to signed-in users who may see that person, and included in backup and restore. Old files are deleted.
+  - Uploads are limited per account, and an Admin can remove a picture. The library must have a free licence.
+- **Why:** the user's wish for more personal profiles. The limits keep it safe: a picture from a stranger is opened by the server, so it is checked before it is decoded, and only the server's own copy is ever sent to anybody.
+- **Source:** the user's work order of 30 Dec 2026, part 3. The points below without "the user's" are choices made while building.
+- **Changes:** D53 and D57 stay as they are for ID pictures. D79 and D99 (what a backup holds).
+- **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, SEQUENCE_DIAGRAMS (flow 20 and the endpoint index), FUNCTION_DIAGRAM, USE_CASE_DIAGRAM (UC63 and UC64), `backend/Readme.md`, `docker-compose.yml`, `deploy/backup.sh`, `deploy/restore.sh`, the frontend and its README, CHANGE_PLAN, PROJECT_PLAN. The Word documents later.
+- **Details (as built, 30 Dec 2026):**
+  - **Images:** cropped around the middle and saved as WebP. Photo 96 × 96 and 320 × 320 pixels, background 480 × 120 and 1600 × 400. A picture must have at least 96 pixels on each side, at most 10,000 on each side and 40 million in all. Its size is read before it is decoded, and only one is converted at a time, because a large one needs about 160 MB of memory for a moment. The rotation a phone notes in the file is applied, then dropped with everything else.
+  - **Library:** SkiaSharp 4.159.0 (MIT licence), with its build for Linux that needs no other packages.
+  - **Storage:** one row per picture in the new table `AccountPictures`; the files are in a folder of their own (`Pictures:RootPath`, `/data/pictures`, volume `pictures`) under 32 random hexadecimal digits. The startup check of D85 covers the folder, and refuses the ID pictures' folder. A replaced or removed picture's files are deleted at once. A job at startup and once a day deletes files older than an hour that no row names.
+  - **Who may open one:** an answer of the API that shows a person carries a ticket for their photo. The ticket is signed, works only for the account that got it, and for one to two hours. So the rules about who sees whom stay in one place, and there is no other way to a picture. `GET /api/pictures/{ticket}` answers with `no-store`.
+  - **Where the photo is:** team members, invitations in both directions, representation requests, transfers, the people of an organization, the students' list, job offers, support messages and the Admins' list of accounts.
+  - **Scoring:** the members of a solution have no photo for anybody, because the same answer goes to those who judge it. Apart from that, an evaluator never gets the photo of a student, wherever it would appear.
+  - **The background** is seen only by its owner, on the profile page, and by Admins.
+  - **Limits:** 10 uploads per account in one hour (`Pictures:UploadsPerHour`), refused ones included. Then 429 with the time to wait.
+  - **An Admin** opens "Photo and background" under an account and removes either. The owner gets a notification (`PhotoRemoved`, `BackgroundRemoved`), and may upload another one.
+  - **On the site:** the server reads the pictures and writes them into the page, so they have no address in the browser. The initials are now those of the first and the last name. A representative's profile page is about the organization, so there the own card with photo and background stands further down.
+  - **A backup** holds the pictures, so a removed one is in the backups for up to 14 more days.
+  - **Tests:** 22 new ones for the backend, 37 new ones for the website.

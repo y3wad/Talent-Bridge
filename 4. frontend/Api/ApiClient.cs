@@ -70,7 +70,11 @@ public sealed class ApiClient(
         return Read<T>(response);
     }
 
-    /// <summary>A file (the ID image for Admins), with its content type.</summary>
+    /// <summary>The same for a signed-in user (a profile picture). The form is made again when the call has to be repeated with a new token.</summary>
+    public async Task<ApiResult<T>> PutFormAsync<T>(string path, Func<MultipartFormDataContent> form, CancellationToken ct = default) =>
+        Read<T>(await SendAsync(HttpMethod.Put, path, form, ApiAuth.Session, null, ct, options.Value.UploadTimeoutSeconds));
+
+    /// <summary>A file (the ID image for Admins, a profile picture), with its content type.</summary>
     public async Task<ApiResult<(byte[] Content, string ContentType)>> GetFileAsync(string path, CancellationToken ct = default)
     {
         try

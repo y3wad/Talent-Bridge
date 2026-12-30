@@ -226,7 +226,7 @@
                   <label for="s-image">@L.T("صورة البطاقة الجامعية", "Picture of your university ID") <span class="req">*</span></label>
                   <span class="hint">@L.T("صورة واضحة يظهر فيها اسمك واسم جامعتك. لا يراها إلا مسؤولو المنصة، وتُحذف بعد مدة محدودة من القرار.", "A clear picture that shows your name and your university. Only the platform's admins can see it, and it is deleted a limited time after the decision.")</span>
                   <div class="upload">
-                    <InputFile @key="picker" id="s-image" accept="@IdImage.Accept" OnChange="ImagePicked"
+                    <InputFile @key="picker" id="s-image" accept="@PickedImage.Accept" OnChange="ImagePicked"
                                aria-invalid="@(ImageProblem is null ? null : "true")" aria-describedby="s-image-note" />
                     <Icon Name="@(image is null ? "cloud-upload" : "file-check")" />
                     @if (image is null)
@@ -458,9 +458,9 @@
         if (e.FileCount == 0)
             return; // the file window was closed without a choice
         var file = e.GetMultipleFiles(e.FileCount)[0];
-        if (file.Size > IdImage.MaxBytes)
+        if (file.Size > PickedImage.MaxBytes)
             Refuse(Refused.Size);
-        else if (file.ContentType.Length > 0 && !IdImage.IsAcceptedType(file.ContentType))
+        else if (file.ContentType.Length > 0 && !PickedImage.IsAcceptedType(file.ContentType))
             Refuse(Refused.Type);
         else
             image = file;
@@ -476,23 +476,7 @@
     {
         try
         {
-            using var bytes = new MemoryStream((int)image!.Size);
-            await using var stream = image.OpenReadStream(IdImage.MaxBytes);
-            var piece = new byte[64 * 1024];
-            for (int read; (read = await stream.ReadAsync(piece)) > 0;)
-            {
-                bytes.Write(piece, 0, read);
-                var percent = (int)(bytes.Length * 100 / image.Size);
-                if (percent < (uploaded ?? 0) + 5)
-                    continue;
-                uploaded = percent;
-                StateHasChanged();
-            }
-            return bytes.ToArray();
-        }
-        catch (Exception ex) when (ex is IOException or JSException or TimeoutException or OperationCanceledException)
-        {
-            return null; // for example the file was moved or changed since it was picked
+            return await PickedImage.ReadAsync(image!, percent => { uploaded = percent; StateHasChanged(); });
         }
         finally
         {
@@ -652,7 +636,7 @@
     private async Task<ApiError?> ApplyAsync()
     {
         var bytes = await ReadImageAsync();
-        if (bytes is null || IdImage.TypeOf(bytes) is not { } type)
+        if (bytes is null || PickedImage.TypeOf(bytes) is not { } type)
         {
             Refuse(bytes is null ? Refused.Unreadable : Refused.Type);
             return null;

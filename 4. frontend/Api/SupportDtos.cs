@@ -29,7 +29,7 @@ public sealed record ThreadSummaryResponse(
     public bool AtUniversity => UniversityWide || College is not null;
 }
 
-public sealed record MessageResponse(int Id, int ThreadId, string SenderEmail, string SenderName, string SenderRole, string Body, DateTime SentAt)
+public sealed record MessageResponse(int Id, int ThreadId, string SenderEmail, string SenderName, string SenderRole, string Body, DateTime SentAt, string? Photo = null)
 {
     public const int MaxBodyLength = 4000; // SupportMessage in the backend
 

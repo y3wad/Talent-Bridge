@@ -174,7 +174,8 @@ public class SupportTests
 
         Assert.Equal(["It shows an error when we save.", "What does it say?"], Bubbles(page));
         Assert.Equal(["Friday 25 December 2026", "Saturday 26 December 2026"], page.FindAll(".chat-day").Select(d => d.TextContent));
-        Assert.Equal(["You", "Huda Salem TalentBridge"], page.FindAll(".msg-who").Select(w => Shown.Words(w.TextContent.Replace("Salem", "Salem "))));
+        Assert.Equal(["You", "Huda Salem TalentBridge"], page.FindAll(".msg-who").Select(w => Shown.Words(w.QuerySelector("bdi")?.TextContent + " " + w.LastChild!.TextContent)));
+        Assert.Equal("H\u200CS", page.Text(".msg-who .tile"));
         Assert.True(page.FindAll(".msg")[0].ClassList.Contains("mine"));
         Assert.False(page.Has(".support-actions")); // a company does nothing but write
         Assert.Equal([61], rig.Rig.Live.Joined);

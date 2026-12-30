@@ -15,14 +15,14 @@ namespace frontend.Tests;
 /// </summary>
 public partial class ApiShapesTests
 {
-    private static readonly string Backend = string.Join('\n', Directory.EnumerateFiles(Path.Combine(RazorText.Repository, "backend"), "*.cs", SearchOption.AllDirectories)
+    private static readonly string Backend = Comment().Replace(string.Join('\n', Directory.EnumerateFiles(Path.Combine(RazorText.Repository, "backend"), "*.cs", SearchOption.AllDirectories)
         .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
-        .Select(File.ReadAllText));
+        .Select(File.ReadAllText)), "");
 
     public static TheoryData<Type> Enums() => new(
         typeof(ChallengeStatus), typeof(ChallengeVisibility), typeof(ChallengeDifficulty), typeof(MemberRole), typeof(TeamStage),
         typeof(RepresentationStatus), typeof(TeamInvitationStatus), typeof(SubmissionStatus), typeof(RewardType), typeof(OrganizationType),
-        typeof(VerificationMethod), typeof(VerificationStatus), typeof(MajorTransferStatus), typeof(JobOfferStatus), typeof(SupportThreadStatus), typeof(NotificationKind));
+        typeof(VerificationMethod), typeof(VerificationStatus), typeof(MajorTransferStatus), typeof(JobOfferStatus), typeof(SupportThreadStatus), typeof(NotificationKind), typeof(PictureKind));
 
     public static TheoryData<Type> Records() => new(
         typeof(OrganizationRef), typeof(CategoryRef), typeof(CollegeRef), typeof(ChallengeResponse), typeof(RecommendationsResponse),
@@ -40,13 +40,13 @@ public partial class ApiShapesTests
         typeof(TwoFactorChallengeResponse), typeof(TwoFactorSelfReset), typeof(TwoFactorResetResponse),
         typeof(StatisticsResponse), typeof(StudentStatistics), typeof(RepresentativeStatistics), typeof(JobOfferStatistics), typeof(UniversityStatistics),
         typeof(EvaluatorStatistics), typeof(AdminStatistics), typeof(WaitingStatistics), typeof(TotalStatistics), typeof(WeekStatistics),
-        typeof(NotificationResponse), typeof(UnreadNotificationsResponse));
+        typeof(NotificationResponse), typeof(UnreadNotificationsResponse), typeof(AccountPicturesResponse));
 
     [Theory]
     [MemberData(nameof(Enums))]
     public void The_values_are_the_backends(Type type)
     {
-        var body = Comment().Replace(Regex.Match(Backend, $@"public enum {type.Name}\b\s*\{{(.*?)\}}", RegexOptions.Singleline).Groups[1].Value, "");
+        var body = Regex.Match(Backend, $@"public enum {type.Name}\b\s*\{{(.*?)\}}", RegexOptions.Singleline).Groups[1].Value;
 
         Assert.Equal(body.Split(',').Select(v => v.Trim()).Where(v => v.Length > 0), Enum.GetNames(type));
     }
@@ -115,7 +115,7 @@ public partial class ApiShapesTests
         Assert.True(missing.Count == 0, $"{type.Name}: not in the backend: {string.Join(", ", missing)}");
     }
 
-    /// <summary>The names of a record's fields, from the position after its opening bracket.</summary>
+    /// <summary>The names of a record's fields, from the position after its opening bracket, and of the properties in its body such as a photo (D124).</summary>
     private static List<string> FieldsFrom(int position)
     {
         var (open, field, fields) = (0, position, new List<string>());
@@ -127,7 +127,7 @@ public partial class ApiShapesTests
                 fields.Add(Name().Match(Backend[field..position]).Groups[1].Value);
                 field = position + 1;
                 if (c == ')')
-                    return fields;
+                    return [.. fields, .. Properties().Match(Backend, position).Groups["name"].Captures.Select(p => p.Value)];
             }
             else if (c is '(' or '<' or '[')
                 open++;
@@ -142,4 +142,7 @@ public partial class ApiShapesTests
     // the last word, without a default value
     [GeneratedRegex(@"(\w+)\s*(?:=[^=]*)?$")]
     private static partial Regex Name();
+
+    [GeneratedRegex(@"\G\)[^;{]*\{(?:[^{}]*?public [\w<>?]+ (?<name>\w+) \{ get;[^}]*\})*")]
+    private static partial Regex Properties();
 }

@@ -55,7 +55,7 @@
                   <div class="avatars" aria-hidden="true">
                     @foreach (var member in team.Members.Take(3))
                     {
-                        <span class="tile round @Initial.Color(member.Email)">@Initial.Of(member.FullName)</span>
+                        <span class="tile round @Initial.Color(member.Email)"><Photo Ticket="@member.Photo" Name="@member.FullName" /></span>
                     }
                   </div>
                   <span><bdi>@team.Name</bdi> · @L.Count(team.Members.Count, Noun.Member)</span>

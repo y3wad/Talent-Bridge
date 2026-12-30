@@ -39,7 +39,7 @@ public sealed partial class PageRig : IAsyncDisposable
             .AddSingleton(typeof(ITabStore<>), typeof(MemoryTabStore<>))
             .AddSingleton<VisitorClock>()
             .AddSingleton<ISupportLive>(new FakeSupportLive())
-            .AddSingleton<UnreadNotifications>().AddSingleton<UniversityCounts>().AddSingleton<AdminCounts>()
+            .AddSingleton<Photos>().AddSingleton<OwnPictures>().AddSingleton<UnreadNotifications>().AddSingleton<UniversityCounts>().AddSingleton<AdminCounts>()
             .BuildServiceProvider();
         renderer = new HtmlRenderer(services, NullLoggerFactory.Instance);
     }

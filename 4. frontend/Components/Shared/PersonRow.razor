@@ -6,7 +6,7 @@
 @inject ApiClient Api
 
 <li class="person @(Person.IsActive ? "" : "off")">
-  <span class="tile round @Initial.Color(Person.Email)" aria-hidden="true">@Initial.Of(Person.Name)</span>
+  <span class="tile round @Initial.Color(Person.Email)" aria-hidden="true"><Photo Ticket="@Person.Photo" Name="@Person.Name" /></span>
   <div class="person-who">
     <strong><bdi>@Person.Name</bdi></strong>
     <small dir="ltr">@Person.Email</small>

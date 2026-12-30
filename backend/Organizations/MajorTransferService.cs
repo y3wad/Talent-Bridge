@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using backend.Common;
 using backend.Data;
 using backend.Models;
+using backend.Pictures;
 using backend.Notifications;
 using backend.Support;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +21,13 @@ public record RequestMajorTransferRequest(
 public record TransferNoteRequest([MaxLength(MajorTransfer.MaxNoteLength)] string? Note);
 
 public record MajorInCollege(MajorRef Major, CollegeRef College);
-public record StudentRef(string Email, string FullName);
+public record StudentRef(string Email, string FullName) : IShowsPhotos
+{
+    /// <summary>A short-lived address of the photo for <c>GET /api/pictures/{ticket}</c> (D124), or null.</summary>
+    public string? Photo { get; set; }
+
+    void IShowsPhotos.SetPhotos(Func<string, string?> photoOf) => Photo = photoOf(Email);
+}
 
 public record MajorTransferResponse(
     int Id,
@@ -33,7 +40,10 @@ public record MajorTransferResponse(
     string? DecidedByEmail,
     string? DecisionNote,
     DateTime CreatedAt,
-    DateTime? DecidedAt);
+    DateTime? DecidedAt) : IShowsPhotos
+{
+    void IShowsPhotos.SetPhotos(Func<string, string?> photoOf) => ShownPhotos.Set([Student], photoOf);
+}
 
 /// <summary>
 /// Changing a student's major after their first pick (D56).

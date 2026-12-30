@@ -687,10 +687,10 @@ public class RegisterTests
     [Fact]
     public void A_picture_over_5_MB_is_refused_before_it_is_sent()
     {
-        using var page = new Page("apply").Confirm("Yarmouk", "sara@mail.example").Attach([.. Jpeg, .. new byte[IdImage.MaxBytes]]);
+        using var page = new Page("apply").Confirm("Yarmouk", "sara@mail.example").Attach([.. Jpeg, .. new byte[PickedImage.MaxBytes]]);
 
         Assert.StartsWith("The picture is larger than 5 MB.", Assert.Single(page.Problems));
-        page.Attach([.. Jpeg, .. new byte[IdImage.MaxBytes - Jpeg.Length]]); // exactly 5 MB
+        page.Attach([.. Jpeg, .. new byte[PickedImage.MaxBytes - Jpeg.Length]]); // exactly 5 MB
         Assert.Empty(page.Problems);
         Assert.Contains("5.0 MB", page.Text);
     }

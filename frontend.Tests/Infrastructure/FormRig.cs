@@ -34,6 +34,8 @@ public sealed class FormRig : BunitContext
             .AddSingleton<ITabStore<StartedTwoFactorReset>>(KeptLostPhone)
             .AddSingleton<VisitorClock>()
             .AddSingleton<ISupportLive>(Live)
+            .AddSingleton<Photos>()
+            .AddSingleton<OwnPictures>()
             .AddSingleton<UnreadNotifications>()
             .AddSingleton<UniversityCounts>()
             .AddSingleton<AdminCounts>();

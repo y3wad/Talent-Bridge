@@ -488,5 +488,5 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
     private static readonly System.Linq.Expressions.Expression<Func<TeamInvitation, InvitationResponse>> InvitationProjection =
         i => new InvitationResponse(i.Id, i.TeamId, i.Team.Name,
             new TeamChallengeRef(i.Team.Challenge.Id, i.Team.Challenge.Title, i.Team.Challenge.Deadline),
-            i.Team.Creator.FullName, i.StudentEmail, i.Student.FullName, i.Status, i.CreatedAt, i.RespondedAt);
+            i.Team.Creator.FullName, i.StudentEmail, i.Student.FullName, i.Status, i.CreatedAt, i.RespondedAt) { LeaderEmail = i.Team.CreatedByEmail };
 }

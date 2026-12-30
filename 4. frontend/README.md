@@ -145,7 +145,7 @@ The student's pages are the example (`Components/Pages/Student`).
 
 ### The Admin's review of ID applications (D116)
 
-- `<IdPicture>` shows the picture of a card. The server reads it from the API and sends it over the page's own connection (`tb.showPicture` in `js/app.js`): it has no address, and the browser does not store it. Use the same way for any other private file.
+- `<IdPicture>` shows the picture of a card. The server reads it from the API and sends it over the page's own connection (`tb.showPicture` in `js/app.js`): it has no address, and the browser does not store it. Use the same way for any other private file; only small photos are written into the page itself (D124).
 - `<ApplicationDecision>` collects the decision and `AdminApplication` sends it. `UniversitySearch.AlikeAsync` finds the listed universities whose names are like a typed one (`Data/UniversityNames.cs`).
 - `Data/IdCheckReasons.cs` has the Arabic of what the ID check noticed. When a text in `ai/id-service` changes, `IdCheckReasonsTests` fails until its Arabic is there.
 - `AdminCounts` holds the numbers in the sidebar and the oldest application that waits.
@@ -189,6 +189,7 @@ The student's pages are the example (`Components/Pages/Student`).
 - An address without a page shows `Pages/NotFound.razor`. `Program.cs` sends it with the status 404, only for a request that wants a page.
 - **A student's setup and skills (D102):** a first sign-in goes to `/welcome` (`SignInService`). `<FirstMajor>` and `<StudentSkills>` are its two steps. `<MySkills>` shows and changes the skills on the profile, and `<SetupCard>` reminds the student on the dashboard.
 - **Notifications (D104):** `<NotificationBell>` stands in the top bar and asks once a minute; `<NotificationList>` is the page of every role. Both share the number through `UnreadNotifications`. `Data/NotificationTexts.cs` has the icon, the text and the page of each kind: a new kind in the backend's `NotificationKind` needs a line there and in `Api/NotificationDtos.cs`, or a test fails.
+- **Photos and backgrounds (D124):** the API's answers carry a ticket under `Photo` for each person. Show it with `<span class="tile round @Initial.Color(email)" aria-hidden="true"><Photo Ticket="@p.Photo" Name="@p.Name" /></span>`: it draws the initials when there is none. `Photos` reads each picture once per page connection and writes it into the page, so it has no address. `OwnPictures` holds the visitor's own two for the menu and `<MyPictures>`, which stands on every profile page. `<AccountPictures>` is the Admins' part in the list of accounts. A solution's members have no photo on purpose. `Data/PickedImage.cs` checks a chosen picture before it is sent, here and for an ID card.
 - `Components/ErrorDocument.razor` is what the browser gets when the server fails. It holds both languages, and `common.css` shows one. In Development the framework's own page with the details appears instead.
 - **A new endpoint needs a page:** `EndpointCoverageTests` reads the calls from the source of the pages and compares them with the backend. Write the address in the call itself, or in a constant, so that it can be read. What has no page on purpose goes into its list, with the reason.
 

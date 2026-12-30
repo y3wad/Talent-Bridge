@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace backend.Tests;
 
 /// <summary>
-/// Startup checks outside Development (D85): the ID image folder must be set and writable; AllowedHosts "*" and an
+/// Startup checks outside Development (D85): the ID image folder and the folder of the profile pictures must be set and writable; AllowedHosts "*" and an
 /// empty CORS list are warned about but do not stop the startup. The tests run in the non-Development "Testing" environment.
 /// </summary>
 public class StartupChecksTests(ApiFactory api) : ApiTest(api)
@@ -17,6 +17,19 @@ public class StartupChecksTests(ApiFactory api) : ApiTest(api)
         var error = Assert.ThrowsAny<Exception>(() => empty.CreateClient()).ToString();
         Assert.Contains("FileStorage:RootPath is not set", error);
         Assert.Contains("FileStorage__RootPath", error);
+    }
+
+    [Fact]
+    public void The_profile_pictures_need_a_folder_of_their_own()
+    {
+        using var empty = Api.WithWebHostBuilder(b => b.UseSetting("Pictures:RootPath", ""));
+        var error = Assert.ThrowsAny<Exception>(() => empty.CreateClient()).ToString();
+        Assert.Contains("Pictures:RootPath is not set", error);
+        Assert.Contains("Pictures__RootPath", error);
+        using var same = Api.WithWebHostBuilder(b => b.UseSetting("Pictures:RootPath", Api.FilesRoot));
+        error = Assert.ThrowsAny<Exception>(() => same.CreateClient()).ToString();
+        Assert.Contains("Pictures:RootPath must not be the folder of the ID images", error);
+        Assert.DoesNotContain(Api.FilesRoot, error);
     }
 
     [Fact]

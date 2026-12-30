@@ -416,7 +416,7 @@ reset() {
   # shellcheck disable=SC2016 # the variables are the container's
   docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 --quiet --single-transaction' \
     < "$files/deploy/staging/reset.sql"
-  docker compose run --rm -T --no-deps --entrypoint sh backend -c 'rm -rf /data/files/*'
+  docker compose run --rm -T --no-deps --entrypoint sh backend -c 'rm -rf /data/files/* /data/pictures/*'
   python3 "$files/deploy/staging/seed.py" forget --notes "$home/test-data.json"
   start
   wait_for_api 10

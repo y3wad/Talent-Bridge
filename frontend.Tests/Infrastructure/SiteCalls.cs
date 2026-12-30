@@ -37,7 +37,7 @@ public sealed partial class SiteCalls
             foreach (Match call in ApiCall().Matches(text).Where(c => IsUsed(file, c.Index)))
             {
                 var arguments = Split(text, call.Index + call.Length);
-                var fixedVerb = call.Groups["verb"].Value switch { "GetFile" => "Get", "PostForm" or "PostWithToken" => "Post", var verb => verb };
+                var fixedVerb = call.Groups["verb"].Value switch { "GetFile" => "Get", "PostForm" or "PostWithToken" => "Post", "PutForm" => "Put", var verb => verb };
                 Add(file, call.Index, fixedVerb.Length > 0 ? fixedVerb : arguments[0]["HttpMethod.".Length..], arguments[fixedVerb.Length > 0 ? 0 : 1]);
             }
             HubMethods.UnionWith(HubCall().Matches(text).Where(c => IsUsed(file, c.Index)).Select(c => c.Groups[1].Value));
@@ -278,7 +278,7 @@ public sealed partial class SiteCalls
     [GeneratedRegex("""@\*.*?\*@|<!--.*?-->|/\*.*?\*/|"(?:[^"\\\r\n]|\\.)*"|(?<![:"])//[^\r\n]*""", RegexOptions.Singleline)]
     private static partial Regex Comments();
 
-    [GeneratedRegex(@"\b[Aa]pi\.(?<verb>Get|Post|Put|Delete|GetFile|PostForm|PostWithToken)Async(?:<(?:[^<>()]|<[^<>]*>)*>)?\(|\b(?:SendCheckedAsync|SendRawAsync|SendAsync|Build)(?:<[^<>()]*>)?\((?=HttpMethod\.)")]
+    [GeneratedRegex(@"\b[Aa]pi\.(?<verb>Get|Post|Put|Delete|GetFile|PostForm|PutForm|PostWithToken)Async(?:<(?:[^<>()]|<[^<>]*>)*>)?\(|\b(?:SendCheckedAsync|SendRawAsync|SendAsync|Build)(?:<[^<>()]*>)?\((?=HttpMethod\.)")]
     private static partial Regex ApiCall();
 
     [GeneratedRegex("""\.(?:InvokeAsync|SendAsync)\("([A-Z]\w+)"[,)]""")]

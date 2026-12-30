@@ -56,6 +56,7 @@ Required:
 | `AllowedHosts` | The API's public host names, separated by semicolons (D74). |
 | `Cors__AllowedOrigins__0` | The frontend's origin, for example `https://app.talentbridge.example`; `__1` and on for more (D69). |
 | `FileStorage__RootPath` | The private folder for student ID images (D11): outside the web root and the app folder, on its own persistent volume, included in backups (D79). Outside Development, an empty value or a folder the app cannot write to stops the startup (D85). |
+| `Pictures__RootPath` | The private folder for profile photos and backgrounds (D124): not the folder of the ID pictures, on its own persistent volume, included in backups. Outside Development, an empty value or a folder the app cannot write to stops the startup. |
 | `DataProtection__KeysPath` | The folder for the Data Protection keys that encrypt the two-factor secrets (D86): private, persistent, and in the backups. Losing it locks every user out of two-factor authentication (see Backups). An empty value or a folder the app cannot write to stops the startup outside Development. |
 
 For the first start only (used only while no Admin exists; remove them from the environment afterwards):
@@ -88,6 +89,7 @@ Jwt__SigningKey=<at least 32 random bytes>
 AllowedHosts=api.talentbridge.example
 Cors__AllowedOrigins__0=https://app.talentbridge.example
 FileStorage__RootPath=/data/private
+Pictures__RootPath=/data/pictures
 DataProtection__KeysPath=/data/keys
 ForwardedHeaders__KnownProxies__0=127.0.0.1
 Hsts__MaxAgeDays=7
@@ -115,6 +117,8 @@ Every setting the backend reads, with its default. "Code" in the last column mea
 | `TwoFactor:NoResetAfterNewPassword` | `7.00:00:00` (7 days) | For how long after a new password by email that cannot be asked for (D108) | |
 | `DataProtection:KeysPath` | empty | Folder of the keys that encrypt two-factor secrets | Required outside Development |
 | `FileStorage:RootPath` | empty (`App_Data/private`) | Folder of the student ID images (D11) | Required outside Development |
+| `Pictures:RootPath` | empty (`App_Data/pictures`) | Folder of the profile photos and backgrounds (D124) | Required outside Development |
+| `Pictures:UploadsPerHour` | 10 | Uploads of photos and backgrounds per account in one hour, refused ones included | |
 | `Verification:RetentionDays` | 30 | Days after the decision until the ID image is deleted (D53) | 30 or less |
 | `Verification:RetentionCheckInterval` | `1.00:00:00` (a day) | How often the deletion job runs; it also runs at startup | |
 | `Verification:ApplyPerEmailLimit`, `ApplyPerIpLimit`, `ApplyWindowMinutes` | 5, 30, 15 | ID applications per email and per address in the window (D53) | |
@@ -221,7 +225,7 @@ set -a; . /etc/talentbridge/backend.env; set +a   # the file from "Production se
 |---|---|---|
 | `db` | `postgres:18` | The database, on the `db-data` volume. No published port: only the containers on the Compose network reach it. |
 | `migrate` | `backend/Dockerfile`, target `migrate` | The migrations bundle (D76). Runs before every backend start, prints its target database, applies pending migrations and exits. If it fails, the backend does not start. |
-| `backend` | `backend/Dockerfile`, target `runtime` | The API as the non-root `app` user on port 8080, published on `127.0.0.1:8080` only. ID images on the `id-files` volume, Data Protection keys on `dataprotection-keys`. |
+| `backend` | `backend/Dockerfile`, target `runtime` | The API as the non-root `app` user on port 8080, published on `127.0.0.1:8080` only. ID images on the `id-files` volume, profile pictures on `pictures`, Data Protection keys on `dataprotection-keys`. |
 | `frontend` | `4. frontend/Dockerfile` | The website (D99) as the non-root `app` user on port 8080, published on `127.0.0.1:8081` only. It calls the backend inside the Compose network. Its Data Protection keys are on `frontend-keys`. |
 | `ai-models` | `ai/models/Dockerfile` | The AI models (D111), with the same profiles. Runs before the AI services: downloads what is missing from their volumes, compares every file with its checksum and exits. If it fails, the AI services do not start. |
 | `text-ai`, `id-ai` | `ai/text-service/Dockerfile`, `ai/id-service/Dockerfile` | The AI services, only with a profile (below). They are on a network without internet access, which only the backend shares. About 2 GB of memory each, and a processor with AVX2 for the ID AI (without it, reading a card's text takes minutes). |
@@ -240,7 +244,7 @@ docker compose ps           # backend and frontend should become "healthy"
 - **First start:** fill in `SEED_ADMIN_*`, start, sign in as that Admin, then empty them in `.env` and run `docker compose up -d backend`.
 - **Updates:** `git pull`, then `docker compose up -d --build` (with `--profile ai` if the AI services run here, and after the step for the AI models above). `migrate` runs first; if it fails, `up` stops before the new backend starts, and the error is in `docker compose logs migrate`.
 - **Break-glass 2FA reset:** `docker compose exec backend dotnet backend.dll reset-2fa <email>` (see Two-factor authentication).
-- **Volumes:** `db-data`, `id-files`, `dataprotection-keys` and `frontend-keys` hold everything that must be backed up (see Backups). `docker compose down` keeps them; `docker compose down -v` deletes them.
+- **Volumes:** `db-data`, `id-files`, `pictures`, `dataprotection-keys` and `frontend-keys` hold everything that must be backed up (see Backups). `docker compose down` keeps them; `docker compose down -v` deletes them.
 - **Expected warnings at startup:** "No XML encryptor configured" (the Data Protection keys are stored unencrypted in `/data/keys`, a folder only the `app` user can read: keep the volume and its backups private, because the keys decrypt every two-factor secret) and, once, "Failed to determine the https port for redirect" (TLS ends at the reverse proxy). On the very first start, "No Admin account exists" unless `SEED_ADMIN_*` is set.
 - **Network:** the Compose network's subnet is pinned (`DOCKER_SUBNET`, default `172.30.0.0/24`) and is the backend's `ForwardedHeaders:KnownNetworks`. See "Reverse proxy". The second network, `ai`, has no way to the internet; only the backend and the AI services are on it.
 
@@ -457,12 +461,13 @@ The platform keeps its state in four places (D79, D90). Back them up together, e
 |---|---|---|
 | The database | PostgreSQL (`db-data` volume with Docker) | Everything except the files below. |
 | The ID images | `FileStorage:RootPath` (`id-files` volume, `/data/files`) | Pending applications need their image; decided ones are deleted 30 days after the decision (D53). |
+| The profile pictures | `Pictures:RootPath` (`pictures` volume, `/data/pictures`) | Photos and backgrounds of the accounts (D124). A removed one is in the backups for up to 14 more days. |
 | The backend's Data Protection keys | `DataProtection:KeysPath` (`dataprotection-keys` volume, `/data/keys`) | They decrypt the two-factor secrets (D86). **Losing them locks every user out of two-factor authentication**: every code is refused and every account needs an Admin reset (the last Admin the break-glass command). A database restored without the matching keys has the same effect. ASP.NET adds a new key every 90 days and keeps the old ones, so always back up the whole folder. |
 | The frontend's Data Protection keys | The frontend's `DataProtection:KeysPath` (`frontend-keys` volume, `/data/keys`; D90) | They encrypt the sessions kept in browsers and protect the live connections. Losing them signs everyone out (no data is lost); back up the whole folder with the rest. With Docker it is the `frontend-keys` volume. |
 
 Rules:
 
-- **Encrypted.** The backup holds ID images, password hashes and the keys that open the two-factor secrets. Encrypt it before it leaves the process that makes it, to a public key whose private half is kept offline (the example uses [age](https://age-encryption.org); `gpg --encrypt` works the same way). Never keep an unencrypted copy on disk.
+- **Encrypted.** The backup holds ID images, photos, password hashes and the keys that open the two-factor secrets. Encrypt it before it leaves the process that makes it, to a public key whose private half is kept offline (the example uses [age](https://age-encryption.org); `gpg --encrypt` works the same way). Never keep an unencrypted copy on disk.
 - **Away from the server.** Copy each night's files to storage that is not on the database server and that the server cannot delete from (for example a bucket with object lock, or a pull from another machine).
 - **14 days, never more than 30.** Delete backups after 14 days, locally and in the remote storage (a lifecycle rule). Nothing may be kept longer than the 30-day ID retention, or deleted ID images and the password hashes of rejected applicants would live on in old backups.
 - **Restore before you rely on it.** Run the restore procedure below on a separate machine before the first release and after any change to the setup, and then every few months. A backup only counts once a restore from it has worked.
@@ -479,10 +484,10 @@ backup=$(/srv/talentbridge/deploy/backup.sh /etc/talentbridge/backup-recipient.t
 rclone copy "$backup" "backups:talentbridge/$(basename "$backup")"      # or restic, or scp to a backup host
 ```
 
-`backup-recipient.txt` holds the age public key (`age-keygen` makes a pair); the private key is kept offline. A backup is a folder named after its time, with `db.dump.age` (the database, in `pg_dump`'s custom format), `data.tar.age` (the ID images and the backend's keys) and `frontend-keys.tar.age`. A folder ending in `.partial` was never finished.
+`backup-recipient.txt` holds the age public key (`age-keygen` makes a pair); the private key is kept offline. A backup is a folder named after its time, with `db.dump.age` (the database, in `pg_dump`'s custom format), `data.tar.age` (the ID images, the profile pictures and the backend's keys) and `frontend-keys.tar.age`. A folder ending in `.partial` was never finished.
 
 - The script fails when `pg_dump` or `tar` fails, not only when `age` does. Let cron or the timer report a failure (an email or a monitor), and check now and then that a new folder appears every night.
-- Without Docker the same steps are `pg_dump -Fc` with the app's connection details (from a `~/.pgpass` file, never the command line) and `tar -C <parent> -cf - <files folder> <keys folder>`.
+- Without Docker the same steps are `pg_dump -Fc` with the app's connection details (from a `~/.pgpass` file, never the command line) and `tar -C <parent> -cf - <files folder> <pictures folder> <keys folder>`.
 - The two steps run a few seconds apart, so the files can be slightly newer or older than the database. The restore procedure removes files the database no longer refers to, so this never keeps an ID image beyond its retention.
 
 ### Restore
@@ -493,7 +498,7 @@ Bring the night's backup folder and the age private key to the server (or to a t
 deploy/restore.sh <backup folder> <age private key file>
 ```
 
-It checks that every file decrypts, stops the website and the backend, replaces the database, the ID images and both servers' keys, removes ID images the restored database no longer refers to, signs everyone out (sessions revoked after the backup would otherwise work again) and starts everything. `migrate` then brings an older schema up to date, and the ID retention job deletes images whose 30 days ran out since the backup.
+It checks that every file decrypts, stops the website and the backend, replaces the database, the ID images, the profile pictures and both servers' keys, removes ID images the restored database no longer refers to, signs everyone out (sessions revoked after the backup would otherwise work again) and starts everything. `migrate` then brings an older schema up to date, and the ID retention job deletes images whose 30 days ran out since the backup. Profile pictures that no account has are deleted at startup too.
 
 - It stops at the first failure, including a decryption that fails part way through a pipe, instead of carrying on with half the data. A wrong key or a damaged file stops it before anything is stopped or deleted. If it stops later, fix the cause and run the whole script again; the website and the backend stay stopped until its last step.
 - For a large database, where a parallel `pg_restore -j` matters, decrypt the dump to a file on an encrypted disk instead, restore from the file, and delete it afterwards.
@@ -512,7 +517,7 @@ Before the first release, and after every change to the servers:
 3. **Reverse proxy:** TLS at nginx, WebSockets passed on; the backend's `ForwardedHeaders` lists nginx (or the Compose subnet) **and the frontend server** (D71, D88; "Reverse proxy"); the ports of the backend and the website published on `127.0.0.1` only.
 4. **Frontend:** `Api__BaseUrl` (the backend's internal address), `Api__Host` (the API's public host name), `DataProtection__KeysPath` on a persistent volume, its own `ForwardedHeaders` for nginx, `AllowedHosts` (`4. frontend/README.md`). With Docker Compose all of it comes from `SITE_HOST`, `API_HOST` and `DOCKER_SUBNET` in `.env`.
 5. **Per-IP limits work per user:** wrong sign-ins from two different networks each get their own 429.
-6. **Persistent folders:** the ID images, the backend's keys and the frontend's keys on persistent volumes (`id-files`, `dataprotection-keys`, `frontend-keys` with Docker Compose), writable only by the apps' accounts (D85, D90).
+6. **Persistent folders:** the ID images, the profile pictures, the backend's keys and the frontend's keys on persistent volumes (`id-files`, `pictures`, `dataprotection-keys`, `frontend-keys` with Docker Compose), writable only by the apps' accounts (D85, D90).
 7. **Migrations** with the bundle before the backend starts (D76).
 8. **Backups:** `deploy/backup.sh` running every night, its folder copied off the server, the private key offline, and a restore with `deploy/restore.sh` tried on another machine (D79, D99, "Backups").
 9. **Health:** `/health` answers 200 with the public `Host` header (D77); the AI services Healthy if they are deployed.

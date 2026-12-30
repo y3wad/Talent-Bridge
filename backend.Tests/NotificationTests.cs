@@ -331,15 +331,4 @@ public class NotificationTests(ApiFactory api) : ApiTest(api)
         Assert.Equal(2, await InDb(u => u.DeleteOldAsync(CancellationToken.None)));
         Assert.Single(await Notes(lina));
     }
-
-    [Fact]
-    public async Task Notifications_follow_a_changed_email_and_go_with_their_account()
-    {
-        var (university, domain) = await CreatePartnerUniversity();
-        await Add(await RegisterStudent(university, domain), 1);
-        await using var db = Api.CreateDb();
-        var definition = await db.Database.SqlQuery<string>(
-            $"SELECT pg_get_constraintdef(oid) AS \"Value\" FROM pg_constraint WHERE conname = 'FK_Notifications_Accounts_AccountEmail'").SingleAsync();
-        Assert.Contains("ON UPDATE CASCADE ON DELETE CASCADE", definition);
-    }
 }

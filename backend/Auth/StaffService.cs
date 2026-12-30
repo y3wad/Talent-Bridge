@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using backend.Challenges;
 using backend.Data;
 using backend.Models;
+using backend.Pictures;
 using backend.Organizations;
 using backend.Support;
 using Microsoft.EntityFrameworkCore;
@@ -20,11 +21,20 @@ public record UpdateStaffRequest(
     [Required, MaxLength(200)] string Name,
     [Required, MaxLength(100)] string JobTitle);
 
-public record StaffResponse(int Id, string Email, string Name, string JobTitle, bool IsActive, DateTime CreatedAt);
+public record StaffResponse(int Id, string Email, string Name, string JobTitle, bool IsActive, DateTime CreatedAt) : IShowsPhotos
+{
+    /// <summary>A short-lived address of the photo for <c>GET /api/pictures/{ticket}</c> (D124), or null.</summary>
+    public string? Photo { get; set; }
+
+    void IShowsPhotos.SetPhotos(Func<string, string?> photoOf) => Photo = photoOf(Email);
+}
 
 public record AccountStatusResponse(string Email, string Role, bool IsActive);
 
-/// <summary>One account in the Admin's list (D106). <c>Organization</c> is null for an Admin; <c>LastSignInAt</c> is null when no sign-in is known.</summary>
+/// <summary>
+/// One account in the Admin's list (D106). <c>Organization</c> is null for an Admin; <c>LastSignInAt</c> is null when no sign-in
+/// is known. <c>HasPictures</c>: it has a photo or a background that an Admin can look at and remove (D124).
+/// </summary>
 public record AccountSummaryResponse(
     string Email,
     string Role,
@@ -33,7 +43,14 @@ public record AccountSummaryResponse(
     bool IsActive,
     bool TwoFactorEnabled,
     DateTime CreatedAt,
-    DateTime? LastSignInAt);
+    DateTime? LastSignInAt,
+    bool HasPictures) : IShowsPhotos
+{
+    /// <summary>A short-lived address of the photo for <c>GET /api/pictures/{ticket}</c> (D124), or null.</summary>
+    public string? Photo { get; set; }
+
+    void IShowsPhotos.SetPhotos(Func<string, string?> photoOf) => Photo = photoOf(Email);
+}
 
 /// <summary>The filters of the list of all accounts. <c>Active</c>: true or false for one kind only, left out for both.</summary>
 public record AccountListQuery(
@@ -86,14 +103,15 @@ public class StaffService(AppDbContext db, PasswordService passwords, AuthServic
                 a.IsActive,
                 a.TwoFactorEnabledAt,
                 a.CreatedAt,
-                a.LastSignInAt
+                a.LastSignInAt,
+                HasPictures = db.AccountPictures.Any(p => p.AccountEmail == a.Email)
             })
             .ToListAsync(ct);
         return new PagedResponse<AccountSummaryResponse>(
             items.Select(a => new AccountSummaryResponse(
                 a.Email, a.Role.ToString(), a.Name ?? a.Email,
                 a.Organization is { } o ? new OrganizationRef(o.Id, o.Name, o.Type) : null,
-                a.IsActive, a.TwoFactorEnabledAt is not null, a.CreatedAt, a.LastSignInAt)).ToList(),
+                a.IsActive, a.TwoFactorEnabledAt is not null, a.CreatedAt, a.LastSignInAt, a.HasPictures)).ToList(),
             await accounts.CountAsync(ct), page, pageSize);
     }
 

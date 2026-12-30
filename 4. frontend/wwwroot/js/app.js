@@ -133,6 +133,11 @@ window.tb = {
   },
   giveBack: function (field, text) { field.value = field.value ? text + "\n" + field.value : text; },
 
+  // ---- a link to a part of a page that comes only after the page has read its data: the browser found nothing to go to ----
+  showPart: function (part) {
+    if (location.hash === "#" + part.id) part.scrollIntoView();
+  },
+
   // ---- lists: the line marked with the arrow keys stays in sight ----
   show: function (id) {
     var line = document.getElementById(id);

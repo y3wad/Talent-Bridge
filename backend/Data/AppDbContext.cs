@@ -14,6 +14,7 @@ public class AppDbContext : DbContext
 
     // Table names come from these DbSet names (plural PascalCase).
     public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<AccountPicture> AccountPictures => Set<AccountPicture>();
     public DbSet<Admin> Admins => Set<Admin>();
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<College> Colleges => Set<College>();
@@ -70,6 +71,7 @@ public class AppDbContext : DbContext
         configurationBuilder.Properties<SupportThreadStatus>().HaveConversion<string>();
         configurationBuilder.Properties<MajorTransferStatus>().HaveConversion<string>();
         configurationBuilder.Properties<TwoFactorEventKind>().HaveConversion<string>();
+        configurationBuilder.Properties<PictureKind>().HaveConversion<string>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -138,6 +140,17 @@ public class AppDbContext : DbContext
             e.HasIndex(n => new { n.AccountEmail, n.Id });
             e.HasIndex(n => n.AccountEmail).HasFilter("\"ReadAt\" IS NULL").HasDatabaseName("IX_Notifications_Unread");
             e.HasOne(n => n.Account).WithMany().HasForeignKey(n => n.AccountEmail).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------- AccountPictures (D124): at most one photo and one background per account; the images are files ----------
+        modelBuilder.Entity<AccountPicture>(e =>
+        {
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Kind).HasMaxLength(20);
+            e.Property(p => p.Name).HasMaxLength(32);
+            e.HasIndex(p => new { p.AccountEmail, p.Kind }).IsUnique();
+            e.HasIndex(p => p.Name).IsUnique();
+            e.HasOne(p => p.Account).WithMany().HasForeignKey(p => p.AccountEmail).OnDelete(DeleteBehavior.Cascade);
         });
 
         // ---------- RefreshTokens (hashed, rotated; deleted with their account) ----------

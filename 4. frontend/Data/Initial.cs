@@ -15,6 +15,13 @@ public static class Initial
         return char.ToUpperInvariant(letter).ToString();
     }
 
+    /// <summary>A person's initials, of the first and the last name: YO, or ي‌ع with letters that do not join.</summary>
+    public static string Person(string? name)
+    {
+        var words = (name ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Where(word => word.Any(char.IsLetterOrDigit)).ToList();
+        return words.Count < 2 ? Of(name) : $"{Of(words[0])}\u200C{Of(words[^1])}";
+    }
+
     /// <summary>Always the same colour for the same thing.</summary>
     public static string Color(string? key) => Colors[(key ?? "").Aggregate(0, (sum, c) => (sum * 31 + c) % 1009) % Colors.Length];
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Backs up TalentBridge on Docker Compose (D79, D99): the database, the ID images and the Data Protection keys of the
-# backend and the website. See backend/Readme.md, "Backups".
+# Backs up TalentBridge on Docker Compose (D79, D99, D124): the database, the ID images, the profile pictures and the Data
+# Protection keys of the backend and the website. See backend/Readme.md, "Backups".
 #
 #   deploy/backup.sh <age public key file> <folder for the backups>
 #
@@ -22,8 +22,9 @@ trap 'rm -rf "$backup.partial"' EXIT
 docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' \
   | age -R "$recipient" > "$backup.partial/db.dump.age"
 
-# 2. The ID images and the backend's keys, then the website's keys, each through the image that owns them.
-docker compose run --rm -T --no-deps --entrypoint tar backend -C /data -cf - files keys \
+# 2. The ID images, the profile pictures and the backend's keys, then the website's keys, each through the image that owns
+#    them.
+docker compose run --rm -T --no-deps --entrypoint tar backend -C /data -cf - files pictures keys \
   | age -R "$recipient" > "$backup.partial/data.tar.age"
 docker compose run --rm -T --no-deps --entrypoint tar frontend -C /data -cf - keys \
   | age -R "$recipient" > "$backup.partial/frontend-keys.tar.age"

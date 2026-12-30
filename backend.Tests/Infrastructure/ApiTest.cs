@@ -37,7 +37,7 @@ public abstract class ApiTest(ApiFactory api) : IAsyncLifetime
     protected ApiFactory Api { get; } = api;
     private int _counter;
 
-    public Task InitializeAsync() => Api.ResetAsync();
+    public virtual Task InitializeAsync() => Api.ResetAsync();
     public Task DisposeAsync() => Task.CompletedTask;
 
     /// <summary>A unique suffix for names and emails within the test.</summary>

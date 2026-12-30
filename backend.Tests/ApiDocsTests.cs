@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using backend.Pictures;
 using backend.Tests.Infrastructure;
 using backend.Verification;
 using Microsoft.AspNetCore.Http;
@@ -49,7 +50,8 @@ public class ApiDocsTests(ApiFactory api) : ApiTest(api)
         var bodies = Bodies(document).ToList();
         Assert.True(bodies.Count > 60, $"Only {bodies.Count} request bodies were found.");
 
-        var missing = bodies.Where(b => b.Example is null).Select(b => b.Name).Distinct().ToList();
+        // The upload of a photo has nothing but the picture, which is picked in the page
+        var missing = bodies.Where(b => b.Example is null).Select(b => b.Name).Distinct().Except(["PUT /api/account/pictures/{kind}"]).ToList();
 
         Assert.True(missing.Count == 0, "Add an example for these request bodies in backend/Common/OpenApiSetup.cs: " + string.Join(", ", missing));
     }
@@ -62,7 +64,7 @@ public class ApiDocsTests(ApiFactory api) : ApiTest(api)
                     let form = operation.Operation["requestBody"]?["content"]?["multipart/form-data"]
                     where form is not null
                     from field in form["schema"]!["properties"]!.AsObject()
-                    where field.Key != nameof(ApplyRequest.Proof) // the picture
+                    where field.Key is not (nameof(ApplyRequest.Proof) or nameof(PictureUploadRequest.Picture)) // picked in the page
                     select (Name: $"{operation.Name}: {field.Key}", Example: field.Value!["examples"]?[0]);
 
         Assert.NotEmpty(forms);

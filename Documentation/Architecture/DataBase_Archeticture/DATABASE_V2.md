@@ -28,6 +28,7 @@ erDiagram
     Accounts ||--o{ TwoFactorEvents : "two-factor history"
     Accounts ||--o{ TwoFactorResets : "lost the phone"
     Accounts ||--o{ Notifications : "is told"
+    Accounts ||--o{ AccountPictures : "is shown with"
     Admins |o--o{ StudentVerifications : reviewed
     Admins |o--o{ Challenges : moderated
     Admins |o--o{ SupportThreads : "assigned to"
@@ -113,6 +114,13 @@ erDiagram
         string TargetId "nullable"
         DateTime CreatedAt
         DateTime ReadAt "nullable"
+    }
+    AccountPictures {
+        int Id PK
+        string AccountEmail FK
+        PictureKind Kind
+        string Name
+        DateTime UploadedAt
     }
     OutgoingEmails {
         int Id PK
@@ -469,6 +477,18 @@ What an account is told on the site (D104). Each row is written in the same save
 | TargetId | string? | varchar(36) | | The ID of the challenge or team whose page it leads to. Plain text, not a foreign key |
 | CreatedAt | DateTime | timestamptz | | When it happened (UTC) |
 | ReadAt | DateTime? | timestamptz | | When it was opened or marked as read (UTC) |
+
+### AccountPictures
+
+The photo and the profile background of an account (D124), at most one row of each kind. The files are not in the database: the backend makes two sizes of each picture and keeps them in a folder of their own (`Pictures:RootPath`), apart from the ID pictures. The upload itself is not kept.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier |
+| AccountEmail | string | text | FK → Accounts.Email | Whose picture it is. Unique together with `Kind` |
+| Kind | PictureKind | varchar(20) | | `Photo` or `Background` |
+| Name | string | varchar(32) | | 32 random hexadecimal digits: the start of the file names. A new one for every upload. Unique |
+| UploadedAt | DateTime | timestamptz | | When it was uploaded (UTC) |
 
 ### OutgoingEmails
 
@@ -907,7 +927,8 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 | JobOfferStatus | `Pending`, `Accepted`, `Declined`, `Withdrawn` |
 | SupportThreadStatus | `Open`, `Closed` |
 | MajorTransferStatus | `Pending`, `Accepted`, `Declined`, `Cancelled` |
-| NotificationKind | `TeamInvitation`, `InvitationAccepted`, `InvitationDeclined`, `RepresentationApproved`, `RepresentationDeclined`, `SubmissionWon`, `SubmissionNotSelected`, `SubmissionRejected`, `JobOffer`, `JobOfferWithdrawn`, `MajorChanged`, `MajorChangeDeclined`, `ChallengeOpened`, `ChallengeBlocked`, `JobOfferAccepted`, `JobOfferDeclined`, `RepresentationRequested`, `MajorChangeRequested`, `SolutionsToScore` |
+| NotificationKind | `TeamInvitation`, `InvitationAccepted`, `InvitationDeclined`, `RepresentationApproved`, `RepresentationDeclined`, `SubmissionWon`, `SubmissionNotSelected`, `SubmissionRejected`, `JobOffer`, `JobOfferWithdrawn`, `MajorChanged`, `MajorChangeDeclined`, `ChallengeOpened`, `ChallengeBlocked`, `JobOfferAccepted`, `JobOfferDeclined`, `RepresentationRequested`, `MajorChangeRequested`, `SolutionsToScore`, `PhotoRemoved`, `BackgroundRemoved` |
+| PictureKind | `Photo`, `Background` |
 | OutgoingEmailKind | `ApplicationDecided`, `TwoFactorReset` |
 | TwoFactorEventKind | `Enabled`, `Disabled`, `RecoveryCodeUsed`, `RecoveryCodesReplaced`, `ResetByAdmin`, `ResetByServerCommand`, `ResetRequested`, `ResetCancelled`, `ResetByOwner` |
 
@@ -929,6 +950,7 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 | Accounts | TwoFactorEvents | 1 : many (`AccountEmail`) | The account's two-factor history |
 | Accounts | TwoFactorResets | 1 : many (`AccountEmail`) | Resets asked for by email; at most one waits |
 | Accounts | Notifications | 1 : many (`AccountEmail`) | What the account is told on the site |
+| Accounts | AccountPictures | 1 : 0..2 (`AccountEmail`) | A photo and a background |
 | Admins | StudentVerifications | 0..1 : many (`ReviewedByAdminId`) | An Admin reviews many applications |
 | Admins | Challenges | 0..1 : many (`ModeratedByAdminId`) | An Admin can unblock or manually check challenges |
 | Admins | SupportThreads | 0..1 : many (`AssignedAdminId`) | An Admin handles many threads |
@@ -995,6 +1017,7 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 - **Two-factor authentication (D86):** TOTP secrets are kept in `Accounts`, encrypted with ASP.NET Core Data Protection, whose keys live in a folder outside the database (`DataProtection:KeysPath`). A database backup without that folder cannot decrypt the secrets, so both are backed up together. Recovery codes are stored hashed; the history of changes is in `TwoFactorEvents`.
 - **A lost phone (D108):** the migration `TwoFactorSelfReset` adds `TwoFactorResets` and `Accounts.PasswordResetAt`. `DoneAt` and `CancelledAt` are set with one statement each that only touches a row where both are empty, so a request is either cancelled or done, never both. The request, the use of the code and the count of the second email are saved in one transaction, which commits only after that email was sent.
 - **Two-factor authentication for Admins only (D123):** the migration `TwoFactorSuggestion` adds `Accounts.TwoFactorSuggestionDismissedAt`.
+- **Photos and backgrounds (D124):** the migration `AccountPictures` adds the table, which cascades from `Accounts`. Replacing a picture changes the row's `Name`, then deletes the old files. A job at startup and once a day deletes files older than an hour that no row names. The database and the folder are backed up together.
 - **Primary key types:** `Challenges.Id` and `Teams.Id` are `Guid` (`uuid` in PostgreSQL), generated in the application. `Accounts.Email` and `Students.Email` are email keys, so every reference to a student (`Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `TeamInvitations.StudentEmail`, `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`) is an email.
 - **Email keys:** always trim and lowercase emails before saving, so the key stays consistent across tables. A changed email must propagate from `Accounts` to every referencing table, including through `Students`. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it in the migration SQL for every foreign key that references `Accounts.Email` or `Students.Email` (see "Working with the schema"). `StudentVerifications.Email` is a plain column, kept as it was at application time.
 - **Partner universities:** only a university can be a partner. A partner needs an `EmailDomain`. Students of non-partner universities can use the whole site except `University` challenges.
@@ -1009,7 +1032,7 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 - **Job offers:** only representatives and evaluators of a company can send one. `RewardId` and `SubmissionId` are either both set (offer attached to a win) or both empty (offer on its own). Representatives of that company and Admins can withdraw an offer, which sets every `Pending` recipient to `Withdrawn`.
 - **Representative console:** representatives manage their organization's evaluators and see its representatives, and its ongoing and evaluated challenges. University representatives also get a read-only list of their students with their activity: the lead sees all of the university's students, a college representative only their college's (D55). Only Admins change or disable student accounts.
 - **Colleges and representatives (D55):** an Admin creates organizations and appoints each university's lead; the lead adds colleges and their representatives, moves representatives between colleges and can disable them. Replacing the lead either moves the old lead into a college or removes them: no lead role, no college and a disabled account, with their history kept (D56). A student's college comes from their major, so it is not stored twice. Students pick their major only once; afterwards a college representative changes it within the college, a move to another college is a transfer the receiving college accepts, and the lead and Admins change it directly. An ID applicant's major is checked by the Admin against the ID image (D56). When a representative's college or lead role changes, or the account is disabled, their live support connections change groups at once.
-- **Cascade rules** should be chosen deliberately in the EF Core configuration. `TeamMembers` and `TeamInvitations` cascade from `Teams`, `SubmissionMembers` from `Submissions`, `StudentSkills` from `Students`, `ChallengeCategories` and `ChallengeSkills` from `Challenges`, `JobOfferRecipients` from `JobOffers`, `SupportMessages` from `SupportThreads`, and `RefreshTokens`, `TwoFactorRecoveryCodes` and `TwoFactorResets` from `Accounts`. `RefreshTokens.ReplacedByTokenId` is set to null when the token it points to is deleted. Every other relationship uses `Restrict`, so deleting a team or challenge never silently deletes its submissions and evaluations.
+- **Cascade rules** should be chosen deliberately in the EF Core configuration. `TeamMembers` and `TeamInvitations` cascade from `Teams`, `SubmissionMembers` from `Submissions`, `StudentSkills` from `Students`, `ChallengeCategories` and `ChallengeSkills` from `Challenges`, `JobOfferRecipients` from `JobOffers`, `SupportMessages` from `SupportThreads`, and `RefreshTokens`, `TwoFactorRecoveryCodes`, `TwoFactorResets`, `Notifications` and `AccountPictures` from `Accounts`. `RefreshTokens.ReplacedByTokenId` is set to null when the token it points to is deleted. Every other relationship uses `Restrict`, so deleting a team or challenge never silently deletes its submissions and evaluations.
 - **Rules enforced by the database:** besides keys and unique indexes (`Admins.Email`, `Representatives.Email`, `Evaluators.Email`, `Skills.Name`, `Categories.Name`), a partial unique index allows one lead per organization (`IX_Representatives_OneLeadPerOrganization`), another one waiting two-factor reset per account (`IX_TwoFactorResets_Waiting`), expression indexes keep college names unique within a university and major names unique within a college ignoring case (`IX_Colleges_UniversityId_LowerName`, `IX_Majors_CollegeId_LowerName`; major names are also unique within the university, which the API checks), and check constraints enforce that a lead has no college (`CK_Representatives_LeadHasNoCollege`), that only a university can be a partner (`CK_Organizations_PartnerIsUniversity`), that a partner has an `EmailDomain` (`CK_Organizations_PartnerHasEmailDomain`), that `TargetUniversityId` is set exactly for `University` challenges (`CK_Challenges_TargetMatchesVisibility`), that a challenge's team size is at least 1 with the maximum not below the minimum (`CK_Challenges_TeamSize`) and its estimated hours are above 0 (`CK_Challenges_EstimatedHours`), and that a job offer has both or neither of `RewardId` and `SubmissionId` (`CK_JobOffers_WinLinkComplete`). A partial unique index (`IX_StudentVerifications_Email_Pending`) allows at most one `Pending` application per email, another (`IX_MajorTransfers_StudentEmail_Pending`) at most one `Pending` transfer per student, and a check constraint (`CK_MajorTransfers_DifferentMajors`) keeps a transfer's two majors different (D56). A major that students, transfers or applications use cannot be deleted.
 - **Changing and deleting rewards:** rewards are never deleted by cascade (`Restrict`). Only an `Admin` (TalentBridge site moderators and managers) can change or delete a reward, through an explicit override in the API (D52). A change records the Admin and the time. Deleting a reward that a job offer is attached to keeps the offer and its answers, and clears the offer's `RewardId` and `SubmissionId` together, so it becomes an offer on its own.
 - **Timestamps** use `DateTime` mapped to `timestamptz` and are always stored in UTC (`DateTime.UtcNow`). Npgsql rejects `DateTime` values with `Kind` other than `Utc` for `timestamptz` columns.
@@ -1031,7 +1054,7 @@ In the migration's `Up()`, recreate these foreign keys with `ON UPDATE CASCADE O
 - To `Accounts.Email`: `Admins.Email`, `Students.Email`, `Representatives.Email`, `Evaluators.Email`, `Challenges.PostedByEmail`, `JobOffers.SentByEmail`, `SupportThreads.OpenedByEmail`, `SupportMessages.SenderEmail`, `RefreshTokens.AccountEmail`, `Teams.RepresentationDecidedByEmail` (added by the `TeamsAndSubmissions` migration), `MajorTransfers.RequestedByEmail` and `MajorTransfers.DecidedByEmail` (added by the `MajorTransfers` migration), `TwoFactorEvents.AccountEmail` (added by the `TwoFactorAuthentication` migration)
 - To `Students.Email`: `Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `TeamInvitations.StudentEmail` and `SubmissionMembers.StudentEmail` (added by the `TeamsAndSubmissions` migration), `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`, `SupportThreads.ReportedStudentEmail` (added by the `SupportThreadReports` migration), `MajorTransfers.StudentEmail` (added by the `MajorTransfers` migration)
 
-The exceptions are `StudentSkills.StudentEmail` (a student's skills are deleted with the student), `RefreshTokens.AccountEmail` (added by the `AddRefreshTokens` migration; tokens are deleted with their account), `TwoFactorRecoveryCodes.AccountEmail` (added by the `TwoFactorAuthentication` migration) and `TwoFactorResets.AccountEmail` (added by the `TwoFactorSelfReset` migration): use `ON UPDATE CASCADE ON DELETE CASCADE` there.
+The exceptions are `StudentSkills.StudentEmail` (a student's skills are deleted with the student), `RefreshTokens.AccountEmail` (added by the `AddRefreshTokens` migration; tokens are deleted with their account), `TwoFactorRecoveryCodes.AccountEmail` (added by the `TwoFactorAuthentication` migration), `Notifications.AccountEmail` (added by the `NotificationsAndWaitingEmails` migration), `TwoFactorResets.AccountEmail` (added by the `TwoFactorSelfReset` migration) and `AccountPictures.AccountEmail` (added by the `AccountPictures` migration): use `ON UPDATE CASCADE ON DELETE CASCADE` there.
 
 Keep the connection string out of the repository. Use user secrets locally:
 

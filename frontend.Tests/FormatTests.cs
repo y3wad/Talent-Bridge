@@ -153,6 +153,18 @@ public class FormatTests
     [InlineData(null, "؟")]
     public void A_name_is_shown_as_its_first_letter(string? name, string letter) => Assert.Equal(letter, Initial.Of(name));
 
+    /// <summary>The first and the last name (D124). Between them stands a character that keeps two Arabic letters apart.</summary>
+    [Theory]
+    [InlineData("Sara Ahmad", "S\u200CA")]
+    [InlineData("sara mahmoud al ahmad", "S\u200CA")]
+    [InlineData("يزن محمد العبادي", "ي\u200Cع")]
+    [InlineData("  Omar  ", "O")]
+    [InlineData("Omar -", "O")]
+    [InlineData("omar@uni.example", "O")]
+    [InlineData("", "؟")]
+    [InlineData(null, "؟")]
+    public void A_person_is_shown_with_two_initials(string? name, string initials) => Assert.Equal(initials, Initial.Person(name));
+
     [Fact]
     public void The_same_thing_always_has_the_same_colour() =>
         Assert.Equal(Initial.Color("sara@uni.example"), Initial.Color("sara@uni.example"));

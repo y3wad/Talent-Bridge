@@ -158,6 +158,14 @@ classDiagram
         RepresentationRequested
         MajorChangeRequested
         SolutionsToScore
+        PhotoRemoved
+        BackgroundRemoved
+    }
+
+    class PictureKind {
+        <<enumeration>>
+        Photo
+        Background
     }
 
     class OutgoingEmailKind {
@@ -234,6 +242,16 @@ classDiagram
         +int Tries
         +DateTime? ConfirmedAt
         +DateTime? CancelledAt
+    }
+
+    class AccountPicture {
+        +int Id
+        +string AccountEmail
+        +PictureKind Kind
+        +string Name
+        +DateTime UploadedAt
+        --
+        +Account Account
     }
 
     class Notification {
@@ -750,6 +768,7 @@ classDiagram
     Account "1" o-- "0..*" TwoFactorEvent : "2FA history"
     Account "1" *-- "0..*" TwoFactorReset : "lost the phone"
     Account "1" *-- "0..*" Notification : "is told"
+    Account "1" *-- "0..2" AccountPicture : "is shown with"
 
     Admin "0..1" o-- "0..*" StudentVerification : reviewed
     Admin "0..1" o-- "0..*" Challenge : moderated
@@ -843,6 +862,7 @@ classDiagram
 | `TwoFactorEvent` | `TwoFactorEvents` | `Id` (int) | The history of an account's two-factor authentication: turned on or off, a recovery code used, codes replaced, reset by an Admin or by the server command (D86), and a reset by the owner: asked for, cancelled, done (D108). |
 | `TwoFactorReset` | `TwoFactorResets` | `Id` (int) | A student's or evaluator's request to turn two-factor authentication off after losing the phone and the recovery codes, with the time when it takes effect and the hash of the secret that cancels it (D108). At most one waits per account; deleted 30 days after it ended. |
 | `Notification` | `Notifications` | `Id` (long) | One line in an account's list of notifications, with the names it needs and the ID of the page it leads to (D104). The website writes the text. Deleted after 90 days. |
+| `AccountPicture` | `AccountPictures` | `Id` (int) | The photo or the background of an account (D124). Holds only the random name of its files, which are in a folder of their own. |
 | `OutgoingEmail` | `OutgoingEmails` | `Id` (int) | An email without a code, which waits until the day's emails have room for it (D104), or one that was sent at once and only counts (D108). |
 | `Admin` | `Admins` | `Id` (int) | Profile of a TalentBridge staff member (site moderator or manager), with name and job title. |
 | `Organization` | `Organizations` | `Id` (int) | A company or a university (`OrganizationType`). `IsPartner` marks a university that signed a collaboration agreement. |
@@ -932,13 +952,13 @@ modelBuilder.Entity<TeamMember>()
 `StudentVerification.VerifiedByEmailDomain(email, fullName, organizationId)` creates the `Verified` history row for a partner registration. `ApplyWithProof(...)` creates a `Pending` ID proof application with either a listed university or a typed name, never both; `RecordAiCheck` stores the AI flag (D53). The application may name a major of the listed university (`majorId`, never with a typed name); the Admin checks it against the ID image and may correct it at approval, and the final major is kept on the row and given to the student (D56). `Approve(adminId, organizationId, note)` and `Reject(adminId, note)` work only on a `Pending` attempt. They set `Status`, `ReviewedByAdminId`, `ReviewNote` and `ReviewedAt`; a rejection needs a note, an approval may have one, and `organizationId` is the university the Admin linked or the one created from the typed name (D53). `Approve` clears `PasswordHash` after the service moves it to the new `Account`. A rejected attempt keeps it, so the applicant can log in to see the result, until the retention job calls `MarkProofDeleted`, which sets `ProofDeletedAt` and clears the hash once the image is deleted. The service creates the `Account`, `Student` and (if needed) the `Organization` in the same transaction as `Approve`, with the application row locked.
 
 ### 8. Enum-to-String Conversions
-All C# enums (`AccountRole`, `OrganizationType`, `VerificationMethod`, `VerificationStatus`, `ChallengeVisibility`, `ChallengeStatus`, `ChallengeDifficulty`, `MemberRole`, `TeamInvitationStatus`, `RepresentationStatus`, `SubmissionStatus`, `RewardType`, `JobOfferStatus`, `SupportThreadStatus`, `MajorTransferStatus`, `TwoFactorEventKind`, `EmailCodePurpose`, `NotificationKind`, `OutgoingEmailKind`) are persisted as strings in PostgreSQL using `.HasConversion<string>()`. The database holds the member name exactly as written in C# (for example `Leader`), which keeps raw records human-readable.
+All C# enums (`AccountRole`, `OrganizationType`, `VerificationMethod`, `VerificationStatus`, `ChallengeVisibility`, `ChallengeStatus`, `ChallengeDifficulty`, `MemberRole`, `TeamInvitationStatus`, `RepresentationStatus`, `SubmissionStatus`, `RewardType`, `JobOfferStatus`, `SupportThreadStatus`, `MajorTransferStatus`, `TwoFactorEventKind`, `EmailCodePurpose`, `NotificationKind`, `OutgoingEmailKind`, `PictureKind`) are persisted as strings in PostgreSQL using `.HasConversion<string>()`. The database holds the member name exactly as written in C# (for example `Leader`), which keeps raw records human-readable.
 
 ### 9. Email Keys and Cascading Updates
 Because `Account.Email` and `Student.Email` are keys and foreign keys in several tables, normalize emails (trim, lowercase) before saving. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it to the migration SQL for the foreign keys that reference `Accounts.Email` or `Students.Email`. The full list is in `DATABASE_V2.md`.
 
 ### 10. Delete Behavior (Composition vs. Aggregation)
-- **Cascade Delete (`*--`):** Dependent child entities that have no standalone lifecycle: `TeamMember` and `TeamInvitation` with their `Team`, `SubmissionMember` with its `Submission`, `StudentSkill` with its `Student`, `ChallengeCategory` and `ChallengeSkill` with their `Challenge`, `JobOfferRecipient` with its `JobOffer`, `SupportMessage` with its `SupportThread`, and `RefreshToken`, `TwoFactorRecoveryCode` and `TwoFactorReset` with their `Account`. `RefreshToken.ReplacedByToken` is set to null when the replacing token is deleted.
+- **Cascade Delete (`*--`):** Dependent child entities that have no standalone lifecycle: `TeamMember` and `TeamInvitation` with their `Team`, `SubmissionMember` with its `Submission`, `StudentSkill` with its `Student`, `ChallengeCategory` and `ChallengeSkill` with their `Challenge`, `JobOfferRecipient` with its `JobOffer`, `SupportMessage` with its `SupportThread`, and `RefreshToken`, `TwoFactorRecoveryCode`, `TwoFactorReset`, `Notification` and `AccountPicture` with their `Account`. `RefreshToken.ReplacedByToken` is set to null when the replacing token is deleted.
 - **Restrict / SetNull (`o--`):** Historical and audit-sensitive records, such as `Submission`, `Evaluation`, `StudentVerification`, `JobOffer`, `SupportThread` and `TwoFactorEvent`, use `DeleteBehavior.Restrict` so deleting a `Team`, `Student`, `Evaluator` or `Admin` does not erase historical data. Accounts with history are disabled (`IsActive = false`) instead of deleted. `Challenge.CompletedByTeam` also uses `Restrict`, so a team that won a challenge cannot be deleted without resolving that link first.
 - **Rewards:** `Reward` uses `Restrict` and is never deleted by cascade. Rewards stay with their submission after the challenge is finished. Only an `Admin` (TalentBridge site moderators and managers) can change or delete a reward, through an explicit override in the API (D52): `UpdateByAdmin` applies the same rules as granting and records the Admin and the time; any reward can be deleted, including a winner's last one, and an offer attached to a deleted reward is kept as an offer on its own. The constructor checks the description and the amount rule (`Reward.AmountError`).
 
@@ -963,7 +983,8 @@ Because `Account.Email` and `Student.Email` are keys and foreign keys in several
 - Representatives are renamed by those who may add them: Admins, and a university's lead for its college representatives, not for the lead (D107).
 - Numbers on the home pages (D105): `StatisticsService` counts in the database when asked, with the same scope rules as the lists, and stores nothing. An answer is kept in memory for one minute per account; all Admins share one. A submission waits for a score when nobody has scored it and the review window is open (D48). A week starts on Sunday, in UTC.
 
-- **Who is told (D104):** a student: an invitation, the answers to their own, the decision about representing the university (every member), the result of a submission (the members recorded in it), a job offer or its withdrawal, a change of major. Whoever posted a challenge: an Admin opened or blocked it; when that account is disabled, the representatives who manage it. Whoever sent a job offer: each answer. The representatives who decide: a team's request, a transfer of a student. The challenge's evaluators: it takes no more solutions and some wait for a score. Nobody is told about their own action, and disabled accounts are left out. A notification is added to the same save as its action (`Notifier`).
+- **Who is told (D104):** a student: an invitation, the answers to their own, the decision about representing the university (every member), the result of a submission (the members recorded in it), a job offer or its withdrawal, a change of major. Whoever posted a challenge: an Admin opened or blocked it; when that account is disabled, the representatives who manage it. Whoever sent a job offer: each answer. The representatives who decide: a team's request, a transfer of a student. The challenge's evaluators: it takes no more solutions and some wait for a score. Everybody but Admins: an Admin removed their photo or background (D124). Nobody is told about their own action, and disabled accounts are left out. A notification is added to the same save as its action (`Notifier`).
+- **Photos (D124):** an answer that shows a person carries a ticket for their photo, so whoever may not see the person cannot open it either. `ShownPhotos` adds the tickets to every answer in one place, and leaves out students' photos when the reader is an evaluator. The members of a solution never have one. `PictureConverter` accepts JPEG, PNG and WebP by content, up to 5 MB, 10,000 pixels on a side and 40 million in all, and draws new images from them.
 - **Emails within the day's limit (D104):** codes and other emails count together (`EmailsOfTheDay`), except those a test site keeps in its folder (D122). Codes may use the whole total; an `OutgoingEmail` goes out only while fewer than the total minus `EmailCodes:KeptForCodes` were sent in the last 24 hours. It is sent at most once.
 
 ### 12. Sessions and Refresh Tokens

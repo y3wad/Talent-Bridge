@@ -1,11 +1,12 @@
-@* The head of a profile page (D121): the name with its letter, what it is, and a row of numbers.
+@* The head of a profile page (D121): the name with its picture or letter, what it is, and a row of numbers.
    Use:  <ProfileHead Name="@name" Line="…" Facts="…" Numbers="…">buttons</ProfileHead> *@
 @inherits TranslatedComponent
+@inject OwnPictures Own
 
 <section class="profile-head">
-  <div class="cover"></div>
+  <div class="cover">@if (Person) {<Background Ticket="@Own.Now.Background" Large="true" />}</div>
   <div class="head-body">
-    <div class="big-logo @(Person ? "person" : "")" aria-hidden="true">@Initial.Of(Name)</div>
+    <div class="big-logo @(Person ? "person" : "")" aria-hidden="true">@if (Person) {<Photo Ticket="@Own.Now.Photo" Name="@Name" Large="true" />} else {@Initial.Of(Name)}</div>
     <div class="head-info">
       <h1><bdi>@Name</bdi>@if (Mark is not null) {<span class="verified"><Icon Name="badge-check" />@Mark</span>}</h1>
       @if (Line is not null)
@@ -34,7 +35,7 @@
 
 @code {
     [Parameter, EditorRequired] public string? Name { get; set; }
-    /// <summary>A person: the letter is in a circle.</summary>
+    /// <summary>The visitor's own profile: with their photo, or the initials, in a circle, and their background (D124).</summary>
     [Parameter] public bool Person { get; set; }
     /// <summary>A mark beside the name, such as "Partner university".</summary>
     [Parameter] public string? Mark { get; set; }
@@ -43,4 +44,14 @@
     /// <summary>Null: it could not be read.</summary>
     [Parameter] public IReadOnlyList<(string Label, string? Number)> Numbers { get; set; } = [];
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override Task OnInitializedAsync()
+    {
+        Own.Changed += Redraw;
+        return Person ? Own.LoadAsync() : Task.CompletedTask;
+    }
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
+
+    protected override void OnDispose() => Own.Changed -= Redraw;
 }

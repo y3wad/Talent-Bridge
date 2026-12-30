@@ -1,5 +1,5 @@
 @* The profile of the representative's own company or university (UC33, D121): what TalentBridge knows about it, its people, the
-   challenges it posted and the solutions that won. The TalentBridge team keeps its name, city and email domain. *@
+   challenges it posted and the solutions that won, and the representative's own photo (D124). The TalentBridge team keeps its name, city and email domain. *@
 @inherits DataPage
 @using TalentBridge.Api
 @using TalentBridge.Auth
@@ -72,6 +72,8 @@ else
       </div>
 
       <div>
+        <MyPictures WithCard="true" />
+
         <section class="panel">
           <h2><Icon Name="info" />@L.T("البيانات المسجلة", "Registered details")</h2>
           <dl class="facts">

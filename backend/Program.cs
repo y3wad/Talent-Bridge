@@ -7,6 +7,7 @@ using backend.Email;
 using backend.Evaluations;
 using backend.JobOffers;
 using backend.Notifications;
+using backend.Pictures;
 using backend.Statistics;
 using backend.Students;
 using backend.Submissions;
@@ -224,6 +225,14 @@ builder.Services.AddHttpClient<IIdVerificationAi, HttpIdVerificationAi>((service
 });
 builder.Services.AddSingleton<ApplicationRateLimiter>();
 
+// ---------- Profile photos and backgrounds (D124), apart from the ID images ----------
+builder.Services.Configure<PictureOptions>(builder.Configuration.GetSection(PictureOptions.SectionName));
+builder.Services.AddSingleton<PictureFiles>();
+builder.Services.AddSingleton<PictureTickets>();
+builder.Services.AddSingleton<PictureUploadLimiter>();
+builder.Services.AddScoped<PictureService>();
+builder.Services.AddHostedService<PictureCleanup>();
+
 // ---------- Health (D77): GET /health; the database decides, the AI services only report Degraded ----------
 builder.Services.AddTalentBridgeHealth(builder.Configuration);
 builder.Services.AddScoped<UniversityService>();
@@ -320,16 +329,24 @@ builder.Services.AddTalentBridgeForwardedHeaders(builder.Configuration);
 builder.Services.AddTalentBridgeCors(builder.Configuration);
 
 // Enums are read and written as their names ("Public", "Open"), as stored in the database.
-builder.Services.AddControllers()
+builder.Services.AddControllers(o => o.Filters.Add<ShownPhotos>()) // the photos in every answer that shows people (D124)
     .ConfigureApiBehaviorOptions(TooLargeRequests.Configure)
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 // OpenAPI document with the JWT bearer scheme; served with Swagger UI in development only (D61).
 builder.Services.AddTalentBridgeOpenApi();
 
-// Outside Development: the ID image folder must be set and writable, or the startup stops (D85).
+// Outside Development: the folders for the ID images and for the profile pictures must be set and writable, or the startup
+// stops (D85), and they must not be the same (D124).
 if (!builder.Environment.IsDevelopment())
-    StartupChecks.RequireWritableFolder(builder.Configuration["FileStorage:RootPath"], "FileStorage:RootPath",
+{
+    var (idImages, pictures) = (builder.Configuration["FileStorage:RootPath"], builder.Configuration["Pictures:RootPath"]);
+    StartupChecks.RequireWritableFolder(idImages, "FileStorage:RootPath",
         "for student ID images, outside the web root and the app folder, on a persistent volume");
+    StartupChecks.RequireWritableFolder(pictures, "Pictures:RootPath",
+        "for the profile pictures, outside the web root and the app folder, on a persistent volume");
+    if (Path.GetFullPath(idImages!) == Path.GetFullPath(pictures!))
+        throw new InvalidOperationException("Pictures:RootPath must not be the folder of the ID images (FileStorage:RootPath). Set the Pictures__RootPath environment variable to another folder.");
+}
 
 var app = builder.Build();
 

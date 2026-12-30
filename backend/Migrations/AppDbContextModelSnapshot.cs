@@ -65,6 +65,42 @@ namespace backend.Migrations
                     b.ToTable("Accounts");
                 });
 
+            modelBuilder.Entity("backend.Models.AccountPicture", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AccountEmail")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("AccountEmail", "Kind")
+                        .IsUnique();
+
+                    b.ToTable("AccountPictures");
+                });
+
             modelBuilder.Entity("backend.Models.Admin", b =>
                 {
                     b.Property<int>("Id")
@@ -1344,6 +1380,17 @@ namespace backend.Migrations
                         .IsUnique();
 
                     b.ToTable("TwoFactorResets");
+                });
+
+            modelBuilder.Entity("backend.Models.AccountPicture", b =>
+                {
+                    b.HasOne("backend.Models.Account", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountEmail")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Account");
                 });
 
             modelBuilder.Entity("backend.Models.Admin", b =>

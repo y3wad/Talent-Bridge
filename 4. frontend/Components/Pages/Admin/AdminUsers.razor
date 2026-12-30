@@ -87,7 +87,8 @@
               {
                   var own = string.Equals(account.Email, Session.Account?.Email, StringComparison.OrdinalIgnoreCase);
                   var role = RoleNames.FirstOrDefault(r => r.Role == account.Role).One ?? account.Role;
-                  <PersonRow @key="account.Email" Person="account" Mark="@(own ? L.T("أنت", "You") : null)" CanManage="!own" ByAdmin="account.TwoFactorEnabled" OnChanged="ReadAsync">
+                  <PersonRow @key="account.Email" Person="account" Mark="@(own ? L.T("أنت", "You") : null)" CanManage="!own" ByAdmin="account.TwoFactorEnabled" OnChanged="ReadAsync"
+                             Below="@(account.HasPictures ? PicturesOf(account) : null)">
                     <Facts>
                       <span><Icon Name="user" />@role</span>
                       @if (account.Organization is { } place)
@@ -136,6 +137,8 @@
         (Roles.Evaluator, L.T("مقيّم", "Evaluator"), L.T("المقيّمون", "Evaluators")),
         (Roles.Admin, L.T("مسؤول المنصة", "Platform admin"), L.T("مسؤولو المنصة", "Platform admins")),
     ];
+
+    private RenderFragment PicturesOf(AccountSummaryResponse account) =>@<AccountPictures Email="@account.Email" Name="@account.Name" OnChanged="ReadAsync" />;
 
     protected override void OnInitialized() => organizations = new OrganizationSearch(Api);
 

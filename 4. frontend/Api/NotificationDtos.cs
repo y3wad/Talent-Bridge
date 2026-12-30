@@ -5,7 +5,8 @@ public enum NotificationKind
 {
     TeamInvitation, InvitationAccepted, InvitationDeclined, RepresentationApproved, RepresentationDeclined,
     SubmissionWon, SubmissionNotSelected, SubmissionRejected, JobOffer, JobOfferWithdrawn, MajorChanged, MajorChangeDeclined,
-    ChallengeOpened, ChallengeBlocked, JobOfferAccepted, JobOfferDeclined, RepresentationRequested, MajorChangeRequested, SolutionsToScore
+    ChallengeOpened, ChallengeBlocked, JobOfferAccepted, JobOfferDeclined, RepresentationRequested, MajorChangeRequested, SolutionsToScore,
+    PhotoRemoved, BackgroundRemoved
 }
 
 /// <summary>

@@ -33,6 +33,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public FakeIdAi IdAi { get; } = new();
     public FakeEmailSender Emails { get; } = new();
     public string FilesRoot { get; } = Path.Combine(Path.GetTempPath(), "talentbridge-tests", Guid.NewGuid().ToString("N"));
+    /// <summary>The profile pictures (D124).</summary>
+    public string PicturesRoot => FilesRoot + "-pictures";
     /// <summary>The Data Protection keys of this test API (D86), next to its files and deleted with them.</summary>
     public string KeysRoot => FilesRoot + "-keys";
 
@@ -49,7 +51,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public new async Task DisposeAsync()
     {
         await base.DisposeAsync();
-        foreach (var folder in new[] { FilesRoot, KeysRoot })
+        foreach (var folder in new[] { FilesRoot, PicturesRoot, KeysRoot })
             try { Directory.Delete(folder, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
@@ -62,6 +64,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("Seed:AdminName", "Test Admin");
         builder.UseSetting("FileStorage:RootPath", FilesRoot);
+        builder.UseSetting("Pictures:RootPath", PicturesRoot);
         builder.UseSetting("DataProtection:KeysPath", KeysRoot);
         // The helpers sign Admins and Representatives in many times a second, which replay protection would refuse;
         // the two-factor tests turn the requirement back on in their own API (D86).

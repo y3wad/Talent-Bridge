@@ -92,6 +92,7 @@ Built on 26 December 2026 (D88 to D91); the 2FA settings came with the Settings 
 | Confirming the email address before both: a 6-digit code | `POST /api/auth/email-code`, `/email-code/confirm` | The first step of `Register` (D100) | None | Done |
 | A forgotten password, for every role: a code by email, then a new password | `POST /api/auth/password-reset`, `/password-reset/confirm` | `ForgotPassword` (`/forgot-password`), from the sign-in page (D103) | None | Done |
 | A lost phone, for students and evaluators: a code by email, then two-factor authentication is turned off after 48 hours; cancelling it | `POST /api/auth/2fa/reset`, `/reset/confirm`, `/reset/cancel` | `LostPhone` (`/lost-phone`), from the page that asks for the code, and `KeepTwoStep` (`/keep-two-step`), from the email (D108) | None | Done |
+| Own photo and background: upload, replace, remove | `GET /api/account/pictures`, `PUT` and `DELETE /api/account/pictures/{kind}`, `GET /api/pictures/{ticket}` | `<MyPictures>` on every role's profile page; the photo wherever the person is shown | None | Done (D124) |
 | Application result at login: Pending, Rejected (with the note), Approved (then signs in) | `POST /api/auth/login` (403 with the application) | None | Handled in the sign-in flow | Done; an email with the result: 7 |
 
 ## Student

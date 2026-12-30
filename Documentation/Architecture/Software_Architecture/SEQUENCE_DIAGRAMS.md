@@ -1753,6 +1753,63 @@ sequenceDiagram
 
 ---
 
+## 20. A Photo or a Profile Background
+
+Every signed-in user can have both (D124). The backend makes its own images from the upload and keeps nothing else of it. There is no address for a person's picture: an answer that shows the person carries a ticket, which works only for the account that got the answer, for one to two hours.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant C as Client
+    participant A as API
+    participant S as PictureService
+    participant FS as Picture folder
+    participant DB as Database
+
+    U->>C: Choose a picture on the profile page
+    C->>A: PUT /api/account/pictures/Photo (form field Picture)
+    A->>S: UploadAsync
+    alt More than 10 uploads in one hour
+        S-->>A: Refused
+        A-->>C: 429 with the time to wait
+    else Not a JPEG, PNG or WebP by its content, too small, too many pixels, or damaged
+        S-->>A: Refused
+        A-->>C: 400 with the reason, nothing changed
+    else A picture
+        S->>S: Decode, turn it upright, crop the middle, save two sizes as WebP
+        S->>FS: Write both under a new random name
+        S->>DB: Save the name in AccountPictures
+        S->>FS: Delete the files of the picture before
+        A-->>C: 200 with new tickets for both pictures
+    end
+
+    Note over U,DB: Somebody who may see this person
+    U->>C: Open the team page
+    C->>A: GET /api/teams/{id}
+    A->>DB: The team, then the photos of the people in the answer
+    A-->>C: The team, with a ticket for each photo (never a student's photo for an evaluator)
+    C->>A: GET /api/pictures/{ticket}?size=Small
+    A->>S: Check the signature, the hour and the account of the ticket
+    alt Valid, and the picture is still there
+        S->>FS: Read the image
+        A-->>C: 200 image/webp, no-store
+    else
+        A-->>C: 404, the initials are shown
+    end
+
+    Note over U,DB: An Admin removes an unsuitable picture
+    U->>C: Open the account's pictures, remove one
+    C->>A: DELETE /api/admin/accounts/{email}/pictures/Photo
+    S->>DB: Delete the row, add a Notification for the owner
+    S->>FS: Delete the files
+    A-->>C: 200 with the pictures that are left
+```
+
+At startup and once a day a job deletes files older than an hour that no row names, for example after a restore.
+
+---
+
 ## Flow Summary
 
 | # | Flow | Main actor | Entities touched |
@@ -1776,6 +1833,7 @@ sequenceDiagram
 | 17 | A student's profile, skills and the setup after the first sign-in | Student | `Student`, `StudentSkill`, `Skill`, `Major`, `Challenge` |
 | 18 | Notifications on the site, and emails that wait for room | Student, representative, evaluator, mail server | `Notification`, `OutgoingEmail`, `EmailConfirmation`, `Challenge` |
 | 19 | A lost phone: two-factor authentication turned off with the password, a code by email and a wait of 48 hours; the link that cancels | Student, evaluator, mail server | `TwoFactorReset`, `TwoFactorEvent`, `EmailConfirmation`, `Account`, `OutgoingEmail` |
+| 20 | Upload, replace, remove and show a photo or a profile background; removal by an Admin | All roles, Admin | `AccountPicture`, `Notification`, `Account` |
 
 ---
 
@@ -1806,6 +1864,10 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `POST /api/auth/2fa/reset/cancel` | Anyone with the secret from the email | 19 | Cancel that |
 | `POST /api/auth/2fa/recovery-codes` | Any signed-in user | 14 | Replace the recovery codes |
 | `POST /api/auth/2fa/suggestion/dismiss` | Any signed-in user | 14 | Do not suggest two-factor authentication to this account again (D123) |
+| `GET /api/account/pictures` | Any signed-in user | 20 | Tickets for the own photo and background (D124) |
+| `PUT /api/account/pictures/{kind}` | Any signed-in user | 20 | Upload or replace one (`Photo` or `Background`; at most 10 an hour) |
+| `DELETE /api/account/pictures/{kind}` | Any signed-in user | 20 | Remove one |
+| `GET /api/pictures/{ticket}` | The account that got the ticket | 20 | The image in WebP; `size` is `Small` or `Large` |
 | `POST /api/auth/2fa/disable` | Any signed-in user | 14 | Turn it off (roles that may) |
 | `GET /api/admin/staff` | Admin | 12 | List the Admins |
 | `POST /api/admin/staff` | Admin | 12 | Add an Admin |
@@ -1814,6 +1876,8 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `POST /api/admin/accounts/{email}/disable` | Admin | 12 | Disable an account and end its sessions |
 | `POST /api/admin/accounts/{email}/enable` | Admin | 12 | Enable it again |
 | `POST /api/admin/accounts/{email}/2fa/reset` | Admin | 14 | Reset another account's two-factor authentication |
+| `GET /api/admin/accounts/{email}/pictures` | Admin | 20 | Tickets for the photo and background of an account |
+| `DELETE /api/admin/accounts/{email}/pictures/{kind}` | Admin | 20 | Remove one; the owner gets a notification |
 
 ### Student applications with an ID
 

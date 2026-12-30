@@ -1,0 +1,34 @@
+@* A person's photo, or the initials without one (D124). It fills the round tile around it, which keeps its colour for the initials.
+   Use:  <span class="tile round @Initial.Color(p.Email)" aria-hidden="true"><Photo Ticket="@p.Photo" Name="@p.Name" /></span> *@
+@inject Photos Photos
+
+@if (image is not null)
+{
+    <img class="photo" src="@image" alt="">
+}
+else
+{
+    @Initial.Person(Name)
+}
+
+@code {
+    /// <summary>What the API's answer about this person has under Photo.</summary>
+    [Parameter, EditorRequired] public string? Ticket { get; set; }
+    [Parameter, EditorRequired] public string? Name { get; set; }
+    /// <summary>320 pixels wide instead of 96, for a profile page.</summary>
+    [Parameter] public bool Large { get; set; }
+
+    private string? image, shown;
+
+    // The photo before stays until the new one is here.
+    protected override async Task OnParametersSetAsync()
+    {
+        var name = Photos.NameOf(Ticket);
+        if (name == shown)
+            return;
+        shown = name;
+        var read = name is null ? null : await Photos.GetAsync(Ticket!, Large);
+        if (name == shown) // it may have changed again in the meantime
+            image = read;
+    }
+}

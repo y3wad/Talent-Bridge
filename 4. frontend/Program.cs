@@ -55,6 +55,8 @@ builder.Services.AddScoped<LanguageState>();      // Arabic / English (D95)
 builder.Services.AddScoped<VisitorClock>();       // the browser's time zone (D101)
 builder.Services.AddScoped<ISupportLive, SupportLive>(); // news about support conversations as they happen (D120)
 
+builder.Services.AddScoped<Photos>();              // people's pictures (D124)
+builder.Services.AddScoped<OwnPictures>();
 builder.Services.AddScoped<UnreadNotifications>(); // the number on the bell (D104)
 builder.Services.AddScoped<UniversityCounts>();   // university: the numbers in the sidebar (D117)
 builder.Services.AddScoped<AdminCounts>();        // admin: the numbers in the sidebar (D113, D116)

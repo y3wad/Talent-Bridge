@@ -37,6 +37,9 @@ public static partial class NotificationTexts
         // a university
         NotificationKind.RepresentationRequested => new("inbox", "blue", "يطلب {name} أن يمثّل الجامعة في تحدي {title}.", "The team {name} asks to represent the university in the challenge {title}."),
         NotificationKind.MajorChangeRequested => new("arrow-up-down", "blue", "يطلب {name} النقل إلى تخصص {title}.", "{name} asks for a transfer to the major {title}."),
+        // everybody (D124)
+        NotificationKind.PhotoRemoved => new("camera", "red", "حذف فريق المنصة صورتك الشخصية. يمكنك اختيار صورة أخرى.", "The platform's team removed your photo. You can choose another one."),
+        NotificationKind.BackgroundRemoved => new("image", "red", "حذف فريق المنصة خلفية ملفك. يمكنك اختيار صورة أخرى.", "The platform's team removed the background of your profile. You can choose another one."),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A kind without a text."),
     };
 
@@ -70,6 +73,7 @@ public static partial class NotificationTexts
             NotificationKind.JobOfferAccepted or NotificationKind.JobOfferDeclined => $"{home}/offers",
             NotificationKind.RepresentationRequested => "university/requests",
             NotificationKind.MajorChangeRequested => "university/transfers",
+            NotificationKind.PhotoRemoved or NotificationKind.BackgroundRemoved => $"{(account.IsStudent ? "" : home + "/")}profile#pictures",
             _ => $"{home}/challenges/{notification.TargetId}",
         };
     }

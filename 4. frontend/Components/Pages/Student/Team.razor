@@ -110,7 +110,7 @@
               @foreach (var member in team.Members)
               {
                   <li @key="member.Email">
-                    <span class="tile round @Initial.Color(member.Email)" aria-hidden="true">@Initial.Of(member.FullName)</span>
+                    <span class="tile round @Initial.Color(member.Email)" aria-hidden="true"><Photo Ticket="@member.Photo" Name="@member.FullName" /></span>
                     <div class="m-info">
                       <strong><bdi>@member.FullName</bdi>@if (IsMe(member.Email)) {<span class="you">@L.T("أنت", "You")</span>}</strong>
                       <small>@if (member.Role == MemberRole.Leader) {<Icon Name="crown" />}@L.Label(member.Role) · <bdi>@member.University.Name</bdi></small>
@@ -124,7 +124,7 @@
               @foreach (var invited in team.PendingInvitations)
               {
                   <li @key="invited.Id" class="waiting">
-                    <span class="tile round gray" aria-hidden="true">@Initial.Of(invited.StudentName)</span>
+                    <span class="tile round gray" aria-hidden="true"><Photo Ticket="@invited.StudentPhoto" Name="@invited.StudentName" /></span>
                     <div class="m-info">
                       <strong><bdi>@invited.StudentName</bdi></strong>
                       <small><Icon Name="hourglass" />@L.T("دعوة بانتظار الرد", "Invited, no answer yet") · <bdi>@invited.StudentEmail</bdi></small>

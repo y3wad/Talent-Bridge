@@ -29,7 +29,7 @@
     @foreach (var student in Offer.Recipients)
     {
         <li class="person" @key="student.Email">
-          <span class="tile round @Initial.Color(student.Email)" aria-hidden="true">@Initial.Of(student.FullName)</span>
+          <span class="tile round @Initial.Color(student.Email)" aria-hidden="true"><Photo Ticket="@student.Photo" Name="@student.FullName" /></span>
           <div class="person-who">
             <strong><bdi>@student.FullName</bdi></strong>
             <small><bdi>@student.Email</bdi></small>

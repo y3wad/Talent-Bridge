@@ -59,7 +59,7 @@ else
               <li class="msg @(IsMine(message) ? "mine" : "") @(message.FromAdmin ? "staff" : "")" @key="message.Id">
                 @if (newDay || before!.SenderEmail != message.SenderEmail)
                 {
-                    <p class="msg-who">@if (IsMine(message)) {@L.T("أنت", "You")} else {<bdi>@message.SenderName</bdi>}@if (message.FromAdmin) {<span class="stage blue">TalentBridge</span>}</p>
+                    <p class="msg-who">@if (IsMine(message)) {@L.T("أنت", "You")} else {<span class="tile round small @Initial.Color(message.SenderEmail)" aria-hidden="true"><Photo Ticket="@PhotoOf(message)" Name="@message.SenderName" /></span><bdi>@message.SenderName</bdi>}@if (message.FromAdmin) {<span class="stage blue">TalentBridge</span>}</p>
                 }
                 <div class="bubble"><p dir="auto">@message.Body</p><time datetime="@message.SentAt.ToString("o")">@L.Time(TimeOnly.FromDateTime(Clock.ToLocal(message.SentAt)))</time></div>
               </li>
@@ -113,6 +113,8 @@ else
     private sealed class Draft(string body) { public string Body { get; } = body; }
 
     private bool IsMine(MessageResponse message) => string.Equals(message.SenderEmail, Session.Account?.Email, StringComparison.OrdinalIgnoreCase);
+    /// <summary>A live message comes without the photo (D124); an earlier one of the same person has it, or none if they have no photo.</summary>
+    private string? PhotoOf(MessageResponse message) => message.Photo ?? messages.Values.LastOrDefault(m => m.SenderEmail == message.SenderEmail && m.Photo is not null)?.Photo;
     private DateTime DayOf(MessageResponse message) => Clock.ToLocal(message.SentAt).Date;
 
     protected override void OnInitialized()
@@ -166,12 +168,17 @@ else
 
     private void OnMissed() => InvokeAsync(async () => { await ReadAsync(); StateHasChanged(); });
 
-    private void OnMessageAdded(MessageResponse message) => InvokeAsync(() =>
+    private void OnMessageAdded(MessageResponse message) => InvokeAsync(async () =>
     {
+        var known = IsMine(message) || messages.Values.Any(m => m.SenderEmail == message.SenderEmail);
         if (message.ThreadId != Id || !messages.TryAdd(message.Id, message))
             return;
         if (IsMine(message) && sending.Find(d => d.Body == message.Body) is { } arrived)
             sending.Remove(arrived); // before the API has answered: it must not be shown twice
+        StateHasChanged();
+        if (known)
+            return;
+        await ReadAsync(); // the first message of somebody else: only the API's answer has their photo
         StateHasChanged();
     });
 

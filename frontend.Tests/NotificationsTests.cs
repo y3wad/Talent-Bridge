@@ -39,8 +39,9 @@ public class NotificationsTests
         Assert.True(RazorText.HasArabic(look.Arabic));
         Assert.False(RazorText.HasArabic(look.English));
         Assert.Contains($"id=\"{look.Icon}\"", File.ReadAllText(Path.Combine(RazorText.Frontend, "wwwroot", "icons.svg")));
-        // Both languages say the same names, and the title always
-        Assert.All([look.Arabic, look.English], text => Assert.Contains("{title}", text));
+        // Both languages say the same names, and the title always, except about the reader's own pictures (D124)
+        var own = kind is NotificationKind.PhotoRemoved or NotificationKind.BackgroundRemoved;
+        Assert.All([look.Arabic, look.English], text => Assert.Equal(!own, text.Contains("{title}")));
         Assert.Equal(look.Arabic.Contains("{name}"), look.English.Contains("{name}"));
         Assert.All([true, false], english => Assert.DoesNotContain("{", string.Concat(NotificationTexts.Parts(note, english).Select(p => p.Text))));
     }
@@ -67,6 +68,10 @@ public class NotificationsTests
     [InlineData(NotificationKind.JobOfferDeclined, "Evaluator", "evaluator/offers")]
     [InlineData(NotificationKind.RepresentationRequested, "University", "university/requests")]
     [InlineData(NotificationKind.MajorChangeRequested, "University", "university/transfers")]
+    [InlineData(NotificationKind.PhotoRemoved, "Student", "profile#pictures")]
+    [InlineData(NotificationKind.PhotoRemoved, "Company", "company/profile#pictures")]
+    [InlineData(NotificationKind.BackgroundRemoved, "University", "university/profile#pictures")]
+    [InlineData(NotificationKind.BackgroundRemoved, "Evaluator", "evaluator/profile#pictures")]
     public void Each_leads_to_the_page_it_is_about(NotificationKind kind, string reader, string address)
     {
         var account = new AccountInfo("a@x.example", reader is "Company" or "University" ? Roles.Representative : reader, null, 1, "X", reader == "University" ? reader : "Company", false, null, null);
@@ -76,7 +81,7 @@ public class NotificationsTests
 
         Assert.Equal(address.Replace("ID", id), found);
         var pages = typeof(LanguageState).Assembly.GetTypes().SelectMany(t => t.GetCustomAttributes(typeof(RouteAttribute), false)).Cast<RouteAttribute>().Select(r => r.Template);
-        Assert.Contains("/" + address.Replace("ID", "{Id:guid}"), pages);
+        Assert.Contains("/" + address.Split('#')[0].Replace("ID", "{Id:guid}"), pages);
     }
 
     // ---------- the bell ----------

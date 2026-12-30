@@ -39,14 +39,16 @@ FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
-# The ID image folder (D11) and the Data Protection keys (D86): volumes in Compose, owned by the app user, private.
-RUN mkdir -p /data/files /data/keys \
-    && chown "$APP_UID:$APP_UID" /data/files /data/keys \
-    && chmod 700 /data/files /data/keys
+# The ID images (D11), the profile pictures (D124) and the Data Protection keys (D86): volumes in Compose, owned by the
+# app user, private.
+RUN mkdir -p /data/files /data/pictures /data/keys \
+    && chown "$APP_UID:$APP_UID" /data/files /data/pictures /data/keys \
+    && chmod 700 /data/files /data/pictures /data/keys
 WORKDIR /app
 COPY --from=build /app/publish ./
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     FileStorage__RootPath=/data/files \
+    Pictures__RootPath=/data/pictures \
     DataProtection__KeysPath=/data/keys
 USER $APP_UID
 EXPOSE 8080

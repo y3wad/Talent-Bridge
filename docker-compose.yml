@@ -71,9 +71,12 @@ services:
       Email__SiteAddress: https://${SITE_HOST}
       EmailCodes__DailyTotal: ${EMAIL_CODES_DAILY_TOTAL:-270}
       EmailCodes__KeptForCodes: ${EMAILS_KEPT_FOR_CODES:-100}
-      # Set by the image: ASPNETCORE_HTTP_PORTS=8080, FileStorage__RootPath=/data/files, DataProtection__KeysPath=/data/keys.
+      # Set by the image: ASPNETCORE_HTTP_PORTS=8080, FileStorage__RootPath=/data/files,
+      # Pictures__RootPath=/data/pictures, DataProtection__KeysPath=/data/keys.
     volumes:
       - id-files:/data/files
+      # Profile photos and backgrounds (D124), apart from the ID images.
+      - pictures:/data/pictures
       - dataprotection-keys:/data/keys
     ports:
       # Loopback only: the reverse proxy on the host forwards to it; never publish it on every address.
@@ -167,6 +170,7 @@ networks:
 volumes:
   db-data:
   id-files:
+  pictures:
   dataprotection-keys:
   frontend-keys:
   text-ai-cache:

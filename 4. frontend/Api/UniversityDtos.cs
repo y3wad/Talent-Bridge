@@ -8,7 +8,7 @@ namespace TalentBridge.Api;
 /// <summary>A student as the university's representatives and the Admins see them: the major, and what they have done so far.</summary>
 public sealed record UniversityStudentResponse(
     string Email, string FullName, MajorRef? Major, CollegeRef? College, bool IsActive,
-    int TeamCount, int SubmissionCount, int RewardCount, int JobOfferCount)
+    int TeamCount, int SubmissionCount, int RewardCount, int JobOfferCount, string? Photo = null)
 {
     /// <summary>The API gives at most so many students at once, by name.</summary>
     public const int MostAtOnce = 500;
@@ -17,7 +17,7 @@ public sealed record UniversityStudentResponse(
 /// <summary>Cancelled: by the college that asked, or because the major was changed in the meantime.</summary>
 public enum MajorTransferStatus { Pending, Accepted, Declined, Cancelled }
 
-public sealed record StudentRef(string Email, string FullName);
+public sealed record StudentRef(string Email, string FullName, string? Photo = null);
 
 public sealed record MajorInCollege(MajorRef Major, CollegeRef College);
 

@@ -6,7 +6,7 @@
   @foreach (var member in Members)
   {
       <li>
-        <span class="tile round @Initial.Color(member.Email)" aria-hidden="true">@Initial.Of(member.FullName)</span>
+        <span class="tile round @Initial.Color(member.Email)" aria-hidden="true"><Photo Ticket="@PhotoOf?.Invoke(member.Email)" Name="@member.FullName" /></span>
         <span><strong><bdi>@member.FullName</bdi></strong><small>@L.Label(member.Role)</small>@if (WithEmail) {<small><bdi>@member.Email</bdi></small>}</span>
       </li>
   }
@@ -16,4 +16,6 @@
     [Parameter, EditorRequired] public IReadOnlyList<SubmissionMemberResponse> Members { get; set; } = [];
     /// <summary>For the organization, which may want to write to them.</summary>
     [Parameter] public bool WithEmail { get; set; }
+    /// <summary>Only for a team that asks to represent the university. A solution never shows photos, because it is judged (D124).</summary>
+    [Parameter] public Func<string, string?>? PhotoOf { get; set; }
 }

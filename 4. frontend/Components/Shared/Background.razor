@@ -1,0 +1,27 @@
+@* The background of a profile (D124): it fills the box around it, whose own colours show without one. Only its owner and the
+   Admins get to see it.  Use:  <div class="cover"><Background Ticket="@pictures.Background" Large="true" /></div> *@
+@inject Photos Photos
+
+@if (image is not null)
+{
+    <img class="background" src="@image" alt="">
+}
+
+@code {
+    [Parameter, EditorRequired] public string? Ticket { get; set; }
+    /// <summary>1600 pixels wide instead of 480.</summary>
+    [Parameter] public bool Large { get; set; }
+
+    private string? image, shown;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var name = Photos.NameOf(Ticket);
+        if (name == shown)
+            return;
+        shown = name;
+        var read = name is null ? null : await Photos.GetAsync(Ticket!, Large);
+        if (name == shown)
+            image = read;
+    }
+}

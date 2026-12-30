@@ -69,6 +69,7 @@ public static partial class FieldErrors
         ["Note"] = "الملاحظة",
         ["Objectives"] = "الأهداف",
         ["OrganizationId"] = "الجهة",
+        ["Picture"] = "الصورة",
         ["Password"] = "كلمة المرور",
         ["Proof"] = "صورة البطاقة",
         ["Reasons"] = "الأسباب",

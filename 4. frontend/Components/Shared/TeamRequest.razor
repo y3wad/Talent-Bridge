@@ -26,7 +26,8 @@
     }
   </div>
 
-  <SolutionMembers Members="@(Shown.Members.Select(m => new SubmissionMemberResponse(m.Email, m.FullName, m.Role)).ToList())" WithEmail="true" />
+  <SolutionMembers Members="@(Shown.Members.Select(m => new SubmissionMemberResponse(m.Email, m.FullName, m.Role)).ToList())" WithEmail="true"
+                   PhotoOf="email => Shown.Members.FirstOrDefault(m => m.Email == email)?.Photo" />
 
   @if (error is not null)
   {

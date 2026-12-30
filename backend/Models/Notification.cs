@@ -32,7 +32,10 @@ public enum NotificationKind
     /// <summary>To the representatives who decide. Title: the wanted major; name: the student.</summary>
     MajorChangeRequested,
     /// <summary>To the challenge's evaluators: it takes no more solutions, and some wait for a score. Title and target: the challenge.</summary>
-    SolutionsToScore
+    SolutionsToScore,
+    /// <summary>To the owner: an Admin removed the photo or the background of the profile (D124). No title.</summary>
+    PhotoRemoved,
+    BackgroundRemoved
 }
 
 /// <summary>

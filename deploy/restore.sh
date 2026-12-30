@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Restores a TalentBridge backup (D79, D99). See backend/Readme.md, "Backups".
+# Restores a TalentBridge backup (D79, D99, D124). See backend/Readme.md, "Backups".
 #
 #   deploy/restore.sh <backup folder> <age private key file>
 #
-# Replaces the database, the ID images and the Data Protection keys, and signs everyone out. Nothing decrypted is
-# written to disk. It stops at the first error; then fix the cause and run it again from the start.
+# Replaces the database, the ID images, the profile pictures and the Data Protection keys, and signs everyone out. Nothing
+# decrypted is written to disk. It stops at the first error; then fix the cause and run it again from the start.
 set -euo pipefail
 backup=$(realpath -e "${1:?the backup folder with the .age files}")
 key=$(realpath -e "${2:?the age private key file}")
@@ -34,10 +34,10 @@ docker compose exec -T db sh -c \
 age -d -i "$key" "$backup/db.dump.age" \
   | docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error'
 
-# 4. The ID images and the backend's keys, then the website's keys, replacing what is in the volumes.
+# 4. The ID images, the profile pictures and the backend's keys, then the website's keys, replacing what is in the volumes.
 age -d -i "$key" "$backup/data.tar.age" \
   | docker compose run --rm -T --no-deps --entrypoint sh backend \
-      -c 'set -e; rm -rf /data/files/* /data/keys/*; tar -C /data -xf -'
+      -c 'set -e; rm -rf /data/files/* /data/pictures/* /data/keys/*; tar -C /data -xf -'
 if [[ -e $backup/frontend-keys.tar.age ]]; then
   age -d -i "$key" "$backup/frontend-keys.tar.age" \
     | docker compose run --rm -T --no-deps --entrypoint sh frontend \
@@ -60,6 +60,6 @@ docker compose run --rm -T --no-deps --entrypoint sh backend -c '
 # 6. Sign everyone out: sessions revoked after the backup was taken would otherwise work again.
 sql 'UPDATE "RefreshTokens" SET "RevokedAt" = now() WHERE "RevokedAt" IS NULL'
 
-# 7. Start. migrate brings an older schema up to date, and the ID retention job runs at startup, deleting images whose
-#    30 days ran out since the backup.
+# 7. Start. migrate brings an older schema up to date. Two jobs run at startup: the ID retention job deletes images whose
+#    30 days ran out since the backup, and the picture job deletes the profile pictures that no account in the database has.
 docker compose up -d

@@ -11,7 +11,7 @@ public enum TeamInvitationStatus { Pending, Accepted, Declined, Cancelled }
 /// <summary>The challenge a team was formed for.</summary>
 public sealed record TeamChallengeRef(Guid Id, string Title, DateTime Deadline);
 
-public sealed record TeamMemberResponse(string Email, string FullName, OrganizationRef University, MemberRole Role, DateTime JoinedAt);
+public sealed record TeamMemberResponse(string Email, string FullName, OrganizationRef University, MemberRole Role, DateTime JoinedAt, string? Photo = null);
 
 public sealed record InvitationResponse(
     int Id,
@@ -22,7 +22,9 @@ public sealed record InvitationResponse(
     string StudentEmail,
     string StudentName,
     TeamInvitationStatus Status,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    string? LeaderPhoto = null,
+    string? StudentPhoto = null);
 
 /// <summary>The team's request to represent its university, and the answer.</summary>
 public sealed record RepresentationResponse(OrganizationRef University, RepresentationStatus Status, DateTime RequestedAt, DateTime? DecidedAt);

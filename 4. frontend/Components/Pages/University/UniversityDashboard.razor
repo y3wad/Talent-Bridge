@@ -72,7 +72,7 @@
           @foreach (var transfer in transfers.Take(Most))
           {
               <li class="row-card" @key="transfer.Id">
-                <span class="tile round @Initial.Color(transfer.Student.Email)" aria-hidden="true">@Initial.Of(transfer.Student.FullName)</span>
+                <span class="tile round @Initial.Color(transfer.Student.Email)" aria-hidden="true"><Photo Ticket="@transfer.Student.Photo" Name="@transfer.Student.FullName" /></span>
                 <div class="row-main">
                   <h3><a href="university/transfers"><bdi>@transfer.Student.FullName</bdi></a></h3>
                   <p class="row-facts">

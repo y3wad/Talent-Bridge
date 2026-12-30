@@ -370,6 +370,7 @@ public class TwoFactorTests(ApiFactory api) : ApiTest(api)
         start.Environment["ConnectionStrings__Default"] = TestDatabase.ConnectionString;
         start.Environment["Jwt__SigningKey"] = "talentbridge-tests-signing-key-0123456789-abcdefghij";
         start.Environment["FileStorage__RootPath"] = Api.FilesRoot;
+        start.Environment["Pictures__RootPath"] = Api.PicturesRoot;
         start.Environment["DataProtection__KeysPath"] = Api.KeysRoot;
         start.Environment["Logging__LogLevel__Default"] = "Warning";
 
