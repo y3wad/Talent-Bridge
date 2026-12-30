@@ -189,7 +189,7 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 7.8 Two-factor self-reset (D108) | **Done** 30 Dec 2026 (D108) |
 | 7.9 A closed tab stays signed out (D109) | **Done** 30 Dec 2026 (D109) |
 | 7.10 Swagger summaries and examples (D112) | **Done** 30 Dec 2026 (D112) |
-| Last: the VM updated, and one test list per role | In progress |
+| Last: the VM updated, and one test list per role | **Done** 30 Dec 2026 (step 34) |
 
 Parts 2 and "two remembered accounts" both come before the core loop. Until its turn, unfinished work is backed up on the branch `frontend-wip`, which is never merged.
 
@@ -339,7 +339,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
    - **Two-factor self-reset (D108), done 30 Dec 2026** (step 31).
    - **A closed tab stays signed out (D109), done 30 Dec 2026** (step 32).
    - **Swagger: a summary and an example everywhere (D112), done 30 Dec 2026** (step 33). With it, every part of the work order is built.
-   - Next: part 7 of the current work order.
+   - Next: the user's own test on the staging site, then item 14 and the release date.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
    - Refused with 400 when the current password is wrong, the code is wrong or missing with 2FA on, or the new password breaks the password rules or equals the current one. 400, not 401, so the frontend does not take a wrong password for an expired session. A disabled account gets 403.
@@ -392,6 +392,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 32. **A closed tab stays signed out (D109), done 30 Dec 2026** (frontend only). Without "Remember me", a page tells the site's server when it closes. If no tab of that sign-in is back within a minute, the server ends it and revokes its token, so "Reopen closed tab" opens the sign-in page. Loading the page again, a copy of the tab, a sleeping laptop and a lost connection are not affected. A browser that crashed says nothing; such a sign-in ends after 8 hours without use. Two new settings, `Sessions__EndAfterClosing` and `Sessions__EndWhenUnused`. Checked: all frontend tests (1574, 24 new), and 18 checks in Edge against the real backend.
 
 33. **Swagger: a summary and an example everywhere (D112), done 30 Dec 2026** (descriptions in the backend only; nothing in how the API works). All 126 endpoints have a summary, and all request bodies an example with invented people. New tests fail when one is missing, or when the API would refuse an example. Checked: all backend tests (342, 5 new), and the Swagger page in Edge.
+34. **The finished platform on the staging site, done 30 Dec 2026** (D99). The site has the version with every part of the work order, and invented accounts for every role: an Admin, a company's representative and evaluator, a university's lead, college representative and evaluator, two students and one applicant. Every step of the test lists was first tried in Edge against the local backend with the same test data. On the site itself: the update's own checks (health with both AI services, HTTPS, the home page, sign-in and sign-out), and a forgotten password with its email. Not tried there yet: emails to real addresses, until the user has entered the mail service's login on the VM.
 
 ## Documentation audit (26 Dec 2026)
 
