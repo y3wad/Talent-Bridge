@@ -36,6 +36,9 @@ ADMIN = "admin@tb.test"
 SCRIPT_ADMIN = "script@tb.test"
 REPRESENTATIVE = "rep@company.test"
 EVALUATOR = "evaluator@company.test"
+LEAD = "lead@uni.test"
+COLLEGE_REPRESENTATIVE = "college@uni.test"
+UNIVERSITY_EVALUATOR = "evaluator@uni.test"
 STUDENT_1 = "student1@uni.test"
 STUDENT_2 = "student2@uni.test"
 CHECK_STUDENT = "check@uni.test"
@@ -46,6 +49,9 @@ FOR_TESTING = [
     ("Admin", ADMIN, "Yours: the script never signs in with it. Asks you to set up two-factor authentication."),
     ("Representative", REPRESENTATIVE, "Rania Example, Example Company. Asks you to set up two-factor authentication."),
     ("Evaluator", EVALUATOR, "Omar Sample, Example Company. Posted both challenges."),
+    ("Representative", LEAD, "Layla Example, lead of Test University. Asks you to set up two-factor authentication."),
+    ("Representative", COLLEGE_REPRESENTATIVE, "Yousef Sample, Test University, Information Technology only. Asks for two-factor authentication too."),
+    ("Evaluator", UNIVERSITY_EVALUATOR, "ريم تجربة, Test University, Information Technology."),
     ("Student", STUDENT_1, "Sara Example, Test University, Software Engineering."),
     ("Student", STUDENT_2, "آدم تجربة, Test University, Computer Science."),
     ("Applicant", APPLICANT, "Hana Saleh, Trial University. Her ID application waits for an Admin, so signing in shows its status."),
@@ -210,6 +216,16 @@ def make_test_data(api, notes, real_domain):
     software = major(technology, "هندسة البرمجيات - Software Engineering", "Software Engineering")
     computer = major(technology, "علم الحاسوب - Computer Science", "Computer Science")
     major(technology, "الأمن السيبراني - Cybersecurity", "Cybersecurity")
+    # A second college, so that a student can be moved to a major of another college.
+    engineering = notes.once("its second college", add("POST", f"/api/universities/{partner}/colleges", {
+        "name": "كلية الهندسة - Engineering"}))
+    major(engineering, "الهندسة المدنية - Civil Engineering", "Civil Engineering")
+    for made, email, name, more in (("university's lead", LEAD, "Layla Example", {"isLead": True}),
+                                    ("college representative", COLLEGE_REPRESENTATIVE, "Yousef Sample", {"collegeId": technology})):
+        notes.once(made, add("POST", f"/api/organizations/{partner}/representatives", {
+            "email": email, "password": notes.password(email), "name": name} | more))
+    notes.once("university's evaluator", add("POST", f"/api/organizations/{partner}/evaluators", {
+        "email": UNIVERSITY_EVALUATOR, "password": notes.password(UNIVERSITY_EVALUATOR), "name": "ريم تجربة", "collegeId": technology}))
 
     # ---- A university that is not a partner: its students apply with a picture of their student card ----
     other = notes.once("non-partner university", add("POST", "/api/organizations", {

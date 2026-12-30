@@ -272,7 +272,7 @@ ssh tb-staging talentbridge-staging/staging update <commit>
 |---|---|
 | `update <commit or branch>` | Moves the site to a newer version, in one go (below). |
 | `check` | The API with its database and both AI services (`/health`), HTTPS with the right certificate, the redirect from port 80, and, in a real browser, the home page, signing in and signing out. |
-| `reset` | Deletes everything except the Admin accounts, with their two-factor authentication, and makes the test data again with the same passwords. Asks first, and makes a backup. The representative sets up two-factor authentication again. |
+| `reset` | Deletes everything except the Admin accounts, with their two-factor authentication, and makes the test data again with the same passwords. Asks first, and makes a backup. The representatives set up two-factor authentication again. |
 | `seed` | Makes the test data that is missing and writes the accounts file again. |
 | `backup` | An encrypted backup in `~/talentbridge-staging/backups`, kept for 14 days. |
 | `email` | Asks for the mail service's SMTP login and key, without showing them, and writes them to `.env`. Needs a terminal: `ssh -t tb-staging talentbridge-staging/staging email`. |
