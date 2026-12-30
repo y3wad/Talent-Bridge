@@ -96,6 +96,7 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 | Privacy policy and terms | 30 Dec | Draft | Pages in both languages that say what the site stores, why and for how long; waiting for a legal review (D126) |
 | Password standard | 30 Dec | Done | Every new password needs capital and small letters and a number, and may not be a common one or contain its owner's name or email; the page ticks the rules off while it is typed (D129) |
 | Archive and delete accounts | 30 Dec | Done | Admins archive an account and restore it, or delete it permanently when its owner asks for it; shared work keeps the name (D130) |
+| PyTorch update | 30 Dec | In progress | PyTorch 2.14.1 in both AI services, with the same results on a normal PC; its own update of the VM is still to come (D131) |
 | Word documents | 30 Dec | Done | The backend chapter and the AI document describe the state of 30 December 2026 |
 | Every page real and in both languages | 30 Dec | Done | No page was taken out instead of being finished (D96) |
 | Installable PWA, offline shell | not included | Future work | Moved out of the first release (D88) |

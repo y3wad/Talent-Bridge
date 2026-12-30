@@ -67,6 +67,8 @@ The thresholds are **starting values**. Calibrate them with real, consented ID i
 ID_AI_MODEL_TESTS=1 .venv/Scripts/python -m pytest     # also loads the real model and OCR
 ```
 
+After an update of the packages, `ai/compare_results.py` says whether the results are still the same (D131): record them with the old packages and with the new ones, then compare the two files. How to do it is at the top of the file.
+
 ## Docker
 
 The `Dockerfile` here builds a CPU-only image (Python 3.12 slim, non-root user) that serves on port 8766. The detector and EasyOCR model cache (`/cache`) is a volume; images are read in memory and never written to disk. The step `ai-models` puts the model files into that volume beforehand (`ai/models`, D111). The container downloads nothing and has no internet access: before it starts it compares the files with their checksums, and stops with the reason when one is missing or was changed. Comparing and loading them takes minutes on an old processor, so the health check allows up to 10 minutes before it counts. From the repository root it runs as the `id-ai` service of `docker-compose.yml`, only with the `ai` or `id-ai` profile (`docker compose --profile id-ai up -d id-ai`); the backend reaches it at `http://id-ai:8766` (see `backend/Readme.md`, "Docker"). It has no published port.

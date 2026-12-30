@@ -169,7 +169,7 @@ The user's list, complete, so that nothing is lost: a new address for the test V
 | 4. The password standard | **Done** 30 Dec 2026 (D129) |
 | 5. Archive an account, and delete it permanently | **Done** 30 Dec 2026 (D130) |
 | 6. The VM updated; `check`, `check-email 10`, the new fingerprint and a test list | Planned |
-| 7. PyTorch in both AI services, as its own update of the VM | Planned |
+| 7. PyTorch in both AI services, as its own update of the VM | Built on the branch `pytorch-update` (D131); comes into `frontend` after its update of the VM |
 | 8. `frontend` merged into `main` | Only after the user's yes |
 
 1. **The staging site.** The VM has a new address, **10.0.30.20**. Another device uses 10.0.20.5 now. The VM froze for up to 43 seconds at a time, because its host is overloaded, and it has 3 processors now.
@@ -493,3 +493,4 @@ From here on the rule in `CLAUDE.md` applies again: they are not edited with eve
 |---|---|---|
 | Backend Chapter: signing in and accounts; registration; Appendix B | The password standard for every new password | D129 |
 | Backend Chapter: accounts and roles; the work of an Admin; the database (Accounts); use cases; backups; Appendix B | Archiving and permanently deleting an account | D130 |
+| AI Model document: packages of both services, if it names versions | PyTorch 2.14.1 | D131 |

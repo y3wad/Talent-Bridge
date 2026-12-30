@@ -141,6 +141,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D128 | The fonts come from our own site | 30 Dec 2026 | Accepted |
 | D129 | The password standard | 30 Dec 2026 | Accepted |
 | D130 | Archiving an account, and deleting it permanently | 30 Dec 2026 | Accepted |
+| D131 | PyTorch 2.14.1 in both AI services | 30 Dec 2026 | Accepted; waits for its update of the VM |
 
 ## Decisions
 
@@ -1929,7 +1930,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   3. Update PyTorch? The VM would build the AI images anew, which takes hours there, and both services must be checked on its old processor.
   4. The repository is public. GitHub can warn its owner about vulnerable packages and refuse a push that contains a secret. Only the owner can see whether both are on, under *Settings*, *Advanced Security*.
 - **Tests:** 10 new ones for the backend, 11 for the website, and more cases in an existing one. Every role's work was gone through in Edge with the new headers: no page had anything blocked.
-- **Answered by the user (30 Dec 2026, evening):** 1. yes (D128). 2. a password standard for every new password. 3. yes, last, and as its own update of the VM. 4. the user does the settings on GitHub.
+- **Answered by the user (30 Dec 2026, evening):** 1. yes (D128). 2. a password standard for every new password. 3. yes, last, and as its own update of the VM (D131). 4. the user does the settings on GitHub.
 
 ### D126. Drafts of the privacy policy and the terms of use
 - **Decision (the user's):** a draft of a privacy policy and of a terms page, in Arabic and English, linked in the footer and at registration. They describe only what the site really stores, photos included, why, for how long, and how to ask for deletion. They are marked as drafts for legal review. The user gives the contact address.
@@ -2028,3 +2029,15 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Backups** hold the data for 14 more days. After a restore the deletions since that backup must be done again; the requests are in the mailbox of the contact address (backend/Readme.md, "Restore").
 - **Tests:** `ClosedAccountTests` in the backend (11; one searches every text column of the database for the deleted address), three rows in `AccessRulesTests`, and new ones in `AdminAccountsTests`, `JobOffersTests` and `LegalPagesTests` for the website.
 - **Not covered:** somebody whose application was refused has no account, so this function does not find them. Their request for deletion is still work by hand in the database.
+
+### D131. PyTorch 2.14.1 in both AI services
+- **Decision (the user's):** update PyTorch in both AI services, last and as its own update of the VM. Compare the AI results before and after. If they change or the VM freezes, go back to the old version and tell the user.
+- **Why:** version 2.7.1 has published vulnerabilities (question 3 of D125).
+- **Source:** the user's work order of 30 Dec 2026 (evening), answer 5.
+- **Affects:** `ai/text-service` and `ai/id-service` (requirements, READMEs), CHANGE_PLAN, PROJECT_PLAN. No change in `backend/`, its endpoints, tables or settings.
+- **Details (as built, 30 Dec 2026):**
+  - **PyTorch 2.14.1 with torchvision 0.29.1**, the CPU builds. PyPI lists no vulnerability for this version. 2.15 and 2.16 have none either, but torchvision 0.29 was made for 2.14, and 2.16 is two weeks old.
+  - **`ai/compare_results.py`** records what a service answers to invented challenges and cards, and compares two recordings. It is meant for later updates of the AI packages too.
+  - **On a normal PC** all answers are the same: 26 of the text AI and 6 cards of the ID check, with and without AVX2 (the VM's processor has none). The vectors differ by 0.0000003 at most, the detector's probabilities by less. Only how sure the compressed text recognition is of a text differs, by up to 0.015; the texts it reads are the same.
+  - **To watch:** PyTorch says that the compressed ("quantized") tensors, which EasyOCR uses on processors with AVX2, will be removed in a later version. The next update of PyTorch must check that first.
+- **Tests:** all 78 tests of both services pass with it, those with the real models too.
