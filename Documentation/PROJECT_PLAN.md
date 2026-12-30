@@ -97,7 +97,7 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 | Password standard | 30 Dec | Done | Every new password needs capital and small letters and a number, and may not be a common one or contain its owner's name or email; the page ticks the rules off while it is typed (D129) |
 | Archive and delete accounts | 30 Dec | Done | Admins archive an account and restore it, or delete it permanently when its owner asks for it; shared work keeps the name (D130) |
 | Delete a rejected ID application | 30 Dec | Done | Admins delete it with its picture and everything in it, after a question; the person can apply again (D132) |
-| Word documents | 30 Dec | Done | The backend chapter and the AI document describe the state of 30 December 2026 |
+| Word documents | 30 Dec | Done | The backend chapter (with D127 to D130 and D132) and the AI document describe the state of 30 December 2026; a last update follows after the testing, with the new PyTorch version |
 | Every page real and in both languages | 30 Dec | Done | No page was taken out instead of being finished (D96) |
 | Installable PWA, offline shell | not included | Future work | Moved out of the first release (D88) |
 

@@ -40,9 +40,9 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D27 | Future work: email notifications and cloud object storage | 15 Dec 2026 | Accepted |
 | D28 | Local development database: PostgreSQL 18.7 | 16 Dec 2026 | Accepted |
 | D29 | Sessions: access tokens and rotated refresh tokens | 16 Dec 2026 | Accepted; changed by D86, D92, D94 |
-| D30 | Disabling an account takes effect at once | 16 Dec 2026 | Accepted |
+| D30 | Disabling an account takes effect at once | 16 Dec 2026 | Accepted; changed by D130 |
 | D31 | First Admin seeded from configuration | 16 Dec 2026 | Accepted; changed by D86 |
-| D32 | Password hashing and password rules | 16 Dec 2026 | Accepted |
+| D32 | Password hashing and password rules | 16 Dec 2026 | Accepted; changed by D129 |
 | D33 | Pinned patched Microsoft.Bcl.Cryptography | 16 Dec 2026 | Accepted |
 | D34 | Categories: seeded list, edited by Admins | 16 Dec 2026 | Accepted; changed by D58 |
 | D35 | Required skills entered by name | 16 Dec 2026 | Accepted |
@@ -109,7 +109,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D96 | No page with sample data or only one language in the release | 28 Dec 2026 | Accepted; changed on 29 Dec 2026: pages are finished, not taken out |
 | D97 | Duplicated tabs share one session on the frontend's server | 28 Dec 2026 | Accepted; changed by D109 |
 | D98 | Student registration: one form, the chosen university decides the way | 28 Dec 2026 | Accepted |
-| D99 | The website as a container, and a staging site on the test VM | 29 Dec 2026 | Accepted |
+| D99 | The website as a container, and a staging site on the test VM | 29 Dec 2026 | Accepted; extended by D108 and D122; changed by D127 |
 | D100 | A code confirms the email address before a registration or an ID application | 29 Dec 2026 | Accepted; extended by D103; changed by D122 |
 | D101 | The student's pages, and the major in `GET /api/auth/me` | 29 Dec 2026 | Accepted |
 | D102 | Student skills, profile and the setup walkthrough | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |

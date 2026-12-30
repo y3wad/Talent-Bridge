@@ -170,6 +170,7 @@ The user's list, complete, so that nothing is lost: a new address for the test V
 | 5. Archive an account, and delete it permanently | **Done** 30 Dec 2026 (D130) |
 | 5a. Delete a rejected ID application (added by the user on 30 Dec 2026, night) | **Done** 30 Dec 2026 (D132) |
 | 6. The VM updated; `check`, `check-email 10`, the new fingerprint and a test list | **Done** 30 Dec 2026, night: version `98ef2bb` with everything except PyTorch, in one try of 33 minutes. `check` and all ten email sign-ins passed. The VM stood still 22 times while it built, for 18 seconds at most (43 before). The user has the fingerprint and the test list |
+| 6a. The Backend Chapter with D127 to D130 and D132 (added by the user after part 6) | **Done** 30 Dec 2026, night (step 42). PyTorch and the fixes from the testing come in a last update |
 | 7. PyTorch in both AI services, as its own update of the VM | Built on the branch `pytorch-update` (D131); only after the user has tested the rest |
 | 8. `frontend` merged into `main` | Only after the user's yes |
 
@@ -475,6 +476,8 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 40. **Drafts of the privacy policy and the terms (D126), done 30 Dec 2026** (frontend only). `/privacy` and `/terms` in Arabic and English, marked as drafts for legal review, linked in the footer, at registration and in the settings. The policy lists what the site stores, why, for how long, who sees it, which other services get something, and how to ask for deletion. What only the owner or a lawyer can decide is marked in the text. Tests compare the policy's times with the backend, and fail when a new table is not covered. The containers' logs are limited now. Checked in Edge: both pages, both languages, light and dark, computer and phone.
 41. **Both Word documents, done 30 Dec 2026.** `TalentBridge Backend Chapter.docx` describes the state of 30 December 2026: every section of the list below, a new chapter 10 about deployment and operation, 133 endpoints in Appendix A and decisions D1 to D126 in Appendix B. `TalentBridge AI Model.docx` describes the text AI as built and marks what is still a plan; the ID verification AI has a section of its own. Both keep their look. Checked: the structure of the files, every page as Word shows it, and by script Appendix A against the access rules that `AccessRulesTests` holds. That showed two wrong entries of the old chapter, now corrected: who may log out, and who may open a job offer.
 
+42. **The Backend Chapter again, done 30 Dec 2026.** `TalentBridge Backend Chapter.docx` now has the password standard, a section about archiving and deletion (6.6), the lighter update of the staging site, the site's own fonts, all 137 endpoints in Appendix A and the decisions D1 to D130 and D132 in Appendix B. Checked: the structure of the file, every page as Word shows it, the page numbers in the contents, Appendix A against the controllers and `AccessRulesTests`, and Appendix B against the decision log. PyTorch (D131) and the fixes from the user's testing come in a last update.
+
 ## Documentation audit (26 Dec 2026)
 
 The backend code was compared with every document in `CLAUDE.md`, and the gaps were fixed: as-built lines and statuses in the decision log, two-factor authentication in the domain model, function and use case documents, an endpoint index in `SEQUENCE_DIAGRAMS.md`, all settings in `backend/Readme.md`, and the frontend plan in `PROJECT_PLAN.md`. Five sequence diagrams (3, 9, 10, 12, 14) did not show at all because of a semicolon in their text; every diagram now parses. The tables, columns and constraints of `DATABASE_V2.md` already matched. Open, for the user:
@@ -487,12 +490,12 @@ The backend code was compared with every document in `CLAUDE.md`, and the gaps w
 
 ## After the frontend phase: the Word documents
 
-Both were updated on 30 December 2026 from the Markdown docs (step 41): `Documentation/TalentBridge Backend Chapter.docx` (covers D1 to D126) and `Documentation/TalentBridge AI Model.docx`. The list of what had to change then is in this file's history (commit `88cd86e`).
+Both were updated on 30 December 2026 from the Markdown docs (step 41), and the Backend Chapter once more in the night (step 42): `Documentation/TalentBridge Backend Chapter.docx` covers D1 to D130 and D132, `Documentation/TalentBridge AI Model.docx` the state of step 41. The list of what had to change in step 41 is in this file's history (commit `88cd86e`).
 
-From here on the rule in `CLAUDE.md` applies again: they are not edited with every change. A backend change adds the sections it affects to this running list, for the next update.
+From here on the rule in `CLAUDE.md` applies again: they are not edited with every change. A backend change adds the sections it affects to this running list, for the next update. The user wants one last update, with PyTorch and the fixes from the testing.
 
 | Document and section | What to change | Source |
 |---|---|---|
-| Backend Chapter: signing in and accounts; registration; Appendix B | The password standard for every new password | D129 |
-| Backend Chapter: accounts and roles; the work of an Admin; the database (Accounts); use cases; backups; Appendix B | Archiving and permanently deleting an account | D130 |
-| Backend Chapter: verification of students; the work of an Admin; use cases; Appendix A (one more endpoint) and B | Deleting a rejected ID application | D132 |
+| Backend Chapter: 1.3 (number of decisions), 13 (row "PyTorch version"), Appendix B (its first paragraph, and the row D131). AI Model: the versions, if it names them | The new PyTorch version in both AI services, once it is in use | D131 |
+| Backend Chapter: what the fixes touch; the number of tests in 11 | The fixes from the user's testing | their decisions |
+
