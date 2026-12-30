@@ -27,7 +27,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 // The server's commands (D86, D100) take their own arguments; the web host gets none of them.
-var command = args.Length > 0 && args[0] is TwoFactorCommand.Name or TestEmailCommand.Name ? args : null;
+var command = args.Length > 0 && args[0] is TwoFactorCommand.Name or TestEmailCommand.Name or CheckEmailServerCommand.Name ? args : null;
 var builder = WebApplication.CreateBuilder(command is null ? args : []);
 
 // Secrets come from user secrets in development and from environment variables in production (D75); never commit them.
@@ -335,11 +335,15 @@ var app = builder.Build();
 
 // Break-glass (D86): `dotnet backend.dll reset-2fa <email>` in a shell on the server resets that account's 2FA and
 // exits without starting the web server. No HTTP request can reach this path.
-// `dotnet backend.dll send-test-email <address>` sends a test email the same way (D100).
+// `send-test-email <address>` sends a test email the same way (D100), and `check-email-server` only signs in to the
+// mail server (D122).
 if (command is not null)
-    return command[0] == TestEmailCommand.Name
-        ? await TestEmailCommand.RunAsync(app.Services, command, Console.Out)
-        : await TwoFactorCommand.RunAsync(app.Services, command, Console.Out);
+    return command[0] switch
+    {
+        TestEmailCommand.Name => await TestEmailCommand.RunAsync(app.Services, command, Console.Out),
+        CheckEmailServerCommand.Name => await CheckEmailServerCommand.RunAsync(ActivatorUtilities.CreateInstance<EmailSender>(app.Services), command, Console.Out),
+        _ => await TwoFactorCommand.RunAsync(app.Services, command, Console.Out)
+    };
 
 StartupChecks.CheckEmail(app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<EmailOptions>>().Value,
     app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<EmailCodeOptions>>().Value, app.Environment.IsDevelopment(), app.Logger);

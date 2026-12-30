@@ -13,6 +13,7 @@
 #   staging.sh email               asks for the mail service's SMTP login and key, without showing them
 #   staging.sh test-email <address> [ar|en]
 #                                  sends a test email and shows the mail server's answer
+#   staging.sh check-email [times] connects to the mail service and signs in, without sending an email
 #   staging.sh mailbox <address>   the newest email to an invented person, whose address ends in .test
 #   staging.sh real-email <domain> adds a partner university for real addresses of this domain, to try a registration
 #   staging.sh rollback            after an interrupted update: puts the old version and its database back
@@ -76,6 +77,10 @@ use() {
   export COMPOSE_ENV_FILES=$home/.env
   if [[ -e $home/first-start.env ]]; then COMPOSE_ENV_FILES+=,$home/first-start.env; fi
   export COMPOSE_PROFILES=ai CERTIFICATE_DIR=$home/certificate
+  # The containers' name servers (D122): the VM's own one, and a public one for when it does not answer.
+  NAME_SERVER=$(awk '$1 == "nameserver" && $2 ~ /^[0-9.]+$/ && $2 !~ /^127\./ { print $2; exit }' /etc/resolv.conf)
+  export NAME_SERVER=${NAME_SERVER:-9.9.9.9} SECOND_NAME_SERVER=1.1.1.1
+  if [[ $NAME_SERVER == "$SECOND_NAME_SERVER" ]]; then SECOND_NAME_SERVER=9.9.9.9; fi
   export IMAGE_TAG=${version:0:12}
   AI_IMAGE_TAG=$(ai_tag "$version")
   export AI_IMAGE_TAG
@@ -430,6 +435,7 @@ case $command in
   backup) use_installed; lock; backup ;;
   email) use_installed; lock; no_interrupted_update; email ;;
   test-email) use_installed; docker compose exec -T backend dotnet backend.dll send-test-email "${1:?an address}" "${2:-ar}" ;;
+  check-email) use_installed; docker compose exec -T backend dotnet backend.dll check-email-server "${1:-1}" ;;
   mailbox) use_installed; mailbox "${1:?the address of an invented person, ending in .test}" ;;
   real-email) use_installed; lock; no_interrupted_update; real_email "${1:?a domain, for example example.com}" ;;
   rollback) lock; rollback ;;

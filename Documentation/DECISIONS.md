@@ -110,7 +110,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D97 | Duplicated tabs share one session on the frontend's server | 28 Dec 2026 | Accepted; changed by D109 |
 | D98 | Student registration: one form, the chosen university decides the way | 28 Dec 2026 | Accepted |
 | D99 | The website as a container, and a staging site on the test VM | 29 Dec 2026 | Accepted |
-| D100 | A code confirms the email address before a registration or an ID application | 29 Dec 2026 | Accepted; extended by D103 |
+| D100 | A code confirms the email address before a registration or an ID application | 29 Dec 2026 | Accepted; extended by D103; changed by D122 |
 | D101 | The student's pages, and the major in `GET /api/auth/me` | 29 Dec 2026 | Accepted |
 | D102 | Student skills, profile and the setup walkthrough | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D103 | Forgot password | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
@@ -132,6 +132,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D119 | Pages for job offers | 30 Dec 2026 | Accepted |
 | D120 | Pages for the support chat | 30 Dec 2026 | Accepted |
 | D121 | Settings, profiles and home pages for every role, unknown addresses, and a test that no endpoint is forgotten | 30 Dec 2026 | Accepted |
+| D122 | A mail server that cannot be reached is tried again, and invented addresses do not count | 30 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1370,6 +1371,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
     - A restore with a wrong key: it stopped before anything was stopped or deleted.
 - **Extended by D108 (30 Dec 2026):** `staging mailbox <address>` prints the newest email to an invented person, and a reset of two-factor authentication by email takes 15 minutes there instead of 48 hours.
 - **Changed on 30 Dec 2026:** the browser check waits up to 2 minutes for each step, not 45 seconds. The VM shares its processor with others. In a slow moment the first page needed 100 seconds for its live connection, and a good update was undone.
+- **Extended by D122 (30 Dec 2026):** the backend and the model download have a second name server, and `staging check-email [times]` signs in to the mail service without sending an email.
 
 ### D100. A code confirms the email address before a registration or an ID application
 - **Decision (the user's):** nobody gets an account or sends an ID application without proving that the email address is theirs.
@@ -1394,6 +1396,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Tests:** 44 new ones in `backend.Tests` against a fake mail server and a real SMTP conversation, and 29 for the page. In Edge against the real backend: both ways in both languages, reloads in both steps, a wrong code, an address corrected, Arabic digits, phone width and dark mode. Together 19 checks in Edge, and 16 with requests sent at the same moment. All 259 backend and 330 frontend tests pass.
 - **Extended by D103 (30 Dec 2026):** the same codes also let somebody choose a new password. A code works only for what it was sent for.
 - **Extended by D108 (30 Dec 2026):** the same codes are also for a lost phone, and an email with a link follows.
+- **Changed by D122 (30 Dec 2026):** a mail server that cannot be reached is tried again within the time limit, and what a test site keeps in its folder no longer counts towards the day's total.
 
 ### D101. The student's pages, and the major in `GET /api/auth/me`
 - **Decision:**
@@ -1828,3 +1831,21 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Only invented people and places:** every address ends in ".example" or ".example.edu", which nobody can own. An older example named a project on github.com and was changed.
   - **The tests** (`ApiDocsTests`, 5 new) read the document as Swagger UI gets it. They fail when an endpoint has no summary or a body no example, when an example leaves out a field, names one that does not exist or has a value that the API's own checks refuse, and when it names a real address. Mistakes of each kind were planted, and all were noticed.
   - Checked in Edge on the Swagger page of a running backend: 126 summaries, and the examples in "Try it out".
+
+### D122. A mail server that cannot be reached is tried again, and invented addresses do not count
+- **Decision (the user's):**
+  - When looking up the mail server's name or connecting to it fails before anything of the email was sent, the backend tries again a few times within the time limit. The same email is never sent twice.
+  - Name lookups in the staging containers get more attempts and a second name server.
+  - Emails to addresses ending in `.test`, which a test site keeps in its folder, do not count towards the day's total.
+- **Why:** the user's first test email on the staging site failed with "Resource temporarily unavailable": the VM's network loses packets, its containers knew one name server, and one lost lookup ended the whole attempt. The limit of 20 emails a day there protects the account at the mail service, which these emails never reach.
+- **Source:** the user's work order of 30 Dec 2026, part 1.
+- **Changes:** D99, D100 and D104 (the day's total).
+- **Affects:** `backend/Readme.md` (Email, Staging site, Tests), SEQUENCE_DIAGRAMS (flow 1 and the server commands), CHANGE_PLAN. No table, entity, endpoint or setting changes.
+- **Details (as built, 30 Dec 2026):**
+  - **New tries** (`Email/EmailSender.cs`): connecting, TLS and signing in are tried up to five times within `Email:TimeoutSeconds` (20). The pauses are 0.5, 1, 2 and 4 seconds. Each of the first two tries may take a third of the time, so one lost packet does not use it up; the later ones may take all that is left.
+  - **Not tried again:** a refused login or key, a server without TLS, a certificate that is not accepted, and any permanent refusal (5xx). "Busy" (4xx) before the email is tried again.
+  - **The email itself is handed over once.** When the connection breaks after that began, nobody knows whether it arrived, so it counts as sent and is not repeated, as before.
+  - **`dotnet backend.dll check-email-server [times]`** connects and signs in without sending an email, and shows the time and the number of tries. On the VM: `staging check-email [times]`.
+  - **Name servers on staging:** the VM's own first (read from `/etc/resolv.conf` at every command), then 1.1.1.1, with 3 seconds and 5 attempts per lookup. Measured on the VM with a first server that never answers: the address came after 4 seconds, before that not at all. Only the backend and `ai-models` have this. The others look up only each other, which Docker answers itself.
+  - **The count:** only with `Email:TestFolder` set, and only for addresses ending in `.test`. Such an address also gets its email when the day's total is used up. Without that setting, as on the real site, every email counts.
+  - **Tests:** 12 new ones against a small mail server with TLS that breaks off at every step (`FakeMailServer`): each time the email arrived once. One new test for the count.

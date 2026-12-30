@@ -277,6 +277,7 @@ ssh tb-staging talentbridge-staging/staging update <commit>
 | `backup` | An encrypted backup in `~/talentbridge-staging/backups`, kept for 14 days. |
 | `email` | Asks for the mail service's SMTP login and key, without showing them, and writes them to `.env`. Needs a terminal: `ssh -t tb-staging talentbridge-staging/staging email`. |
 | `test-email <address> [ar\|en]` | Sends a test email and prints what the mail server said. |
+| `check-email [times]` | Connects to the mail service and signs in, without sending an email (D122). |
 | `mailbox <address>` | Prints the newest email to an invented person, whose address ends in `.test`. Codes and links can be tried with it. |
 | `real-email <domain>` | Adds a partner university for real addresses of this domain, so a registration can be tried with one's own mailbox. The domain is kept only on the VM. While it is set, an ID application with such an address is refused, as for every partner's domain. |
 | `rollback` | Only after an update was interrupted (a lost connection, a restart of the VM): puts the old version and its database back. |
@@ -284,7 +285,9 @@ ssh tb-staging talentbridge-staging/staging update <commit>
 
 **An update** builds the images one after the other while the site keeps running, and the AI images only when `ai/` changed. It also downloads the AI models' files that are missing, which are usually none (D111). Then it stops the site, backs it up, runs the migrations, starts the new version and runs `check`. If anything fails, it shows what the containers say and puts the old version back, with the database, files and keys of that backup, so nothing that was entered is lost. It refuses a version that does not contain the installed one, because the database may not fit it. Everyone may have to sign in again after an update that was put back.
 
-**Emails (D100):** the invented students have addresses ending in `.test`. Their emails are not sent: the backend keeps them in memory (`Email:TestFolder`), where the test data script and the command `mailbox` read them, until the backend is started again. Every other address gets a real email, at most 20 in 24 hours, because the real site uses the same account at the mail service.
+**Emails (D100):** the invented students have addresses ending in `.test`. Their emails are not sent: the backend keeps them in memory (`Email:TestFolder`), where the test data script and the command `mailbox` read them, until the backend is started again. They do not count towards the day's total (D122). Every other address gets a real email, at most 20 in 24 hours, because the real site uses the same account at the mail service.
+
+**Looking up names (D122):** the VM's network loses packets. So the backend and `ai-models` ask a second name server (1.1.1.1) when the VM's own one, from `/etc/resolv.conf`, does not answer.
 
 **The data stays** between updates; no command deletes a volume. The people, organizations and the ID picture in it are invented. Do not enter real ones: the VM is a test machine, and the key that opens its backups is on it.
 
@@ -363,6 +366,14 @@ docker compose exec backend dotnet backend.dll send-test-email somebody@example.
 ```
 
 It sends a test email in Arabic (`ar`, the default) or English and prints what the mail server said, never the key. Then look at the mailbox, and whether the email landed in the spam folder.
+
+To check only the connection and the login, without sending an email (D122), here 10 times:
+
+```bash
+docker compose exec backend dotnet backend.dll check-email-server 10
+```
+
+- **"Resource temporarily unavailable"** means that no name server answered in time. The backend tries to reach the mail server up to five times within `Email:TimeoutSeconds` (20). If it still fails now and then, give the containers a second name server (`dns` in the Compose file, as in `docker-compose.staging.yml`). An email that was already handed over is never sent again.
 
 - **Port 587 is blocked** at some hosts. Brevo also takes 2525 (`EMAIL_PORT=2525`), with the same encryption.
 - **Another mail service** needs only other settings: server, port, login, key and sender.
@@ -552,7 +563,13 @@ The API tests in `backend.Tests` run the real HTTP pipeline against a separate d
 dotnet test backend.Tests
 ```
 
-Run it from the repository root. A full run takes about ten minutes (342 tests on 30 December 2026).
+Run it from the repository root. A full run takes about ten minutes (355 tests on 30 December 2026).
+
+Parts of it can run at the same time, each with its own database. Build once, then start each part in its own terminal with `TALENTBRIDGE_TEST_PART` set to a different value (letters and digits), for example `1`:
+
+```bash
+TALENTBRIDGE_TEST_PART=1 dotnet test backend.Tests --no-build --filter "FullyQualifiedName~.TeamsTests."
+```
 
 The rate-limit and forwarded-header tests are marked `Category=Limits` (D83), and the migrations bundle test, which builds a real bundle (about a minute) and needs `dotnet tool restore` to work, is marked `Category=Slow` (D76). While working on something else, run the rest only:
 

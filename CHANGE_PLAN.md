@@ -1,6 +1,6 @@
 # TalentBridge backend: agreed change plan
 
-This file hands off the decisions made in a planning chat on 15 Dec 2026, updated with the decisions made while reviewing Step 3 the same day. Read it fully before changing anything. **What is being done now, in which order: [Current work order](#current-work-order-29-dec-2026).**
+This file hands off the decisions made in a planning chat on 15 Dec 2026, updated with the decisions made while reviewing Step 3 the same day. Read it fully before changing anything. **What is being done now, in which order: [Current work order](#current-work-order-30-dec-2026).**
 
 ## Ground rules
 
@@ -157,7 +157,42 @@ Apply with `git apply step1-entities.patch` from the repo root, then build. The 
 4. Update entities and `AppDbContext` to match, then create the migration.
 5. Continue with `PROJECT_PLAN.md`: authentication and roles (JWT), then the challenges, teams/submissions, evaluations/rewards/job offers, verification and support APIs, then the two AI services (`ai/`), then tests and Swagger.
 
-## Current work order (29 Dec 2026)
+## Current work order (30 Dec 2026)
+
+The user's list, complete, so that nothing is lost. Same way of working as before: branch `frontend`, in this order; commit, push and wait for green CI after each part, then go on without asking; stop and ask only if the code or the documents conflict with this list. **The status table is updated after every part.**
+
+| Part | Status |
+|---|---|
+| 1. Emails on staging: new tries, a second name server, `.test` addresses not counted | **Done** 30 Dec 2026 (D122); the check on the VM follows with its next update |
+| 2. Two-factor authentication required for Admins only | Planned (D123) |
+| 3. Profile photo and background for every role | Planned (D124) |
+| 4. The first click on the menu after typing in a search field | Planned |
+| 5a. Security review | Planned (D125) |
+| 5b. Draft of the privacy policy and the terms | Planned (D126) |
+| 5c. Both Word documents | Planned |
+| 5d. The VM updated, and a test list for what changed. Then wait for the user's yes before merging into `main` | Planned |
+
+1. **Emails on staging.** The login and key are entered. `test-email` says "The mail server could not be reached: Resource temporarily unavailable", so the name lookup fails inside the container. The user checks the VM's network.
+   - When the lookup or the connection fails before anything was sent, try again a few times within the time limit. Never send the same email twice. With tests.
+   - Lookups in the staging containers are more reliable: more attempts, and a second DNS server.
+   - Emails to `.test` addresses count towards the 20 a day although they never reach Brevo (`EmailsOfTheDay.SentAfter`). They must not count.
+   - Then check 10 times that the connection and the sign-in to Brevo work, without sending an email.
+   - The footer's social icons stay. The user adds the links soon.
+2. **Two-factor.** Required for Admins only, on staging too. Everyone else can turn it on and off. It is suggested on the representatives' dashboard until it is on, with a way to dismiss that. A representative who loses the phone still goes through an Admin.
+3. **Profile photo and background, for every role.** The design is recorded as a new decision first, then built.
+   - Upload, replace and remove both on the profile page. Without a photo, the initials are shown.
+   - The photo appears where the site already shows that person: menu, teams, invitations, people pages, support chat. Nobody gets to see more people than now. Evaluators don't see students' photos when scoring.
+   - JPEG, PNG or WebP up to 5 MB, checked by content, with a limit on pixel size. No SVG. The server makes new images at fixed sizes and keeps neither the original nor its metadata, such as the location.
+   - Stored apart from the ID pictures, with random names, served only to signed-in users who may see that person, and included in backup and restore. Old files are deleted.
+   - A limit on uploads per account. An Admin can remove a picture. A library with a free licence.
+4. **The first menu click after typing in a search field** must work.
+5. **Final part.**
+   - Security review: access rules of every endpoint, uploads, sessions, secrets in the repository and its history, vulnerable packages. Clear faults are fixed with tests. The user is asked about anything that changes how the site works.
+   - A draft of a privacy policy and a terms page in Arabic and English, linked in the footer and at registration. They describe only what the site really stores, photos included, why, for how long, and how to ask for deletion. Marked as drafts for legal review; the user is asked for the contact address.
+   - Both Word documents are updated.
+   - The VM is updated, the user gets a test list for what changed, and `frontend` is merged into `main` only after the user's yes.
+
+## Work order of 29 Dec 2026 (done)
 
 The user's list, complete, so that nothing is lost. It replaces the user's earlier messages about the staging VM and email. Work on branch `frontend`, in this order. Commit, push and wait for green CI after each part, then go on without asking. Stop and ask only if the code or the documents conflict with this list.
 
@@ -312,7 +347,7 @@ The offline phone app, cloud storage for ID pictures, supervisors, and company o
 
 ## Frontend phase (from 26 Dec 2026)
 
-On branch `frontend`. Every backend feature gets a page before the release, role by role, as listed in `Documentation/FRONTEND_GAPS.md` (D93, changed on 29 Dec 2026). The order is in [Current work order](#current-work-order-29-dec-2026).
+On branch `frontend`. Every backend feature gets a page before the release, role by role, as listed in `Documentation/FRONTEND_GAPS.md` (D93, changed on 29 Dec 2026). The order is in [Current work order](#current-work-order-30-dec-2026).
 
 1. **Done 26 Dec 2026:** the duplicate copy of the app in `4. frontend/Components/Pages/Company/` removed (D81); the frontend builds.
 2. **Done 26 Dec 2026:** `Documentation/FRONTEND_GAPS.md`; the user answered its questions (D88 to D91) and agreed the scope (D93).
@@ -393,6 +428,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 
 33. **Swagger: a summary and an example everywhere (D112), done 30 Dec 2026** (descriptions in the backend only; nothing in how the API works). All 126 endpoints have a summary, and all request bodies an example with invented people. New tests fail when one is missing, or when the API would refuse an example. Checked: all backend tests (342, 5 new), and the Swagger page in Edge.
 34. **The finished platform on the staging site, done 30 Dec 2026** (D99). The site has the version with every part of the work order, and invented accounts for every role: an Admin, a company's representative and evaluator, a university's lead, college representative and evaluator, two students and one applicant. Every step of the test lists was first tried in Edge against the local backend with the same test data. On the site itself: the update's own checks (health with both AI services, HTTPS, the home page, sign-in and sign-out), and a forgotten password with its email. Not tried there yet: emails to real addresses, until the user has entered the mail service's login on the VM.
+35. **Emails on staging (D122), done 30 Dec 2026.** The user's `test-email` failed because the VM's network lost the name lookup. Reaching the mail server is now tried up to five times within the same 20 seconds, and the email itself goes out once. The staging backend has a second name server. Emails to `.test` addresses no longer count towards the day's total. New: `staging check-email [times]`, which signs in to the mail service without sending anything. For faster tests on one computer, `backend.Tests` can run in parts at the same time, each with its own test database (`TALENTBRIDGE_TEST_PART`).
 
 ## Documentation audit (26 Dec 2026)
 

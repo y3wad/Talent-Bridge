@@ -29,6 +29,14 @@ services:
     networks: [talentbridge]
 
   backend:
+    <<: &names
+      # Docker asks the VM's own name server first, and the second one when that says nothing for 4 seconds. The VM's
+      # network loses packets, so every lookup is also repeated more often than usual (D122). Only these two services
+      # look up names outside; the others only need each other's, which Docker answers itself.
+      dns:
+        - ${NAME_SERVER:-1.1.1.1}
+        - ${SECOND_NAME_SERVER:-9.9.9.9}
+      dns_opt: ["timeout:3", "attempts:5"]
     environment:
       # The VM's processor is old and slow: one check of a challenge took 7 to 15 seconds there, more than the usual 10.
       Ai__TimeoutSeconds: "30"
@@ -41,6 +49,10 @@ services:
       TwoFactor__ResetWait: "00:15:00"
     tmpfs:
       - /data/test-emails:uid=1654,gid=1654,mode=0700
+
+  # Downloads the AI models' files when some are missing (D111).
+  ai-models:
+    <<: *names
 
   id-ai:
     environment:

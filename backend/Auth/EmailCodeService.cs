@@ -17,7 +17,7 @@ namespace backend.Auth;
 /// </summary>
 public class EmailCodeService(
     AppDbContext db, IEmailSender sender, EmailProofs proofs, EmailCodeLimiter limiter,
-    IOptions<EmailCodeOptions> options, TimeProvider time, ILogger<EmailCodeService> logger)
+    IOptions<EmailCodeOptions> options, IOptions<EmailOptions> emailOptions, TimeProvider time, ILogger<EmailCodeService> logger)
 {
     /// <summary>How long an attempt is kept. The daily limits are counted from the rows, so it is their window too.</summary>
     public static readonly TimeSpan Keep = EmailsOfTheDay.Window;
@@ -174,11 +174,12 @@ public class EmailCodeService(
             return (null, TooMany("Too many codes requested from this network.", addressWait));
 
         var total = Math.Max(1, _o.DailyTotal);
-        var sent = await EmailsOfTheDay.SentAfter(db, since).CountAsync(ct);
-        if (sent >= total)
+        var counts = EmailsOfTheDay.Counts(email, emailOptions.Value);
+        var sent = await EmailsOfTheDay.SentAfter(db, since, emailOptions.Value).CountAsync(ct);
+        if (counts && sent >= total)
         {
             limiter.WarnAboutTotal(sent, total);
-            var frees = await EmailsOfTheDay.SentAfter(db, since).OrderBy(sentAt => sentAt).Skip(sent - total).FirstAsync(ct);
+            var frees = await EmailsOfTheDay.SentAfter(db, since, emailOptions.Value).OrderBy(sentAt => sentAt).Skip(sent - total).FirstAsync(ct);
             return (null, TooMany("The site has sent all the emails it can send today.", frees + Keep - now));
         }
 
@@ -196,7 +197,7 @@ public class EmailCodeService(
         await db.SaveChangesAsync(ct);
         limiter.Take(address); // still inside the lock, so two requests cannot take the last place
         await transaction.CommitAsync(ct);
-        if (sendsEmail && sent + 1 >= Math.Ceiling(total * 0.8))
+        if (sendsEmail && counts && sent + 1 >= Math.Ceiling(total * 0.8))
             limiter.WarnAboutTotal(sent + 1, total);
         return (attempt, null);
     }

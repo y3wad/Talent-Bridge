@@ -121,6 +121,32 @@ public class OutgoingEmailTests(ApiFactory api) : ApiTest(api)
     }
 
     [Fact]
+    public async Task What_a_test_site_keeps_in_its_folder_does_not_count()
+    {
+        await using var site = new EmailApi(Api, ("EmailCodes:DailyTotal", "3"), ("EmailCodes:KeptForCodes", "1"),
+            ("Email:TestFolder", Path.Combine(Api.FilesRoot, "emails"))); // nothing is written: the mail server is a stand-in
+        static string Real() => $"{Guid.NewGuid():N}@applicant.example";
+        for (var i = 0; i < 4; i++)
+            Expect(await site.Ask(NewEmail()), 200);
+        await Waiting(site, 4);
+        Assert.Equal(4, await SendWaiting(site));
+
+        for (var i = 0; i < 3; i++)
+            Expect(await site.Ask(Real()), 200); // all three places are still free
+        Expect(await site.Ask(Real()), 429, "The site has sent all the emails it can send today.");
+        Expect(await site.Ask(NewEmail()), 200); // and an invented address still gets its code
+        await Waiting(site, 1);
+        Assert.Equal(1, await SendWaiting(site));
+        await using (var db = Api.CreateDb())
+        {
+            var now = site.Clock.GetUtcNow().UtcDateTime;
+            db.OutgoingEmails.Add(new OutgoingEmail { Email = Real(), Language = "ar", CreatedAt = now, NextTryAt = now });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(0, await SendWaiting(site));
+    }
+
+    [Fact]
     public async Task Codes_and_decisions_at_the_same_moment_never_pass_the_total()
     {
         await using var site = new EmailApi(Api, ("EmailCodes:DailyTotal", "6"), ("EmailCodes:KeptForCodes", "2"));

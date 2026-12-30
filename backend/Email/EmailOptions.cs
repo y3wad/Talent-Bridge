@@ -28,7 +28,7 @@ public class EmailOptions
     /// <summary>How often the server looks for emails that wait for their turn (D104).</summary>
     public TimeSpan WaitingInterval { get; set; } = TimeSpan.FromMinutes(1);
 
-    /// <summary>How long sending one email may take. The student waits for it.</summary>
+    /// <summary>How long sending one email may take, with every new try to reach the mail server (D122). The student waits for it.</summary>
     public int TimeoutSeconds { get; set; } = 20;
 
     /// <summary>Development only: every email is written to this folder instead of being sent.</summary>
@@ -39,6 +39,9 @@ public class EmailOptions
     /// codes of its invented students. Every other address is sent to as usual.
     /// </summary>
     public string TestFolder { get; set; } = string.Empty;
+
+    /// <summary>True on a test site: emails to addresses ending in .test never reach the mail service, so they do not count (D122).</summary>
+    public bool KeepsTestEmails => !string.IsNullOrWhiteSpace(TestFolder);
 
     /// <summary>The sign-in page of the website.</summary>
     public string SignInAddress() => SiteAddress.Trim().TrimEnd('/') + "/login";

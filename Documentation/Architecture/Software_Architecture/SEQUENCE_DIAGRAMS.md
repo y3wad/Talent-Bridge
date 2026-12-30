@@ -1439,7 +1439,8 @@ Nobody registers (flow 1) or applies with an ID (flow 9) without proving that th
 
 - **The code** works once, only with its own attempt, for 15 minutes and at most 5 tries. A newer code cancels it. Only a keyed hash is stored, and rows are deleted after 24 hours.
 - **The proof** is a signed token for this one address, valid for 1 hour, with its own audience. It is not stored.
-- **Limits:** 60 seconds between codes, 5 per address in an hour and 10 in a day, per IP address as for registrations and 100 in a day, and a total for the whole site (270 in a day). More answer 429 with a Retry-After header.
+- **Limits:** 60 seconds between codes, 5 per address in an hour and 10 in a day, per IP address as for registrations and 100 in a day, and a total for the whole site (270 in a day). More answer 429 with a Retry-After header. What a test site keeps in its folder instead of sending it does not count in that total (D122).
+- **The mail server (D122):** looking up its name, connecting and signing in are tried up to five times within 20 seconds. The email itself is handed over once.
 - **Nothing is skipped:** when email is not set up, or cannot be sent, the answer is 503 and nobody registers.
 
 ```mermaid
@@ -1962,3 +1963,4 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `/swagger`, `/openapi/v1.json` | Anyone, in Development only | none | API documentation |
 | `dotnet backend.dll reset-2fa <email>` | A shell on the server | 14 | Two-factor reset for a locked-out last Admin; not reachable over HTTP (D86) |
 | `dotnet backend.dll send-test-email <address> [ar\|en]` | A shell on the server | none | Sends a test email and shows the mail server's answer (D100) |
+| `dotnet backend.dll check-email-server [times]` | A shell on the server | none | Connects to the mail server and signs in, without sending an email (D122) |

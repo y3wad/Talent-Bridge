@@ -18,10 +18,19 @@ public static class EmailsOfTheDay
     public static Task LockAsync(AppDbContext db, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({CountingLock})", ct);
 
-    /// <summary>When each of them went out, codes and others together.</summary>
-    public static IQueryable<DateTime> SentAfter(AppDbContext db, DateTime since) =>
-        db.EmailConfirmations.Where(c => c.SendsEmail && c.CreatedAt > since).Select(c => c.CreatedAt)
-            .Concat(db.OutgoingEmails.Where(e => e.SentAt > since).Select(e => e.SentAt!.Value));
+    /// <summary>
+    /// When each of them went out, codes and others together. What a test site keeps in its folder is left out (D122):
+    /// it never reaches the mail service, whose limit this is.
+    /// </summary>
+    public static IQueryable<DateTime> SentAfter(AppDbContext db, DateTime since, EmailOptions options)
+    {
+        var all = !options.KeepsTestEmails;
+        return db.EmailConfirmations.Where(c => c.SendsEmail && c.CreatedAt > since && (all || !c.Email.EndsWith(EmailOptions.TestEnding))).Select(c => c.CreatedAt)
+            .Concat(db.OutgoingEmails.Where(e => e.SentAt > since && (all || !e.Email.EndsWith(EmailOptions.TestEnding))).Select(e => e.SentAt!.Value));
+    }
+
+    /// <summary>Whether an email to this address (in its stored form) takes a place in the day's total.</summary>
+    public static bool Counts(string email, EmailOptions options) => !options.KeepsTestEmails || !email.EndsWith(EmailOptions.TestEnding, StringComparison.Ordinal);
 }
 
 /// <summary>
@@ -66,9 +75,11 @@ public class OutgoingEmailService(
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await EmailsOfTheDay.LockAsync(db, ct);
         var now = Now;
-        var free = codes.Value.DailyTotal - codes.Value.KeptForCodes - await EmailsOfTheDay.SentAfter(db, now - EmailsOfTheDay.Window).CountAsync(ct);
-        var next = free <= 0 ? null : await db.OutgoingEmails.AsNoTracking()
-            .Where(e => e.SentAt == null && e.NextTryAt <= now).OrderBy(e => e.Id).FirstOrDefaultAsync(ct);
+        var free = codes.Value.DailyTotal - codes.Value.KeptForCodes - await EmailsOfTheDay.SentAfter(db, now - EmailsOfTheDay.Window, email.Value).CountAsync(ct);
+        var due = db.OutgoingEmails.AsNoTracking().Where(e => e.SentAt == null && e.NextTryAt <= now);
+        if (free <= 0) // then only what a test site keeps
+            due = email.Value.KeepsTestEmails ? due.Where(e => e.Email.EndsWith(EmailOptions.TestEnding)) : due.Where(e => false);
+        var next = await due.OrderBy(e => e.Id).FirstOrDefaultAsync(ct);
         if (next is null)
             return null;
         if (!sender.CanSendTo(next.Email)) // email is not set up: the warning at startup says so

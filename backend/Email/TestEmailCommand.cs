@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics;
 using Microsoft.Extensions.Options;
 
 namespace backend.Email;
@@ -37,5 +38,43 @@ public static class TestEmailCommand
         }
         await output.WriteLineAsync("The test email was handed over. Check that it arrived, and that it is not in the spam folder.");
         return 0;
+    }
+}
+
+/// <summary>
+/// Connects to the mail server and signs in, without sending an email (D122), from a shell on the server:
+/// <c>dotnet backend.dll check-email-server [times]</c>. Shows how long each time took and how many tries it needed.
+/// </summary>
+public static class CheckEmailServerCommand
+{
+    public const string Name = "check-email-server";
+
+    public static async Task<int> RunAsync(EmailSender sender, string[] args, TextWriter output)
+    {
+        var times = 1;
+        if (args.Length > 2 || args.Length == 2 && (!int.TryParse(args[1], out times) || times is < 1 or > 100))
+        {
+            await output.WriteLineAsync($"Usage: dotnet backend.dll {Name} [times, 1 to 100]");
+            return 2;
+        }
+        var failed = 0;
+        for (var i = 1; i <= times; i++)
+        {
+            var started = Stopwatch.GetTimestamp();
+            string said;
+            try
+            {
+                var tries = await sender.CheckServerAsync();
+                said = $"signed in{(tries > 1 ? $" at try {tries}" : "")}";
+            }
+            catch (EmailNotSentException ex)
+            {
+                failed++;
+                said = "FAILED. " + ex.Message;
+            }
+            await output.WriteLineAsync(FormattableString.Invariant($"{i} of {times}: {said} ({Stopwatch.GetElapsedTime(started).TotalSeconds:0.0} s)"));
+        }
+        await output.WriteLineAsync(failed == 0 ? "The mail server can be reached and accepts the login. No email was sent." : $"{failed} of {times} failed. No email was sent.");
+        return failed == 0 ? 0 : 1;
     }
 }

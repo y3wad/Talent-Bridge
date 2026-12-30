@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
@@ -28,9 +29,15 @@ public sealed class EmailNotSentException(string message, bool maybeSent, Except
     public bool MaybeSent { get; } = maybeSent;
 }
 
-/// <summary>Sends to the mail server, or writes to a folder in development and for a test site's invented addresses (D100).</summary>
-public sealed class EmailSender(IOptions<EmailOptions> options, IHostEnvironment environment, TimeProvider time) : IEmailSender
+/// <summary>
+/// Sends to the mail server, or writes to a folder in development and for a test site's invented addresses (D100).
+/// Reaching the server and signing in is tried several times within the time limit (D122); the email itself goes out once.
+/// </summary>
+public class EmailSender(IOptions<EmailOptions> options, IHostEnvironment environment, TimeProvider time) : IEmailSender
 {
+    /// <summary>How often the mail server is tried. The first two tries may each take a third of the time, the last one all that is left.</summary>
+    public const int MostTries = 5;
+
     private readonly EmailOptions _o = options.Value;
 
     public bool CanSendTo(string address) => FolderFor(address) is not null || _o.Missing().Count == 0;
@@ -49,33 +56,102 @@ public sealed class EmailSender(IOptions<EmailOptions> options, IHostEnvironment
     {
         if (environment.IsDevelopment() && !string.IsNullOrWhiteSpace(_o.Folder))
             return _o.Folder;
-        return !string.IsNullOrWhiteSpace(_o.TestFolder) && address.Trim().EndsWith(EmailOptions.TestEnding, StringComparison.OrdinalIgnoreCase)
-            ? _o.TestFolder
-            : null;
+        return _o.KeepsTestEmails && address.Trim().EndsWith(EmailOptions.TestEnding, StringComparison.OrdinalIgnoreCase) ? _o.TestFolder : null;
+    }
+
+    /// <summary>Connects to the mail server and signs in, without sending anything. Returns how many tries it took.</summary>
+    public async Task<int> CheckServerAsync()
+    {
+        if (_o.Missing() is { Count: > 0 })
+            throw new EmailNotSentException("Email is not set up.", maybeSent: false);
+        using var limit = NewLimit();
+        var (client, tries) = await SignInAsync(limit.Token);
+        using (client)
+            await LeaveAsync(client, limit.Token);
+        return tries;
     }
 
     private async Task SendToServerAsync(EmailMessage message)
     {
         // Not the request's token: a visitor who leaves must not stop an email that is already counted.
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Max(1, _o.TimeoutSeconds)));
-        using var client = new SmtpClient(); // without a protocol log: it would hold the login and the codes
-        var sending = false;
-        try
+        using var limit = NewLimit();
+        using var mail = Letter(message);
+        var (client, _) = await SignInAsync(limit.Token);
+        using (client)
         {
-            using var mail = ToMime(message);
-            await client.ConnectAsync(_o.Server.Trim(), _o.Port, Security(_o.Port), limit.Token);
-            await client.AuthenticateAsync(_o.Login.Trim(), _o.Key.Trim(), limit.Token);
-            sending = true;
-            await client.SendAsync(mail, limit.Token);
+            try
+            {
+                await client.SendAsync(mail, limit.Token); // once: after a broken connection nobody knows whether it arrived
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // A numbered answer is a clear no. Anything else after the start may have come too late.
+                throw new EmailNotSentException(Explain(ex, _o.TimeoutSeconds), maybeSent: ex is not CommandException, ex);
+            }
+            await LeaveAsync(client, limit.Token);
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // A numbered answer is a clear no. Anything else after the start may have come too late.
-            throw new EmailNotSentException(Explain(ex, _o.TimeoutSeconds), maybeSent: sending && ex is not CommandException, ex);
-        }
-        try { await client.DisconnectAsync(quit: true, limit.Token); }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { } // the email is already there
     }
+
+    private MimeMessage Letter(EmailMessage message)
+    {
+        try { return ToMime(message); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) // for example an address the mail library refuses
+        {
+            throw new EmailNotSentException("The email could not be put together: " + ex.Message, maybeSent: false, ex);
+        }
+    }
+
+    private CancellationTokenSource NewLimit() => new(Seconds(1));
+
+    private TimeSpan Seconds(double share) => TimeSpan.FromSeconds(Math.Max(1, _o.TimeoutSeconds) * share);
+
+    /// <summary>
+    /// A client that is signed in. Nothing of an email is sent before that, so a lookup or connection that fails is
+    /// simply tried again, with a longer pause each time. A clear refusal (a wrong key, no TLS) is not.
+    /// </summary>
+    private async Task<(SmtpClient Client, int Tries)> SignInAsync(CancellationToken limit)
+    {
+        var started = Stopwatch.GetTimestamp();
+        for (var tries = 1; ; tries++)
+        {
+            var client = NewClient();
+            try
+            {
+                using var one = CancellationTokenSource.CreateLinkedTokenSource(limit);
+                if (tries <= 2) // one lost packet must not use up all the time
+                    one.CancelAfter(Seconds(1 / 3.0));
+                await client.ConnectAsync(_o.Server.Trim(), _o.Port, Security(_o.Port), one.Token);
+                await client.AuthenticateAsync(_o.Login.Trim(), _o.Key.Trim(), one.Token);
+                return (client, tries);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                client.Dispose();
+                var pause = Seconds(0.025 * Math.Pow(2, tries - 1)); // of 20 seconds: 0.5, 1, 2 and 4
+                if (tries >= MostTries || !MayWorkLater(ex) || Stopwatch.GetElapsedTime(started) + pause >= Seconds(1))
+                    throw new EmailNotSentException(Explain(ex, _o.TimeoutSeconds) + (tries > 1 ? $" (tried {tries} times)" : ""), maybeSent: false, ex);
+                await Task.Delay(pause, CancellationToken.None);
+            }
+        }
+    }
+
+    /// <summary>Whether another try can help: not when the server gave a clear no, or does not offer a safe connection.</summary>
+    private static bool MayWorkLater(Exception ex) => ex switch
+    {
+        SmtpCommandException smtp => (int)smtp.StatusCode is >= 400 and < 500, // "busy, come back later"
+        AuthenticationException or NotSupportedException => false,
+        SslHandshakeException => ex.InnerException is IOException, // broken off; otherwise the certificate was not accepted
+        _ => true
+    };
+
+    private static async Task LeaveAsync(SmtpClient client, CancellationToken ct)
+    {
+        try { await client.DisconnectAsync(quit: true, ct); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { } // everything is done already
+    }
+
+    /// <summary>Without a protocol log: it would hold the login and the codes.</summary>
+    protected virtual SmtpClient NewClient() => new();
 
     /// <summary>TLS always: a server that does not offer it gets neither the login nor the email.</summary>
     public static SecureSocketOptions Security(int port) => port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls;
