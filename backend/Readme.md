@@ -253,7 +253,7 @@ docker compose ps           # backend and frontend should become "healthy"
 
 ## Staging site
 
-The whole platform on our test VM, to try every finished part in a browser (D99): **https://10.0.20.5**, only inside our own network. It runs in Production mode, with the real startup checks and both AI services, from `docker-compose.yml` and `docker-compose.staging.yml`. nginx is the only service with public ports: 443 for the site, and 80, which only redirects to it.
+The whole platform on our test VM, to try every finished part in a browser (D99): **https://10.0.30.20**, only inside our own network. It runs in Production mode, with the real startup checks and both AI services, from `docker-compose.yml` and `docker-compose.staging.yml`. nginx is the only service with public ports: 443 for the site, and 80, which only redirects to it.
 
 **Opening it.** The browser warns, because the certificate was made on the VM and no authority knows it. Compare its SHA-256 fingerprint (in the browser's certificate details) with the one in the accounts file, then go on to the site.
 
@@ -267,6 +267,12 @@ The Admin sets up two-factor authentication at the first sign-in. The script has
 
 **The VM's processor is old** (an Intel i3-3227U, two cores, without AVX2), so two settings differ there. The text AI gets 30 seconds for an answer instead of 10 (`Ai__TimeoutSeconds`); posting a challenge can take that long. The ID AI does not read the text on the card (`ID_AI_OCR=false`), because that took over 3 minutes for one card. So it does not compare the name, the university or the numbers there; it still checks whether the picture was generated or edited. The real server needs a processor with AVX2.
 
+**Light on the VM (D127):** it has three processors, and its host is overloaded.
+
+- Both AI services together may use two processors, so the site always has one. `AI_PROCESSORS` in the VM's `.env` changes which ones (`0,1`).
+- The containers start one after the other, each when the one before it is ready: the database, the migrations, the backend, the website, nginx, and then the AI services. So the site is back some minutes before the AI services are. After a restart of the VM, Docker itself starts all of them at once.
+- The AI services are stopped while an update builds images. The site keeps running. Until they are back, challenges are checked by the backend's own rules only, and ID applications wait for an Admin without an AI result.
+
 **A lost phone (D108):** two-factor authentication is turned off after 15 minutes there instead of 48 hours (`TwoFactor__ResetWait`), so that the end can be tried. The pages and emails say 15 minutes, and the backend warns about it at every start.
 
 **The commands** are run on the VM as `~/talentbridge-staging/staging <command>`, or from another machine:
@@ -278,6 +284,7 @@ ssh tb-staging talentbridge-staging/staging update <commit>
 | Command | What it does |
 |---|---|
 | `update <commit or branch>` | Moves the site to a newer version, in one go (below), on the newest images of .NET, PostgreSQL 18 and nginx (D125). When they cannot be downloaded, it uses those the VM has. |
+| `address <address>` | After the VM got another address (D127): changes `SITE_HOST` and `FRONTEND_ORIGIN` in `.env`, makes a new self-signed certificate, starts the site with them, writes the accounts file again and runs `check`. The data, the secrets and the volumes stay. Everybody's browser warns once more, because the certificate is new. It refuses an address the VM does not have, and can be run again after an interruption. |
 | `check` | The API with its database and both AI services (`/health`), HTTPS with the right certificate, the redirect from port 80, and, in a real browser, the home page, signing in and signing out. |
 | `reset` | Deletes everything except the Admin accounts, with their two-factor authentication, and makes the test data again with the same passwords. Asks first, and makes a backup. |
 | `seed` | Makes the test data that is missing and writes the accounts file again. |
@@ -290,7 +297,7 @@ ssh tb-staging talentbridge-staging/staging update <commit>
 | `rollback` | Only after an update was interrupted (a lost connection, a restart of the VM): puts the old version and its database back. |
 | `compose …` | `docker compose` for this site, for example `compose ps` or `compose logs --tail 50 backend`. |
 
-**An update** builds the images one after the other while the site keeps running, and the AI images only when `ai/` changed. It also downloads the AI models' files that are missing, which are usually none (D111). Then it stops the site, backs it up, runs the migrations, starts the new version and runs `check`. If anything fails, it shows what the containers say and puts the old version back, with the database, files and keys of that backup, so nothing that was entered is lost. It refuses a version that does not contain the installed one, because the database may not fit it. Everyone may have to sign in again after an update that was put back.
+**An update** stops the AI services, then builds the images one after the other while the site keeps running, and the AI images only when `ai/` changed. It also downloads the AI models' files that are missing, which are usually none (D111). Then it stops the site, backs it up, runs the migrations, starts the new version and runs `check`. If an image cannot be built, the AI services of the old version start again and nothing else changes. If anything later fails, it shows what the containers say and puts the old version back, with the database, files and keys of that backup, so nothing that was entered is lost. It refuses a version that does not contain the installed one, because the database may not fit it. Everyone may have to sign in again after an update that was put back.
 
 **Emails (D100):** the invented students have addresses ending in `.test`. Their emails are not sent: the backend keeps them in memory (`Email:TestFolder`), where the test data script and the command `mailbox` read them, until the backend is started again. They do not count towards the day's total (D122). Every other address gets a real email, at most 20 in 24 hours, because the real site uses the same account at the mail service.
 

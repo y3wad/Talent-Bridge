@@ -1,6 +1,6 @@
 # TalentBridge backend: agreed change plan
 
-This file hands off the decisions made in a planning chat on 15 Dec 2026, updated with the decisions made while reviewing Step 3 the same day. Read it fully before changing anything. **What is being done now, in which order: [Current work order](#current-work-order-30-dec-2026).**
+This file hands off the decisions made in a planning chat on 15 Dec 2026, updated with the decisions made while reviewing Step 3 the same day. Read it fully before changing anything. **What is being done now, in which order: [Current work order](#current-work-order-30-dec-2026-evening).**
 
 ## Ground rules
 
@@ -157,7 +157,44 @@ Apply with `git apply step1-entities.patch` from the repo root, then build. The 
 4. Update entities and `AppDbContext` to match, then create the migration.
 5. Continue with `PROJECT_PLAN.md`: authentication and roles (JWT), then the challenges, teams/submissions, evaluations/rewards/job offers, verification and support APIs, then the two AI services (`ai/`), then tests and Swagger.
 
-## Current work order (30 Dec 2026)
+## Current work order (30 Dec 2026, evening)
+
+The user's list, complete, so that nothing is lost: a new address for the test VM, and the answers to the questions of the work order below. Branch `frontend`; the VM is updated once, after parts 1 to 5, and again for part 7 alone. **The status table is updated after every part.**
+
+| Part | Status |
+|---|---|
+| 1. The staging site: new address, lighter load, the command `address` | **Done** 30 Dec 2026 (D127); the lighter load reaches the VM with part 6 |
+| 2. The contact address, and the deployment checklist | Planned |
+| 3. The fonts on our own site | Planned |
+| 4. The password standard | Planned |
+| 5. Archive an account, and delete it permanently | Planned |
+| 6. The VM updated; `check`, `check-email 10`, the new fingerprint and a test list | Planned |
+| 7. PyTorch in both AI services, as its own update of the VM | Planned |
+| 8. `frontend` merged into `main` | Only after the user's yes |
+
+1. **The staging site.** The VM has a new address, **10.0.30.20**. Another device uses 10.0.20.5 now. The VM froze for up to 43 seconds at a time, because its host is overloaded, and it has 3 processors now.
+   - The AI services may use 2 processors together. The containers start one after another. The AI services are stopped while images are being built.
+   - A staging command changes `SITE_HOST` and `FRONTEND_ORIGIN` in `.env`, makes a new self-signed certificate and updates the accounts file. All data, secrets and volumes stay.
+   - The address is updated in the READMEs.
+   - If the VM freezes or stops answering: stop and tell the user, do not try again and again.
+2. **The contact address** is support@talentbridge.company. Whether people must agree to the terms at registration stays open until the legal review; the deployment checklist says so.
+3. **The fonts** are served by our own site, if their licences allow it.
+4. **The password standard**, for registration, changing the password, resetting it, and accounts made by Admins. Existing accounts keep working.
+   - At least 8 characters, with a capital letter, a small letter and a number.
+   - Not one of the most common passwords, also when only capitals, or numbers and symbols at the end, are different.
+   - It does not contain the person's name or email.
+   - The page shows each rule and ticks it off while typing, in Arabic and English, and says that the letters must be English.
+5. **Two separate actions for Admins.**
+   - **Archive:** the person cannot sign in and is hidden from lists. Everything is kept, shared work still shows the name, and an Admin can restore it.
+   - **Delete permanently**, for when the person asks for it: the profile, photo, background, skills, notifications, sessions and ID application are removed. Shared work stays with the name. It asks for confirmation and says that it cannot be undone.
+   - Never the last Admin, and never a university's only lead.
+   - ID pictures are still deleted 30 days after the decision, also for archived accounts.
+   - The privacy policy describes both, and how long backups still hold the data.
+6. **The VM:** the newest version, `check`, `check-email 10`, then the new certificate fingerprint and the test list for what changed.
+7. **PyTorch** is updated in both AI services, last and as its own update of the VM. The AI results are compared before and after. If they change or the VM freezes, the old version comes back and the user is told.
+8. The user does the GitHub settings (alerts about packages, protection of secrets).
+
+## Work order of 30 Dec 2026 (done, except the update of the VM)
 
 The user's list, complete, so that nothing is lost. Same way of working as before: branch `frontend`, in this order; commit, push and wait for green CI after each part, then go on without asking; stop and ask only if the code or the documents conflict with this list. **The status table is updated after every part.**
 
@@ -167,10 +204,10 @@ The user's list, complete, so that nothing is lost. Same way of working as befor
 | 2. Two-factor authentication required for Admins only | **Done** 30 Dec 2026 (D123) |
 | 3. Profile photo and background for every role | **Done** 30 Dec 2026 (D124) |
 | 4. The first click on the menu after typing in a search field | **Done** 30 Dec 2026 (done before part 3) |
-| 5a. Security review | **Done** 30 Dec 2026 (D125); four questions to the user are open |
-| 5b. Draft of the privacy policy and the terms | **Done** 30 Dec 2026 (D126); the contact address and one question to the user are open |
+| 5a. Security review | **Done** 30 Dec 2026 (D125); its four questions are answered in the current work order |
+| 5b. Draft of the privacy policy and the terms | **Done** 30 Dec 2026 (D126); its two questions are answered in the current work order |
 | 5c. Both Word documents | **Done** 30 Dec 2026 |
-| 5d. The VM updated, and a test list for what changed. Then wait for the user's yes before merging into `main` | Waiting for the VM (30 Dec 2026): another device in the network answers at its address, so it cannot be reached. The check of the mail connection from part 1 (`staging check-email 10`) is made with the same update |
+| 5d. The VM updated, and a test list for what changed. Then wait for the user's yes before merging into `main` | Goes on in the current work order above, parts 6 and 8 |
 
 1. **Emails on staging.** The login and key are entered. `test-email` says "The mail server could not be reached: Resource temporarily unavailable", so the name lookup fails inside the container. The user checks the VM's network.
    - When the lookup or the connection fails before anything was sent, try again a few times within the time limit. Never send the same email twice. With tests.
@@ -233,7 +270,7 @@ Parts 2 and "two remembered accounts" both come before the core loop. Until its 
 Connect as before: `ssh tb-staging` through Windows OpenSSH, batch mode, no sudo. If something needs sudo, give the user the command.
 
 - A Dockerfile for the frontend (non-root, health check) and a frontend service in `docker-compose.yml`. Its Data Protection keys get their own volume and go into the backup and restore scripts. The image is built in CI.
-- `docker-compose.staging.yml` with an nginx container, the only service with public ports: 443 for the site, 80 only redirects. Address: `https://10.0.20.5` with a self-signed certificate made on the VM. It must be HTTPS because the `tb-browser` cookie (D97) is Secure. nginx passes WebSockets and the user's address; check that two devices get separate per-IP limits.
+- `docker-compose.staging.yml` with an nginx container, the only service with public ports: 443 for the site, 80 only redirects. Address: `https://10.0.20.5` (since 30 Dec 2026 `https://10.0.30.20`, D127) with a self-signed certificate made on the VM. It must be HTTPS because the `tb-browser` cookie (D97) is Secure. nginx passes WebSockets and the user's address; check that two devices get separate per-IP limits.
 - Production mode with the real startup checks and both AI services. Build one image at a time.
 - Its own folder (`~/talentbridge-staging`) and Compose project name, secrets generated on the VM, `.env` chmod 600. **Never delete its volumes unless the user asks.**
 - A script makes test data through the API: a partner university with a college and majors, a non-partner university, a company with a representative and an evaluator, two students, one open challenge, and one closed challenge with two submissions. A reset command. Only invented people and a made-up ID picture.
@@ -347,7 +384,7 @@ The offline phone app, cloud storage for ID pictures, supervisors, and company o
 
 ## Frontend phase (from 26 Dec 2026)
 
-On branch `frontend`. Every backend feature gets a page before the release, role by role, as listed in `Documentation/FRONTEND_GAPS.md` (D93, changed on 29 Dec 2026). The order is in [Current work order](#current-work-order-30-dec-2026).
+On branch `frontend`. Every backend feature gets a page before the release, role by role, as listed in `Documentation/FRONTEND_GAPS.md` (D93, changed on 29 Dec 2026). The order is in [Current work order](#current-work-order-30-dec-2026-evening).
 
 1. **Done 26 Dec 2026:** the duplicate copy of the app in `4. frontend/Components/Pages/Company/` removed (D81); the frontend builds.
 2. **Done 26 Dec 2026:** `Documentation/FRONTEND_GAPS.md`; the user answered its questions (D88 to D91) and agreed the scope (D93).

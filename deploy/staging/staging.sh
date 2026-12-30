@@ -3,9 +3,10 @@
 # data. backend/Readme.md, "Staging site", explains how to use it.
 #
 #   staging.sh init <commit or branch> <address of this VM>
-#                                  first installation, for example: init main 10.0.20.5
+#                                  first installation, for example: init main 10.0.30.20
 #   staging.sh update <commit or branch>
 #                                  a newer version; if a check fails, the old one is put back with its database
+#   staging.sh address <address>   after this VM got another address: the settings, a new certificate, the accounts file
 #   staging.sh check               the API with both AI services, HTTPS, the home page and a sign-in
 #   staging.sh seed                makes the test data that is missing, and writes the accounts file again
 #   staging.sh reset [--yes]       deletes all data except the Admin accounts, and makes the test data again
@@ -54,6 +55,14 @@ retry() {
 }
 
 setting() { sed -n "s/^$1=//p" "$home/.env"; }
+
+# The same settings with this one changed or added. The file is replaced in one step, so it is never half written.
+set_setting() {
+  local name=$1 value=$2
+  { grep -v "^$name=" "$home/.env" || true; echo "$name=$value"; } > "$home/.env.new"
+  chmod 600 "$home/.env.new"
+  mv "$home/.env.new" "$home/.env"
+}
 
 # One change at a time. The new version's script goes on with the lock of the script that started it.
 lock() {
@@ -156,10 +165,11 @@ models() {
   retry docker compose run --rm -T --no-deps --pull never ai-models
 }
 
-# migrate and ai-models run first and must succeed. Services that this version doesn't have are removed; their volumes stay.
+# One container after the other, each when the one before it is ready: docker-compose.staging.yml has the order (D127).
+# migrate and ai-models must succeed. Services that this version doesn't have are removed; their volumes stay.
 start() {
-  say "Starting ${version:0:12}"
-  timeout --foreground 15m docker compose up -d --no-build --pull never --remove-orphans
+  say "Starting ${version:0:12}, one container after the other"
+  timeout --foreground 25m docker compose up -d --no-build --pull never --remove-orphans
 }
 
 # Removes what belongs to versions before the last two, and build cache beyond 12 GB.
@@ -221,7 +231,7 @@ seed() {
   say "Test data"
   python3 "$files/deploy/staging/seed.py" seed --notes "$home/test-data.json" --accounts "$accounts" \
     --api "http://127.0.0.1:$(setting BACKEND_PORT)" --host "$(setting API_HOST)" --site "https://$(setting SITE_HOST)" --real-domain "$(setting REAL_EMAIL_DOMAIN)" \
-    --fingerprint "$(openssl x509 -in "$home/certificate/site.crt" -noout -fingerprint -sha256 | cut -d= -f2)" || return 1
+    --fingerprint "$(fingerprint)" || return 1
   echo "The accounts are in $accounts on this VM."
 }
 
@@ -254,12 +264,50 @@ mailbox() {
 # Kept only in this VM's settings: a tester's own email domain does not belong in the repository.
 real_email() {
   [[ $1 =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || fail "$1 is not a domain."
-  sed '/^REAL_EMAIL_DOMAIN=/d' "$home/.env" > "$home/.env.new"
-  echo "REAL_EMAIL_DOMAIN=$1" >> "$home/.env.new"
-  chmod 600 "$home/.env.new"
-  mv "$home/.env.new" "$home/.env"
+  set_setting REAL_EMAIL_DOMAIN "$1"
   seed
 }
+
+# Self-signed, for the address given. Not made again while there is one for that address.
+certificate() {
+  local folder=$home/certificate
+  if [[ -e $folder/site.crt && $(openssl x509 -in "$folder/site.crt" -noout -checkip "$1") == *"does match"* ]]; then return; fi
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 825 -quiet \
+    -keyout "$folder/new.key" -out "$folder/new.crt" -config <(cat << END
+[req]
+prompt = no
+distinguished_name = name
+x509_extensions = extensions
+[name]
+CN = TalentBridge staging
+[extensions]
+subjectAltName = IP:$1
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+extendedKeyUsage = serverAuth
+END
+    )
+  mv "$folder/new.key" "$folder/site.key"
+  mv "$folder/new.crt" "$folder/site.crt"
+}
+
+# This VM got another address (D127). Everything else in .env stays, and so do the data. If it is interrupted, run it again.
+address() {
+  [[ $1 =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || fail "$1 is not an address like 10.0.30.20."
+  [[ $(ip -4 -o address show) == *" $1/"* ]] || fail "This VM does not have the address $1. Nothing was changed."
+  say "Moving the site to https://$1"
+  certificate "$1"
+  set_setting SITE_HOST "$1"
+  set_setting FRONTEND_ORIGIN "https://$1"
+  # nginx reads the certificate only when it starts.
+  if ! start || ! docker compose restart nginx || ! wait_for_api 10 || ! seed || ! check 10; then
+    show_problem
+    fail "The settings and the certificate are for $1 now, but the site does not work yet. Run this again when the cause is fixed."
+  fi
+  say "The site is at https://$1. Its certificate's SHA-256 fingerprint: $(fingerprint)"
+}
+
+fingerprint() { openssl x509 -in "$home/certificate/site.crt" -noout -fingerprint -sha256 | cut -d= -f2; }
 
 show_problem() {
   say "What the containers say"
@@ -296,24 +344,7 @@ TEXT_AI_URL=http://text-ai:8765
 ID_AI_URL=http://id-ai:8766
 END
   fi
-  if [[ ! -e $home/certificate/site.crt ]]; then
-    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 825 -quiet \
-      -keyout "$home/certificate/site.key" -out "$home/certificate/new.crt" -config <(cat << END
-[req]
-prompt = no
-distinguished_name = name
-x509_extensions = extensions
-[name]
-CN = TalentBridge staging
-[extensions]
-subjectAltName = IP:$address
-basicConstraints = critical,CA:FALSE
-keyUsage = critical,digitalSignature
-extendedKeyUsage = serverAuth
-END
-      )
-    mv "$home/certificate/new.crt" "$home/certificate/site.crt"
-  fi
+  certificate "$(setting SITE_HOST)"
   if [[ ! -e $home/backup-recipient.txt ]]; then
     age-keygen 2> /dev/null > "$home/backup-key.txt"
     age-keygen -y "$home/backup-key.txt" > "$home/backup-recipient.txt"
@@ -362,18 +393,15 @@ update() {
 # so nothing that was entered in the meantime is lost when the old version is put back.
 next_version() {
   local old=$1 new=$2 latest_backup=
+  printf 'old=%s\nnew=%s\nbackup=\n' "$old" "$new" > "$home/update-in-progress"
+  use "$old"
+  say "Stopping the AI services while the images are built; the site keeps running"
+  docker compose stop text-ai id-ai
   use "$new"
-  if ! build; then
-    rm -rf "$files"
-    fail "The images could not be built. Nothing was changed: ${old:0:12} is still running."
-  fi
-  if ! models; then
-    rm -rf "$files"
-    fail "The AI models could not be downloaded. Nothing was changed: ${old:0:12} is still running."
-  fi
+  if ! build; then keep_old "$old" "$new" "The images could not be built."; fi
+  if ! models; then keep_old "$old" "$new" "The AI models could not be downloaded."; fi
 
   use "$old"
-  printf 'old=%s\nnew=%s\nbackup=\n' "$old" "$new" > "$home/update-in-progress"
   say "Stopping the site"
   docker compose stop frontend backend
   if ! backup; then
@@ -393,6 +421,15 @@ next_version() {
   say "Updated from ${old:0:12} to ${new:0:12}"
   clean "$old" "$new"
   seed || fail "The update is done, but the new test data could not be made. Run seed again."
+}
+
+# Before the site was stopped: only the AI services have to come back.
+keep_old() {
+  use "$1"
+  if ! start; then fail "$3 And the AI services of ${1:0:12} did not start again. Run rollback."; fi
+  rm "$home/update-in-progress"
+  rm -rf "$home/versions/$2"
+  fail "$3 Nothing was changed: ${1:0:12} is still running."
 }
 
 rollback() {
@@ -439,8 +476,9 @@ reset() {
 command=${1:-}
 if (( $# > 0 )); then shift; fi
 case $command in
-  init) init "${1:?a commit or branch}" "${2:?the address of this VM, for example 10.0.20.5}" ;;
+  init) init "${1:?a commit or branch}" "${2:?the address of this VM, for example 10.0.30.20}" ;;
   update) update "${1:?a commit or branch}" ;;
+  address) use_installed; lock; no_interrupted_update; address "${1:?the new address of this VM, for example 10.0.30.20}" ;;
   check) use_installed; check 1 ;;
   seed) use_installed; lock; no_interrupted_update; seed ;;
   reset) reset "$@" ;;

@@ -137,6 +137,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D124 | A photo and a profile background for every account | 30 Dec 2026 | Accepted |
 | D125 | Security review before the release | 30 Dec 2026 | Accepted; four questions are open |
 | D126 | Drafts of the privacy policy and the terms of use | 30 Dec 2026 | Drafts, waiting for the contact address and a legal review |
+| D127 | The staging site has a new address and puts less load on its VM | 30 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1377,6 +1378,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Extended by D108 (30 Dec 2026):** `staging mailbox <address>` prints the newest email to an invented person, and a reset of two-factor authentication by email takes 15 minutes there instead of 48 hours.
 - **Changed on 30 Dec 2026:** the browser check waits up to 2 minutes for each step, not 45 seconds. The VM shares its processor with others. In a slow moment the first page needed 100 seconds for its live connection, and a good update was undone.
 - **Extended by D122 (30 Dec 2026):** the backend and the model download have a second name server, and `staging check-email [times]` signs in to the mail service without sending an email.
+- **Changed by D127 (30 Dec 2026):** the site is at https://10.0.30.20. The containers start one after the other, and the AI services are stopped while an update builds images.
 
 ### D100. A code confirms the email address before a registration or an ID application
 - **Decision (the user's):** nobody gets an account or sends an ID application without proving that the email address is theirs.
@@ -1937,3 +1939,19 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
 - **Questions to the user:**
   1. The contact address.
   2. **The site has no function that deletes an account.** The policy promises a deletion on request. Today somebody would have to do it by hand in the database, where team solutions, reviews and conversations refer to the account. Build a function for Admins that deletes an account and leaves what belongs to others without the name?
+
+### D127. The staging site has a new address and puts less load on its VM
+- **Decision (the user's):**
+  - The test VM is at 10.0.30.20. Another device uses 10.0.20.5 now.
+  - The AI services may use two processors together, the containers start one after another, and the AI services are stopped while images are being built.
+  - A staging command changes the address in the settings, makes a new self-signed certificate and updates the accounts file. All data, secrets and volumes stay.
+- **Why:** the VM froze for up to 43 seconds at a time, because its host is overloaded, and it has three processors now. Its old address was given to another device, so nothing on it could be reached.
+- **Source:** the user's work order of 30 Dec 2026 (evening), part 1.
+- **Changes:** D99 (the address, and how an update goes).
+- **Affects:** `backend/Readme.md` (Staging site), the frontend's README, CHANGE_PLAN. No change in the backend's code, endpoints, tables or settings.
+- **Details (as built, 30 Dec 2026):**
+  - **Two processors together:** both AI services are bound to the processors 0 and 1 (`cpuset`), so each may use both while the other one rests, and the third processor is always free for the site. `AI_PROCESSORS` in the VM's `.env` changes them.
+  - **One after another:** `docker-compose.staging.yml` makes every container wait until the one before it is ready: `db`, `migrate`, `backend`, `frontend`, `nginx`, `ai-models`, `text-ai`, `id-ai`. The site comes first, so it is back before the AI services are. After a restart of the VM, Docker itself starts all of them at once; the limit on the processors holds then too.
+  - **During an update** the AI services stop before the first image is built and come back with the new version. If an image cannot be built, those of the old version start again. If the update is interrupted at this point, `rollback` starts them, as it does later in an update. Meanwhile the backend does without them, as described in its Readme.
+  - **`staging address <address>`** refuses an address the VM does not have. It changes only `SITE_HOST` and `FRONTEND_ORIGIN`, makes a certificate unless there is one for this address, starts the site, writes the accounts file with the new address and fingerprint, and runs `check`. It can be run again after an interruption.
+  - **Found on the way:** the VM's `/etc/resolv.conf` still named a name server of the old network, which does not answer from the new one. The containers have a second name server (D122), but the VM itself had none, so it could not find GitHub or download an image. The file belongs to root, so the user changes it.

@@ -37,7 +37,7 @@ Set them as environment variables (a double underscore for each `:`):
 
 `GET /health` says that this server is up, and nothing about the API. Docker calls it every 30 seconds, with the first name in `AllowedHosts`, because any other is refused.
 
-Finished parts are tested on the staging VM, https://10.0.20.5: how to open it, the accounts, updates and resets are in `backend/Readme.md`, "Staging site". When a page needs data to be tested, add it to `make_test_data()` in `deploy/staging/seed.py`.
+Finished parts are tested on the staging VM, https://10.0.30.20: how to open it, the accounts, updates and resets are in `backend/Readme.md`, "Staging site". When a page needs data to be tested, add it to `make_test_data()` in `deploy/staging/seed.py`.
 
 `RequiresAspNetWebAssets` in `TalentBridge.csproj` must stay: without it, an image that restores the packages before the pages are copied has no `_framework/blazor.web.js`. The site then opens, but nothing on it works.
 

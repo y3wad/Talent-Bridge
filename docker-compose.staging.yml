@@ -12,8 +12,11 @@ services:
       options:
         max-size: 10m
         max-file: "5"
+    # The containers start one after the other, each when the one before it is ready, because the VM is weak (D127):
+    # db, migrate, backend, frontend, nginx, ai-models, text-ai, id-ai.
     depends_on:
-      - frontend
+      frontend:
+        condition: service_healthy
     environment:
       # The image writes it into the template at every start.
       SITE_HOST: ${SITE_HOST}
@@ -58,8 +61,19 @@ services:
   # Downloads the AI models' files when some are missing (D111).
   ai-models:
     <<: *names
+    depends_on:
+      nginx:
+        condition: service_healthy
+
+  # Both AI services together get two of the VM's three processors, so the site always has one (D127).
+  text-ai:
+    cpuset: &ai-processors ${AI_PROCESSORS:-0,1}
 
   id-ai:
+    cpuset: *ai-processors
+    depends_on:
+      text-ai:
+        condition: service_healthy
     environment:
       # That processor has no AVX2, so reading the text on one card took over 3 minutes. The rest takes 12 seconds.
       ID_AI_OCR: "false"
@@ -67,6 +81,9 @@ services:
   frontend:
     # No port of its own, not even on loopback: only nginx reaches it.
     ports: !reset []
+    depends_on:
+      backend:
+        condition: service_healthy
 
   # A real browser for the check after every update. Started by the script; it exits when it is done.
   check:
