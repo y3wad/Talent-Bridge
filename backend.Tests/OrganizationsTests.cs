@@ -143,6 +143,35 @@ public class OrganizationsTests(ApiFactory api) : ApiTest(api)
     }
 
     [Fact]
+    public async Task Representatives_are_renamed_by_those_who_may_add_them()
+    {
+        var u = await SetUpUniversity();
+        var admin = await Admin();
+        var (rep1, lead) = (await RepresentativeId(u.Id, u.Rep1), await RepresentativeId(u.Id, u.Lead));
+        string Url(int id) => $"/api/organizations/{u.Id}/representatives/{id}";
+
+        var renamed = await Put(Url(rep1), new { name = "  Nour   Hasan " }, u.Lead);
+        Expect(renamed, 200);
+        Assert.Equal(("Nour Hasan", u.Rep1.Email, u.C1), (renamed["name"].GetString(), renamed["email"].GetString(), renamed["college"].GetProperty("id").GetInt32()));
+        Assert.Equal("Nour Hasan", (await Get("/api/auth/me", u.Rep1))["name"].GetString());
+        Expect(await Put(Url(lead), new { name = "The Lead" }, admin), 200);
+
+        // Not the lead's own name, not by another college's representative, and nobody of another organization.
+        Expect(await Put(Url(lead), new { name = "Me" }, u.Lead), 403, "Only an Admin renames the lead");
+        Expect(await Put(Url(rep1), new { name = "Me" }, u.Rep1), 403, "rename representatives");
+        var company = await CreateCompany();
+        var colleague = await AddRepresentative(company);
+        var second = await AddRepresentative(company);
+        Expect(await Put($"/api/organizations/{company}/representatives/{await RepresentativeId(company, second)}", new { name = "X" }, colleague), 403);
+        Expect(await Put(Url(rep1), new { name = "X" }, colleague), 404);
+        Expect(await Put($"/api/organizations/{company}/representatives/{rep1}", new { name = "X" }, admin), 404); // not of this one
+        Expect(await Put(Url(rep1), new { name = "X" }, await AddEvaluator(company)), 403);
+        Expect(await Put(Url(rep1), new { name = " " }, admin), 400);
+        Expect(await Put(Url(rep1), new { name = new string('x', 201) }, admin), 400);
+        Assert.Equal("Nour Hasan", (await Get("/api/auth/me", u.Rep1))["name"].GetString());
+    }
+
+    [Fact]
     public async Task Admins_appoint_a_new_lead_and_the_old_one_moves_or_leaves()
     {
         var u = await SetUpUniversity();

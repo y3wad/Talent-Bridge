@@ -140,6 +140,30 @@ public class AuthTests(ApiFactory api) : ApiTest(api)
     }
 
     [Fact]
+    public async Task An_Admin_changes_the_name_and_job_title_of_any_Admin()
+    {
+        var admin = await Admin();
+        var id = (await Post("/api/admin/staff", new { email = "support@talentbridge.test", password = Password, name = "Sara", jobTitle = "Support" }, admin))["id"].GetInt32();
+        var other = await Login("support@talentbridge.test", Password);
+        var own = (await Get("/api/admin/staff", admin)).Json.EnumerateArray().Single(a => a.GetProperty("email").GetString() == ApiFactory.AdminEmail).GetProperty("id").GetInt32();
+
+        var changed = await Put($"/api/admin/staff/{id}", new { name = "  Sara   Ahmad ", jobTitle = " Support  lead " }, admin);
+        Expect(changed, 200);
+        Assert.Equal(("Sara Ahmad", "Support lead", "support@talentbridge.test"), (changed["name"].GetString(), changed["jobTitle"].GetString(), changed["email"].GetString()));
+        Assert.Equal("Sara Ahmad", (await Get("/api/auth/me", other))["name"].GetString());
+        Expect(await Put($"/api/admin/staff/{own}", new { name = "First Admin", jobTitle = "Owner" }, admin), 200); // the own ones too
+        Assert.Equal("First Admin", (await Get("/api/auth/me", admin))["name"].GetString());
+
+        Expect(await Put($"/api/admin/staff/{id}", new { name = "   ", jobTitle = "Support" }, admin), 400);
+        Expect(await Put($"/api/admin/staff/{id}", new { name = "Sara" }, admin), 400);
+        Expect(await Put($"/api/admin/staff/{id}", new { name = "Sara", jobTitle = new string('x', 101) }, admin), 400);
+        Expect(await Put("/api/admin/staff/99999", new { name = "Sara", jobTitle = "Support" }, admin), 404, "Admin not found.");
+        var (uni, domain) = await CreatePartnerUniversity();
+        Expect(await Put($"/api/admin/staff/{id}", new { name = "Sara", jobTitle = "Support" }, await RegisterStudent(uni, domain)), 403);
+        Assert.Equal("Sara Ahmad", (await Get("/api/auth/me", other))["name"].GetString()); // nothing of that was kept
+    }
+
+    [Fact]
     public async Task Only_Admins_use_the_admin_tools()
     {
         var (uni, domain) = await CreatePartnerUniversity();

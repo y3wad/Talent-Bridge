@@ -1138,7 +1138,7 @@ sequenceDiagram
         ST->>DB: Hold the account's row, set IsActive false, revoke all its refresh tokens, SaveChanges
         A-->>AD: 200 OK
     end
-    Note over AD,A: POST /api/admin/accounts/{email}/enable turns the account on again, the user signs in anew.<br/>GET and POST /api/admin/staff list and add Admins.
+    Note over AD,A: POST /api/admin/accounts/{email}/enable turns the account on again, the user signs in anew.<br/>GET and POST /api/admin/staff list and add Admins, PUT /api/admin/staff/{id} changes a name and a job title (D107).
 ```
 
 ---
@@ -1148,7 +1148,7 @@ sequenceDiagram
 An Admin adds the organization and appoints the university's one lead representative (D55). The lead adds the colleges and each college's representatives; the college's representatives keep its list of majors. Students pick a major from that list, which places them in its college, and representatives see a read-only list of their students (D22).
 
 - **Admins:** add and change organizations (`POST`, `PUT /api/organizations`), add any representative, and appoint a new lead (`PUT /api/organizations/{id}/lead`). In the same transaction the old lead either moves into a college or is removed: no lead role, no college and a disabled account, with their history kept (D56).
-- **The lead and Admins:** add and rename colleges, add college representatives, move them between colleges, and disable or enable them (`PUT /api/organizations/{id}/representatives/{repId}/active`).
+- **The lead and Admins:** add and rename colleges, add college representatives, rename them (`PUT /api/organizations/{id}/representatives/{repId}`, D107), move them between colleges, and disable or enable them (`.../active`).
 - **Evaluators (D63, D64):** `POST /api/organizations/{id}/evaluators`, `PUT .../evaluators/{evaluatorId}` (rename) and `.../active`. Admins do it for any organization and a company's representatives for their company; at a university, a college's representatives do it for their college, and the lead only for a college without an active representative.
 - **College representatives, the lead and Admins:** add, rename and remove the college's majors (a major students have cannot be removed). A major may link to a challenge category for recommendations.
 - **Anyone:** reads a university's colleges and majors, for the registration form.
@@ -1721,6 +1721,7 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `POST /api/auth/2fa/disable` | Any signed-in user | 14 | Turn it off (roles that may) |
 | `GET /api/admin/staff` | Admin | 12 | List the Admins |
 | `POST /api/admin/staff` | Admin | 12 | Add an Admin |
+| `PUT /api/admin/staff/{id}` | Admin | 12 | Change an Admin's name and job title |
 | `GET /api/admin/accounts` | Admin | 12 | Every account, with search, filters and pages |
 | `POST /api/admin/accounts/{email}/disable` | Admin | 12 | Disable an account and end its sessions |
 | `POST /api/admin/accounts/{email}/enable` | Admin | 12 | Enable it again |
@@ -1746,6 +1747,7 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `GET /api/organizations/{id}` | Representative (own), Admin | 13 | One organization with its representatives and evaluators |
 | `PUT /api/organizations/{id}` | Admin | 13 | Change an organization |
 | `POST /api/organizations/{id}/representatives` | University lead, Admin | 13 | Add a representative |
+| `PUT /api/organizations/{id}/representatives/{representativeId}` | University lead, Admin | 13 | Rename a representative |
 | `PUT /api/organizations/{id}/representatives/{representativeId}/college` | University lead, Admin | 13 | Move a representative to another college |
 | `PUT /api/organizations/{id}/representatives/{representativeId}/active` | University lead, Admin | 13 | Disable or enable a representative |
 | `PUT /api/organizations/{id}/lead` | Admin | 13 | Appoint a new lead |

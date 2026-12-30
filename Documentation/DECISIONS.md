@@ -117,7 +117,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D105 | Statistics on the dashboards | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D106 | A searchable list of all accounts for Admins | 29 Dec 2026 | Accepted 30 Dec 2026; built |
-| D107 | Changing Admin profiles and representatives' names | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D107 | Changing Admin profiles and representatives' names | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D108 | Two-factor self-reset for students and evaluators | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D109 | A closed tab stays signed out when it is reopened | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D110 | The API's error titles in Arabic | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
@@ -170,7 +170,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** Staff members must be told apart, and it must be clear who reviewed what and who talks to which representative.
 - **Source:** planning chat (meaning of Admin); Step 3 review (profile).
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, use cases UC40.
-- **Details (as built):** `Models/Admin.cs`, `Auth/StaffService.cs`, `GET` and `POST /api/admin/staff` (`AuthTests`). A staff profile cannot be edited after it is created: there is no endpoint for it (see UC40).
+- **Details (as built):** `Models/Admin.cs`, `Auth/StaffService.cs`, `GET` and `POST /api/admin/staff` (`AuthTests`). A staff profile cannot be edited after it is created: there is no endpoint for it (see UC40). (Since 30 December 2026 it can: D107.)
 
 ### D6. Disable accounts instead of deleting them
 - **Decision:** `Accounts.IsActive` disables an account; a disabled account cannot log in. Accounts with history are disabled, not deleted.
@@ -1718,10 +1718,17 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Tests:** `AccountListTests` in `backend.Tests` (8), `AdminAccountsTests` in `frontend.Tests` (20). In Edge against the real backend: 21 checks, from the menu to a disabled student and a representative whose two-factor authentication was reset, in both languages, three widths and dark mode.
 
 ### D107. Changing Admin profiles and representatives' names
-- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026, built on 30 Dec 2026.
 - **What changes:** an Admin can change the name and the job title of any Admin, their own included. A representative can be renamed by those who may add them: Admins, and a university's lead for the college representatives.
 - **How:** `PUT /api/admin/staff/{id}` and `PUT /api/organizations/{id}/representatives/{representativeId}`, like renaming an evaluator (D64). No migration. Old support messages show the new name, because names are read when a thread is opened.
 - **Not included:** changing an email address, because it is the account's key and belongs to whoever confirmed it.
+- **Details (as built, 30 Dec 2026):**
+  - **A university's lead** renames the college representatives, but not the own name: an Admin does that, as for everything else about the lead (D55). A company's representatives cannot rename each other, because they cannot add one either.
+  - **On the site:** "Edit" on each Admin in the tab "The Admins" of `/admin/users`, the own row included, and "Rename" on each representative at `/admin/organizations/{id}` and `/university/people`. An Admin who changes the own name sees it in the top bar at once. Everybody else sees a new name of theirs when they next load a page.
+  - All of these, and the evaluators' "Rename" (D64), use one form, `<RenameForm>`.
+  - Spaces at the ends and repeated spaces are taken out, as for every other name.
+  - A notification keeps the name it was written with (D104).
+  - **Tests:** one new test each for the two endpoints in `backend.Tests` (`AuthTests`, `OrganizationsTests`), 3 in `frontend.Tests`. In Edge against the real backend: 10 checks as an Admin, a university's lead and a renamed representative, in both languages, on a phone and in dark mode.
 
 ### D108. Two-factor self-reset for students and evaluators
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.

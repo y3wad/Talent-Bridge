@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using backend.Challenges;
 using backend.Data;
 using backend.Models;
+using backend.Organizations;
 using backend.Support;
 using Microsoft.EntityFrameworkCore;
 using OrganizationRef = backend.Support.OrganizationRef; // with its type
@@ -11,6 +12,11 @@ namespace backend.Auth;
 public record CreateStaffRequest(
     [Required, EmailAddress, MaxLength(256)] string Email,
     [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string Password,
+    [Required, MaxLength(200)] string Name,
+    [Required, MaxLength(100)] string JobTitle);
+
+/// <summary>Change an Admin's name and job title (D107). The email is the account's key and stays.</summary>
+public record UpdateStaffRequest(
     [Required, MaxLength(200)] string Name,
     [Required, MaxLength(100)] string JobTitle);
 
@@ -104,11 +110,22 @@ public class StaffService(AppDbContext db, PasswordService passwords, AuthServic
             return (AccountChange.Conflict, null);
 
         var account = new Account { Email = email, PasswordHash = passwords.Hash(request.Password), Role = AccountRole.Admin };
-        var admin = new Admin { Email = email, Name = request.Name.Trim(), JobTitle = request.JobTitle.Trim() };
+        var admin = new Admin { Email = email, Name = NameText.Clean(request.Name), JobTitle = NameText.Clean(request.JobTitle) };
         db.Accounts.Add(account);
         db.Admins.Add(admin);
         await db.SaveChangesAsync(ct);
         return (AccountChange.Success, new StaffResponse(admin.Id, email, admin.Name, admin.JobTitle, account.IsActive, account.CreatedAt));
+    }
+
+    /// <summary>Changes the name and job title of any Admin, the own ones included (D107). Null when there is no such Admin.</summary>
+    public async Task<StaffResponse?> UpdateStaffAsync(int id, UpdateStaffRequest request, CancellationToken ct)
+    {
+        var admin = await db.Admins.Include(a => a.Account).FirstOrDefaultAsync(a => a.Id == id, ct);
+        if (admin is null)
+            return null;
+        (admin.Name, admin.JobTitle) = (NameText.Clean(request.Name), NameText.Clean(request.JobTitle));
+        await db.SaveChangesAsync(ct);
+        return new StaffResponse(admin.Id, admin.Email, admin.Name, admin.JobTitle, admin.Account.IsActive, admin.Account.CreatedAt);
     }
 
     /// <summary>

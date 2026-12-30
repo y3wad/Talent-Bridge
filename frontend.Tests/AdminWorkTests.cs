@@ -355,7 +355,7 @@ public class AdminWorkTests
         page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".person").Count));
         var (own, other) = (page.FindAll(".person")[0], page.FindAll(".person")[1]);
         Assert.All(["Huda Salem", "Platform", "You"], text => Assert.Contains(text, own.TextContent));
-        Assert.Empty(own.QuerySelectorAll("button")); // nobody locks themselves out
+        Assert.Equal(["Edit"], own.QuerySelectorAll("button").Select(b => Shown.Words(b.TextContent))); // nobody locks themselves out
         const string Disable = "api/admin/accounts/second%40bridge.example/disable";
         rig.Answer(Disable, new AccountStatusResponse("second@bridge.example", "Admin", false));
 
@@ -364,6 +364,55 @@ public class AdminWorkTests
 
         page.WaitForAssertion(() => Assert.Equal(2, rig.Calls(Staff).Count));
         Assert.Single(rig.Calls(Disable));
+    }
+
+    [Fact]
+    public void A_name_and_a_job_title_are_changed_and_the_own_name_also_in_the_top_bar()
+    {
+        using var rig = new AdminRig();
+        rig.Answer(Staff, Admins(rig));
+        var page = rig.OpenAt<AdminUsers>("admin/users?show=admins");
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".person").Count));
+        var other = Admins(rig)[1] with { Name = "Omar Z. Zaid", JobTitle = "Support lead" };
+        rig.Answer($"{Staff}/2", other).Answer("api/auth/me", new { email = Samples.Admin, role = "Admin", name = "Huda S. Salem", isActive = true });
+
+        page.FindAll(".person")[1].QuerySelector("button")!.Click();
+        Assert.Equal(("Omar Zaid", "Support"), (page.Find("#admin-2-name").GetAttribute("value"), page.Find("#admin-2-job").GetAttribute("value")));
+        page.Find("#admin-2-job").Change("");
+        page.Find(".inline-form").Submit();
+        Assert.Empty(rig.Calls($"{Staff}/2")); // both are needed
+        page.Find("#admin-2-name").Change(other.Name);
+        page.Find("#admin-2-job").Change(other.JobTitle);
+        rig.Answer(Staff, new[] { Admins(rig)[0], other });
+        page.Find(".inline-form").Submit();
+        page.WaitForAssertion(() => Assert.Contains("Omar Z. Zaid", page.Text()));
+        Assert.Equal((other.Name, other.JobTitle), (rig.Sent($"{Staff}/2", "name"), rig.Sent($"{Staff}/2", "jobTitle")));
+        Assert.False(page.Has(".inline-form"));
+        Assert.Empty(rig.Calls("api/auth/me")); // somebody else's name
+
+        rig.Answer($"{Staff}/1", Admins(rig)[0] with { Name = "Huda S. Salem" });
+        page.FindAll(".person")[0].QuerySelector("button")!.Click();
+        page.Find("#admin-1-name").Change("Huda S. Salem");
+        page.Find(".inline-form").Submit();
+        page.WaitForAssertion(() => Assert.Equal("Huda S. Salem", rig.Rig.Client.Session.Account!.Name));
+    }
+
+    [Fact]
+    public void A_refused_change_of_an_admin_says_why_and_keeps_what_was_typed()
+    {
+        using var rig = new AdminRig(LanguageState.Arabic);
+        rig.Answer(Staff, Admins(rig)).Refuse($"{Staff}/2", HttpStatusCode.NotFound, "Admin not found.");
+        var page = rig.OpenAt<AdminUsers>("admin/users?show=admins");
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".person").Count));
+
+        page.FindAll(".person")[1].QuerySelector("button")!.Click();
+        page.Find("#admin-2-name").Change("عمر زيدان");
+        page.Find(".inline-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains("لم نجد هذا المسؤول.", page.Text(".person-below")));
+        Assert.Equal("عمر زيدان", page.Find("#admin-2-name").GetAttribute("value"));
+        page.Button("إلغاء").Click();
+        Assert.False(page.Has(".inline-form"));
     }
 
     [Fact]
@@ -482,6 +531,7 @@ public class AdminWorkTests
         admins.WaitForAssertion(() => Assert.True(admins.Has(".person")));
         admins.Find(".panel-head button").Click();
         var password = admins.Find("#new-admin-password").GetAttribute("value");
+        admins.FindAll(".person button").First().Click(); // the form for a name and a job title too
         texts.AddRange(PageRig.Texts(admins.Markup).Where(t => t != password));
 
         var winner = Winner(rig, out _);

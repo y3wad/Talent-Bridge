@@ -23,6 +23,11 @@ public class AdminAccountsController(StaffService staff, TwoFactorService twoFac
             : Problem(statusCode: 409, title: "This email is already registered.");
     }
 
+    /// <summary>Changes an Admin's name and job title (D107), the own ones included. The email stays.</summary>
+    [HttpPut("staff/{id:int}")]
+    public async Task<IActionResult> UpdateStaff(int id, UpdateStaffRequest request, CancellationToken ct) =>
+        await staff.UpdateStaffAsync(id, request, ct) is { } updated ? Ok(updated) : Problem(statusCode: 404, title: "Admin not found.");
+
     /// <summary>
     /// Every account, the newest first (D106). <c>search</c> looks in names and email addresses; <c>role</c>,
     /// <c>organizationId</c> and <c>active</c> narrow the list. At most 50 on a page.

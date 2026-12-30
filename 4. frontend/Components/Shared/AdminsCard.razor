@@ -1,8 +1,10 @@
-@* The Admins of TalentBridge: see them, add one, disable and enable (UC40, D118). The own account can only be changed by another Admin. *@
+@* The Admins of TalentBridge: see them, add one, change a name or a job title, disable and enable (UC40, D107, D118). The own account
+   can only be disabled by another Admin. *@
 @using TalentBridge.Api
 @using TalentBridge.Auth
 @inherits DataPage
 @inject AuthSession Session
+@inject SignInService SignIn
 
 <section class="panel">
   <div class="panel-head">
@@ -31,7 +33,17 @@
         @foreach (var admin in admins)
         {
             var own = string.Equals(admin.Email, Session.Account?.Email, StringComparison.OrdinalIgnoreCase);
-            <PersonRow @key="admin.Id" Person="admin" Job="@admin.JobTitle" Mark="@(own ? L.T("أنت", "You") : null)" CanManage="!own" ByAdmin="true" OnChanged="LoadAsync" />
+            <PersonRow @key="admin.Id" Person="admin" Job="@admin.JobTitle" Mark="@(own ? L.T("أنت", "You") : null)" CanManage="true" Own="own" ByAdmin="true" OnChanged="LoadAsync">
+              <Actions>
+                <button type="button" class="mini-btn" aria-expanded="@(changing == admin.Id ? "true" : "false")" @onclick="() => changing = changing == admin.Id ? null : admin.Id"><Icon Name="pencil" />@L.T("تعديل", "Edit")</button>
+              </Actions>
+              <Below>
+                @if (changing == admin.Id)
+                {
+                    <RenameForm TPerson="StaffResponse" Id="@($"admin-{admin.Id}")" Path="@($"api/admin/staff/{admin.Id}")" Name="@admin.Name" Job="@admin.JobTitle" OnSaved="() => ChangedAsync(own)" OnCancelled="() => changing = null" />
+                }
+              </Below>
+            </PersonRow>
         }
       </ul>
   }
@@ -41,6 +53,7 @@
     private IReadOnlyList<StaffResponse>? admins;
     private ApiError? error;
     private bool adding;
+    private int? changing;
     private (string Email, string Password)? added;
 
     protected override Task OnInitializedAsync() => LoadAsync();
@@ -50,6 +63,14 @@
         error = null;
         var result = await Api.GetAsync<List<StaffResponse>>("api/admin/staff", ct: Leaving);
         (admins, error) = (result.Value ?? admins, result.Error);
+    }
+
+    private async Task ChangedAsync(bool own)
+    {
+        changing = null;
+        await LoadAsync();
+        if (own)
+            await SignIn.ReloadAccountAsync(Leaving); // the name in the top bar
     }
 
     private Task AddedAsync((string, string) account)

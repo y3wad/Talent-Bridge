@@ -35,7 +35,7 @@ flowchart TB
         F14["Student profile: pick skills from the list, with suggestions"]
         F15["Role-based authorization (Student, Representative, Evaluator, Admin)"]
         F16["Find any account by name, email, role or organization, and disable or re-enable it (Admin; takes effect at once)"]
-        F17["Add and list admin staff profiles (Admin; first Admin seeded from configuration)"]
+        F17["Add, list and change admin staff profiles (Admin; first Admin seeded from configuration)"]
         F18["Two-factor authentication: set up with a QR code, sign in with a code or a recovery code, new recovery codes, turn off (required for Admins and Representatives)"]
         F19["Reset a user's two-factor authentication (Admin); server command for a locked-out last Admin"]
         F1A["Limit sign-ins, registrations, refreshes, codes and password changes per address, email or account"]
@@ -48,7 +48,7 @@ flowchart TB
     subgraph M2["2. Organization Management"]
         direction TB
         F21["Register company or university, set partner status"]
-        F22["Manage representatives (Admin; a university's lead adds its college representatives, moves and disables them)"]
+        F22["Manage representatives (Admin; a university's lead adds its college representatives, renames, moves and disables them)"]
         F23["Manage evaluators (add, rename, disable, enable; by college at universities; D63, D64)"]
         F24["Representative console: staff, ongoing and evaluated challenges"]
         F25["Read-only list of students with their activity (the lead: whole university; a college representative: their college)"]

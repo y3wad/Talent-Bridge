@@ -55,6 +55,9 @@ public record CreateEvaluatorRequest(
     [Required, MaxLength(200)] string Name,
     [Range(1, int.MaxValue)] int? CollegeId = null);
 
+/// <summary>Rename a representative (D107).</summary>
+public record RenameRepresentativeRequest([Required, MaxLength(200)] string Name);
+
 /// <summary>Rename an evaluator (D64).</summary>
 public record RenameEvaluatorRequest([Required, MaxLength(200)] string Name);
 

@@ -762,7 +762,7 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect, .both) [lang="en"], html[lang=
 
 .list-search { display: flex; align-items: center; gap: 10px; max-width: 460px; margin-bottom: 14px; }
 .list-search > label { font-size: 13.5px; font-weight: 600; color: var(--text-light); }
-.list-search .input-box { flex: 1; min-width: 0; }
+.list-search :is(.input-box, .search-select) { flex: 1; min-width: 0; }
 .list-search .input-box input { height: 42px; font-size: 13.5px; }
 .found { margin-bottom: 12px; font-size: 13.5px; color: var(--text-light); }
 

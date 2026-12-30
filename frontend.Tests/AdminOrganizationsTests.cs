@@ -219,11 +219,33 @@ public class AdminOrganizationsTests
         var path = $"{All}/9/evaluators/31";
         rig.Answer(path, rig.Sample.CompanyDetails.Evaluators[0] with { Name = "Dana F. Haddad" });
 
-        page.Button("Rename").Click();
-        Assert.Equal("Dana Faris", page.Find("#rename-31").GetAttribute("value"));
-        page.Find("#rename-31").Change(" Dana F. Haddad ");
+        page.FindAll(".mini-btn").Last(b => Shown.Words(b.TextContent) == "Rename").Click();
+        Assert.Equal("Dana Faris", page.Find("#rename-31-name").GetAttribute("value"));
+        page.Find("#rename-31-name").Change(" Dana F. Haddad ");
         page.Find(".inline-form").Submit();
 
         page.WaitForAssertion(() => Assert.Equal("Dana F. Haddad", rig.Sent(path, "name")));
+        Assert.Null(rig.Sent(path, "jobTitle"));
+    }
+
+    [Fact]
+    public void A_representative_is_renamed_and_the_page_shows_the_new_name()
+    {
+        using var rig = new AdminRig();
+        var details = rig.Sample.CompanyDetails;
+        var page = Open(rig, details);
+        var renamed = details.Representatives[0] with { Name = "Samer Nasser" };
+        rig.Answer($"{All}/9/representatives/21", renamed).Answer($"{All}/9", details with { Representatives = [renamed] });
+
+        page.Find(".person button").Click(); // the representative comes before the evaluator
+        page.Find("#rename-rep-21-name").Change("  ");
+        page.Find(".inline-form").Submit();
+        Assert.Empty(rig.Calls($"{All}/9/representatives/21")); // not without a name
+        page.Find("#rename-rep-21-name").Change(" Samer Nasser ");
+        page.Find(".inline-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains("Samer Nasser", page.Text(".person")));
+        Assert.Equal("Samer Nasser", rig.Sent($"{All}/9/representatives/21", "name"));
+        Assert.False(page.Has(".inline-form"));
     }
 }

@@ -153,6 +153,28 @@ public partial class OrganizationService(AppDbContext db, PasswordService passwo
         return (await RepresentativeAsync(representative.Id, ct))!;
     }
 
+    /// <summary>Those who may add a representative also rename them: Admins, and a university's lead for its college representatives (D107).</summary>
+    public async Task<ServiceResult<RepresentativeResponse>> RenameRepresentativeAsync(
+        Viewer viewer, int organizationId, int representativeId, RenameRepresentativeRequest request, CancellationToken ct)
+    {
+        var representative = await db.Representatives.Include(r => r.Organization)
+            .FirstOrDefaultAsync(r => r.Id == representativeId && r.OrganizationId == organizationId, ct);
+        if (representative is null || !CanSee(viewer, organizationId))
+            return Fail<RepresentativeResponse>(ServiceError.NotFound, "Representative not found.");
+        if (!viewer.IsAdmin && !IsLeadOf(viewer, representative.Organization))
+            return Fail<RepresentativeResponse>(ServiceError.Forbidden,
+                "Only Admins and the university's lead representative rename representatives.");
+        if (!viewer.IsAdmin && representative.IsLead)
+            return Fail<RepresentativeResponse>(ServiceError.Forbidden, "Only an Admin renames the lead representative.");
+
+        var name = NameText.Clean(request.Name);
+        if (name.Length == 0)
+            return Fail<RepresentativeResponse>(ServiceError.Validation, "Enter the representative's name.");
+        representative.Name = name;
+        await db.SaveChangesAsync(ct);
+        return (await RepresentativeAsync(representativeId, ct))!;
+    }
+
     /// <summary>Admins or the university's lead: move a college representative to another college (D55).</summary>
     public async Task<ServiceResult<RepresentativeResponse>> SetCollegeAsync(
         Viewer viewer, int organizationId, int representativeId, int collegeId, CancellationToken ct)

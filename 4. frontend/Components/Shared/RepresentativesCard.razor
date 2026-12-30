@@ -1,5 +1,5 @@
-@* The representatives of an organization: add, move to another college, disable and enable (D55), and for an Admin another lead (D56,
-   D118). For Admins, and for a university's lead, who manages the representatives of the colleges but not the lead. *@
+@* The representatives of an organization: add, rename (D107), move to another college, disable and enable (D55), and for an Admin
+   another lead (D56, D118). For Admins, and for a university's lead, who manages the representatives of the colleges but not the lead. *@
 @using TalentBridge.Api
 @inherits TranslatedComponent
 @inject ApiClient Api
@@ -33,6 +33,7 @@
         <PersonRow @key="person.Id" Person="person" Path="@($"{Path}/{person.Id}")" ByAdmin="ByAdmin" CanManage="CanManage && (ByAdmin || !person.IsLead)" OnChanged="OnChanged"
                    Mark="@(person.IsLead ? L.T("الممثل الرئيسي", "Lead") : person.College?.Name)">
           <Actions>
+            <button type="button" class="mini-btn" aria-expanded="@(renaming == person.Id ? "true" : "false")" @onclick="() => StartRenaming(person)"><Icon Name="pencil" />@L.T("تغيير الاسم", "Rename")</button>
             @if (!person.IsLead && Details.Colleges.Any(c => c.Id != person.College?.Id) && University)
             {
                 <button type="button" class="mini-btn" aria-expanded="@(moving == person.Id ? "true" : "false")" @onclick="() => StartMoving(person)"><Icon Name="landmark" />@L.T("نقل", "Move")</button>
@@ -47,6 +48,10 @@
             }
           </Actions>
           <Below>
+            @if (renaming == person.Id)
+            {
+                <RenameForm TPerson="RepresentativeResponse" Id="@($"rename-rep-{person.Id}")" Path="@($"{Path}/{person.Id}")" Name="@person.Name" OnSaved="RenamedAsync" OnCancelled="() => renaming = null" />
+            }
             @if (moving == person.Id)
             {
                 <form class="inline-form" @onsubmit="() => MoveAsync(person)">
@@ -113,7 +118,7 @@
     private bool adding, working;
     private (string Email, string Password)? added;
     private const string Left = "left";
-    private int? moving, appointing;
+    private int? moving, appointing, renaming; // one form at a time
     private string? target, formerPlace;
     private ApiError? error;
 
@@ -129,9 +134,17 @@
         await OnChanged.InvokeAsync();
     }
 
-    private void StartMoving(RepresentativeResponse person) => (moving, appointing, target, error) = (moving == person.Id ? null : person.Id, null, null, null);
+    private void StartMoving(RepresentativeResponse person) => (moving, appointing, renaming, target, error) = (moving == person.Id ? null : person.Id, null, null, null, null);
 
-    private void StartAppointing(RepresentativeResponse person) => (appointing, moving, formerPlace, error) = (appointing == person.Id ? null : person.Id, null, null, null);
+    private void StartAppointing(RepresentativeResponse person) => (appointing, moving, renaming, formerPlace, error) = (appointing == person.Id ? null : person.Id, null, null, null, null);
+
+    private void StartRenaming(RepresentativeResponse person) => (renaming, moving, appointing) = (renaming == person.Id ? null : person.Id, null, null);
+
+    private Task RenamedAsync()
+    {
+        renaming = null;
+        return OnChanged.InvokeAsync();
+    }
 
     // The one who leaves the place gets a college, or leaves the university (D56).
     private async Task AppointAsync(RepresentativeResponse person)

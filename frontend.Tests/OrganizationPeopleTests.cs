@@ -74,7 +74,7 @@ public class OrganizationPeopleTests
         Assert.Equal(["Choose...", .. managed], page.FindAll("#new-evaluator-place option").Select(o => o.TextContent));
 
         // The colleges' representatives, but not the lead.
-        Assert.Contains("Move", Buttons(Row(page, "Rami Zaid")));
+        Assert.Equal(["Rename", "Move"], Buttons(Row(page, "Rami Zaid")).Take(2));
         Assert.Empty(Buttons(Row(page, "Nour Hasan")));
         Assert.True(page.HasButton("Add a representative"));
     }

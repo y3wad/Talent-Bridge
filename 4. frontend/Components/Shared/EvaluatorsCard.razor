@@ -2,7 +2,6 @@
    the representatives of a university's college. *@
 @using TalentBridge.Api
 @inherits TranslatedComponent
-@inject ApiClient Api
 
 <section class="panel">
   <div class="panel-head">
@@ -35,21 +34,12 @@
     {
         <PersonRow @key="person.Id" Person="person" Path="@($"{Path}/{person.Id}")" Mark="@person.College?.Name" ByAdmin="ByAdmin" CanManage="@Manages(person)" OnChanged="OnChanged">
           <Actions>
-            <button type="button" class="mini-btn" aria-expanded="@(renaming == person.Id ? "true" : "false")" @onclick="() => StartRenaming(person)"><Icon Name="pencil" />@L.T("تغيير الاسم", "Rename")</button>
+            <button type="button" class="mini-btn" aria-expanded="@(renaming == person.Id ? "true" : "false")" @onclick="() => renaming = renaming == person.Id ? null : person.Id"><Icon Name="pencil" />@L.T("تغيير الاسم", "Rename")</button>
           </Actions>
           <Below>
             @if (renaming == person.Id)
             {
-                <form class="inline-form" @onsubmit="() => RenameAsync(person)">
-                  <label for="rename-@person.Id">@L.T("الاسم الجديد", "New name")</label>
-                  <div class="input-box"><Icon Name="user" /><input id="rename-@person.Id" type="text" dir="auto" maxlength="200" required autocomplete="off" @bind="newName"></div>
-                  <button type="submit" class="mini-btn" disabled="@working">@L.T("حفظ", "Save")</button>
-                  <button type="button" class="mini-btn plain" @onclick="() => renaming = null">@L.T("إلغاء", "Cancel")</button>
-                </form>
-                @if (error is not null)
-                {
-                    <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
-                }
+                <RenameForm TPerson="EvaluatorResponse" Id="@($"rename-{person.Id}")" Path="@($"{Path}/{person.Id}")" Name="@person.Name" OnSaved="RenamedAsync" OnCancelled="() => renaming = null" />
             }
           </Below>
         </PersonRow>
@@ -68,11 +58,9 @@
     [Parameter] public string? Hint { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
 
-    private bool adding, working;
+    private bool adding;
     private (string Email, string Password)? added;
     private int? renaming;
-    private string? newName;
-    private ApiError? error;
 
     private string Path => $"api/organizations/{OrganizationId}/evaluators";
 
@@ -84,18 +72,9 @@
         await OnChanged.InvokeAsync();
     }
 
-    private void StartRenaming(EvaluatorResponse person) => (renaming, newName, error) = (renaming == person.Id ? null : person.Id, person.Name, null);
-
-    private async Task RenameAsync(EvaluatorResponse person)
+    private Task RenamedAsync()
     {
-        if (working || string.IsNullOrWhiteSpace(newName))
-            return;
-        working = true;
-        var result = await Api.PutAsync<EvaluatorResponse>($"{Path}/{person.Id}", new { name = newName.Trim() });
-        (working, error) = (false, result.Error);
-        if (!result.Succeeded)
-            return;
         renaming = null;
-        await OnChanged.InvokeAsync();
+        return OnChanged.InvokeAsync();
     }
 }
