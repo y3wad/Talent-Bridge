@@ -26,7 +26,7 @@ else
                 <h3><a href="@($"{Path}/challenges/{challenge.Id}")"><bdi>@challenge.Title</bdi></a></h3>
                 <p class="row-facts">
                   <span><Icon Name="inbox" />@L.Count(solutions.Count, Noun.Solution)</span>
-                  <span><Icon Name="clock" />@L.T("انتهت المهلة في", "The deadline was") @Day(challenge.Deadline)</span>
+                  <span><Icon Name="clock" />@Ended(challenge.Deadline)</span>
                 </p>
               </div>
               <span class="stage @(waiting > 0 ? "orange" : "green")">@(waiting > 0

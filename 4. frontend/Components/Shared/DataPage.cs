@@ -29,6 +29,11 @@ public abstract class DataPage : TranslatedComponent
         ? L.T("انتهت المهلة", "The deadline has passed")
         : L.T($"متبقٍ {L.Duration(deadline - Clock.UtcNow)}", $"{L.Duration(deadline - Clock.UtcNow)} left");
 
+    /// <summary>When a challenge that is over ended. One that was closed early has a deadline that is still to come (D48).</summary>
+    protected string Ended(DateTime deadline) => deadline <= Clock.UtcNow
+        ? L.T($"انتهى في {Day(deadline)}", $"Ended on {Day(deadline)}")
+        : L.T("أُغلق قبل آخر موعد له", "Closed before its deadline");
+
     /// <summary>Less than three days are left.</summary>
     protected bool IsUrgent(DateTime deadline) => deadline - Clock.UtcNow < TimeSpan.FromDays(3);
 

@@ -312,6 +312,9 @@ public class EvaluatorTests
 
         page.WaitForAssertion(() => Assert.Equal(["3", "2", "6", "1"], page.FindAll(".row-card h3").Select(h => Shown.Words(h.TextContent)))); // another college's, a finished and a won one are not there
         Assert.Equal(["Ready for the winner", "2 to score", "1 to score"], page.FindAll(".row-card .stage").Select(s => Shown.Words(s.TextContent)));
+        // The third was closed a day before its deadline
+        Assert.Equal(["Ended on", "Ended on", "Closed before its deadline"], page.FindAll(".row-card .row-facts span:nth-child(2)").Take(3)
+            .Select(s => Shown.Words(s.TextContent)).Select(s => s.StartsWith("Ended on ") ? "Ended on" : s));
         Assert.Equal("?mine=true&status=Open&pageSize=100", rig.Calls("api/challenges").Single(c => c.Query.Contains("Open")).Query);
         Assert.Equal($"evaluator/challenges/{Numbered(3)}", page.Find(".row-card h3 a").GetAttribute("href"));
     }

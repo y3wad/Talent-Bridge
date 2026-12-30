@@ -50,6 +50,7 @@ public class StudentHomeTests
              ("Ended without a solution", $"team/{new Guid(3, 0, 0, new byte[8])}"), ("In progress", $"team/{new Guid(4, 0, 0, new byte[8])}")],
             cards);
         Assert.Contains("Cash", page.Text(".pj-next"));
+        Assert.Equal("Closed before its deadline", Shown.Words(page.FindAll(".pj-card")[3].QuerySelector(".due")!.TextContent)); // its deadline is still to come
     }
 
     [Theory]

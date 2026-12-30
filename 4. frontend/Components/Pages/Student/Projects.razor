@@ -75,7 +75,7 @@
                   }
                   else
                   {
-                      <span class="due"><Icon Name="calendar" />@L.T("انتهى في", "Ended on") @Day(team.Challenge.Deadline)</span>
+                      <span class="due"><Icon Name="calendar" />@Ended(team.Challenge.Deadline)</span>
                   }
                   <a href="@project.Address" class="mini-btn" tabindex="-1" aria-hidden="true">@(team.Stage switch
                     {
