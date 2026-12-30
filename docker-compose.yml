@@ -118,8 +118,6 @@ services:
       # The reverse proxy, on this network or on the host: only its X-Forwarded-For is believed (D71, D88).
       ForwardedHeaders__KnownNetworks__0: ${DOCKER_SUBNET:-172.30.0.0/24}
       Hsts__MaxAgeDays: ${HSTS_MAX_AGE_DAYS:-7}
-      # Named in the privacy policy and the terms (D126).
-      Contact__Email: ${CONTACT_EMAIL:-}
       # Set by the image: ASPNETCORE_HTTP_PORTS=8080, DataProtection__KeysPath=/data/keys.
     volumes:
       - frontend-keys:/data/keys

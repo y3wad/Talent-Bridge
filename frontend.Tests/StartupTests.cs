@@ -239,20 +239,39 @@ public sealed class StartupTests : IDisposable
         Assert.Contains("camera=()", Assert.Single(headers["Permissions-Policy"]));
     }
 
-    /// <summary>A place that a page loads something from and the policy does not name would silently stay empty.</summary>
+    /// <summary>Every visitor's address stays with us: no page, style or font comes from another site (D128).</summary>
     [Fact]
-    public async Task The_policy_names_every_place_the_page_loads_from_and_allows_no_script_in_the_page()
+    public async Task The_page_loads_nothing_from_another_site_and_has_no_script_in_it()
     {
         using var site = Start();
 
         var html = await TextAsync(await GetAsync(site, "/", accept: Page));
 
-        var places = Regex.Matches(html, "(?:href|src)=\"(https://[^/\"]+)").Select(m => m.Groups[1].Value).Distinct().ToArray();
-        Assert.Contains("https://fonts.googleapis.com", places);
-        Assert.All(places, place => Assert.Contains(place, SecurityHeaders.ContentPolicy));
+        Assert.DoesNotMatch("<(?:link|script|img)[^>]*\\b(?:href|src)=\"(?:https?:)?//", html);
+        Assert.DoesNotContain("//", SecurityHeaders.ContentPolicy);
         Assert.DoesNotMatch("<script(?![^>]*\\bsrc=)", html);
         Assert.DoesNotMatch(" on[a-z]+=\"", html);
         Assert.Contains("script-src 'self';", SecurityHeaders.ContentPolicy);
+    }
+
+    /// <summary>A missing file would silently show the page in the device's own font.</summary>
+    [Fact]
+    public async Task Every_font_is_served_with_its_licence()
+    {
+        using var site = Start();
+        Assert.Contains("href=\"css/fonts.css\"", await TextAsync(await GetAsync(site, "/", accept: Page)));
+
+        var css = await TextAsync(await GetAsync(site, "/css/fonts.css", accept: "text/css"));
+
+        var files = Regex.Matches(css, "url\\(\"\\.\\.(/fonts/([A-Za-z]+)-[^\"]+)\"\\)");
+        Assert.Equal(10, files.Count);
+        foreach (Match file in files)
+        {
+            Assert.Equal(200, (await GetAsync(site, file.Groups[1].Value, accept: "*/*")).Response.StatusCode);
+            Assert.Contains("SIL Open Font License", await TextAsync(await GetAsync(site, $"/fonts/{file.Groups[2].Value}-license.txt", accept: "*/*")), StringComparison.OrdinalIgnoreCase);
+        }
+        foreach (var family in new[] { "IBM Plex Sans Arabic", "Poppins", "Aref Ruqaa" })
+            Assert.Contains($"font-family: \"{family}\"", css);
     }
 
     [Theory]

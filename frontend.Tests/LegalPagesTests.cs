@@ -48,6 +48,10 @@ public partial class LegalPagesTests
     }
 
     [Fact]
+    public void The_site_comes_with_the_address_of_the_support() =>
+        Assert.Matches("\"Contact\": \\{\\s+\"Email\": \"support@talentbridge\\.company\"", Source("4. frontend", "appsettings.json"));
+
+    [Fact]
     public void The_footer_and_the_settings_link_to_both()
     {
         using var rig = new FormRig(LanguageState.English);

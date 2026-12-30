@@ -135,9 +135,10 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D122 | A mail server that cannot be reached is tried again, and invented addresses do not count | 30 Dec 2026 | Accepted |
 | D123 | Two-factor authentication is required for Admins only, and suggested to representatives | 30 Dec 2026 | Accepted |
 | D124 | A photo and a profile background for every account | 30 Dec 2026 | Accepted |
-| D125 | Security review before the release | 30 Dec 2026 | Accepted; four questions are open |
-| D126 | Drafts of the privacy policy and the terms of use | 30 Dec 2026 | Drafts, waiting for the contact address and a legal review |
+| D125 | Security review before the release | 30 Dec 2026 | Accepted; the four questions are answered |
+| D126 | Drafts of the privacy policy and the terms of use | 30 Dec 2026 | Drafts, waiting for a legal review |
 | D127 | The staging site has a new address and puts less load on its VM | 30 Dec 2026 | Accepted |
+| D128 | The fonts come from our own site | 30 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1923,6 +1924,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   3. Update PyTorch? The VM would build the AI images anew, which takes hours there, and both services must be checked on its old processor.
   4. The repository is public. GitHub can warn its owner about vulnerable packages and refuse a push that contains a secret. Only the owner can see whether both are on, under *Settings*, *Advanced Security*.
 - **Tests:** 10 new ones for the backend, 11 for the website, and more cases in an existing one. Every role's work was gone through in Edge with the new headers: no page had anything blocked.
+- **Answered by the user (30 Dec 2026, evening):** 1. yes (D128). 2. a password standard for every new password. 3. yes, last, and as its own update of the VM. 4. the user does the settings on GitHub.
 
 ### D126. Drafts of the privacy policy and the terms of use
 - **Decision (the user's):** a draft of a privacy policy and of a terms page, in Arabic and English, linked in the footer and at registration. They describe only what the site really stores, photos included, why, for how long, and how to ask for deletion. They are marked as drafts for legal review. The user gives the contact address.
@@ -1939,6 +1941,9 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
 - **Questions to the user:**
   1. The contact address.
   2. **The site has no function that deletes an account.** The policy promises a deletion on request. Today somebody would have to do it by hand in the database, where team solutions, reviews and conversations refer to the account. Build a function for Admins that deletes an account and leaves what belongs to others without the name?
+- **Answered by the user (30 Dec 2026, evening):**
+  - The contact address is support@talentbridge.company. It is in the website's `appsettings.json` now, so `CONTACT_EMAIL` is gone from Docker Compose; `Contact__Email` can still replace it. The domain has no MX record yet, so the address cannot receive email; the deployment checklist says so.
+  - Whether people must agree to the terms at registration stays open until the legal review. It is in the deployment checklist too.
 
 ### D127. The staging site has a new address and puts less load on its VM
 - **Decision (the user's):**
@@ -1955,3 +1960,16 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **During an update** the AI services stop before the first image is built and come back with the new version. If an image cannot be built, those of the old version start again. If the update is interrupted at this point, `rollback` starts them, as it does later in an update. Meanwhile the backend does without them, as described in its Readme.
   - **`staging address <address>`** refuses an address the VM does not have. It changes only `SITE_HOST` and `FRONTEND_ORIGIN`, makes a certificate unless there is one for this address, starts the site, writes the accounts file with the new address and fingerprint, and runs `check`. It can be run again after an interruption.
   - **Found on the way:** the VM's `/etc/resolv.conf` still named a name server of the old network, which does not answer from the new one. The containers have a second name server (D122), but the VM itself had none, so it could not find GitHub or download an image. The file belongs to root, so the user changes it.
+
+### D128. The fonts come from our own site
+- **Decision (the user's):** the site serves its fonts itself, if their licences allow it.
+- **Why:** the pages loaded them from Google Fonts, so Google saw the IP address of every visitor.
+- **Source:** the user's work order of 30 Dec 2026 (evening), part 3.
+- **Changes:** D125 (the content policy no longer names Google).
+- **Affects:** the frontend and its README, the privacy policy (D126), CHANGE_PLAN. No change in `backend/`.
+- **Details (as built, 30 Dec 2026):**
+  - **Licences:** all three are under the SIL Open Font License 1.1, which allows it. The texts are next to the files in `wwwroot/fonts/`.
+  - **IBM Plex Sans Arabic** (every text): "Plex" is a reserved name, which only an unchanged file may carry. So these are IBM's own complete files (package `@ibm/plex-sans-arabic` 1.1.0) in the four weights the site uses, 72 to 76 KB each. Compared with Google's: every character is there, with the same widths and line height.
+  - **Poppins** (logo) and **Aref Ruqaa** (the welcome on the sign-in page): the parts Google Fonts makes, without the alphabets this site does not use. The names of both are not reserved.
+  - The browser downloads a weight or a part only when the page needs it.
+  - The content policy now lets nothing on a page come from another site, and a test fails when a page names one.

@@ -7,11 +7,11 @@ namespace TalentBridge.Startup;
 public static class SecurityHeaders
 {
     // Styles: 'unsafe-inline' because the charts set heights with style="...". Pictures: data: for photos and the QR code of
-    // two-factor authentication, blob: for the ID images. Fonts: Google Fonts (App.razor).
+    // two-factor authentication, blob: for the ID images.
     // 'self' includes the pages' own live connection.
     public const string ContentPolicy =
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-        + "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; "
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        + "font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; "
         + "base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
     public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app) => app.Use((context, next) =>

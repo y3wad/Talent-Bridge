@@ -534,7 +534,10 @@ Before the first release, and after every change to the servers:
 10. **First Admin:** signed in with two-factor authentication set up and the recovery codes stored offline; `SEED_ADMIN_*` removed afterwards (D86).
 11. **HSTS:** 7 days for the first weeks, then 365, for the API and the website (D74).
 12. **Email (D100):** `EMAIL_LOGIN` and `EMAIL_KEY` set, the server reaches the mail server (the test command under "Email"), and a test email arrived outside the spam folder. A test email reached a real address at a university **before** it is marked as a partner.
-13. **Privacy policy and terms (D126):** `CONTACT_EMAIL` set, the legal review done, and nothing marked as open in either page.
+13. **Privacy policy and terms (D126):**
+    - Emails to support@talentbridge.company arrive with somebody who answers them. On 30 Dec 2026 the domain had no MX record, so nothing sent there could arrive.
+    - The legal review is done, and nothing is marked as open in either page.
+    - The review has settled whether people must agree to the terms when they register. Today the forms only link to both pages. If they must, the form needs a box to tick, and the site has to store when somebody agreed and to which version.
 14. **Staging first:** the same commit runs on the staging site and passes its `check` there (D99, "Staging site"). The staging site's settings, certificate, accounts and backup key are never used for the real site.
 
 ## Health

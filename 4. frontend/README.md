@@ -28,7 +28,7 @@ Set them as environment variables (a double underscore for each `:`):
 | `Sessions__EndWhenUnused` | No (08:00:00) | How long such a sign-in lasts when no tab is connected and none said that it closed: a sleeping computer, a lost connection, a browser that crashed (D109). |
 | `ForwardedHeaders__KnownProxies__0`, `ForwardedHeaders__KnownNetworks__0`, `ForwardedHeaders__ForwardLimit` | Behind a reverse proxy | The proxy in front of **this** server, as for the backend (D71). Only its `X-Forwarded-For` is believed. |
 | `AllowedHosts` | Outside Development | The frontend's public host name. |
-| `Contact__Email` | No, but the privacy policy needs it | The address that the privacy policy and the terms name, for questions and for asking that an account be deleted (D126). While it is empty, both pages say that it is missing. A value that is not an email address stops the startup. |
+| `Contact__Email` | No | The address that the privacy policy and the terms name, for questions and for asking that an account be deleted (D126). `appsettings.json` has it: support@talentbridge.company. If it is emptied, both pages say that it is missing. A value that is not an email address stops the startup. |
 | `Hsts__MaxAgeDays` | No (365) | How long browsers keep to HTTPS after a visit (D74). 7 for a first deployment, 365 once HTTPS has been stable for a few weeks. |
 
 ## Docker and the staging site (D99)
@@ -77,7 +77,7 @@ The backend limits sign-in, registration, ID applications, two-factor codes and 
 `Startup/SecurityHeaders.cs` sends the same headers with every answer. The content policy names every place a page loads something from:
 
 - **Scripts** come only from files of this site. A `<script>` with code in it, `onclick="…"` in the HTML and `eval` do not run. Put scripts in `wwwroot/js/app.js`.
-- **Fonts and their styles** may also come from Google Fonts, pictures from `data:` and `blob:` addresses. Anything from another place stays empty until it is added there; the browser's console names what was blocked.
+- **Fonts and their styles** come only from this site too (D128): the files and their licences are in `wwwroot/fonts/`, and `wwwroot/css/fonts.css` names them. **Pictures** may also come from `data:` and `blob:` addresses. Anything from another place stays empty until it is added there; the browser's console names what was blocked.
 - No other site can show ours in a frame, and links to other sites do not tell them which page the user came from.
 
 A page to return to after signing in always goes through `LoginPaths.SafeReturn`, which only lets pages of this site through.
