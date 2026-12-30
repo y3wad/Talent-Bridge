@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using backend.Auth;
 using backend.Models;
+using backend.Pictures;
 using backend.Support;
 
 namespace backend.Organizations;
@@ -32,7 +33,13 @@ public record OrganizationSummaryResponse(
     DateTime CreatedAt);
 
 /// <summary><see cref="IsLead"/> and <see cref="College"/> apply to university representatives only (D55).</summary>
-public record RepresentativeResponse(int Id, string Email, string Name, bool IsLead, CollegeRef? College, bool IsActive);
+public record RepresentativeResponse(int Id, string Email, string Name, bool IsLead, CollegeRef? College, bool IsActive) : IShowsPhotos
+{
+    /// <summary>A short-lived address of the photo for <c>GET /api/pictures/{ticket}</c> (D124), or null.</summary>
+    public string? Photo { get; set; }
+
+    void IShowsPhotos.SetPhotos(Func<string, string?> photoOf) => Photo = photoOf(Email);
+}
 
 public record CollegeSummaryResponse(int Id, string Name, int MajorCount, int RepresentativeCount, int StudentCount);
 
@@ -40,10 +47,23 @@ public record OrganizationDetailResponse(
     OrganizationSummaryResponse Organization,
     IReadOnlyList<RepresentativeResponse> Representatives,
     IReadOnlyList<CollegeSummaryResponse> Colleges,
-    IReadOnlyList<EvaluatorResponse> Evaluators);
+    IReadOnlyList<EvaluatorResponse> Evaluators) : IShowsPhotos
+{
+    void IShowsPhotos.SetPhotos(Func<string, string?> photoOf)
+    {
+        ShownPhotos.Set(Representatives, photoOf);
+        ShownPhotos.Set(Evaluators, photoOf);
+    }
+}
 
 /// <summary>An evaluator of the organization (D63); a university's evaluators belong to a college (D64).</summary>
-public record EvaluatorResponse(int Id, string Email, string Name, CollegeRef? College, bool IsActive);
+public record EvaluatorResponse(int Id, string Email, string Name, CollegeRef? College, bool IsActive) : IShowsPhotos
+{
+    /// <summary>A short-lived address of the photo for <c>GET /api/pictures/{ticket}</c> (D124), or null.</summary>
+    public string? Photo { get; set; }
+
+    void IShowsPhotos.SetPhotos(Func<string, string?> photoOf) => Photo = photoOf(Email);
+}
 
 /// <summary>
 /// Add an evaluator account to the organization (D63). <see cref="CollegeId"/> is required for a university's
@@ -51,9 +71,12 @@ public record EvaluatorResponse(int Id, string Email, string Name, CollegeRef? C
 /// </summary>
 public record CreateEvaluatorRequest(
     [Required, EmailAddress, MaxLength(256)] string Email,
-    [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string Password,
+    [Required, NewPassword, MaxLength(PasswordRules.MaxLength)] string Password,
     [Required, MaxLength(200)] string Name,
     [Range(1, int.MaxValue)] int? CollegeId = null);
+
+/// <summary>Rename a representative (D107).</summary>
+public record RenameRepresentativeRequest([Required, MaxLength(200)] string Name);
 
 /// <summary>Rename an evaluator (D64).</summary>
 public record RenameEvaluatorRequest([Required, MaxLength(200)] string Name);
@@ -65,7 +88,7 @@ public record RenameEvaluatorRequest([Required, MaxLength(200)] string Name);
 /// </summary>
 public record CreateRepresentativeRequest(
     [Required, EmailAddress, MaxLength(256)] string Email,
-    [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)] string Password,
+    [Required, NewPassword, MaxLength(PasswordRules.MaxLength)] string Password,
     [Required, MaxLength(200)] string Name,
     bool IsLead = false,
     [Range(1, int.MaxValue)] int? CollegeId = null);
@@ -114,4 +137,10 @@ public record UniversityStudentResponse(
     int TeamCount,
     int SubmissionCount,
     int RewardCount,
-    int JobOfferCount);
+    int JobOfferCount) : IShowsPhotos
+{
+    /// <summary>A short-lived address of the photo for <c>GET /api/pictures/{ticket}</c> (D124), or null.</summary>
+    public string? Photo { get; set; }
+
+    void IShowsPhotos.SetPhotos(Func<string, string?> photoOf) => Photo = photoOf(Email);
+}

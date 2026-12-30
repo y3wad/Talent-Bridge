@@ -1,48 +1,26 @@
 @page "/"
 @layout PublicLayout
+@attribute [Translated]
+@inherits TranslatedComponent
 
-<PageTitle>TalentBridge | نربط الشركات بالجامعات</PageTitle>
+<PageTitle>TalentBridge | @L.T("نربط الشركات بالجامعات", "Connecting companies with universities")</PageTitle>
 <main>
   <!-- ================= Hero ================= -->
   <section class="hero">
     <div class="container hero-inner">
       <div class="hero-text">
-        <span class="hero-badge"><Icon Name="rocket" />منصة الابتكار والتحديات</span>
-        <h1>نربط الشركات بالجامعات<br><span>لنصنع حلولاً لمستقبل أفضل</span></h1>
-        <p>TalentBridge منصة تجمع الطلاب المبدعين مع الشركات والجامعات، لتحديهم بمشاكل حقيقية، وتطوير حلول مبتكرة تصنع فرقاً.</p>
+        <span class="hero-badge"><Icon Name="rocket" />@L.T("منصة الابتكار والتحديات", "The innovation and challenge platform")</span>
+        <h1>@L.T("نربط الشركات بالجامعات", "We connect companies with universities")<br><span>@L.T("لنصنع حلولاً لمستقبل أفضل", "to build solutions for a better future")</span></h1>
+        <p>@L.T("TalentBridge منصة تجمع الطلاب المبدعين مع الشركات والجامعات، لتحديهم بمشاكل حقيقية، وتطوير حلول مبتكرة تصنع فرقاً.", "TalentBridge brings creative students together with companies and universities to take on real problems and develop solutions that make a difference.")</p>
         <div class="hero-buttons">
-          <a href="challenges" class="btn btn-primary btn-lg"><Icon Name="arrow-left" />استكشف التحديات</a>
-          <a href="#how" class="btn btn-outline btn-lg"><Icon Name="circle-play" />كيف تعمل المنصة؟</a>
+          <a href="challenges" class="btn btn-primary btn-lg"><Icon Name="arrow-left" />@L.T("استكشف التحديات", "Explore challenges")</a>
+          <a href="#how" class="btn btn-outline btn-lg"><Icon Name="circle-play" />@L.T("كيف تعمل المنصة؟", "How it works")</a>
         </div>
       </div>
 
       <div class="hero-image">
-        <img src="assets/hero-reference.jpg" alt="طلاب جامعيون يعملون معاً">
+        <img src="@(L.IsEnglish ? "assets/hero-reference-en.jpg" : "assets/hero-reference.jpg")" alt="@L.T("طلاب جامعيون يعملون معاً", "University students working together")">
       </div>
-    </div>
-  </section>
-
-  <!-- ================= Stats ================= -->
-  <section class="container stats">
-    <div class="stat-card">
-      <span class="stat-icon"><Icon Name="users" /></span>
-      <strong>0</strong>
-      <span>طالب مسجل</span>
-    </div>
-    <div class="stat-card">
-      <span class="stat-icon"><Icon Name="building-2" /></span>
-      <strong>0</strong>
-      <span>شركة مشاركة</span>
-    </div>
-    <div class="stat-card">
-      <span class="stat-icon"><Icon Name="graduation-cap" /></span>
-      <strong>0</strong>
-      <span>جامعة مشاركة</span>
-    </div>
-    <div class="stat-card">
-      <span class="stat-icon green"><Icon Name="lightbulb" /></span>
-      <strong>0</strong>
-      <span>تحدي منشور</span>
     </div>
   </section>
 
@@ -50,120 +28,60 @@
   <section class="container">
     <div class="why">
       <div class="why-title">
-        <h2>لماذا TalentBridge؟</h2>
-        <p>لأننا نؤمن بأن التحديات الحقيقية تصنع أفضل الفرص للتعلم والابتكار والنمو.</p>
+        <h2>@L.T("لماذا TalentBridge؟", "Why TalentBridge?")</h2>
+        <p>@L.T("لأننا نؤمن بأن التحديات الحقيقية تصنع أفضل الفرص للتعلم والابتكار والنمو.", "Because we believe real challenges create the best chances to learn, innovate and grow.")</p>
       </div>
       <div class="why-items">
         <div class="why-item">
           <span class="why-icon"><Icon Name="briefcase" /></span>
-          <h3>فرص حقيقية</h3>
-          <p>تحديات من شركات رائدة في مختلف المجالات</p>
+          <h3>@L.T("فرص حقيقية", "Real opportunities")</h3>
+          <p>@L.T("تحديات من شركات رائدة في مختلف المجالات", "Challenges from leading companies in many fields")</p>
         </div>
         <div class="why-item">
           <span class="why-icon"><Icon Name="settings" /></span>
-          <h3>خبرات عملية</h3>
-          <p>اكتسب مهارات جديدة وابنِ مستقبلك</p>
+          <h3>@L.T("خبرات عملية", "Practical experience")</h3>
+          <p>@L.T("اكتسب مهارات جديدة وابنِ مستقبلك", "Gain new skills and build your future")</p>
         </div>
         <div class="why-item">
           <span class="why-icon"><Icon Name="handshake" /></span>
-          <h3>تعاون مثمر</h3>
-          <p>تواصل مع جامعات وزملاء من مختلف التخصصات</p>
+          <h3>@L.T("تعاون مثمر", "Teamwork that counts")</h3>
+          <p>@L.T("تواصل مع جامعات وزملاء من مختلف التخصصات", "Work with universities and classmates from every major")</p>
         </div>
         <div class="why-item">
           <span class="why-icon"><Icon Name="bot" /></span>
-          <h3>دعم بالذكاء الاصطناعي</h3>
-          <p>مساعدك الذكي في كل خطوة من التحدي حتى التسليم</p>
+          <h3>@L.T("دعم بالذكاء الاصطناعي", "AI support")</h3>
+          <p>@L.T("مساعدك الذكي في كل خطوة من التحدي حتى التسليم", "Your smart assistant at every step, from the challenge to the submission")</p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ================= Featured challenges + How to start ================= -->
-  <section class="container bottom-row" id="how">
-
-    <!-- Featured challenges -->
-    <div class="featured">
-      <div class="row-head">
-        <h2>التحديات المميزة</h2>
-        <a href="challenges" class="see-all">عرض الكل <Icon Name="arrow-left" /></a>
-      </div>
-
-      <div class="cards">
-        <article class="card">
-          <div class="card-img">
-            <img src="assets/challenge-3.jpg" alt="">
-            <span class="tag">مفتوح</span>
-          </div>
-          <div class="card-body">
-            <h3>مدينة ذكية ومستدامة</h3>
-            <p class="org">جامعة العلوم والتكنولوجيا</p>
-            <div class="meta">
-              <span><Icon Name="calendar" />8 أسابيع</span>
-              <span><Icon Name="layers" />الهندسة والتقنية</span>
-            </div>
-            <span class="level orange">متوسط</span>
-          </div>
-        </article>
-
-        <article class="card">
-          <div class="card-img">
-            <img src="assets/challenge-2.jpg" alt="">
-            <span class="tag">مفتوح</span>
-          </div>
-          <div class="card-body">
-            <h3>تطوير نظام ذكاء اصطناعي</h3>
-            <p class="org">شركة التقنية الحديثة</p>
-            <div class="meta">
-              <span><Icon Name="calendar" />6 أسابيع</span>
-              <span><Icon Name="layers" />الذكاء الاصطناعي</span>
-            </div>
-            <span class="level gray">متقدم</span>
-          </div>
-        </article>
-
-        <article class="card">
-          <div class="card-img">
-            <img src="assets/challenge-1.jpg" alt="">
-            <span class="tag">مفتوح</span>
-          </div>
-          <div class="card-body">
-            <h3>حلول الطاقة المتجددة</h3>
-            <p class="org">شركة الطاقة الخضراء</p>
-            <div class="meta">
-              <span><Icon Name="calendar" />6 أسابيع</span>
-              <span><Icon Name="layers" />الطاقة والبيئة</span>
-            </div>
-            <span class="level orange">متوسط</span>
-          </div>
-        </article>
-      </div>
-    </div>
-
-    <!-- How to start -->
+  <!-- ================= How to start ================= -->
+  <section class="container start" id="how">
     <div class="steps-box">
       <div class="row-head">
-        <h2 class="underlined">كيف تبدأ؟</h2>
+        <h2 class="underlined">@L.T("كيف تبدأ؟", "How do you start?")</h2>
       </div>
       <ol class="steps">
         <li class="step">
           <span class="step-icon"><Icon Name="user" /></span>
-          <h3>1. أنشئ حسابك</h3>
-          <p>اختر نوع حسابك<br>(طالب - شركة - جامعة)</p>
+          <h3>@L.T("1. أنشئ حسابك", "1. Create your account")</h3>
+          <p>@L.T("سجّل ببريدك الجامعي أو ببطاقتك الجامعية", "Sign up with your university email or your university ID")</p>
         </li>
         <li class="step">
           <span class="step-icon"><Icon Name="search" /></span>
-          <h3>2. استكشف التحديات</h3>
-          <p>ابحث عن التحديات المناسبة لمهاراتك واهتماماتك</p>
+          <h3>@L.T("2. استكشف التحديات", "2. Explore challenges")</h3>
+          <p>@L.T("ابحث عن التحديات المناسبة لمهاراتك واهتماماتك", "Find challenges that fit your skills and interests")</p>
         </li>
         <li class="step">
           <span class="step-icon"><Icon Name="users" /></span>
-          <h3>3. كوّن فريقك</h3>
-          <p>تواصل مع زملائك أو ادعُهم من المنصة</p>
+          <h3>@L.T("3. كوّن فريقك", "3. Form your team")</h3>
+          <p>@L.T("تواصل مع زملائك أو ادعُهم من المنصة", "Contact your classmates or invite them on the platform")</p>
         </li>
         <li class="step">
           <span class="step-icon"><Icon Name="send" /></span>
-          <h3>4. قدّم حلولك</h3>
-          <p>طوّر فكرتك وسلّم مشروعك واحقق إنجازك</p>   
+          <h3>@L.T("4. قدّم حلولك", "4. Submit your solution")</h3>
+          <p>@L.T("طوّر فكرتك وسلّم مشروعك واحقق إنجازك", "Develop your idea, hand in your project and succeed")</p>   
         </li>
       </ol>
     </div>

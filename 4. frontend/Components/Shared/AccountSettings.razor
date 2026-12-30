@@ -1,0 +1,118 @@
+@* What the Settings page of every role shows (D121): the account, its password and two-step verification, and how the site looks. *@
+@inherits TranslatedComponent
+@using TalentBridge.Auth
+@inject IJSRuntime Js
+@inject AuthSession Session
+
+<PageTitle>@L.T("الإعدادات", "Settings") | TalentBridge</PageTitle>
+<div class="page-title">
+  <div>
+    <h1><Icon Name="settings" />@L.T("الإعدادات", "Settings")</h1>
+    <p>@L.T("حسابك وحمايته، وشكل المنصة ولغتها", "Your account and its protection, and the look and language of the platform")</p>
+  </div>
+</div>
+
+<div class="settings-layout">
+  <div class="settings-content">
+    <SettingsCard Id="account" Icon="user" Title="@L.T("الحساب", "Account")">
+      @if (Session.Account is { } account)
+      {
+          <ul class="details">
+            <li><span><Icon Name="user" />@L.T("الاسم", "Name")</span><b dir="auto">@account.Name</b></li>
+            <li><span><Icon Name="mail" />@L.T("البريد الإلكتروني", "Email")</span><b dir="ltr">@account.Email</b></li>
+            <li><span><Icon Name="id-card" />@L.T("نوع الحساب", "Account type")</span><b>@account.RoleLabel(L)</b></li>
+            @if (account.OrganizationName is { } organization)
+            {
+                <li><span><Icon Name="landmark" />@L.T("الجهة", "Organization")</span><b dir="auto">@organization</b></li>
+            }
+            @if (account.CollegeName is { } college)
+            {
+                <li><span><Icon Name="graduation-cap" />@L.T("الكلية", "College")</span><b dir="auto">@college</b></li>
+            }
+          </ul>
+      }
+    </SettingsCard>
+
+    <SecuritySettings />
+
+    <div class="s-row">
+      <SettingsCard Id="appearance" Icon="palette" Title="@L.T("المظهر", "Appearance")" Hint="@L.T("اختر شكل المنصة الذي يناسبك", "Choose how the platform looks to you")">
+        <div class="choice-grid">
+          <label class="choice">
+            <input type="radio" name="theme" value="light" checked="@(theme == "light")" @onchange='() => SetTheme("light")'>
+            <span class="choice-box">
+              <span class="preview light"><i></i><i></i><i></i></span>
+              <span class="choice-name"><Icon Name="sun" /><span>@L.T("الوضع النهاري", "Light mode")</span></span>
+            </span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="theme" value="dark" checked="@(theme == "dark")" @onchange='() => SetTheme("dark")'>
+            <span class="choice-box">
+              <span class="preview dark"><i></i><i></i><i></i></span>
+              <span class="choice-name"><Icon Name="moon" /><span>@L.T("الوضع الليلي", "Dark mode")</span></span>
+            </span>
+          </label>
+        </div>
+      </SettingsCard>
+
+      <SettingsCard Id="language" Icon="globe" Title="@L.T("اللغة", "Language")" Hint="@L.T("اختر لغة واجهة المنصة", "Choose the language of the interface")">
+        <div class="choice-grid">
+          <label class="choice">
+            <input type="radio" name="lang" value="ar" checked="@(L.Language == "ar")" @onchange='() => L.SetLanguage(LanguageState.Arabic)'>
+            <span class="choice-box lang-box">
+              <span class="lang-mark" lang="ar">@LanguageState.Choices[0].Short</span>
+              <span class="lang-text"><strong lang="ar">@LanguageState.Choices[0].Name</strong><small>@L.T("من اليمين إلى اليسار", "Right to left")</small></span>
+            </span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="lang" value="en" checked="@(L.Language == "en")" @onchange='() => L.SetLanguage(LanguageState.English)'>
+            <span class="choice-box lang-box">
+              <span class="lang-mark" lang="en">@LanguageState.Choices[1].Short</span>
+              <span class="lang-text"><strong lang="en">@LanguageState.Choices[1].Name</strong><small>@L.T("من اليسار إلى اليمين", "Left to right")</small></span>
+            </span>
+          </label>
+        </div>
+      </SettingsCard>
+    </div>
+    <p class="legal-note"><LegalLinks /></p>
+  </div>
+
+  <nav class="settings-menu" aria-label="@L.T("أقسام الإعدادات", "Parts of the settings")">
+    @foreach (var item in Menu)
+    {
+        <a href="@($"{Address}#{item.Id}")" class="@(shown == item.Id ? "active" : "")" @onclick="() => shown = item.Id"><Icon Name="@item.Icon" /><span>@item.Name</span></a>
+    }
+  </nav>
+</div>
+
+@code {
+    /// <summary>The address of the page, for the links in its menu: company/settings.</summary>
+    [Parameter, EditorRequired] public string Address { get; set; } = "";
+
+    private (string Id, string Icon, string Name)[] Menu =>
+    [
+        ("account", "user", L.T("الحساب", "Account")),
+        ("password", "lock", L.T("كلمة المرور", "Password")),
+        ("two-step", "shield-check", L.T("التحقق بخطوتين", "Two-step verification")),
+        ("appearance", "palette", L.T("المظهر", "Appearance")),
+        ("language", "globe", L.T("اللغة", "Language")),
+    ];
+
+    private string shown = "account"; // the highlighted link of the menu
+    private string theme = "light";   // or "dark"
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        theme = await Js.InvokeAsync<string?>("tb.load", "tb-theme") ?? "light";
+        StateHasChanged();
+    }
+
+    // dark mode: js/app.js puts data-theme="dark" on <html> and saves the choice
+    private async Task SetTheme(string value)
+    {
+        theme = value;
+        await Js.InvokeVoidAsync("tb.setTheme", value);
+    }
+}

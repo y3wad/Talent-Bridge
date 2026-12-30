@@ -1,0 +1,44 @@
+@*
+    What the browser gets when the server fails while it answers (D121). A whole document of its own, without Blazor's connection:
+    that may be what has failed. There is no C# in the browser then, so both languages are here and common.css shows the one that
+    js/app.js finds in the browser.
+*@
+@using System.Diagnostics
+@using Microsoft.AspNetCore.Http.HttpResults
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-translated="True">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TalentBridge</title>
+    <base href="/" />
+    <script src="js/app.js"></script>
+    <link rel="stylesheet" href="css/common.css" />
+    <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+</head>
+
+<body>
+    <main class="container not-found both">
+        <Icon Name="circle-alert" />
+        <h1><span lang="ar">حدث خطأ غير متوقع</span><span lang="en">Something went wrong</span></h1>
+        <p><span lang="ar">لم يستطع الموقع فتح هذه الصفحة. حاول مرة أخرى بعد قليل.</span><span lang="en">The site could not open this page. Try again in a moment.</span></p>
+        @if (Reference is not null)
+        {
+            <p><span lang="ar">رمز المتابعة للدعم:</span><span lang="en">Reference for support:</span> <code dir="ltr">@Reference</code></p>
+        }
+        <a href="" class="btn btn-primary"><span lang="ar">العودة للرئيسية</span><span lang="en">Back to the home page</span></a>
+    </main>
+</body>
+
+</html>
+
+@code {
+    /// <summary>The trace id, which is also in the server's log.</summary>
+    [Parameter] public string? Reference { get; set; }
+
+    /// <summary>Program.cs calls it for an exception. The status is already 500.</summary>
+    public static Task WriteAsync(HttpContext context) =>
+        new RazorComponentResult<ErrorDocument>(new { Reference = Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier }) { PreventStreamingRendering = true }
+            .ExecuteAsync(context);
+}

@@ -1,0 +1,68 @@
+@* The picture of a university ID, for the Admin who checks it (D116). It comes over the page's own connection: it has no address,
+   and the browser does not store it. *@
+@using TalentBridge.Api
+@inherits DataPage
+@inject IJSRuntime Js
+
+<section class="panel id-panel">
+  <div class="panel-head">
+    <h2><Icon Name="id-card" />@L.T("صورة البطاقة", "Picture of the ID")</h2>
+    @if (shown)
+    {
+        <button type="button" class="btn btn-outline" aria-pressed="@(large ? "true" : "false")" @onclick="() => large = !large"><Icon Name="eye" />@(large ? L.T("عرض كامل البطاقة", "Show the whole card") : L.T("تكبير", "Enlarge"))</button>
+    }
+  </div>
+  @if (Application.ProofDeletedAt is { } deleted)
+  {
+      <p class="panel-empty">@L.T("حُذفت الصورة في", "The picture was deleted on") @Day(deleted). @L.T("لا تُحفظ الصور إلا مدة محددة بعد القرار.", "Pictures are kept only for a set time after the decision.")</p>
+  }
+  else if (!Application.ProofAvailable)
+  {
+      <p class="panel-empty">@L.T("لا صورة لهذا الطلب.", "This application has no picture.")</p>
+  }
+  else if (broken)
+  {
+      <p class="notice error"><Icon Name="circle-alert" /><span>@L.T("وصلت الصورة لكن المتصفح لا يستطيع عرضها. ارفض الطلب واطلب صورة أخرى.", "The picture arrived, but the browser cannot show it. Reject the application and ask for another picture.")</span></p>
+  }
+  else
+  {
+      @if (!shown)
+      {
+          <Loading Error="error" OnRetry="LoadAsync" />
+      }
+      <div class="id-picture @(large ? "large" : "")" hidden="@(!shown)" tabindex="@(large ? 0 : null)" role="@(large ? "region" : null)" aria-label="@(large ? L.T("الصورة المكبّرة", "The enlarged picture") : null)">
+        <img alt="@L.T("بطاقة جامعية أرسلها مقدّم الطلب", "The university ID that the applicant sent")" @ref="image">
+      </div>
+  }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public VerificationResponse Application { get; set; } = default!;
+
+    private ElementReference image;
+    private (byte[] Content, string ContentType)? arrived; // to be drawn
+    private bool shown, large, broken;
+    private ApiError? error;
+
+    protected override Task OnInitializedAsync() => Application.ProofAvailable ? LoadAsync() : Task.CompletedTask;
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        var result = await Api.GetFileAsync($"api/verifications/{Application.Id}/proof", Leaving);
+        error = result.Error;
+        if (result.Succeeded)
+            arrived = result.Value;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (arrived is not { } picture)
+            return;
+        arrived = null;
+        using var stream = new DotNetStreamReference(new MemoryStream(picture.Content));
+        shown = await Js.InvokeAsync<bool>("tb.showPicture", Leaving, image, stream, picture.ContentType);
+        broken = !shown;
+        StateHasChanged();
+    }
+}

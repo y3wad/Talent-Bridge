@@ -150,7 +150,7 @@ public class AuthRateLimitTests(ApiFactory api) : ApiTest(api)
     public async Task Registration_is_limited_per_email()
     {
         var (uni, domain) = await CreatePartnerUniversity();
-        object Body(string email) => new { email, password = Password, fullName = "Lina Haddad", organizationId = uni };
+        object Body(string email) => new { email, password = Password, fullName = "Lina Haddad", organizationId = uni, emailProof = ProofOf(email) };
         await using var limited = With(("RateLimits:RegisterPerEmail", "2"));
         using var client = limited.CreateClient();
 
@@ -165,7 +165,7 @@ public class AuthRateLimitTests(ApiFactory api) : ApiTest(api)
     [Fact]
     public async Task Registration_is_limited_per_address_with_a_higher_limit_for_trusted_networks()
     {
-        object Body(int i) => new { email = $"student{i}@nowhere.test", password = Password, fullName = "Student", organizationId = 99999 };
+        object Body(int i) => new { email = $"student{i}@nowhere.test", password = Password, fullName = "Student", organizationId = 99999, emailProof = ProofOf($"student{i}@nowhere.test") };
         await using var limited = With(
             ("RateLimits:RegisterPerIp", "2"),
             ("RateLimits:TrustedNetworks:0", "10.20.0.0/16"),
@@ -186,6 +186,35 @@ public class AuthRateLimitTests(ApiFactory api) : ApiTest(api)
         Assert.Equal(new[] { 400, 400, 400, 400, 429 }, await Codes("2001:db8:5::12", 5, 20));
         Assert.Equal(new[] { 400, 400, 429 }, await Codes("10.21.0.1", 3, 30));
         Expect(await PostFrom(client, "192.0.2.30", "/api/auth/register", Body(40)), 429, "Too many registrations from this network. Try again in 15 minutes.");
+    }
+
+    /// <summary>One connection has 2^64 IPv6 addresses: a new one for every try must not start a new count (D125).</summary>
+    [Fact]
+    public async Task IPv6_addresses_of_one_network_are_counted_together()
+    {
+        await using var limited = With(("RateLimits:RegisterPerIp", "2"), ("RateLimits:RegisterPerTrustedIp", "4"),
+            ("RateLimits:TrustedNetworks:0", "2001:db8:8::25/128"));
+        using var client = limited.CreateClient();
+        var number = 0;
+        async Task<int> From(string address)
+        {
+            var email = $"v6-{number++}@nowhere.test";
+            return (await PostFrom(client, address, "/api/auth/register",
+                new { email, password = Password, fullName = "Student", organizationId = 99999, emailProof = ProofOf(email) })).Code;
+        }
+
+        Assert.Equal(400, await From("2001:db8:7::1"));
+        Assert.Equal(400, await From("2001:db8:7::ffff:1"));
+        Assert.Equal(429, await From("2001:db8:7:0:1234:5678:9abc:def0"));
+        Assert.Equal(400, await From("2001:db8:7:1::1")); // another network
+        // A trusted network may be a single address.
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(400, await From("2001:db8:8::25"));
+        // IPv4 written as IPv6 stays one address.
+        Assert.Equal(400, await From("::ffff:192.0.2.77"));
+        Assert.Equal(400, await From("192.0.2.77"));
+        Assert.Equal(429, await From("192.0.2.77"));
+        Assert.Equal(400, await From("192.0.2.78"));
     }
 
     [Fact]
@@ -218,7 +247,7 @@ public class AuthRateLimitTests(ApiFactory api) : ApiTest(api)
         for (var i = 0; i < 40; i++)
             Expect(await Login(client, $"192.0.2.{i % 20 + 1}", $"nobody{i}@company.test", "Wrong-Passw0rd"), 401);
         for (var i = 0; i < 40; i++)
-            await PostFrom(client, "192.0.2.99", "/api/auth/register", new { email = $"new{i}@nowhere.test", password = Password, fullName = "N", organizationId = 99999 });
+            await PostFrom(client, "192.0.2.99", "/api/auth/register", new { email = $"new{i}@nowhere.test", password = Password, fullName = "N", organizationId = 99999, emailProof = "not-a-proof" });
 
         // Three stores (per pair, per email, registrations), each at most 5 keys.
         Assert.InRange(limited.Services.GetRequiredService<AuthAttemptLimiter>().TrackedKeys, 1, 15);

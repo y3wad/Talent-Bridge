@@ -172,10 +172,11 @@ public class Challenge
             Status = ChallengeStatus.Open;
     }
 
-    /// <summary>The posting organization closes the challenge to new submissions. It stays visible where it was.</summary>
+    /// <summary>Closes an open challenge to new submissions. It stays visible where it was. One that is blocked or waits for a review cannot be closed (D118).</summary>
     public void Close()
     {
-        EnsureEditable();
+        if (Status != ChallengeStatus.Open)
+            throw new InvalidOperationException("Only an open challenge can be closed.");
         Status = ChallengeStatus.Closed;
     }
 

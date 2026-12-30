@@ -1,6 +1,7 @@
 using backend.Common;
 using backend.Data;
 using backend.Models;
+using backend.Notifications;
 using backend.Submissions;
 using Microsoft.EntityFrameworkCore;
 
@@ -113,6 +114,7 @@ public class EvaluationService(AppDbContext db, SubmissionService submissions)
             return ServiceResult<SubmissionResponse>.Fail(ServiceError.Conflict, "This submission already has its result.");
 
         submission.Reject(request.Feedback);
+        await NotifyResultsAsync(submission.Challenge, [submission], ct);
         await db.SaveChangesAsync(ct);
         return (await submissions.LoadForOrganizationAsync(submissionId, ct))!;
     }
@@ -187,6 +189,7 @@ public class EvaluationService(AppDbContext db, SubmissionService submissions)
         }
         if (challenge.Status == ChallengeStatus.Open)
             challenge.Close();
+        await NotifyResultsAsync(challenge, [submission, .. others.Where(s => s.Status == SubmissionStatus.NotSelected)], ct);
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -196,6 +199,25 @@ public class EvaluationService(AppDbContext db, SubmissionService submissions)
     }
 
     // ---------- Helpers ----------
+
+    /// <summary>Tells everybody recorded in these submissions their result (D104).</summary>
+    private async Task NotifyResultsAsync(Challenge challenge, IReadOnlyList<Submission> decided, CancellationToken ct)
+    {
+        var ids = decided.Select(s => s.Id).ToList();
+        var members = await db.SubmissionMembers.Where(m => ids.Contains(m.SubmissionId))
+            .Select(m => new { m.SubmissionId, m.StudentEmail, Team = m.Submission.Team.Name }).ToListAsync(ct);
+        foreach (var submission in decided)
+        {
+            var own = members.Where(m => m.SubmissionId == submission.Id).ToList();
+            var kind = submission.Status switch
+            {
+                SubmissionStatus.Winner => NotificationKind.SubmissionWon,
+                SubmissionStatus.NotSelected => NotificationKind.SubmissionNotSelected,
+                _ => NotificationKind.SubmissionRejected
+            };
+            db.Notify(own.Select(m => m.StudentEmail), kind, challenge.Title, own.FirstOrDefault()?.Team, submission.TeamId);
+        }
+    }
 
     /// <summary>
     /// Loads the submission with its challenge for an evaluator of the posting organization (403 otherwise).

@@ -22,7 +22,8 @@ public static class ErrorHandling
         services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
         {
             context.ProblemDetails.Extensions["traceId"] = TraceId(context.HttpContext);
-            if (context.ProblemDetails.Status >= StatusCodes.Status500InternalServerError)
+            // Not a 503: only the API itself answers it, with a text for the user, for example when no email can be sent (D100).
+            if (context.ProblemDetails.Status is >= StatusCodes.Status500InternalServerError and not StatusCodes.Status503ServiceUnavailable)
             {
                 context.ProblemDetails.Title = ServerErrorTitle;
                 context.ProblemDetails.Detail = null;

@@ -6,8 +6,10 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
+from app import main
+from app.config import MODEL_REVISION, Settings
 from app.schemas import RecommendRequest
-from app.tasks import filler_reasons
+from app.tasks import DEFAULT_DESCRIPTIONS, TextAi, filler_reasons
 from tests.conftest import challenge
 
 
@@ -22,6 +24,37 @@ def test_classify_returns_at_most_three_categories_best_first(ai):
 def test_classify_uses_new_categories_by_name(ai):
     result = ai.classify(challenge(title="Inventory web app", categories=["Inventory Systems", "Poetry"]))
     assert result["categories"][0]["name"] == "Inventory Systems"
+
+
+def test_after_the_start_a_challenge_does_not_wait_for_the_categories(ai, monkeypatch):
+    ai.prepare()
+    embedded = []
+    embed = ai.embedder.embed
+    monkeypatch.setattr(ai.embedder, "embed", lambda texts, kind: embedded.extend(texts) or embed(texts, kind))
+
+    ai.classify(challenge(categories=list(DEFAULT_DESCRIPTIONS)))
+
+    assert len(embedded) == 3  # only the challenge's own texts
+
+
+def test_the_service_prepares_the_categories_before_it_answers(settings, monkeypatch):
+    prepared = []
+    monkeypatch.setattr(main, "E5Embedder", lambda name, device, revision: None)
+    monkeypatch.setattr(TextAi, "prepare", lambda self: prepared.append(self))
+
+    assert prepared == [main.build(settings)]
+
+
+def test_the_model_has_a_fixed_version_unless_another_one_is_set(monkeypatch):
+    for name in ("TEXT_AI_MODEL", "TEXT_AI_MODEL_REVISION"):
+        monkeypatch.delenv(name, raising=False)
+    assert Settings.from_env().model_revision == MODEL_REVISION
+
+    monkeypatch.setenv("TEXT_AI_MODEL", "example/another-model")
+    assert Settings.from_env().model_revision is None
+
+    monkeypatch.setenv("TEXT_AI_MODEL_REVISION", "v2")
+    assert Settings.from_env().model_revision == "v2"
 
 
 def test_classify_stores_the_vector_and_categories(ai):
@@ -131,6 +164,19 @@ def test_recommend_ranks_by_profile_with_major_bonus(ai):
     assert ranked[-1] == str(unknown)  # no vector yet: after the ranked ones
 
 
+def test_a_skill_of_the_student_moves_a_challenge_up(ai):
+    # The same work twice, and only the skills differ (D102).
+    translation, statistics = (
+        challenge(title="Campus survey", categories=["Economics"], skills=[skill]) for skill in ("Arabic translation", "Statistics")
+    )
+    ai.classify(translation)
+    ai.classify(statistics)
+    ids = [translation.challengeId, statistics.challengeId]
+    for skills, first in ((["Statistics"], statistics), (["Arabic translation"], translation)):
+        request = RecommendRequest(major="Economics", skills=skills, categories=[], candidateChallengeIds=ids, limit=2)
+        assert ai.recommend(request)["challengeIds"][0] == str(first.challengeId)
+
+
 def test_recommend_without_a_profile_keeps_the_backend_order(ai):
     ids = [uuid.uuid4(), uuid.uuid4()]
     assert ai.recommend(RecommendRequest(candidateChallengeIds=ids, limit=1))["challengeIds"] == [str(ids[0])]
@@ -194,7 +240,7 @@ def test_real_model_classifies_english_and_arabic():
     from app.tasks import TextAi
 
     settings = Settings(database=Path(":memory:"))
-    real = TextAi(E5Embedder(settings.model_name), VectorStore(":memory:"), settings)
+    real = TextAi(E5Embedder(settings.model_name, revision=settings.model_revision), VectorStore(":memory:"), settings)
     english = real.classify(challenge(
         title="Medication reminder and drug interaction checker",
         description="Design a tool that warns pharmacists about dangerous drug interactions and dosage errors, using a "

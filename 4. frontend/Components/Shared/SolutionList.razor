@@ -1,0 +1,49 @@
+@* The solutions that teams sent for a challenge (UC18), for the organization that posted it and for Admins. *@
+@using TalentBridge.Api
+@inherits DataPage
+
+<section class="panel solutions">
+  <h2><Icon Name="inbox" />@L.T("الحلول", "Solutions")@if (Solutions is { Count: > 0 }) {<text> <span class="count">@L.Number(Solutions.Count)</span></text>}</h2>
+  @if (Solutions is null)
+  {
+      <Loading Error="Error" OnRetry="OnRetry" />
+  }
+  else if (Solutions.Count == 0)
+  {
+      <p class="panel-empty">@(Challenge.IsRunning(Clock.UtcNow)
+          ? L.T("لم يصل أي حل بعد. يستطيع الطلاب التسليم حتى آخر موعد.", "No solution yet. Students can send one until the deadline.")
+          : L.T("انتهى التحدي دون أن يصل أي حل.", "The challenge ended without a solution."))</p>
+  }
+  else
+  {
+      <ul>
+        @foreach (var solution in Solutions)
+        {
+            <li class="person" @key="solution.Id">
+              <span class="tile @Initial.Color(solution.Team.Name)" aria-hidden="true">@Initial.Of(solution.Team.Name)</span>
+              <div class="person-who">
+                <strong><a href="@($"{Address}/{solution.Id}")"><bdi>@solution.Team.Name</bdi></a></strong>
+                <small>@L.Count(solution.Team.Members.Count, Noun.Member) · @When(solution.SubmittedAt)</small>
+              </div>
+              <div class="person-marks">
+                @if (solution.Review?.AverageScore is { } score)
+                {
+                    <span class="stage blue">@L.T("الدرجة", "Score") @L.Score(score)</span>
+                }
+                <span class="stage @solution.Status.Color()">@L.ReviewLabel(solution.Status)</span>
+              </div>
+            </li>
+        }
+      </ul>
+  }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ChallengeResponse Challenge { get; set; } = default!;
+    /// <summary>Null until they are read.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<SubmissionResponse>? Solutions { get; set; }
+    /// <summary>The address of a solution without its number, such as "company/solutions".</summary>
+    [Parameter, EditorRequired] public string Address { get; set; } = "";
+    [Parameter] public ApiError? Error { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+}

@@ -17,7 +17,7 @@ public class VerificationsController(VerificationService verifications, ViewerRe
 
     /// <summary>
     /// Anyone: apply with a student ID image (JPEG, PNG or WebP, at most 5 MB). Partner universities' students register
-    /// with their university email instead. The result is shown at login with the same email and password.
+    /// with their university email instead. The email address must be confirmed first (D100). The result is shown at login with the same email and password.
     /// </summary>
     [HttpPost("api/verifications")]
     [AllowAnonymous]
@@ -59,4 +59,13 @@ public class VerificationsController(VerificationService verifications, ViewerRe
     [Authorize(Roles = Roles.Admin)]
     public Task<IActionResult> Review(int id, ReviewRequest request, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await verifications.ReviewAsync(v, id, request, ct), Ok), ct);
+
+    /// <summary>
+    /// Admin: delete a rejected application permanently, with its ID image, for example when the person asks for it (D132). It
+    /// cannot be undone. The person may apply again. 409 for an application that waits or was approved.
+    /// </summary>
+    [HttpDelete("api/verifications/{id:int}")]
+    [Authorize(Roles = Roles.Admin)]
+    public Task<IActionResult> Delete(int id, CancellationToken ct) =>
+        WithViewer(async v => this.ToActionResult(await verifications.DeleteRejectedAsync(v, id, ct), _ => NoContent()), ct);
 }

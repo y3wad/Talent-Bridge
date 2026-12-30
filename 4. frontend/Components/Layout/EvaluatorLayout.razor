@@ -1,0 +1,89 @@
+@*
+    Layout of the pages inside an EVALUATOR account (D63, D64): an evaluator of a company or of a university college
+    posts challenges and scores their solutions. Same look as the company layout.
+    A page uses it with:  @layout EvaluatorLayout
+*@
+@inherits TranslatedLayout
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inject NavigationManager Nav
+@inject AuthSession Session
+
+<div class="app">
+
+    <!-- ================= Sidebar ================= -->
+    <aside class="sidebar @(sidebarOpen ? "open" : "")">
+        <a href="" class="logo sidebar-logo">
+            <img src="assets/logo.svg" alt="" class="logo-mark">
+            <span>TalentBridge</span>
+        </a>
+
+        <span class="account-type"><Icon Name="clipboard-check" />@L.T("حساب مقيّم", "Evaluator account")</span>
+
+        <nav class="side-nav">
+            <NavLink href="evaluator" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>@L.T("لوحة التحكم", "Dashboard")</span></NavLink>
+            <NavLink href="evaluator/challenges"><Icon Name="target" /><span>@L.T("التحديات والحلول", "Challenges")</span></NavLink>
+            <NavLink href="evaluator/new-challenge"><Icon Name="circle-plus" /><span>@L.T("نشر تحدٍ جديد", "Post a challenge")</span></NavLink>
+            @if (Session.Account?.AtCompany == true)
+            {
+                <NavLink href="evaluator/offers"><Icon Name="briefcase" /><span>@L.T("عروض العمل", "Job offers")</span></NavLink>
+            }
+            <NavLink href="evaluator/profile"><Icon Name="circle-user" /><span>@L.T("الملف الشخصي", "Profile")</span></NavLink>
+            <NavLink href="evaluator/settings"><Icon Name="settings" /><span>@L.T("الإعدادات", "Settings")</span></NavLink>
+        </nav>
+    </aside>
+
+    <!-- dark layer behind the open sidebar on small screens: clicking it closes the sidebar -->
+    <div class="sidebar-shade @(sidebarOpen ? "open" : "")" @onclick="() => sidebarOpen = false"></div>
+
+    <div class="app-main">
+        <!-- ================= Top bar ================= -->
+        <header class="topbar">
+            <button class="icon-btn menu-toggle" aria-label="@L.T("القائمة", "Menu")" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
+
+            <form class="topbar-search" role="search" @onsubmit="Search">
+                <Icon Name="search" />
+                <input type="search" dir="auto" maxlength="200" aria-label="@L.T("البحث في تحدياتكم", "Search your challenges")" placeholder="@L.T("ابحث في تحدياتكم...", "Search your challenges...")" @bind="searched">
+            </form>
+
+            <div class="topbar-actions">
+                <LanguageSwitch />
+                <NotificationBell Href="evaluator/notifications" />
+                <UserChip Href="evaluator/profile" />
+            </div>
+        </header>
+
+        <RoleGuard Roles="@Roles.Evaluator">@Body</RoleGuard>
+    </div>
+</div>
+
+@code {
+    private bool sidebarOpen; // the sidebar on small screens
+    private string? searched;
+
+    private void Search()
+    {
+        Nav.NavigateTo(Query.Of("evaluator/challenges", new() { ["search"] = searched?.Trim() }));
+        searched = null;
+    }
+
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += OnPageChanged;
+        Session.Changed += Redraw; // a university's evaluator has no job offers
+    }
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
+
+    private void OnPageChanged(object? sender, LocationChangedEventArgs e)
+    {
+        sidebarOpen = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    protected override void OnDispose()
+    {
+        Nav.LocationChanged -= OnPageChanged;
+        Session.Changed -= Redraw;
+    }
+}

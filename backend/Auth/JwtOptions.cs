@@ -16,4 +16,13 @@ public class JwtOptions
 
     public int AccessTokenMinutes { get; set; } = 15;
     public int RefreshTokenDays { get; set; } = 14;
+
+    /// <summary>
+    /// How long a refresh token that was just swapped still gets the same successor (D94), for two tabs or two
+    /// requests that renew at once. 0 turns it off: any second use ends every session of the account.
+    /// </summary>
+    public int RefreshReuseGraceSeconds { get; set; } = 10;
+
+    /// <summary>The longest grace window the startup accepts: a longer one would hide a stolen token.</summary>
+    public const int MaxRefreshReuseGraceSeconds = 60;
 }

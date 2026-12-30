@@ -3,12 +3,10 @@
     Same look as the student and company layouts, with the university's own links.
     A university page uses it with:  @layout UniversityLayout
 *@
-@inherits LayoutComponentBase
-@implements IDisposable
+@inherits TranslatedLayout
+@using TalentBridge.Api
 @inject NavigationManager Nav
-@inject IJSRuntime JS
-@inject UniversityRequestsState Requests
-@inject UniversityNotificationState Notes
+@inject UniversityCounts Counts
 
 <div class="app">
 
@@ -19,31 +17,29 @@
             <span>TalentBridge</span>
         </a>
 
-        <span class="account-type uni"><Icon Name="landmark" />حساب جامعة</span>
+        <span class="account-type uni"><Icon Name="landmark" />@L.T("حساب جامعة", "University account")</span>
 
         @* NavLink adds class="active" by itself when its page is open.
            Match="NavLinkMatch.All": "university" is active only on /university itself, not on /university/... *@
         <nav class="side-nav">
-            <NavLink href="university" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>لوحة التحكم</span></NavLink>
-            <NavLink href="university/requests"><Icon Name="inbox" /><span>طلبات التحديات</span> @if (Requests.Pending > 0) { <span class="nav-count">@Requests.Pending</span> }</NavLink>
-            <NavLink href="university/students"><Icon Name="graduation-cap" /><span>طلاب الجامعة</span></NavLink>
-            <NavLink href="university/supervisors"><Icon Name="user-check" /><span>المشرفون</span></NavLink>
-            <NavLink href="university/profile"><Icon Name="landmark" /><span>ملف الجامعة</span></NavLink>
-            <NavLink href="university/notifications">
-                <Icon Name="bell" /><span>الإشعارات</span>
-                @if (Notes.UnreadCount > 0)
-                {
-                    <span class="nav-dot"></span>
-                }
-            </NavLink>
-            <NavLink href="university/settings"><Icon Name="settings" /><span>الإعدادات</span></NavLink>
+            <NavLink href="university" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>@L.T("لوحة التحكم", "Dashboard")</span></NavLink>
+            <NavLink href="university/challenges"><Icon Name="target" /><span>@L.T("التحديات والحلول", "Challenges")</span></NavLink>
+            <NavLink href="university/new-challenge"><Icon Name="circle-plus" /><span>@L.T("نشر تحدٍ جديد", "Post a challenge")</span></NavLink>
+            <NavLink href="university/requests"><Icon Name="inbox" /><span>@L.T("طلبات الفرق", "Team requests")</span> @if (Counts.Requests > 0) { <span class="nav-count">@L.Number(Counts.Requests)</span> }</NavLink>
+            <NavLink href="university/students"><Icon Name="graduation-cap" /><span>@L.T("الطلاب", "Students")</span></NavLink>
+            <NavLink href="university/transfers"><Icon Name="arrow-up-down" /><span>@L.T("نقل التخصص", "Major transfers")</span> @if (Counts.Transfers > 0) { <span class="nav-count">@L.Number(Counts.Transfers)</span> }</NavLink>
+            <NavLink href="university/colleges"><Icon Name="book-open" /><span>@L.T("الكليات والتخصصات", "Colleges and majors")</span></NavLink>
+            <NavLink href="university/people"><Icon Name="users-round" /><span>@L.T("المقيّمون والممثلون", "Evaluators")</span></NavLink>
+            <NavLink href="university/support"><Icon Name="message-circle" /><span>@L.T("الدعم", "Support")</span></NavLink>
+            <NavLink href="university/profile"><Icon Name="landmark" /><span>@L.T("ملف الجامعة", "University profile")</span></NavLink>
+            <NavLink href="university/settings"><Icon Name="settings" /><span>@L.T("الإعدادات", "Settings")</span></NavLink>
         </nav>
 
         <div class="help-card">
             <span class="help-icon"><Icon Name="lightbulb" /></span>
-            <h4>اربط طلابك بالتحديات</h4>
-            <p>وافق على طلبات الشركات بسرعة، وعيّن مشرفاً لكل فريق، لتزيد فرص طلابك في الفوز والتدريب.</p>
-            <a href="university/requests" class="btn btn-primary btn-block"><Icon Name="inbox" /><span>طلبات التحديات</span></a>
+            <h4>@L.T("الفرق تنتظر ردك", "Teams wait for you")</h4>
+            <p>@L.T("لا يمثّل الفريق الجامعة إلا بعد موافقتك. رد على الطلب قبل أن تظهر نتيجة التحدي.", "A team represents the university only after you approve. Answer before the challenge has its result.")</p>
+            <a href="university/requests" class="btn btn-primary btn-block"><Icon Name="inbox" /><span>@L.T("طلبات الفرق", "Team requests")</span></a>
         </div>
     </aside>
 
@@ -53,41 +49,39 @@
     <div class="app-main">
         <!-- ================= Top bar ================= -->
         <header class="topbar">
-            <button class="icon-btn menu-toggle" aria-label="القائمة" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
+            <button class="icon-btn menu-toggle" aria-label="@L.T("القائمة", "Menu")" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
 
-            <form class="topbar-search" @onsubmit:preventDefault>
+            <form class="topbar-search" role="search" @onsubmit="Search">
                 <Icon Name="search" />
-                <input type="search" placeholder="ابحث عن طالب، فريق، تحدٍ...">
+                <input type="search" dir="auto" maxlength="200" aria-label="@L.T("البحث في تحدياتكم", "Search your challenges")" placeholder="@L.T("ابحث في تحدياتكم...", "Search your challenges...")" @bind="searched">
             </form>
 
             <div class="topbar-actions">
-                <a href="university/notifications" class="icon-btn" aria-label="الإشعارات">
-                    <Icon Name="bell" />
-                    @if (Notes.UnreadCount > 0)
-                    {
-                        <span class="bell-dot"></span>
-                    }
-                </a>
-                <a href="university/profile" class="user-chip">
-                    <span class="user-avatar company-avatar uni-avatar">YU</span>
-                    <span class="user-name"><strong>جامعة اليرموك</strong><small>مكتب الابتكار</small></span>
-                    <Icon Name="chevron-down" />
-                </a>
+                <LanguageSwitch />
+                <NotificationBell Href="university/notifications" />
+                <UserChip Href="university/profile" AvatarClass="uni-avatar" />
             </div>
         </header>
 
-        @Body
+        <RoleGuard Roles="@Roles.Representative" When="@((a => a.AtUniversity))">@Body</RoleGuard>
     </div>
 </div>
 
 @code {
     private bool sidebarOpen; // the sidebar on small screens
+    private string? searched;
+
+    private void Search()
+    {
+        Nav.NavigateTo(Query.Of("university/challenges", new() { ["search"] = searched?.Trim() }));
+        searched = null;
+    }
 
     protected override void OnInitialized()
     {
         Nav.LocationChanged += OnPageChanged;   // close the sidebar after moving to another page
-        Requests.Changed += Redraw;             // the requests count follows approvals
-        Notes.Changed += Redraw;                // the red dots follow the unread notifications
+        Counts.Changed += Redraw;               // the counts follow the answers
+        _ = Counts.LoadAsync();
     }
 
     private void Redraw() => InvokeAsync(StateHasChanged);
@@ -95,19 +89,12 @@
     private void OnPageChanged(object? sender, LocationChangedEventArgs e)
     {
         sidebarOpen = false;
-        InvokeAsync(StateHasChanged);
+        InvokeAsync(async () => { StateHasChanged(); await Counts.LoadAsync(); });
     }
 
-    // university pages are Arabic only: make sure the page is right-to-left
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender) await JS.InvokeVoidAsync("tb.setLanguage", "ar");
-    }
-
-    public void Dispose()
+    protected override void OnDispose()
     {
         Nav.LocationChanged -= OnPageChanged;
-        Requests.Changed -= Redraw;
-        Notes.Changed -= Redraw;
+        Counts.Changed -= Redraw;
     }
 }

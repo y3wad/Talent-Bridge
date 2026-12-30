@@ -1,15 +1,18 @@
-# The AI services' Docker images (D80), built only when ai/ or this workflow changes: they are large
-# (PyTorch, models downloaded at first start), so they are not rebuilt for every backend change.
+# The AI services (D80, D111): builds their images, downloads the models with the step "ai-models" and starts both
+# services, which have no way to the internet. Only when ai/, docker-compose.yml or this workflow changes: the images are
+# large (PyTorch) and the models are 1.5 GB.
 name: AI images
 
 on:
   push:
     paths:
       - "ai/**"
+      - "docker-compose.yml"
       - ".github/workflows/ai-images.yml"
   pull_request:
     paths:
       - "ai/**"
+      - "docker-compose.yml"
       - ".github/workflows/ai-images.yml"
   workflow_dispatch:
 
@@ -21,20 +24,61 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build ${{ matrix.service }}
+  start:
+    name: Build and start the AI services
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        service: [text-service, id-service]
+    defaults:
+      run:
+        # Named, so that a failure before a "|" counts too.
+        shell: bash
+    env:
+      COMPOSE_PROFILES: ai
+      # Required by the Compose file, but not used here.
+      POSTGRES_PASSWORD: ci-dummy
+      JWT_SIGNING_KEY: ci-dummy
+      API_HOST: api.ci.example
+      SITE_HOST: app.ci.example
+      FRONTEND_ORIGIN: https://app.ci.example
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ai/${{ matrix.service }}
-          push: false
-          cache-from: type=gha,scope=${{ matrix.service }}
-          cache-to: type=gha,mode=min,scope=${{ matrix.service }}
+      - name: Test the download step
+        run: python3 -m unittest discover ai/models/tests
+      - name: Build the images
+        run: docker compose build ai-models text-ai id-ai > said.log 2>&1
+      - name: Download the models
+        run: docker compose run --rm -T ai-models 2>&1 | tee said.log
+      - name: Start both services
+        run: |
+          docker compose up -d --no-build text-ai id-ai > said.log 2>&1
+          docker compose up -d --no-build --no-deps --wait --wait-timeout 600 text-ai id-ai >> said.log 2>&1
+      - name: They have no way to the internet
+        run: |
+          for service in text-ai id-ai; do
+            if docker compose exec -T "$service" python -c "import urllib.request as r; r.urlopen('https://huggingface.co', timeout=10)" > said.log 2>&1; then
+              echo "$service reached huggingface.co" | tee said.log
+              exit 1
+            fi
+            tail -n 1 said.log
+          done
+      - name: A missing or changed file stops them with the reason, and the step repairs it
+        run: |
+          docker compose stop text-ai id-ai
+          docker compose run --rm -T --no-deps ai-models sh -c \
+            'rm "$(find /cache/text-ai -name modules.json)"; printf x >> /cache/id-ai/easyocr/model/arabic.pth'
+          for service in text-ai id-ai; do
+            if timeout 300 docker compose run --rm -T --no-deps "$service" > "$service.log" 2>&1; then exit 1; fi
+          done
+          cat text-ai.log id-ai.log | tee said.log
+          grep -q 'modules.json is missing' text-ai.log
+          grep -q 'arabic.pth has 215400715 bytes instead of 215400714' id-ai.log
+          docker compose run --rm -T ai-models 2>&1 | tee said.log
+          test "$(grep -c 'Downloading' said.log)" = 2
+          docker compose up -d --no-build --no-deps --wait --wait-timeout 600 text-ai id-ai >> said.log 2>&1
+      # In the log, and the last lines on the run's page: the log can be read only after signing in.
+      - name: What the containers say
+        if: failure()
+        run: |
+          { tail -n 15 said.log; docker compose ps -a --format '{{.Service}}: {{.Status}}'; docker compose logs --no-color --tail 15 ai-models text-ai id-ai; } > all.log 2>&1 || true
+          cat all.log
+          echo "::error title=The AI services::$(sed 's/%/%25/g' all.log | awk '{ printf "%s%%0A", $0 }')"

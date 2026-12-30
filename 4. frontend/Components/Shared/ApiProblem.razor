@@ -1,0 +1,94 @@
+@*
+    Shows a failed API call (D91): a short message by status, the API's title (alone when it says everything, left out when
+    it only names the status), the field errors and the trace id to quote to support, all in the page's language (D110:
+    Api/ApiTitles.cs and Api/FieldErrors.cs). For 429 it counts down the wait from Retry-After and calls OnRetryAllowed
+    when the form may be sent again.
+    Use:  <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+          and disable the submit button while ApiProblem.Blocks(error) is true.
+*@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject TimeProvider Time
+
+@if (Error is not null)
+{
+    <div class="api-problem @(Error.IsRateLimited ? "warn" : "")" role="alert">
+        <Icon Name="@(Error.IsRateLimited ? "hourglass" : "circle-alert")" />
+        <div class="api-problem-body">
+            <strong>@(SaysItAll ? Title : Error.Message(L))</strong>
+            @if (Error.IsRateLimited && Remaining > TimeSpan.Zero)
+            {
+                <span class="api-problem-wait">@L.T($"يمكنك المحاولة بعد {L.WaitTime(Remaining)}.", $"You can try again in {L.WaitTime(Remaining)}.")</span>
+            }
+            @if (!SaysItAll && !string.IsNullOrWhiteSpace(Title) && !ApiTitles.OnlyNamesTheStatus(Error.Title!, Error.Status))
+            {
+                <p class="api-problem-title" dir="@(TitleIsArabic ? null : "ltr")">@Title</p>
+            }
+            @if (Error.Errors.Count > 0)
+            {
+                <ul class="api-problem-fields">
+                    @foreach (var (field, message) in FieldErrors.Of(Error.Errors, L.IsEnglish))
+                    {
+                        <li>
+                            @if (field.Length > 0)
+                            {
+                                <b>@(field): </b>
+                            }
+                            <span dir="auto">@message</span>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (!string.IsNullOrWhiteSpace(Error.TraceId))
+            {
+                <p class="api-problem-trace">@L.T("رمز المتابعة للدعم:", "Reference for support:") <code dir="ltr">@Error.TraceId</code></p>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public ApiError? Error { get; set; }
+
+    /// <summary>Called once the 429 wait is over.</summary>
+    [Parameter] public EventCallback OnRetryAllowed { get; set; }
+
+    private ITimer? timer;
+    private ApiError? timedFor;
+
+    /// <summary>True while a form should stay disabled because of a 429.</summary>
+    public static bool Blocks(ApiError? error, TimeProvider time) =>
+        error?.RetryAt is { } at && at > time.GetUtcNow().UtcDateTime;
+
+    private TimeSpan Remaining => Error?.RetryAt is { } at ? at - Time.GetUtcNow().UtcDateTime : TimeSpan.Zero;
+
+    private bool TitleIsArabic => !L.IsEnglish && ApiTitles.InArabic(Error?.Title) is not null;
+    private string? Title => TitleIsArabic ? ApiTitles.InArabic(Error!.Title) : SaysItAll ? ApiTitles.WithoutWait(Error!.Title!) : Error?.Title;
+
+    // The message by status would only repeat such a title, or say something else.
+    private bool SaysItAll => ApiTitles.SaysItAll(Error?.Title);
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(Error, timedFor))
+            return;
+        timer?.Dispose();
+        timer = null;
+        timedFor = Error;
+        if (Error?.IsRateLimited == true)
+            timer = Time.CreateTimer(_ => InvokeAsync(Tick), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private async Task Tick()
+    {
+        if (Remaining <= TimeSpan.Zero)
+        {
+            timer?.Dispose();
+            timer = null;
+            await OnRetryAllowed.InvokeAsync();
+        }
+        StateHasChanged();
+    }
+
+    protected override void OnDispose() => timer?.Dispose();
+}

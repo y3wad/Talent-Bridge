@@ -2,6 +2,8 @@ using System.ComponentModel.DataAnnotations;
 using backend.Common;
 using backend.Data;
 using backend.Models;
+using backend.Pictures;
+using backend.Notifications;
 using backend.Support;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,7 +21,13 @@ public record RequestMajorTransferRequest(
 public record TransferNoteRequest([MaxLength(MajorTransfer.MaxNoteLength)] string? Note);
 
 public record MajorInCollege(MajorRef Major, CollegeRef College);
-public record StudentRef(string Email, string FullName);
+public record StudentRef(string Email, string FullName) : IShowsPhotos
+{
+    /// <summary>A short-lived address of the photo for <c>GET /api/pictures/{ticket}</c> (D124), or null.</summary>
+    public string? Photo { get; set; }
+
+    void IShowsPhotos.SetPhotos(Func<string, string?> photoOf) => Photo = photoOf(Email);
+}
 
 public record MajorTransferResponse(
     int Id,
@@ -32,7 +40,10 @@ public record MajorTransferResponse(
     string? DecidedByEmail,
     string? DecisionNote,
     DateTime CreatedAt,
-    DateTime? DecidedAt);
+    DateTime? DecidedAt) : IShowsPhotos
+{
+    void IShowsPhotos.SetPhotos(Func<string, string?> photoOf) => ShownPhotos.Set([Student], photoOf);
+}
 
 /// <summary>
 /// Changing a student's major after their first pick (D56).
@@ -51,7 +62,7 @@ public class MajorTransferService(AppDbContext db)
             return Fail<StudentMajorResponse>(ServiceError.NotFound, "University not found.");
         var email = NormalizeOrNull(studentEmail);
         var student = email is null ? null
-            : await db.Students.Include(s => s.Major).FirstOrDefaultAsync(s => s.Email == email && s.OrganizationId == universityId, ct);
+            : await db.Students.Include(s => s.Major).FirstOrDefaultAsync(s => s.Email == email && s.OrganizationId == universityId && s.Account.ArchivedAt == null, ct);
         var collegeRep = !viewer.IsAdmin && !viewer.IsLead;
         if (student is null || (collegeRep && (viewer.CollegeId is null || student.Major?.CollegeId != viewer.CollegeId)))
             return Fail<StudentMajorResponse>(ServiceError.NotFound,
@@ -70,6 +81,7 @@ public class MajorTransferService(AppDbContext db)
         student.MajorId = majorId;
         var pending = await db.MajorTransfers.FirstOrDefaultAsync(t => t.StudentEmail == email && t.Status == MajorTransferStatus.Pending, ct);
         pending?.Cancel(viewer.Email, "The major was changed directly.");
+        db.Notify(student.Email, NotificationKind.MajorChanged, target.Name, target.College.Name);
         await db.SaveChangesAsync(ct);
         return new StudentMajorResponse(new MajorRef(target.Id, target.Name), new CollegeRef(target.College.Id, target.College.Name));
     }
@@ -88,7 +100,7 @@ public class MajorTransferService(AppDbContext db)
 
         var email = NormalizeOrNull(request.StudentEmail);
         var student = email is null ? null : await db.Students.AsNoTracking().Include(s => s.Major)
-            .FirstOrDefaultAsync(s => s.Email == email && s.OrganizationId == universityId, ct);
+            .FirstOrDefaultAsync(s => s.Email == email && s.OrganizationId == universityId && s.Account.ArchivedAt == null, ct);
         if (student?.Major is null || student.Major.CollegeId != ownCollege)
             return Fail<MajorTransferResponse>(ServiceError.NotFound, "No student of this college has that email.");
 
@@ -104,6 +116,7 @@ public class MajorTransferService(AppDbContext db)
 
         var transfer = MajorTransfer.Request(email!, student.MajorId!.Value, target.Id, viewer.Email, request.Note);
         db.MajorTransfers.Add(transfer);
+        db.Notify(await db.RepresentativesFor(universityId, target.CollegeId).ToListAsync(ct), NotificationKind.MajorChangeRequested, target.Name, student.FullName);
         if (!await DbErrors.TrySaveAsync(db, ct))
             return Fail<MajorTransferResponse>(ServiceError.Conflict, "This student already has a pending transfer.");
         return (await ResponseAsync(transfer.Id, ct))!;
@@ -118,7 +131,7 @@ public class MajorTransferService(AppDbContext db)
     {
         if (!InUniversity(viewer, universityId))
             return Fail<IReadOnlyList<MajorTransferResponse>>(ServiceError.NotFound, "University not found.");
-        var query = db.MajorTransfers.AsNoTracking().Where(t => t.ToMajor.College.UniversityId == universityId);
+        var query = db.MajorTransfers.AsNoTracking().Where(t => t.ToMajor.College.UniversityId == universityId && t.Student.Account.ArchivedAt == null); // D130
         if (!viewer.IsAdmin && !viewer.IsLead)
         {
             var own = viewer.CollegeId ?? -1;
@@ -155,6 +168,7 @@ public class MajorTransferService(AppDbContext db)
         {
             transfer.Accept(viewer.Email);
             student.MajorId = transfer.ToMajorId;
+            db.Notify(student.Email, NotificationKind.MajorChanged, transfer.ToMajor.Name, transfer.ToMajor.College.Name);
         }
         await db.SaveChangesAsync(ct);
         return (await ResponseAsync(id, ct))!;
@@ -167,6 +181,7 @@ public class MajorTransferService(AppDbContext db)
         if (!loaded.Succeeded)
             return Fail<MajorTransferResponse>(loaded.Error, loaded.Message!);
         loaded.Value!.Decline(viewer.Email, note);
+        db.Notify(loaded.Value.StudentEmail, NotificationKind.MajorChangeDeclined, loaded.Value.ToMajor.Name, loaded.Value.ToMajor.College.Name);
         await db.SaveChangesAsync(ct);
         return (await ResponseAsync(id, ct))!;
     }
@@ -188,7 +203,7 @@ public class MajorTransferService(AppDbContext db)
         if (!InUniversity(viewer, universityId))
             return Fail<MajorTransfer>(ServiceError.NotFound, "University not found.");
         var transfer = await db.MajorTransfers.Include(t => t.FromMajor).Include(t => t.ToMajor).ThenInclude(m => m.College)
-            .FirstOrDefaultAsync(t => t.Id == id && t.ToMajor.College.UniversityId == universityId, ct);
+            .FirstOrDefaultAsync(t => t.Id == id && t.ToMajor.College.UniversityId == universityId && t.Student.Account.ArchivedAt == null, ct);
         var collegeRep = !viewer.IsAdmin && !viewer.IsLead;
         if (transfer is null
             || (collegeRep && viewer.CollegeId != transfer.FromMajor.CollegeId && viewer.CollegeId != transfer.ToMajor.CollegeId))

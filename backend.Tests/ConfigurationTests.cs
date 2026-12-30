@@ -21,4 +21,14 @@ public class ConfigurationTests(ApiFactory api) : ApiTest(api)
         Assert.Contains(variable, error.ToString());
         Assert.Contains("dotnet user-secrets", error.ToString());
     }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("61")]
+    public void A_grace_window_outside_0_to_60_seconds_stops_the_startup(string seconds)
+    {
+        using var wrong = Api.WithWebHostBuilder(b => b.UseSetting("Jwt:RefreshReuseGraceSeconds", seconds));
+        var error = Assert.ThrowsAny<Exception>(() => wrong.CreateClient());
+        Assert.Contains("Jwt:RefreshReuseGraceSeconds must be from 0 (off) to 60", error.ToString());
+    }
 }

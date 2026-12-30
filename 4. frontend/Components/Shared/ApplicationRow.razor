@@ -1,0 +1,37 @@
+@* An ID application as a line of a list (D116). With OnDeleted, a rejected one can be deleted there (D132). *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject VisitorClock Clock
+
+<li class="row-card">
+  <span class="tile @Initial.Color(Application.FullName)" aria-hidden="true">@Initial.Of(Application.FullName)</span>
+  <div class="row-main">
+    <h3><a href="@($"admin/applications/{Application.Id}")"><bdi>@Application.FullName</bdi></a></h3>
+    <p class="row-facts">
+      <span><Icon Name="landmark" /><span><bdi>@Application.UniversityName</bdi>@(Application.University is null ? L.T(" (ليست في القائمة)", " (not in the list)") : "")</span></span>
+      <span><Icon Name="mail" /><bdi>@Application.Email</bdi></span>
+      <span><Icon Name="calendar" />@L.T("قُدّم في", "Sent on") @L.Date(Clock.ToLocal(Application.SubmittedAt))</span>
+    </p>
+  </div>
+  @if (Application.Status != VerificationStatus.Pending)
+  {
+      <span class="stage @Application.Status.Color()">@L.Label(Application.Status)</span>
+  }
+  else if (Application.AiCheck is null)
+  {
+      <span class="stage gray">@L.T("لم تُفحص الصورة", "Picture not checked")</span>
+  }
+  else if (Application.AiCheck.Suspicious)
+  {
+      <span class="stage red">@L.T("يحتاج إلى تدقيق", "Suspicious")</span>
+  }
+  @if (Application.Status == VerificationStatus.Rejected && OnDeleted.HasDelegate)
+  {
+      <DeleteApplication Id="Application.Id" Class="mini-btn plain" OnDeleted="OnDeleted" />
+  }
+</li>
+
+@code {
+    [Parameter, EditorRequired] public VerificationResponse Application { get; set; } = default!;
+    [Parameter] public EventCallback OnDeleted { get; set; }
+}

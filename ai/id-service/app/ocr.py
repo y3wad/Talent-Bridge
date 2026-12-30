@@ -3,13 +3,17 @@
 OCR runs on a reduced copy of the image so one card takes a few seconds on a CPU; boxes are scaled back to the
 original image's pixels.
 
-EasyOCR downloads its models on the first start with no network timeout, so one stalled connection would hang the
-startup for good. Loading runs under a socket timeout instead: a stalled download fails, the service exits, and
-Docker's restart policy starts a fresh attempt (D78).
+In Docker the models are already there (D111). Outside it EasyOCR downloads them on the first start, with no network
+timeout, so one stalled connection would hang the startup for good. Loading runs under a socket timeout instead: a
+stalled download fails and the service exits (D78).
+
+EasyOCR's compressed ("quantized") model is several times faster, but it needs a processor with AVX2. On an older one
+the first image ends the whole process with an illegal instruction, so the full model is loaded there (D99).
 """
 
 from __future__ import annotations
 
+import logging
 import socket
 import threading
 from collections.abc import Iterator
@@ -19,6 +23,8 @@ from typing import Protocol
 
 import numpy as np
 from PIL import Image
+
+logger = logging.getLogger("id-service")
 
 
 @dataclass(frozen=True)
@@ -58,13 +64,22 @@ def socket_timeout(seconds: float) -> Iterator[None]:
         socket.setdefaulttimeout(previous)
 
 
+def can_use_compressed_model() -> bool:
+    import torch
+
+    return torch.backends.cpu.get_cpu_capability() in {"AVX2", "AVX512"}
+
+
 class EasyOcrReader:
     def __init__(self, max_side: int = 1024, languages: tuple[str, ...] = ("en", "ar")) -> None:
         import easyocr
 
+        compressed = can_use_compressed_model()
+        if not compressed:
+            logger.warning("This processor has no AVX2: reading a card's text takes minutes. ID_AI_OCR=false turns it off.")
         # Runs at startup, before the server accepts requests, so the process-wide default touches nothing else.
         with socket_timeout(MODEL_DOWNLOAD_TIMEOUT_SECONDS):
-            self._reader = easyocr.Reader(list(languages), gpu=False, verbose=False)
+            self._reader = easyocr.Reader(list(languages), gpu=False, verbose=False, quantize=compressed)
         self._max_side = max_side
         self._lock = threading.Lock()  # EasyOCR is not documented as thread-safe.
 

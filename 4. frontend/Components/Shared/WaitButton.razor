@@ -1,0 +1,42 @@
+@* A button that works again only after a wait, which it counts down.
+   Use:  <WaitButton Until="resendAt" OnClick="ResendAsync">@L.T("إرسال رمز جديد", "Send a new code")</WaitButton> *@
+@inherits TranslatedComponent
+@inject TimeProvider Time
+
+<button type="button" class="btn btn-outline btn-block" disabled="@(Disabled || Wait > TimeSpan.Zero)" @onclick="OnClick">
+  @ChildContent
+  @if (Wait > TimeSpan.Zero)
+  {
+      <span>@L.T($"بعد {L.WaitTime(Wait)}", $"in {L.WaitTime(Wait)}")</span>
+  }
+</button>
+
+@code {
+    /// <summary>When the button works again (UTC); null: now.</summary>
+    [Parameter] public DateTime? Until { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private ITimer? timer;
+
+    private TimeSpan Wait => Until is { } at ? at - Time.GetUtcNow().UtcDateTime : TimeSpan.Zero;
+
+    protected override void OnParametersSet()
+    {
+        if (Wait > TimeSpan.Zero)
+            timer ??= Time.CreateTimer(_ => InvokeAsync(Tick), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private void Tick()
+    {
+        if (Wait <= TimeSpan.Zero)
+        {
+            timer?.Dispose();
+            timer = null;
+        }
+        StateHasChanged();
+    }
+
+    protected override void OnDispose() => timer?.Dispose();
+}

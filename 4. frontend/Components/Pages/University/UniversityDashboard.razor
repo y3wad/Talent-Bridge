@@ -1,193 +1,143 @@
+@* The home page of a university's representative (D117): what waits for an answer, and the own challenges that are running. *@
 @page "/university"
+@attribute [Translated]
 @layout UniversityLayout
-@implements IDisposable
-@inject UniversityRequestsState Requests
+@inherits DataPage
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inject AuthSession Session
 
-<PageTitle>لوحة تحكم الجامعة | TalentBridge</PageTitle>
-
+<PageTitle>@L.T("لوحة التحكم", "Dashboard") | TalentBridge</PageTitle>
 <main class="page">
-
-  <!-- ================= Welcome ================= -->
-  <section class="welcome">
-    <div class="welcome-text">
-      <span class="co-logo">YU</span>
-      <div>
-        <p class="welcome-date">الأحد، 22 نوفمبر 2026</p>
-        <h1>مرحباً، جامعة اليرموك 👋</h1>
-        <p>
-          @if (Requests.Pending > 0)
-          {
-            <text>لديك <b>@Requests.Pending طلبات تحديات</b> من الشركات بانتظار موافقتك.</text>
-          }
-          else
-          {
-            <text>لا توجد طلبات بانتظار موافقتك. عمل رائع!</text>
-          }
-        </p>
-      </div>
+  <div class="page-title">
+    <div>
+      <h1>@L.T("مرحباً،", "Hello,") <bdi>@Session.Account?.Name</bdi></h1>
+      <p><bdi>@Session.Account?.OrganizationName</bdi>@if (Session.Account?.CollegeName is { } college) {@L.T("، ", ", ")<bdi>@college</bdi>} · @L.LongDate(Clock.Now)</p>
     </div>
-    <div class="welcome-actions">
-      <a href="university/supervisors" class="btn btn-outline"><Icon Name="user-check" />تعيين المشرفين</a>
-      <a href="university/requests" class="btn btn-primary"><Icon Name="inbox" />مراجعة الطلبات</a>
-    </div>
-  </section>
-
-  <!-- ================= Stats ================= -->
-  <section class="co-stats">
-    <div class="co-stat">
-      <span class="cs-icon blue"><Icon Name="graduation-cap" /></span>
-      <div><strong>412</strong><span>طالب على المنصة</span></div>
-      <small class="trend up"><Icon Name="trending-up" />+58 هذا الفصل</small>
-    </div>
-    <div class="co-stat">
-      <span class="cs-icon green"><Icon Name="users-round" /></span>
-      <div><strong>38</strong><span>فريقاً نشطاً</span></div>
-      <small class="trend warn">4 فرق بدون مشرف</small>
-    </div>
-    <div class="co-stat">
-      <span class="cs-icon purple"><Icon Name="target" /></span>
-      <div><strong>@Requests.All.Count(r => r.Status == "approved")</strong><span>تحديات معتمدة</span></div>
-      <small class="trend">من @Requests.All.Where(r => r.Status == "approved").Select(r => r.Company).Distinct().Count() جهات</small>
-    </div>
-    <div class="co-stat">
-      <span class="cs-icon orange"><Icon Name="trophy" /></span>
-      <div><strong>9</strong><span>مراكز فائزة</span></div>
-      <small class="trend">و57 شهادة مشاركة</small>
-    </div>
-  </section>
-
-  <div class="co-grid">
-
-    <!-- ================= Main column ================= -->
-    <div class="co-col">
-
-      <!-- Pending requests -->
-      <section class="box">
-        <div class="box-head">
-          <h2><Icon Name="inbox" />طلبات بانتظار الموافقة</h2>
-          <a href="university/requests" class="box-link">كل الطلبات <Icon Name="arrow-left" /></a>
-        </div>
-
-        @foreach (var r in Requests.All.Where(r => r.Status == "pending"))
-        {
-          <article class="req" @key="r.Id">
-            <span class="req-logo" style="color:@r.LogoColor">@r.Logo</span>
-            <div class="req-info">
-              <h3>@r.Title</h3>
-              <p><Icon Name="building-2" />@r.Company · <Icon Name="clock" />@r.Received</p>
-              <div class="req-tags">
-                @foreach (var m in r.Majors.Take(2))
-                {
-                  <span>@m</span>
-                }
-              </div>
-            </div>
-            <div class="req-actions">
-              <button type="button" class="ok-btn" @onclick="() => Requests.Approve(r)"><Icon Name="check" />موافقة</button>
-              <a href="university/requests" class="more-btn">التفاصيل</a>
-            </div>
-          </article>
-        }
-        @if (Requests.Pending == 0)
-        {
-          <p class="all-done"><Icon Name="circle-check-big" />تمت مراجعة كل الطلبات.</p>
-        }
-      </section>
-
-      <!-- Teams of the university -->
-      <section class="box">
-        <div class="box-head">
-          <h2><Icon Name="users-round" />أبرز فرق الجامعة</h2>
-          <a href="university/students" class="box-link">كل الطلاب <Icon Name="arrow-left" /></a>
-        </div>
-        <div class="table-wrap">
-          <table class="solutions">
-            <thead>
-              <tr><th>الفريق</th><th>التحدي</th><th>الحالة</th><th>المشرف</th></tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><div class="who"><span class="av blue">ن</span><div><strong>فريق نبض</strong><small>5 أعضاء · قائده اسيد حويطات</small></div></div></td>
-                <td>إدارة استهلاك المياه</td>
-                <td><div class="mini-progress"><span style="width:36%"></span></div><small class="muted">36% — قيد التطوير</small></td>
-                <td>د. هالة المومني</td>
-              </tr>
-              <tr>
-                <td><div class="who"><span class="av green">س</span><div><strong>فريق سند</strong><small>3 أعضاء</small></div></div></td>
-                <td>تجربة العملاء بالذكاء الاصطناعي</td>
-                <td><span class="state review">تم التسليم</span></td>
-                <td>د. خالد الربابعة</td>
-              </tr>
-              <tr>
-                <td><div class="who"><span class="av purple">ن</span><div><strong>فريق نَبرة</strong><small>عضوان</small></div></div></td>
-                <td>تحليل آراء العملاء</td>
-                <td><span class="state done"><Icon Name="star" />7.3 / 10</span></td>
-                <td>د. خالد الربابعة</td>
-              </tr>
-              <tr>
-                <td><div class="who"><span class="av orange">ض</span><div><strong>فريق ضياء</strong><small>4 أعضاء</small></div></div></td>
-                <td>تطبيق "ذاكر" للمراجعة</td>
-                <td><div class="mini-progress"><span style="width:58%"></span></div><small class="muted">58% — قيد التطوير</small></td>
-                <td><a href="university/supervisors" class="need">بحاجة لمشرف</a></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
-    <!-- ================= Side column ================= -->
-    <div class="co-col">
-
-      <!-- Participation by major -->
-      <section class="box">
-        <div class="box-head">
-          <h2><Icon Name="chart-no-axes-column" />المشاركة حسب التخصص</h2>
-        </div>
-        <ul class="unis">
-          <li><span>علم الحاسوب</span><div class="u-bar"><i style="width:34%"></i></div><b>34%</b></li>
-          <li><span>هندسة الحاسوب</span><div class="u-bar"><i style="width:22%"></i></div><b>22%</b></li>
-          <li><span>نظم المعلومات الحاسوبية</span><div class="u-bar"><i style="width:18%"></i></div><b>18%</b></li>
-          <li><span>علم البيانات</span><div class="u-bar"><i style="width:14%"></i></div><b>14%</b></li>
-          <li><span>تخصصات أخرى</span><div class="u-bar"><i style="width:12%"></i></div><b>12%</b></li>
-        </ul>
-      </section>
-
-      <!-- Upcoming dates -->
-      <section class="box">
-        <div class="box-head">
-          <h2><Icon Name="calendar-clock" />مواعيد قريبة لطلابنا</h2>
-        </div>
-        <ul class="dates">
-          <li>
-            <span class="date-box orange"><b>30</b><small>نوفمبر</small></span>
-            <div><strong>آخر موعد لتسليم تطبيق "ذاكر"</strong><small>فريقان من الجامعة مشاركان</small></div>
-          </li>
-          <li>
-            <span class="date-box blue"><b>15</b><small>ديسمبر</small></span>
-            <div><strong>تسليم حلول إدارة استهلاك المياه</strong><small>12 فريقاً من الجامعة</small></div>
-          </li>
-          <li>
-            <span class="date-box green"><b>30</b><small>ديسمبر</small></span>
-            <div><strong>تسليم تحدي تجربة العملاء</strong><small>شركة أفق للاتصالات</small></div>
-          </li>
-        </ul>
-      </section>
-
-      <!-- Teams without a supervisor -->
-      <section class="box alert-box">
-        <span class="alert-icon"><Icon Name="user-round-x" /></span>
-        <h3>4 فرق بدون مشرف</h3>
-        <p>الفرق التي لها مشرف من الجامعة تحصل على نتائج أفضل. عيّن مشرفاً لكل فريق.</p>
-        <a href="university/supervisors" class="btn btn-primary btn-block">تعيين المشرفين</a>
-      </section>
-    </div>
+    <a href="university/new-challenge" class="btn btn-primary"><Icon Name="circle-plus" />@L.T("نشر تحدٍ جديد", "Post a challenge")</a>
   </div>
+
+  <TwoFactorSuggestion Path="university" />
+  <HomeNumbers />
+
+  @if (requests is null || transfers is null || challenges is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else
+  {
+      <section class="panel">
+        <div class="panel-head">
+          <h2><Icon Name="inbox" />@L.T("فرق تطلب تمثيل الجامعة", "Teams that ask to represent the university")</h2>
+          @if (requests.Count > 0)
+          {
+              <a href="university/requests" class="btn btn-outline">@L.T("الرد على الطلبات", "Answer them"): @L.Number(requests.Count)</a>
+          }
+        </div>
+        @if (requests.Count == 0)
+        {
+            <p class="panel-empty">@L.T("لا طلب ينتظر ردك.", "No request waits for your answer.")</p>
+        }
+        <ul class="row-list">
+          @foreach (var request in requests.Take(Most))
+          {
+              <li class="row-card" @key="request.TeamId">
+                <span class="tile @Initial.Color(request.TeamName)" aria-hidden="true">@Initial.Of(request.TeamName)</span>
+                <div class="row-main">
+                  <h3><a href="university/requests"><bdi>@request.TeamName</bdi></a></h3>
+                  <p class="row-facts">
+                    <span><Icon Name="target" /><bdi>@request.Challenge.Title</bdi></span>
+                    <span><Icon Name="user" /><bdi>@request.Leader?.FullName</bdi></span>
+                    <span class="@(IsUrgent(request.Challenge.Deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(request.Challenge.Deadline)</span>
+                  </p>
+                </div>
+              </li>
+          }
+        </ul>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2><Icon Name="arrow-up-down" />@L.T("طلبات نقل التخصص", "Major transfers")</h2>
+          @if (transfers.Count > 0)
+          {
+              <a href="university/transfers" class="btn btn-outline">@L.T("الرد على الطلبات", "Answer them"): @L.Number(transfers.Count)</a>
+          }
+        </div>
+        @if (transfers.Count == 0)
+        {
+            <p class="panel-empty">@L.T("لا نقل ينتظر ردك.", "No transfer waits for your answer.")</p>
+        }
+        <ul class="row-list">
+          @foreach (var transfer in transfers.Take(Most))
+          {
+              <li class="row-card" @key="transfer.Id">
+                <span class="tile round @Initial.Color(transfer.Student.Email)" aria-hidden="true"><Photo Ticket="@transfer.Student.Photo" Name="@transfer.Student.FullName" /></span>
+                <div class="row-main">
+                  <h3><a href="university/transfers"><bdi>@transfer.Student.FullName</bdi></a></h3>
+                  <p class="row-facts">
+                    <span>@L.T("من", "From") <bdi>@transfer.From.Major.Name</bdi></span>
+                    <span>@L.T("إلى", "To") <bdi>@transfer.To.Major.Name</bdi></span>
+                    <span><Icon Name="calendar" />@Day(transfer.CreatedAt)</span>
+                  </p>
+                </div>
+              </li>
+          }
+        </ul>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2><Icon Name="target" />@L.T("تحديات الجامعة المفتوحة", "The university's open challenges")</h2>
+          <a href="university/challenges" class="btn btn-outline">@L.T("كل التحديات", "All challenges")</a>
+        </div>
+        @if (challenges.Items.Count == 0)
+        {
+            <p class="panel-empty">@L.T("لا تحدٍ مفتوح للجامعة الآن.", "The university has no open challenge now.")</p>
+        }
+        <ul class="row-list">
+          @foreach (var challenge in challenges.Items)
+          {
+              <li class="row-card" @key="challenge.Id">
+                <div class="row-main">
+                  <h3><a href="@($"university/challenges/{challenge.Id}")"><bdi>@challenge.Title</bdi></a></h3>
+                  <p class="row-facts">
+                    @if (challenge.College is { } own)
+                    {
+                        <span><Icon Name="graduation-cap" /><bdi>@own.Name</bdi></span>
+                    }
+                    <span class="@(IsUrgent(challenge.Deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(challenge.Deadline)</span>
+                  </p>
+                </div>
+              </li>
+          }
+        </ul>
+      </section>
+  }
 </main>
 
 @code {
-    // redraw when a request is approved or declined (here or on the requests page)
-    protected override void OnInitialized() => Requests.Changed += Redraw;
-    private void Redraw() => InvokeAsync(StateHasChanged);
-    public void Dispose() => Requests.Changed -= Redraw;
+    private const int Most = 5; // of each list; its own page has the rest
+
+    private IReadOnlyList<RepresentationRequestResponse>? requests;
+    private IReadOnlyList<MajorTransferResponse>? transfers;
+    private PagedResponse<ChallengeResponse>? challenges;
+    private ApiError? error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        if (Session.Account is not { OrganizationId: { } university } account)
+            return;
+        error = null;
+        var asked = Api.GetAsync<List<RepresentationRequestResponse>>(RepresentationRequestResponse.List, ct: Leaving);
+        var moving = Api.GetAsync<List<MajorTransferResponse>>($"api/universities/{university}/major-transfers?status={nameof(MajorTransferStatus.Pending)}", ct: Leaving);
+        var posted = Api.GetAsync<PagedResponse<ChallengeResponse>>($"api/challenges?mine=true&status={nameof(ChallengeStatus.Open)}&pageSize={Most}", ct: Leaving);
+        await Task.WhenAll(asked, moving, posted);
+        requests = (await asked).Value?.Where(r => r.Waits).ToList();
+        transfers = (await moving).Value?.Where(t => t.MayBeDecidedBy(account)).ToList();
+        challenges = (await posted).Value;
+        error = (await asked).Error ?? (await moving).Error ?? (await posted).Error;
+    }
 }

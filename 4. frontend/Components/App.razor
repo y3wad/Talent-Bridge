@@ -1,34 +1,58 @@
+@using Microsoft.AspNetCore.Components.Endpoints
+@using TalentBridge.Auth
+@inject IHostEnvironment Host
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+@* Arabic by default. data-translated: the page also has English, so js/app.js may switch to it before drawing (D95) *@
+<html lang="ar" dir="rtl" data-translated="@Translated">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
-    @* puts back the saved theme before the page is drawn (no white flash in dark mode) *@
+    @* puts back the saved theme and language before the page is drawn (no white flash in dark mode, no change of direction) *@
     <script src="js/app.js"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Poppins:wght@600;700&family=Aref+Ruqaa:wght@700&display=swap" rel="stylesheet">
+    @* the fonts, from the site itself (D128) *@
+    <link rel="stylesheet" href="css/fonts.css" />
     @* shared styles for every page *@
     <link rel="stylesheet" href="css/common.css" />
     @* all the isolated page styles (Pages/*.razor.css), bundled by Blazor *@
     <link rel="stylesheet" href="TalentBridge.styles.css" />
     <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
-    <HeadOutlet @rendermode="InteractiveServer" />
+    <HeadOutlet @rendermode="Interactive" />
 </head>
 
 <body>
-    @* every page is interactive (C# reacts to clicks through a live connection) *@
-    <Routes @rendermode="InteractiveServer" />
+    @* every page is interactive (C# reacts to clicks through a live connection). Not prerendered: the sign-in is
+       read back from the browser's storage, which is only possible once the page is interactive (D90).
+       ClientAddress: the user's address, for the API's per-IP limits (D88). BrowserKey: this browser's cookie, for the
+       sessions of duplicated tabs (D97). Blazor protects root component parameters with Data Protection, so the
+       browser can neither read nor change them. *@
+    <Routes @rendermode="Interactive" ClientAddress="@HttpContext?.Connection.RemoteIpAddress?.ToString()" BrowserKey="@browserKey" />
 
     <div id="blazor-error-ui">
-        حدث خطأ غير متوقع.
-        <a href="" class="reload">إعادة التحميل</a>
+        @* shown by Blazor when the page's code stops on an error, so both languages are here and the CSS shows one *@
+        <span lang="ar">حدث خطأ غير متوقع. <a href="" class="reload">إعادة التحميل</a></span>
+        <span lang="en">Something went wrong. <a href="" class="reload">Reload</a></span>
         <a class="dismiss">🗙</a>
     </div>
+
+    <ReconnectBox />
 
     <script src="_framework/blazor.web.js"></script>
 </body>
 
 </html>
+
+@code {
+    // the page request; only set while the page itself is rendered on the server (not in the interactive part)
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private string? browserKey;
+
+    protected override void OnInitialized() =>
+        browserKey = HttpContext is null ? null : BrowserKey.ReadOrCreate(HttpContext, secure: !Host.IsDevelopment());
+
+    private bool Translated => TranslatedAttribute.IsOn(HttpContext?.GetEndpoint()?.Metadata.GetMetadata<ComponentTypeMetadata>()?.Type);
+
+    private static readonly IComponentRenderMode Interactive = new InteractiveServerRenderMode(prerender: false);
+}

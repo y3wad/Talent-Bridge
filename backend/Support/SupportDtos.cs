@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using backend.Models;
+using backend.Pictures;
 
 namespace backend.Support;
 
@@ -59,6 +60,16 @@ public record ThreadSummaryResponse(
     int MessageCount);
 
 /// <summary><see cref="SenderRole"/> is "Representative" or "Admin".</summary>
-public record MessageResponse(int Id, int ThreadId, string SenderEmail, string SenderName, AccountRole SenderRole, string Body, DateTime SentAt);
+public record MessageResponse(int Id, int ThreadId, string SenderEmail, string SenderName, AccountRole SenderRole, string Body, DateTime SentAt) : IShowsPhotos
+{
+    /// <summary>A short-lived address of the photo for <c>GET /api/pictures/{ticket}</c> (D124), or null. Always null in a live message: one message goes to several people,
+    /// and the address would work for only one of them.</summary>
+    public string? Photo { get; set; }
 
-public record ThreadDetailResponse(ThreadSummaryResponse Thread, IReadOnlyList<MessageResponse> Messages);
+    void IShowsPhotos.SetPhotos(Func<string, string?> photoOf) => Photo = photoOf(SenderEmail);
+}
+
+public record ThreadDetailResponse(ThreadSummaryResponse Thread, IReadOnlyList<MessageResponse> Messages) : IShowsPhotos
+{
+    void IShowsPhotos.SetPhotos(Func<string, string?> photoOf) => ShownPhotos.Set(Messages, photoOf);
+}

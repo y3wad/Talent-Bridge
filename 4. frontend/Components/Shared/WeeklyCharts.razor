@@ -1,0 +1,70 @@
+@* Registrations and solutions per week, for an Admin's home page (D105): two small charts with the same weeks, because the two
+   numbers can be of very different size. The table below has every value. *@
+@inherits TranslatedComponent
+@using TalentBridge.Api
+
+<section class="panel weeks">
+  <h2><Icon Name="chart-no-axes-column" />@L.T("آخر 12 أسبوعاً", "The last 12 weeks")</h2>
+  <div class="week-charts">
+    @Chart(L.T("طلاب سجّلوا", "Students who registered"), w => w.Registrations, Noun.Student)
+    @Chart(L.T("حلول أُرسلت", "Solutions sent"), w => w.Submissions, Noun.Solution)
+  </div>
+  <details>
+    <summary>@L.T("عرض الأرقام في جدول", "Show the numbers in a table")</summary>
+    <div class="week-table">
+      <table>
+        <thead><tr><th scope="col">@L.T("الأسبوع الذي يبدأ في", "Week that starts on")</th><th scope="col">@L.T("طلاب سجّلوا", "Students who registered")</th><th scope="col">@L.T("حلول أُرسلت", "Solutions sent")</th></tr></thead>
+        <tbody>
+          @foreach (var week in Weeks.Reverse())
+          {
+              <tr><th scope="row">@L.Date(week.Start)</th><td>@L.Number(week.Registrations)</td><td>@L.Number(week.Submissions)</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>
+
+@code {
+    /// <summary>The oldest first. The last one is the current week.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<WeekStatistics> Weeks { get; set; } = [];
+
+    private RenderFragment Chart(string title, Func<WeekStatistics, int> of, Noun noun) => @<figure class="week-chart">
+        <figcaption>@title <span>@L.T("المجموع:", "Total:") @L.Number(Weeks.Sum(of))</span></figcaption>
+        @{
+            var step = Step(Weeks.Select(of).DefaultIfEmpty().Max());
+            var top = Math.Max(step, (int)Math.Ceiling(Weeks.Select(of).DefaultIfEmpty().Max() / (double)step) * step);
+        }
+        @* what the bars show is in the table, so a screen reader skips the drawing *@
+        <div class="plot" aria-hidden="true">
+          @for (var line = 0; line <= top; line += step)
+          {
+              <span class="grid-line" style="@Bottom(line, top)"><i>@L.Number(line)</i></span>
+          }
+          <ol class="bars">
+            @foreach (var week in Weeks)
+            {
+                <li tabindex="-1">
+                  <span class="bar" style="@Height(of(week), top)"></span>
+                  <span class="week-tip"><strong>@L.Count(of(week), noun)</strong>@(week == Weeks[^1] ? L.T("هذا الأسبوع", "This week") : L.T($"أسبوع {Short(week.Start)}", $"Week of {Short(week.Start)}"))</span>
+                </li>
+            }
+          </ol>
+        </div>
+        <div class="week-labels" aria-hidden="true"><span>@(Weeks.Count > 0 ? Short(Weeks[0].Start) : null)</span><span>@L.T("هذا الأسبوع", "This week")</span></div>
+    </figure>;
+
+    private string Short(DateOnly day) => day.ToString("d MMMM", L.Culture);
+
+    private static string Bottom(int value, int top) => FormattableString.Invariant($"bottom: {100.0 * value / top:0.##}%");
+    private static string Height(int value, int top) => FormattableString.Invariant($"height: {100.0 * value / top:0.##}%");
+
+    /// <summary>The distance between two lines: 1, 2, 5, 10, 20, 50 and so on, for at most four of them.</summary>
+    public static int Step(int highest)
+    {
+        for (var size = 1; ; size *= 10)
+            foreach (var step in new[] { size, 2 * size, 5 * size })
+                if (step * 4L >= highest)
+                    return step;
+    }
+}

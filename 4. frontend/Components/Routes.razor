@@ -1,16 +1,41 @@
 @* Finds the page that matches the address (@page "...") and shows it inside its layout.
-   Pages without @layout use AppLayout (sidebar + top bar). *@
-<Router AppAssembly="typeof(Program).Assembly">
-    <Found Context="routeData">
-        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.AppLayout)" />
-        <FocusOnNavigate RouteData="routeData" Selector="h1" />
-    </Found>
-    <NotFound>
-        <LayoutView Layout="typeof(Layout.PublicLayout)">
-            <main class="container not-found">
-                <h1>الصفحة غير موجودة</h1>
-                <a href="" class="btn btn-primary">العودة للرئيسية</a>
-            </main>
-        </LayoutView>
-    </NotFound>
-</Router>
+   Pages without @layout use AppLayout (sidebar + top bar).
+   SessionGate first signs back in from the browser's storage (D90).
+   PageLanguage shows the page in the chosen language, or in Arabic when it is not [Translated] (D95). *@
+@using TalentBridge.Auth
+@inherits TranslatedComponent
+@inject ClientAddress Address
+@inject BrowserKey Browser
+
+<SessionGate>
+    <Router AppAssembly="typeof(Program).Assembly">
+        <Found Context="routeData">
+            <PageLanguage Translated="TranslatedAttribute.IsOn(routeData.PageType)">
+                <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.AppLayout)" />
+            </PageLanguage>
+            <FocusTitle RouteData="routeData" />
+        </Found>
+        <NotFound>
+            <PageLanguage Translated="true">
+                <RouteView RouteData="missing" DefaultLayout="typeof(Layout.PublicLayout)" />
+            </PageLanguage>
+        </NotFound>
+    </Router>
+</SessionGate>
+
+@code {
+    // the page for an address that does not exist (D121)
+    private readonly RouteData missing = new(typeof(Pages.NotFound), new Dictionary<string, object?>());
+
+    /// <summary>The user's IP address from the page request (App.razor), kept for the API client (D88).</summary>
+    [Parameter] public string? ClientAddress { get; set; }
+
+    /// <summary>The browser's cookie from the page request (App.razor), kept for the sessions of duplicated tabs (D97).</summary>
+    [Parameter] public string? BrowserKey { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Address.Set(ClientAddress);
+        Browser.Set(BrowserKey);
+    }
+}

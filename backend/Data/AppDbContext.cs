@@ -14,6 +14,7 @@ public class AppDbContext : DbContext
 
     // Table names come from these DbSet names (plural PascalCase).
     public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<AccountPicture> AccountPictures => Set<AccountPicture>();
     public DbSet<Admin> Admins => Set<Admin>();
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<College> Colleges => Set<College>();
@@ -41,13 +42,20 @@ public class AppDbContext : DbContext
     public DbSet<SupportThread> SupportThreads => Set<SupportThread>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<EmailConfirmation> EmailConfirmations => Set<EmailConfirmation>();
+    public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
+    public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<TwoFactorRecoveryCode> TwoFactorRecoveryCodes => Set<TwoFactorRecoveryCode>();
     public DbSet<TwoFactorEvent> TwoFactorEvents => Set<TwoFactorEvent>();
+    public DbSet<TwoFactorReset> TwoFactorResets => Set<TwoFactorReset>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         // Every enum is stored as text, same as HasConversion<string>() on each property.
         configurationBuilder.Properties<AccountRole>().HaveConversion<string>();
+        configurationBuilder.Properties<EmailCodePurpose>().HaveConversion<string>();
+        configurationBuilder.Properties<OutgoingEmailKind>().HaveConversion<string>();
+        configurationBuilder.Properties<NotificationKind>().HaveConversion<string>();
         configurationBuilder.Properties<OrganizationType>().HaveConversion<string>();
         configurationBuilder.Properties<VerificationMethod>().HaveConversion<string>();
         configurationBuilder.Properties<VerificationStatus>().HaveConversion<string>();
@@ -63,6 +71,7 @@ public class AppDbContext : DbContext
         configurationBuilder.Properties<SupportThreadStatus>().HaveConversion<string>();
         configurationBuilder.Properties<MajorTransferStatus>().HaveConversion<string>();
         configurationBuilder.Properties<TwoFactorEventKind>().HaveConversion<string>();
+        configurationBuilder.Properties<PictureKind>().HaveConversion<string>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -74,6 +83,12 @@ public class AppDbContext : DbContext
         {
             e.HasKey(a => a.Email);
             e.Ignore(a => a.TwoFactorEnabled);
+            // Closed accounts (D130): nobody signs in with one, and a deleted one is in no list either.
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Accounts_ArchivedIsInactive", "\"ArchivedAt\" IS NULL OR NOT \"IsActive\"");
+                t.HasCheckConstraint("CK_Accounts_DeletedIsArchived", "\"DeletedAt\" IS NULL OR \"ArchivedAt\" IS NOT NULL");
+            });
         });
 
         // ---------- Two-factor authentication (D86): hashed recovery codes and the event record ----------
@@ -90,6 +105,58 @@ public class AppDbContext : DbContext
             e.HasIndex(v => new { v.AccountEmail, v.At });
             e.Property(v => v.ByAdminEmail).HasMaxLength(256);
             e.HasOne(v => v.Account).WithMany().HasForeignKey(v => v.AccountEmail).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<TwoFactorReset>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.CancelTokenHash).HasMaxLength(64);
+            e.HasIndex(r => r.CancelTokenHash).IsUnique();
+            // At most one per account waits for its time.
+            e.HasIndex(r => r.AccountEmail).IsUnique().HasFilter("\"CancelledAt\" IS NULL AND \"DoneAt\" IS NULL").HasDatabaseName("IX_TwoFactorResets_Waiting");
+            e.HasOne(r => r.Account).WithMany().HasForeignKey(r => r.AccountEmail).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------- EmailConfirmations (D100, D103, D108): codes sent to an address, kept 24 hours; most have no account yet ----------
+        modelBuilder.Entity<EmailConfirmation>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Id).ValueGeneratedNever();
+            e.Property(c => c.Email).HasMaxLength(256);
+            e.Property(c => c.CodeHash).HasMaxLength(64);
+            e.Property(c => c.Purpose).HasMaxLength(20);
+            e.HasIndex(c => new { c.Email, c.CreatedAt });
+            e.HasIndex(c => c.CreatedAt);
+        });
+
+        // ---------- OutgoingEmails (D104): emails that may wait for their turn ----------
+        modelBuilder.Entity<OutgoingEmail>(e =>
+        {
+            e.HasKey(m => m.Id);
+            e.Property(m => m.Kind).HasMaxLength(30);
+            e.Property(m => m.Email).HasMaxLength(256);
+            e.Property(m => m.Language).HasMaxLength(2);
+        });
+
+        // ---------- Notifications (D104): deleted with their account, and after 90 days ----------
+        modelBuilder.Entity<Notification>(e =>
+        {
+            e.HasKey(n => n.Id);
+            e.Property(n => n.Kind).HasMaxLength(30);
+            e.Property(n => n.TargetId).HasMaxLength(36);
+            e.HasIndex(n => new { n.AccountEmail, n.Id });
+            e.HasIndex(n => n.AccountEmail).HasFilter("\"ReadAt\" IS NULL").HasDatabaseName("IX_Notifications_Unread");
+            e.HasOne(n => n.Account).WithMany().HasForeignKey(n => n.AccountEmail).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------- AccountPictures (D124): at most one photo and one background per account; the images are files ----------
+        modelBuilder.Entity<AccountPicture>(e =>
+        {
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Kind).HasMaxLength(20);
+            e.Property(p => p.Name).HasMaxLength(32);
+            e.HasIndex(p => new { p.AccountEmail, p.Kind }).IsUnique();
+            e.HasIndex(p => p.Name).IsUnique();
+            e.HasOne(p => p.Account).WithMany().HasForeignKey(p => p.AccountEmail).OnDelete(DeleteBehavior.Cascade);
         });
 
         // ---------- RefreshTokens (hashed, rotated; deleted with their account) ----------
@@ -271,6 +338,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<StudentVerification>(e =>
         {
             e.HasKey(v => v.Id);
+            e.Property(v => v.Language).HasMaxLength(2);
 
             // Email is a plain column (no account exists before approval).
             // At most one Pending application per email.

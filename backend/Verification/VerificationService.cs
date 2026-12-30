@@ -16,7 +16,7 @@ namespace backend.Verification;
 /// </summary>
 public class VerificationService(
     AppDbContext db, PasswordService passwords, IFileStorage files, IIdVerificationAi idAi,
-    ApplicationRateLimiter limiter, ILogger<VerificationService> logger)
+    ApplicationRateLimiter limiter, EmailProofs emailProofs, TimeProvider time, ILogger<VerificationService> logger)
 {
     private const string UsePartnerRegistration =
         "This university is a TalentBridge partner. Register with your university email address instead.";
@@ -33,14 +33,16 @@ public class VerificationService(
             return Fail<ApplicationReceivedResponse>(ServiceError.TooManyRequests,
                 "Too many attempts for this email address. Try again later.");
 
+        if (RegistrationProblems.Of(await emailProofs.CheckAsync(request.EmailProof, email)) is { } notConfirmed)
+            return Fail<ApplicationReceivedResponse>(ServiceError.Forbidden, notConfirmed);
+
         if (string.IsNullOrWhiteSpace(request.FullName))
             return Fail<ApplicationReceivedResponse>(ServiceError.Validation, "A full name is required.");
 
         // The ID route is only for non-partner universities (D9).
         var domain = email[(email.LastIndexOf('@') + 1)..];
         if (await db.Organizations.AnyAsync(o => o.IsPartner && o.EmailDomain != null && o.EmailDomain.ToLower() == domain, ct))
-            return Fail<ApplicationReceivedResponse>(ServiceError.Validation,
-                "This email belongs to a TalentBridge partner university. Register with it instead of applying with an ID.");
+            return Fail<ApplicationReceivedResponse>(ServiceError.Validation, RegistrationProblems.PartnerEmail);
 
         var typedName = NormalizeName(request.NewUniversityName);
         if ((request.UniversityId is null) == (typedName is null))
@@ -53,7 +55,7 @@ public class VerificationService(
             var picked = await db.Organizations.AsNoTracking()
                 .FirstOrDefaultAsync(o => o.Id == universityId && o.Type == OrganizationType.University, ct);
             if (picked is null)
-                return Fail<ApplicationReceivedResponse>(ServiceError.NotFound, "University not found.");
+                return Fail<ApplicationReceivedResponse>(ServiceError.NotFound, RegistrationProblems.UniversityNotFound);
             if (picked.IsPartner)
                 return Fail<ApplicationReceivedResponse>(ServiceError.Validation, UsePartnerRegistration);
         }
@@ -81,9 +83,9 @@ public class VerificationService(
         }
 
         if (await db.Accounts.AnyAsync(a => a.Email == email, ct))
-            return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, "This email is already registered.");
+            return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, RegistrationProblems.EmailTaken);
         if (await db.StudentVerifications.AnyAsync(v => v.Email == email && v.Status == VerificationStatus.Pending, ct))
-            return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, "An application for this email is already waiting for review.");
+            return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, RegistrationProblems.ApplicationPending);
 
         var proof = request.Proof;
         if (proof is null || proof.Length == 0)
@@ -101,6 +103,8 @@ public class VerificationService(
         // Checked by content, not by the file name or the declared type.
         if (ProofImage.Detect(bytes) is not { } format)
             return Fail<ApplicationReceivedResponse>(ServiceError.Validation, "The ID image must be a JPEG, PNG or WebP image.");
+        if (ProofImage.HasTooManyPixels(bytes))
+            return Fail<ApplicationReceivedResponse>(ServiceError.Validation, "The ID image has too many pixels, at most 70 million in all. Take the photo in the phone's normal size and upload it again.");
 
         string key;
         using (var content = new MemoryStream(bytes, writable: false))
@@ -110,6 +114,7 @@ public class VerificationService(
         {
             var application = StudentVerification.ApplyWithProof(
                 email, NameText.Clean(request.FullName), universityId, typedName, passwords.Hash(request.Password), key, request.MajorId);
+            application.Language = request.Language;
 
             // The AI only adds a flag; when it is unavailable the fields stay empty and an Admin still reviews (D9).
             // The applicant's name and university go with the image, so the card can be compared with them (D59).
@@ -126,7 +131,7 @@ public class VerificationService(
             {
                 // A parallel request created a pending application for this email (unique index).
                 await files.DeleteAsync(key, CancellationToken.None);
-                return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, "An application for this email is already waiting for review.");
+                return Fail<ApplicationReceivedResponse>(ServiceError.Conflict, RegistrationProblems.ApplicationPending);
             }
             return new ApplicationReceivedResponse(application.Id, application.Email, application.Status, application.SubmittedAt);
         }
@@ -141,7 +146,8 @@ public class VerificationService(
     public async Task<IReadOnlyList<VerificationResponse>> ListAsync(
         VerificationStatus? status, VerificationMethod? method, CancellationToken ct)
     {
-        var query = WithDetails();
+        // The application of somebody whose account is archived is not in the list either (D130).
+        var query = WithDetails().Where(v => !db.Accounts.Any(a => a.Email == v.Email && a.ArchivedAt != null));
         if (status is not null)
             query = query.Where(v => v.Status == status);
         if (method is not null)
@@ -210,6 +216,7 @@ public class VerificationService(
         if (!approve)
         {
             application.Reject(adminId, note!);
+            await QueueDecisionEmailAsync(application, ct);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return await GetAsync(id, ct);
@@ -280,9 +287,55 @@ public class VerificationService(
             ProfileSetupCompleted = false
         });
         application.Approve(adminId, universityId, note);
+        await QueueDecisionEmailAsync(application, ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return await GetAsync(id, ct);
+    }
+
+    /// <summary>
+    /// Admin: delete a rejected application for good, with its ID image and the emails that belong to it (D132). There is no
+    /// account behind it, and the person may apply again. Other applications of the same address stay.
+    /// </summary>
+    public async Task<ServiceResult<bool>> DeleteRejectedAsync(Viewer admin, int id, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var application = (await db.StudentVerifications
+            .FromSqlInterpolated($"SELECT * FROM \"StudentVerifications\" WHERE \"Id\" = {id} FOR UPDATE")
+            .AsNoTracking().ToListAsync(ct)).SingleOrDefault();
+        if (application is null)
+            return Fail<bool>(ServiceError.NotFound, "Application not found.");
+        if (application.Status != VerificationStatus.Rejected)
+            return Fail<bool>(ServiceError.Conflict, "Only a rejected application can be deleted.");
+
+        // The image goes first: when it cannot be deleted, nothing is, and the Admin sees that it failed.
+        if (application.ProofReference is not null)
+            await files.DeleteAsync(application.ProofReference, ct);
+
+        var email = application.Email;
+        // The code that confirmed the address for this application; a newer one belongs to the next.
+        await db.EmailConfirmations
+            .Where(c => c.Email == email && c.Purpose == EmailCodePurpose.Registration && c.CreatedAt <= application.SubmittedAt)
+            .ExecuteDeleteAsync(ct);
+        // The email with the decision, unless a later decision has its own.
+        if (!await db.StudentVerifications.AnyAsync(v => v.Email == email && v.ReviewedAt > application.ReviewedAt, ct))
+            await db.OutgoingEmails.Where(e => e.Email == email && e.Kind == OutgoingEmailKind.ApplicationDecided).ExecuteDeleteAsync(ct);
+        await db.StudentVerifications.Where(v => v.Id == id).ExecuteDeleteAsync(ct);
+        await transaction.CommitAsync(ct);
+        logger.LogWarning("A rejected ID application was deleted by Admin {AdminRef}.", AuthAttemptLimiter.AccountRef(admin.Email));
+        return true;
+    }
+
+    /// <summary>The email that there is a decision (D104) goes out within a minute, or later when the day's emails are used up. An older one that still waits says the same, so it is dropped.</summary>
+    private async Task QueueDecisionEmailAsync(StudentVerification application, CancellationToken ct)
+    {
+        var email = application.Email;
+        await db.OutgoingEmails.Where(e => e.Email == email && e.Kind == OutgoingEmailKind.ApplicationDecided && e.SentAt == null).ExecuteDeleteAsync(ct);
+        var now = time.GetUtcNow().UtcDateTime;
+        db.OutgoingEmails.Add(new OutgoingEmail
+        {
+            Kind = OutgoingEmailKind.ApplicationDecided, Email = email, Language = application.Language, CreatedAt = now, NextTryAt = now
+        });
     }
 
     private IQueryable<StudentVerification> WithDetails() =>

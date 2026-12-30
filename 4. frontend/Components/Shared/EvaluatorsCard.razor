@@ -1,0 +1,80 @@
+@* The evaluators of an organization: add, rename, disable and enable (D63, D64). For Admins, a company's representatives and
+   the representatives of a university's college. *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+
+<section class="panel">
+  <div class="panel-head">
+    <h2><Icon Name="clipboard-check" />@L.T("المقيّمون", "Evaluators")</h2>
+    @if (CanManage && !adding && Colleges is null or { Count: > 0 })
+    {
+        <button type="button" class="mini-btn" @onclick="() => (adding, added) = (true, null)"><Icon Name="user-plus" />@L.T("إضافة مقيّم", "Add an evaluator")</button>
+    }
+  </div>
+  @if (Hint is not null)
+  {
+      <p class="panel-hint">@Hint</p>
+  }
+  @if (added is { } account)
+  {
+      <AddedAccount Account="account" OnClosed="() => added = null" />
+  }
+  @if (adding)
+  {
+      <NewAccountForm TPerson="EvaluatorResponse" Id="new-evaluator" Path="@Path" Colleges="Colleges" OnAdded="AddedAsync" OnCancelled="() => adding = false" />
+  }
+  @if (Evaluators.Count == 0)
+  {
+      <p class="panel-empty">@(Colleges is { Count: 0 } && Hint is null
+          ? L.T("يتبع كل مقيّم كلية من كليات الجامعة، ولم تُضف كلية بعد.", "Every evaluator of a university belongs to a college, and there is none yet.")
+          : L.T("لا يوجد مقيّم بعد. يقيّم المقيّمون الحلول ويختارون الفائز.", "Nobody yet. Evaluators score the solutions and choose the winner."))</p>
+  }
+  <ul class="people">
+    @foreach (var person in Evaluators)
+    {
+        <PersonRow @key="person.Id" Person="person" Path="@($"{Path}/{person.Id}")" Mark="@person.College?.Name" ByAdmin="ByAdmin" CanManage="@Manages(person)" OnChanged="OnChanged">
+          <Actions>
+            <button type="button" class="mini-btn" aria-expanded="@(renaming == person.Id ? "true" : "false")" @onclick="() => renaming = renaming == person.Id ? null : person.Id"><Icon Name="pencil" />@L.T("تغيير الاسم", "Rename")</button>
+          </Actions>
+          <Below>
+            @if (renaming == person.Id)
+            {
+                <RenameForm TPerson="EvaluatorResponse" Id="@($"rename-{person.Id}")" Path="@($"{Path}/{person.Id}")" Name="@person.Name" OnSaved="RenamedAsync" OnCancelled="() => renaming = null" />
+            }
+          </Below>
+        </PersonRow>
+    }
+  </ul>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public int OrganizationId { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<EvaluatorResponse> Evaluators { get; set; } = [];
+    /// <summary>The colleges whose evaluators can be managed here, and that a new one may belong to; null for a company.</summary>
+    [Parameter] public IReadOnlyList<CollegeSummaryResponse>? Colleges { get; set; }
+    [Parameter] public bool CanManage { get; set; }
+    [Parameter] public bool ByAdmin { get; set; }
+    /// <summary>Whose evaluators the visitor manages.</summary>
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool adding;
+    private (string Email, string Password)? added;
+    private int? renaming;
+
+    private string Path => $"api/organizations/{OrganizationId}/evaluators";
+
+    private bool Manages(EvaluatorResponse person) => CanManage && (Colleges is null || Colleges.Any(c => c.Id == person.College?.Id));
+
+    private async Task AddedAsync((string, string) account)
+    {
+        (adding, added) = (false, account);
+        await OnChanged.InvokeAsync();
+    }
+
+    private Task RenamedAsync()
+    {
+        renaming = null;
+        return OnChanged.InvokeAsync();
+    }
+}

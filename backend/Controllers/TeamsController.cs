@@ -118,6 +118,7 @@ public class InvitationsController(TeamService teams, ViewerResolver viewers) : 
     public Task<IActionResult> Accept(int id, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await teams.AcceptAsync(v, id, ct), Ok), ct);
 
+    /// <summary>Decline: you stay out of the team, and its leader is told.</summary>
     [HttpPost("{id:int}/decline")]
     public Task<IActionResult> Decline(int id, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await teams.DeclineAsync(v, id, ct), Ok), ct);

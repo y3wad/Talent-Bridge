@@ -33,6 +33,7 @@ public class SubmissionsController(SubmissionService submissions, ViewerResolver
     public Task<IActionResult> Mine(CancellationToken ct) =>
         WithViewer(async v => Ok(await submissions.ListMineAsync(v, ct)), ct);
 
+    /// <summary>One submission, for its team's members, the organization that posted the challenge, and Admins. 404 for others.</summary>
     [HttpGet("api/submissions/{id:int}")]
     public Task<IActionResult> Get(int id, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await submissions.GetAsync(v, id, ct), Ok), ct);

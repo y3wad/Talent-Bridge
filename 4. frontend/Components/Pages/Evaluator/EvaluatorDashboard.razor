@@ -1,0 +1,22 @@
+@* An evaluator's home page (D115): the challenges whose solutions they can score now, and those that are still running. *@
+@page "/evaluator"
+@attribute [Translated]
+@layout EvaluatorLayout
+@inherits DataPage
+@using TalentBridge.Auth
+@inject AuthSession Session
+
+<PageTitle>@L.T("لوحة المقيّم", "Evaluator") | TalentBridge</PageTitle>
+<main class="page">
+  <div class="page-title">
+    <div>
+      <h1>@L.T("مرحباً،", "Hello,") <bdi>@Session.Account?.Name</bdi></h1>
+      <p>@L.LongDate(Clock.Now)</p>
+    </div>
+    <a href="evaluator/new-challenge" class="btn btn-primary"><Icon Name="circle-plus" />@L.T("نشر تحدٍ جديد", "Post a challenge")</a>
+  </div>
+
+  <HomeNumbers />
+
+  <ChallengeOverview Path="evaluator" Scores="true" />
+</main>

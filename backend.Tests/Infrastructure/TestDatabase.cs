@@ -9,10 +9,16 @@ namespace backend.Tests.Infrastructure;
 /// The separate test database (D61). Its connection string is the backend's own one from user secrets with the
 /// database name changed to <c>talentbridge_test</c>, or TALENTBRIDGE_TEST_CONNECTION when set. The database is
 /// dropped, created and migrated once per test run; the development database is never touched.
+/// Parts of the tests can run at the same time when each has a database of its own: TALENTBRIDGE_TEST_PART is added to the name.
 /// </summary>
 public static class TestDatabase
 {
-    public const string DatabaseName = "talentbridge_test";
+    public static readonly string DatabaseName = NameFor(Environment.GetEnvironmentVariable("TALENTBRIDGE_TEST_PART"));
+
+    public static string NameFor(string? part) =>
+        string.IsNullOrWhiteSpace(part) ? "talentbridge_test"
+        : part.Length <= 10 && part.All(char.IsAsciiLetterOrDigit) ? "talentbridge_test_" + part.ToLowerInvariant()
+        : throw new InvalidOperationException("TALENTBRIDGE_TEST_PART may have at most 10 letters and digits.");
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static string? _connectionString;
 

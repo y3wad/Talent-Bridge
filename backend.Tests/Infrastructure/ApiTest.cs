@@ -3,7 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using backend.Auth;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace backend.Tests.Infrastructure;
 
@@ -35,7 +37,7 @@ public abstract class ApiTest(ApiFactory api) : IAsyncLifetime
     protected ApiFactory Api { get; } = api;
     private int _counter;
 
-    public Task InitializeAsync() => Api.ResetAsync();
+    public virtual Task InitializeAsync() => Api.ResetAsync();
     public Task DisposeAsync() => Task.CompletedTask;
 
     /// <summary>A unique suffix for names and emails within the test.</summary>
@@ -62,7 +64,7 @@ public abstract class ApiTest(ApiFactory api) : IAsyncLifetime
         return await Read(response);
     }
 
-    protected static async Task<Answer> Read(HttpResponseMessage response)
+    internal static async Task<Answer> Read(HttpResponseMessage response)
     {
         var text = await response.Content.ReadAsStringAsync();
         var json = default(JsonElement);
@@ -74,13 +76,13 @@ public abstract class ApiTest(ApiFactory api) : IAsyncLifetime
         return new Answer(response.StatusCode, json, text);
     }
 
-    protected static void Expect(Answer answer, int code)
+    internal static void Expect(Answer answer, int code)
     {
         if (answer.Code != code)
             throw new Xunit.Sdk.XunitException($"Expected HTTP {code} but got {answer}");
     }
 
-    protected static void Expect(Answer answer, int code, string titleContains)
+    internal static void Expect(Answer answer, int code, string titleContains)
     {
         Expect(answer, code);
         Assert.Contains(titleContains, answer.Title ?? answer.Text, StringComparison.OrdinalIgnoreCase);
@@ -97,9 +99,30 @@ public abstract class ApiTest(ApiFactory api) : IAsyncLifetime
         return new Session(email, password, answer["accessToken"].GetString()!, answer["refreshToken"].GetString()!, answer["role"].GetString()!);
     }
 
+    /// <summary>
+    /// Moves a swapped refresh token's swap into the past, so that its grace window (D94, 10 seconds) runs out without waiting.
+    /// </summary>
+    protected async Task MoveSwapBack(string refreshToken, TimeSpan by)
+    {
+        var hash = backend.Auth.TokenService.HashRefreshToken(refreshToken);
+        await using var db = Api.CreateDb();
+        Assert.Equal(1, await db.RefreshTokens.Where(t => t.TokenHash == hash && t.ReplacedByTokenId != null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, t => t.RevokedAt - by)));
+    }
+
     protected Task<Session> Admin() => Login(ApiFactory.AdminEmail, ApiFactory.AdminPassword);
 
-    protected const string Password = "Test-Passw0rd!";
+    internal const string Password = "Valid-Passw0rd-1!";
+
+    private static readonly EmailProofs Proofs = new(
+        Options.Create(new JwtOptions { Issuer = "TalentBridge", Audience = "TalentBridge", SigningKey = ApiFactory.SigningKey }),
+        Options.Create(new EmailCodeOptions()), TimeProvider.System);
+
+    /// <summary>
+    /// The proof that an address was confirmed (D100), without the code: for the tests of everything after it.
+    /// EmailConfirmationTests goes the whole way, email and code included.
+    /// </summary>
+    protected static string ProofOf(string email) => Proofs.Create(email).Token;
 
     /// <summary>Creates an organization as the seeded Admin and returns its id.</summary>
     protected async Task<int> CreateOrganization(string type = "Company", bool isPartner = false, string? emailDomain = null, string? name = null)
@@ -152,7 +175,7 @@ public abstract class ApiTest(ApiFactory api) : IAsyncLifetime
     protected async Task<Session> RegisterStudent(int universityId, string domain, string? name = null, int? majorId = null)
     {
         var email = $"{Unique("student")}@{domain}";
-        var answer = await Post("/api/auth/register", new { email, password = Password, fullName = name ?? "Student " + email, organizationId = universityId, majorId });
+        var answer = await Post("/api/auth/register", new { email, password = Password, fullName = name ?? "Student " + email, organizationId = universityId, emailProof = ProofOf(email), majorId });
         Expect(answer, 201);
         return await Login(email, Password);
     }

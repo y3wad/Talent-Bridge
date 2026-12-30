@@ -1,0 +1,45 @@
+@* What an organization wrote about its challenge: the description, the goals, what to hand in and how it is evaluated. For the
+   students, the Admins who check it, and the organization itself. *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+
+<section class="panel">
+  <h2><Icon Name="file-text" />@L.T("وصف التحدي", "The challenge")</h2>
+  <p class="long-text" dir="auto">@Challenge.Description</p>
+</section>
+
+<section class="panel">
+  <h2><Icon Name="crosshair" />@L.T("أهداف التحدي", "Goals")</h2>
+  <p class="long-text" dir="auto">@Challenge.Goals</p>
+  <ol class="goals">
+    @foreach (var (objective, index) in Challenge.Objectives.Select((text, i) => (text, i + 1)))
+    {
+        <li><span aria-hidden="true">@index</span><bdi>@objective</bdi></li>
+    }
+  </ol>
+</section>
+
+<section class="panel two-cols">
+  <div>
+    <h2><Icon Name="list-checks" />@L.T("المطلوب تسليمه", "What to hand in")</h2>
+    <ul class="checks">
+      @foreach (var item in Challenge.Deliverables)
+      {
+          <li><Icon Name="check" /><bdi>@item</bdi></li>
+      }
+    </ul>
+  </div>
+  <div>
+    <h2><Icon Name="scale" />@L.T("معايير التقييم", "How it is evaluated")</h2>
+    <ul class="checks">
+      @foreach (var item in Challenge.EvaluationCriteria)
+      {
+          <li><Icon Name="check" /><bdi>@item</bdi></li>
+      }
+    </ul>
+  </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ChallengeResponse Challenge { get; set; } = default!;
+}

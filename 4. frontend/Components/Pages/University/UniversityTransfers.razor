@@ -1,0 +1,97 @@
+@* Transfers of students between the university's colleges (UC48, D56, D117). The lead sees all of them, a college's representatives
+   those that leave or reach their college. A new one starts at the student (Shared/StudentRow.razor). *@
+@page "/university/transfers"
+@attribute [Translated]
+@layout UniversityLayout
+@inherits DataPage
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inject AuthSession Session
+@inject UniversityCounts Counts
+
+<PageTitle>@L.T("نقل التخصص", "Major transfers") | TalentBridge</PageTitle>
+<main class="page">
+  <div class="page-title">
+    <div>
+      <h1><Icon Name="arrow-up-down" />@L.T("نقل التخصص", "Major transfers")</h1>
+      <p>@(Session.Account?.IsLead == true
+          ? L.T("طلبات نقل الطلاب بين كليات الجامعة. تستطيع الرد عليها كلها، أو تغيير تخصص أي طالب مباشرة من صفحة الطلاب.", "Requests to move students between the university's colleges. You can answer all of them, or change any student's major directly on the students page.")
+          : L.T("تطلب نقل طالب من كليتك إلى كلية أخرى من صفحة الطلاب، وترد على الطلبات التي تصل إلى كليتك.", "You ask for a transfer from your college on the students page, and you answer the requests that reach your college."))</p>
+    </div>
+    <a href="university/students" class="btn btn-outline"><Icon Name="graduation-cap" />@L.T("الطلاب", "Students")</a>
+  </div>
+
+  <nav class="pill-tabs" aria-label="@L.T("حالة الطلب", "Status of the request")">
+    <a href="@AddressOf(false, 1)" class="@(all ? "" : "on")" aria-current="@(all ? null : "page")"><Icon Name="hourglass" />@L.T("تنتظر الرد", "Waiting")</a>
+    <a href="@AddressOf(true, 1)" class="@(all ? "on" : "")" aria-current="@(all ? "page" : null)"><Icon Name="layers" />@L.T("الكل", "All")</a>
+  </nav>
+
+  @if (found is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else if (found.Count == 0)
+  {
+      <section class="empty-box">
+        <Icon Name="@(all ? "inbox" : "circle-check")" />
+        <h2>@(all ? L.T("لم يُطلب أي نقل بعد", "No transfer has been asked for yet") : L.T("لا يوجد نقل ينتظر الرد", "No transfer waits for an answer"))</h2>
+      </section>
+  }
+  else
+  {
+      <p class="found" role="status">@L.Count(found.Count, Noun.Request)</p>
+      <ul>
+        @foreach (var transfer in found.Skip((page - 1) * PageSize).Take(PageSize))
+        {
+            <TransferCard @key="transfer.Id" Transfer="transfer" OnAnswered="Counts.LoadAsync" />
+        }
+      </ul>
+      <Pager Page="page" Pages="LastPage" Address="@(number => AddressOf(all, number))" />
+  }
+</main>
+
+@code {
+    private const string All = "all"; // as in the address
+    private const int PageSize = 10;
+
+    [SupplyParameterFromQuery(Name = "show")] private string? TabInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private string? PageInAddress { get; set; }
+
+    private bool all;
+    private bool? loaded; // which of the two lists
+    private int page = 1;
+    private IReadOnlyList<MajorTransferResponse>? found;
+    private ApiError? error;
+
+    private int LastPage => (found!.Count + PageSize - 1) / PageSize;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        all = TabInAddress == All;
+        page = int.TryParse(PageInAddress, out var number) ? Math.Max(1, number) : 1;
+        if (loaded != all)
+            await LoadAsync();
+        if (found is not null)
+            page = Math.Clamp(page, 1, Math.Max(1, LastPage));
+    }
+
+    private async Task LoadAsync()
+    {
+        if (Session.Account?.OrganizationId is not { } university)
+            return;
+        var wanted = all;
+        (loaded, found, error) = (wanted, null, null);
+        var result = await Api.GetAsync<List<MajorTransferResponse>>(Query.Of($"api/universities/{university}/major-transfers", new()
+        {
+            ["status"] = wanted ? null : nameof(MajorTransferStatus.Pending),
+        }), ct: Leaving);
+        if (wanted == all)
+            (found, error) = (result.Value, result.Error);
+    }
+
+    private static string AddressOf(bool all, int page) => Query.Of("university/transfers", new()
+    {
+        ["show"] = all ? All : null,
+        ["page"] = page > 1 ? page : null,
+    });
+}

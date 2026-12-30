@@ -1,0 +1,8 @@
+@page "/evaluator/new-challenge"
+@attribute [Translated]
+@layout EvaluatorLayout
+@inject TalentBridge.Auth.AuthSession Session
+
+<main class="page">
+  <NewChallenge Address="evaluator/challenges" AtUniversity="@(Session.Account?.AtUniversity == true)" />
+</main>

@@ -19,8 +19,8 @@ public class TwoFactorOptions
 {
     public const string SectionName = "TwoFactor";
 
-    /// <summary>Comma-separated roles that must use 2FA. Empty means none (the test API).</summary>
-    public string RequiredRoles { get; set; } = "Admin,Representative";
+    /// <summary>Comma-separated roles that must use 2FA: only Admins (D123). Empty means none (the test API).</summary>
+    public string RequiredRoles { get; set; } = "Admin";
 
     /// <summary>Lifetime of the token that waits for a code after a correct password.</summary>
     public int PendingTokenMinutes { get; set; } = 5;
@@ -30,6 +30,12 @@ public class TwoFactorOptions
 
     /// <summary>The name authenticator apps show.</summary>
     public string Issuer { get; set; } = "TalentBridge";
+
+    /// <summary>How long after its owner asked for it by email two-factor authentication is turned off (D108).</summary>
+    public TimeSpan ResetWait { get; set; } = TimeSpan.FromHours(48);
+
+    /// <summary>For how long after a password reset by email that cannot be asked for: the mailbox alone must not open both locks (D108).</summary>
+    public TimeSpan NoResetAfterNewPassword { get; set; } = TimeSpan.FromDays(7);
 }
 
 /// <summary>Which roles must use 2FA, parsed once; a wrong role name stops the startup.</summary>
@@ -46,6 +52,9 @@ public sealed class TwoFactorPolicy
             roles.Add(role);
         }
         RequiredRoles = roles;
+        if (options.Value.ResetWait <= TimeSpan.Zero)
+            throw new InvalidOperationException(
+                $"{TwoFactorOptions.SectionName}:ResetWait must be longer than zero, for example 2.00:00:00 for 48 hours: the owner needs time to cancel a reset.");
     }
 
     public IReadOnlySet<AccountRole> RequiredRoles { get; }
@@ -123,7 +132,8 @@ public static class RecoveryCodes
 
 /// <summary>
 /// The short-lived tokens of the 2FA steps (D86): "verify" after a correct password with 2FA on, "setup" for a
-/// required role without it. They have their own audience, so the rest of the API refuses them.
+/// required role without it. They have their own audience, so the rest of the API refuses them. Each carries a stamp of
+/// the password it was given for, so it stops working when the password changes (D94).
 /// </summary>
 public sealed class TwoFactorTokens(IOptions<JwtOptions> jwt, IOptions<TwoFactorOptions> options)
 {
@@ -131,8 +141,15 @@ public sealed class TwoFactorTokens(IOptions<JwtOptions> jwt, IOptions<TwoFactor
     public const string PurposeClaim = "tfa";
     public const string Verify = "verify";
     public const string Setup = "setup";
+    public const string PasswordClaim = "pws";
+
+    private readonly byte[] _stampKey = TokenService.DeriveKey(jwt.Value.SigningKey, "TalentBridge.TwoFactor.PasswordStamp.v1");
 
     public static string Audience(string apiAudience) => apiAudience + ".two-factor";
+
+    /// <summary>A value that changes with the password. Keyed: the token is readable, so it says nothing about the hash.</summary>
+    public string PasswordStamp(string passwordHash) =>
+        Base64UrlEncoder.Encode(HMACSHA256.HashData(_stampKey, Encoding.UTF8.GetBytes(passwordHash)));
 
     public (string Token, DateTime ExpiresAt) Create(Account account, string purpose)
     {
@@ -147,7 +164,8 @@ public sealed class TwoFactorTokens(IOptions<JwtOptions> jwt, IOptions<TwoFactor
             [
                 new Claim(JwtRegisteredClaimNames.Sub, account.Email),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-                new Claim(PurposeClaim, purpose)
+                new Claim(PurposeClaim, purpose),
+                new Claim(PasswordClaim, PasswordStamp(account.PasswordHash))
             ]),
             SigningCredentials = new SigningCredentials(TokenService.CreateSigningKey(jwt.Value.SigningKey), SecurityAlgorithms.HmacSha256)
         };
@@ -170,13 +188,22 @@ public sealed class TwoFactorAttemptLimiter(IOptions<AuthRateLimitOptions> optio
     /// <summary>The 429 title and wait when the account or the address is over its limit; otherwise null.</summary>
     public (string Title, TimeSpan Wait)? Blocked(string email, string address)
     {
-        var (failures, accountWait) = _accountFailures.Peek(EmailNormalizer.Normalize(email));
-        if (failures >= Math.Max(1, _o.TwoFactorFailuresPerAccount))
+        if (AccountBlocked(email) is { } accountWait)
             return ("Too many two-factor attempts for this account. ", accountWait);
         var (attempts, addressWait) = _addressAttempts.Peek(address);
         if (attempts >= Math.Max(1, _o.TwoFactorAttemptsPerIp))
             return ("Too many two-factor attempts from this network. ", addressWait);
         return null;
+    }
+
+    /// <summary>
+    /// How long the account must wait, when its failures reached the limit; otherwise null. The password change (D92)
+    /// counts its failures here too, so it gives no extra guesses at a code; its addresses have their own policy.
+    /// </summary>
+    public TimeSpan? AccountBlocked(string email)
+    {
+        var (failures, wait) = _accountFailures.Peek(EmailNormalizer.Normalize(email));
+        return failures >= Math.Max(1, _o.TwoFactorFailuresPerAccount) ? wait : null;
     }
 
     public void Attempt(string address) => _addressAttempts.Increment(address);
@@ -196,7 +223,9 @@ public enum TwoFactorOutcome
     NotStarted,
     RequiredForRole,
     SelfReset,
-    AccountDisabled
+    AccountDisabled,
+    /// <summary>The password changed after it was checked for this sign-in: sign in again (D94).</summary>
+    PasswordChanged
 }
 
 public record TwoFactorResult<T>(TwoFactorOutcome Outcome, T? Value = default)
@@ -206,8 +235,8 @@ public record TwoFactorResult<T>(TwoFactorOutcome Outcome, T? Value = default)
 
 /// <summary>Setup, codes, recovery codes, turning off and resets of two-factor authentication (D86).</summary>
 public class TwoFactorService(
-    AppDbContext db, TotpService totp, AuthService auth, PasswordService passwords, TwoFactorPolicy policy,
-    IOptions<TwoFactorOptions> options, TimeProvider time, ILogger<TwoFactorService> logger)
+    AppDbContext db, TotpService totp, AuthService auth, PasswordService passwords, TwoFactorPolicy policy, TwoFactorTokens twoFactorTokens,
+    TwoFactorResetRules resets, IOptions<TwoFactorOptions> options, TimeProvider time, ILogger<TwoFactorService> logger)
 {
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
@@ -217,7 +246,18 @@ public class TwoFactorService(
         if (account is null)
             return null;
         var left = await db.TwoFactorRecoveryCodes.CountAsync(c => c.AccountEmail == email && c.UsedAt == null, ct);
-        return new TwoFactorStatusResponse(account.TwoFactorEnabled, policy.IsRequired(account.Role), account.TwoFactorEnabled ? left : 0);
+        var required = policy.IsRequired(account.Role);
+        // Representatives control the data of their organization, so it is suggested to them until it is on (D123).
+        var suggested = account is { Role: AccountRole.Representative, TwoFactorEnabled: false, TwoFactorSuggestionDismissedAt: null } && !required;
+        return new TwoFactorStatusResponse(account.TwoFactorEnabled, required, account.TwoFactorEnabled ? left : 0, suggested);
+    }
+
+    /// <summary>The suggestion is not shown again to this account, on any device (D123).</summary>
+    public async Task DismissSuggestionAsync(string email, CancellationToken ct)
+    {
+        var now = Now;
+        await db.Accounts.Where(a => a.Email == email && a.TwoFactorSuggestionDismissedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.TwoFactorSuggestionDismissedAt, now), ct);
     }
 
     /// <summary>
@@ -246,49 +286,76 @@ public class TwoFactorService(
             uri, TotpService.ManualKey(base32), TotpService.QrCodePng(uri), issuer, account.Email));
     }
 
-    /// <summary>The first valid code turns 2FA on and returns the recovery codes.</summary>
-    public async Task<TwoFactorResult<IReadOnlyList<string>>> ConfirmAsync(string email, string code, CancellationToken ct)
+    /// <summary>
+    /// The first valid code turns 2FA on and returns the recovery codes. After a setup token from login
+    /// (<paramref name="passwordStamp"/> not null) it also signs the account in, in the same transaction.
+    /// </summary>
+    public async Task<TwoFactorResult<TwoFactorEnabledResponse>> ConfirmAsync(string email, string code, string? passwordStamp, CancellationToken ct)
     {
-        var account = await db.Accounts.FirstOrDefaultAsync(a => a.Email == email, ct);
-        if (account is null || !account.IsActive)
-            return TwoFactorResult<IReadOnlyList<string>>.Fail(TwoFactorOutcome.AccountDisabled);
+        var found = await db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.Email == email, ct);
+        if (found is null || !found.IsActive)
+            return TwoFactorResult<TwoFactorEnabledResponse>.Fail(TwoFactorOutcome.AccountDisabled);
+        if (found.TwoFactorEnabled)
+            return TwoFactorResult<TwoFactorEnabledResponse>.Fail(TwoFactorOutcome.AlreadyEnabled);
+        if (found.TwoFactorSecret is null)
+            return TwoFactorResult<TwoFactorEnabledResponse>.Fail(TwoFactorOutcome.NotStarted);
+        // Used up before the lock and saved on its own, so a refusal below cannot make the code usable again.
+        if (!await UseCodeAsync(found, code, ct))
+            return TwoFactorResult<TwoFactorEnabledResponse>.Fail(TwoFactorOutcome.InvalidCode);
+
+        await using var locked = await AccountLock.TakeAsync(db, email, ct);
+        if (locked is null || !locked.Account.IsActive)
+            return TwoFactorResult<TwoFactorEnabledResponse>.Fail(TwoFactorOutcome.AccountDisabled);
+        var account = locked.Account;
+        if (passwordStamp is not null && passwordStamp != twoFactorTokens.PasswordStamp(account.PasswordHash))
+            return TwoFactorResult<TwoFactorEnabledResponse>.Fail(TwoFactorOutcome.PasswordChanged);
         if (account.TwoFactorEnabled)
-            return TwoFactorResult<IReadOnlyList<string>>.Fail(TwoFactorOutcome.AlreadyEnabled);
-        if (account.TwoFactorSecret is null)
-            return TwoFactorResult<IReadOnlyList<string>>.Fail(TwoFactorOutcome.NotStarted);
-        if (!await UseCodeAsync(account, code, ct))
-            return TwoFactorResult<IReadOnlyList<string>>.Fail(TwoFactorOutcome.InvalidCode);
+            return TwoFactorResult<TwoFactorEnabledResponse>.Fail(TwoFactorOutcome.AlreadyEnabled);
+        if (account.TwoFactorSecret != found.TwoFactorSecret) // the setup was started again: the code is of the old secret
+            return TwoFactorResult<TwoFactorEnabledResponse>.Fail(TwoFactorOutcome.InvalidCode);
 
         account.TwoFactorEnabledAt = Now;
         var codes = await ReplaceRecoveryCodesAsync(account.Email, ct);
         Record(account.Email, TwoFactorEventKind.Enabled);
-        await db.SaveChangesAsync(ct);
+        TokenResponse? tokens = null;
+        if (passwordStamp is not null)
+            tokens = await auth.SignInAsync(locked, ct);
+        else
+        {
+            await db.SaveChangesAsync(ct);
+            await locked.CommitAsync(ct);
+        }
         logger.LogInformation("Two-factor authentication was turned on for account {AccountRef}.", AuthAttemptLimiter.AccountRef(account.Email));
-        return new(TwoFactorOutcome.Success, codes);
+        return new(TwoFactorOutcome.Success, new TwoFactorEnabledResponse(codes, tokens));
     }
 
-    /// <summary>Checks a code or a recovery code after a correct password, then signs the account in.</summary>
-    public async Task<TwoFactorResult<TokenResponse>> VerifyAsync(string email, string? code, string? recoveryCode, CancellationToken ct)
+    /// <summary>
+    /// Checks a code or a recovery code after a correct password, then signs the account in, unless the password
+    /// changed since it was checked (<paramref name="passwordStamp"/>, from the token of the first step, D94).
+    /// </summary>
+    public async Task<TwoFactorResult<TokenResponse>> VerifyAsync(string email, string? passwordStamp, string? code, string? recoveryCode, CancellationToken ct)
     {
-        var account = await db.Accounts.FirstOrDefaultAsync(a => a.Email == email, ct);
-        if (account is null || !account.IsActive)
+        var found = await db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.Email == email, ct);
+        if (found is null || !found.IsActive)
             return TwoFactorResult<TokenResponse>.Fail(TwoFactorOutcome.AccountDisabled);
-        if (!account.TwoFactorEnabled)
+        if (!found.TwoFactorEnabled)
             return TwoFactorResult<TokenResponse>.Fail(TwoFactorOutcome.NotEnabled);
 
+        // Used up before the lock and saved on its own, so a refusal below cannot make the code usable again.
         var valid = recoveryCode is not null
-            ? await UseRecoveryCodeAsync(account.Email, recoveryCode, ct)
-            : await UseCodeAsync(account, code, ct);
+            ? await UseRecoveryCodeAsync(found.Email, recoveryCode, ct)
+            : await UseCodeAsync(found, code, ct);
         if (!valid)
             return TwoFactorResult<TokenResponse>.Fail(TwoFactorOutcome.InvalidCode);
-        return new(TwoFactorOutcome.Success, await auth.SignInAsync(account, ct));
-    }
 
-    /// <summary>Signs in an account that has just proved its second factor (setup confirmed after login).</summary>
-    public async Task<TokenResponse?> VerifiedSignInAsync(string email, CancellationToken ct)
-    {
-        var account = await db.Accounts.FirstOrDefaultAsync(a => a.Email == email && a.IsActive, ct);
-        return account is null ? null : await auth.SignInAsync(account, ct);
+        await using var locked = await AccountLock.TakeAsync(db, email, ct);
+        if (locked is null || !locked.Account.IsActive)
+            return TwoFactorResult<TokenResponse>.Fail(TwoFactorOutcome.AccountDisabled);
+        if (passwordStamp != twoFactorTokens.PasswordStamp(locked.Account.PasswordHash))
+            return TwoFactorResult<TokenResponse>.Fail(TwoFactorOutcome.PasswordChanged);
+        if (locked.Account.TwoFactorSecret != found.TwoFactorSecret) // turned off or reset meanwhile
+            return TwoFactorResult<TokenResponse>.Fail(TwoFactorOutcome.NotEnabled);
+        return new(TwoFactorOutcome.Success, await auth.SignInAsync(locked, ct));
     }
 
     /// <summary>A new set of recovery codes, for a current code; the old set stops working.</summary>
@@ -336,13 +403,10 @@ public class TwoFactorService(
         catch (ArgumentException) { return TwoFactorOutcome.NotFound; }
         if (target == admin)
             return TwoFactorOutcome.SelfReset;
-        var account = await db.Accounts.FirstOrDefaultAsync(a => a.Email == target, ct);
-        if (account is null)
+        if (!await ResetAsync(target, TwoFactorEventKind.ResetByAdmin, admin, ct))
             return TwoFactorOutcome.NotFound;
-
-        await ResetAsync(account, TwoFactorEventKind.ResetByAdmin, admin, ct);
         logger.LogWarning("Two-factor authentication of account {AccountRef} was reset by Admin {AdminRef}; its sessions were ended.",
-            AuthAttemptLimiter.AccountRef(account.Email), AuthAttemptLimiter.AccountRef(admin));
+            AuthAttemptLimiter.AccountRef(target), AuthAttemptLimiter.AccountRef(admin));
         return TwoFactorOutcome.Success;
     }
 
@@ -352,22 +416,45 @@ public class TwoFactorService(
         string target;
         try { target = EmailNormalizer.Normalize(targetEmail); }
         catch (ArgumentException) { return TwoFactorOutcome.NotFound; }
-        var account = await db.Accounts.FirstOrDefaultAsync(a => a.Email == target, ct);
-        if (account is null)
+        if (!await ResetAsync(target, TwoFactorEventKind.ResetByServerCommand, null, ct))
             return TwoFactorOutcome.NotFound;
-
-        await ResetAsync(account, TwoFactorEventKind.ResetByServerCommand, null, ct);
         logger.LogWarning("Two-factor authentication of account {AccountRef} was reset by the server command; its sessions were ended.",
-            AuthAttemptLimiter.AccountRef(account.Email));
+            AuthAttemptLimiter.AccountRef(target));
         return TwoFactorOutcome.Success;
     }
 
-    private async Task ResetAsync(Account account, TwoFactorEventKind kind, string? adminEmail, CancellationToken ct)
+    /// <summary>
+    /// The time of a reset by the owner has come (D108). False when it was cancelled at the last moment, or the account was
+    /// disabled meanwhile, which ends the request.
+    /// </summary>
+    public async Task<bool> FinishResetByOwnerAsync(string email, int resetId, CancellationToken ct)
     {
-        await ClearAsync(account, ct);
-        await auth.RevokeAllAsync(account.Email, ct);
-        Record(account.Email, kind, adminEmail);
+        if (!await ResetAsync(email, TwoFactorEventKind.ResetByOwner, null, ct, resetId))
+            return false;
+        logger.LogWarning("Two-factor authentication of account {AccountRef} was turned off: its owner asked for it by email and nobody cancelled it. Its sessions were ended.",
+            AuthAttemptLimiter.AccountRef(email));
+        return true;
+    }
+
+    /// <summary>False when no account has the email, or when the owner's request (<paramref name="ownReset"/>) no longer waits.</summary>
+    private async Task<bool> ResetAsync(string email, TwoFactorEventKind kind, string? adminEmail, CancellationToken ct, int? ownReset = null)
+    {
+        await using var locked = await AccountLock.TakeAsync(db, email, ct);
+        if (locked is null || locked.Account.DeletedAt is not null) // only a name is left (D130)
+            return false;
+        if (ownReset is { } id && !(locked.Account.IsActive && await resets.FinishAsync(id, ct)))
+        {
+            await resets.CancelWaitingAsync(email, ct); // only for a disabled account: its owner cannot sign in to cancel it
+            await db.SaveChangesAsync(ct);
+            await locked.CommitAsync(ct);
+            return false;
+        }
+        await ClearAsync(locked.Account, ct);
+        await auth.RevokeAllAsync(locked, ct);
+        Record(email, kind, adminEmail);
         await db.SaveChangesAsync(ct);
+        await locked.CommitAsync(ct);
+        return true;
     }
 
     private async Task ClearAsync(Account account, CancellationToken ct)
@@ -376,13 +463,14 @@ public class TwoFactorService(
         account.TwoFactorEnabledAt = null;
         account.TwoFactorLastTimeStep = null;
         db.TwoFactorRecoveryCodes.RemoveRange(await db.TwoFactorRecoveryCodes.Where(c => c.AccountEmail == account.Email).ToListAsync(ct));
+        await resets.CancelWaitingAsync(account.Email, ct); // or it would turn off what is set up next
     }
 
     /// <summary>
     /// Accepts a code only for a time step later than the last one used (replay protection). The check and the
     /// update are one statement, so two requests with the same code cannot both pass.
     /// </summary>
-    private async Task<bool> UseCodeAsync(Account account, string? code, CancellationToken ct)
+    public async Task<bool> UseCodeAsync(Account account, string? code, CancellationToken ct)
     {
         if (account.TwoFactorSecret is null)
             return false;
@@ -398,7 +486,19 @@ public class TwoFactorService(
         var updated = await db.Accounts
             .Where(a => a.Email == account.Email && (a.TwoFactorLastTimeStep == null || a.TwoFactorLastTimeStep < step))
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.TwoFactorLastTimeStep, step), ct);
-        return updated == 1;
+        if (updated != 1)
+            return false;
+        await CancelResetAsync(account.Email, ct);
+        return true;
+    }
+
+    /// <summary>Whoever has a valid code or recovery code has not lost them, so a reset by email that still waits ends (D108).</summary>
+    private async Task CancelResetAsync(string email, CancellationToken ct)
+    {
+        if (!await resets.CancelWaitingAsync(email, ct))
+            return;
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("The two-factor reset of account {AccountRef} was cancelled by a valid code.", AuthAttemptLimiter.AccountRef(email));
     }
 
     private async Task<bool> UseRecoveryCodeAsync(string email, string recoveryCode, CancellationToken ct)
@@ -413,6 +513,7 @@ public class TwoFactorService(
             return false;
         Record(email, TwoFactorEventKind.RecoveryCodeUsed);
         await db.SaveChangesAsync(ct);
+        await CancelResetAsync(email, ct);
         var left = await db.TwoFactorRecoveryCodes.CountAsync(c => c.AccountEmail == email && c.UsedAt == null, ct);
         logger.LogWarning("A recovery code was used to sign in to account {AccountRef}; {Left} left.", AuthAttemptLimiter.AccountRef(email), left);
         return true;

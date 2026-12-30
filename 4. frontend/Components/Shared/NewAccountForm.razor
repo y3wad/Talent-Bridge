@@ -1,0 +1,106 @@
+@* Makes the account of a representative, an evaluator or an Admin: name, email and a first password, and at a university the place.
+   The password is suggested here and can be read, because whoever makes the account has to pass it on. *@
+@using TalentBridge.Api
+@typeparam TPerson where TPerson : class, IOrganizationPerson
+@inherits TranslatedComponent
+@inject ApiClient Api
+@inject IJSRuntime Js
+
+<form class="account-form" @onsubmit="SendAsync">
+  <div class="field">
+    <label for="@Id-name">@L.T("الاسم", "Name") <span class="req">*</span></label>
+    <div class="input-box"><Icon Name="user" /><input id="@Id-name" type="text" dir="auto" maxlength="200" required autocomplete="off" @bind="name"></div>
+  </div>
+  <div class="field">
+    <label for="@Id-email">@L.T("البريد الإلكتروني", "Email") <span class="req">*</span></label>
+    <div class="input-box"><Icon Name="mail" /><input id="@Id-email" type="email" dir="ltr" maxlength="256" required autocomplete="off" @bind="email"></div>
+  </div>
+  <div class="field">
+    <label for="@Id-password">@L.T("كلمة المرور الأولى", "First password") <span class="req">*</span></label>
+    <p class="hint">@L.T("اقتُرحت لك كلمة عشوائية. سلّمها لصاحب الحساب وحده.", "A random one is suggested. Give it only to the owner of the account.")</p>
+    <NewPasswordInput @ref="newPassword" Id="@($"{Id}-password")" @bind-Value="password" Shown="true" Autocomplete="off" ForSomebodyElse="true" Email="@email" Name="@name" />
+  </div>
+  @if (WithJob)
+  {
+      <div class="field">
+        <label for="@Id-job">@L.T("المسمى الوظيفي", "Job title") <span class="req">*</span></label>
+        <div class="input-box"><Icon Name="briefcase" /><input id="@Id-job" type="text" dir="auto" maxlength="100" required autocomplete="off" @bind="job"></div>
+      </div>
+  }
+  @if (Colleges is not null)
+  {
+      <div class="field">
+        <label for="@Id-place">@(LeadPossible ? L.T("المهمة", "Role") : L.T("الكلية", "College")) <span class="req">*</span></label>
+        <div class="input-box"><Icon Name="landmark" />
+          <select id="@Id-place" required @bind="place">
+            <option value="">@L.T("اختر...", "Choose...")</option>
+            @if (LeadPossible)
+            {
+                <option value="@Lead">@L.T("الممثل الرئيسي للجامعة", "The university's lead")</option>
+            }
+            @foreach (var college in Colleges)
+            {
+                <option value="@college.Id">@(LeadPossible ? L.T($"ممثل {college.Name}", $"Representative of {college.Name}") : college.Name)</option>
+            }
+          </select>
+        </div>
+      </div>
+  }
+  @if (error is not null)
+  {
+      <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+  }
+  <div class="account-form-end">
+    <button type="submit" class="btn btn-primary" disabled="@(working || ApiProblem.Blocks(error, Time))"><Icon Name="user-plus" />@L.T("إضافة الحساب", "Add the account")</button>
+    <button type="button" class="btn btn-outline" disabled="@working" @onclick="OnCancelled">@L.T("إلغاء", "Cancel")</button>
+  </div>
+</form>
+
+@code {
+    private const string Lead = "lead";
+
+    [Inject] private TimeProvider Time { get; set; } = default!;
+
+    /// <summary>The start of the fields' ids.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    /// <summary>Where the account is sent: api/organizations/3/representatives.</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+    /// <summary>A university's colleges to choose from; null for a company.</summary>
+    [Parameter] public IReadOnlyList<CollegeSummaryResponse>? Colleges { get; set; }
+    /// <summary>The university has no lead yet, and an Admin adds the account.</summary>
+    [Parameter] public bool LeadPossible { get; set; }
+    /// <summary>The account is an Admin's, who has a job title.</summary>
+    [Parameter] public bool WithJob { get; set; }
+    /// <summary>The account is there: its email and first password, to pass on.</summary>
+    [Parameter, EditorRequired] public EventCallback<(string Email, string Password)> OnAdded { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnCancelled { get; set; }
+
+    private string? name, email, place, job;
+    private string? password = FirstPassword.Suggest();
+    private NewPasswordInput? newPassword;
+    private bool working;
+    private ApiError? error;
+
+    // Until there is a college, the lead is the only choice.
+    protected override void OnInitialized() => place = LeadPossible && Colleges is { Count: 0 } ? Lead : null;
+
+    private async Task SendAsync()
+    {
+        if (working)
+            return;
+        if (!newPassword!.Accepts())
+        {
+            await Js.InvokeVoidAsync("tb.focusProblem", $"{Id}-password");
+            return;
+        }
+        working = true;
+        int? college = int.TryParse(place, out var id) ? id : null;
+        var result = await Api.PostAsync<TPerson>(Path, WithJob
+            ? new { name, email, password, jobTitle = job }
+            : place == Lead ? new { name, email, password, isLead = true }
+            : college is null ? new { name, email, password } : new { name, email, password, collegeId = college });
+        (working, error) = (false, result.Error);
+        if (result.Value is { } added)
+            await OnAdded.InvokeAsync((added.Email, password!));
+    }
+}

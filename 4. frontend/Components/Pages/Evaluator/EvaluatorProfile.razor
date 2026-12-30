@@ -1,0 +1,59 @@
+@* An evaluator's own profile (D121): the account, and what the evaluator has done. *@
+@page "/evaluator/profile"
+@attribute [Translated]
+@layout EvaluatorLayout
+@inherits DataPage
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inject AuthSession Session
+
+<PageTitle>@L.T("الملف الشخصي", "Profile") | TalentBridge</PageTitle>
+<main class="page">
+  @if (Session.Account is not { } account || done is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else
+  {
+      <ProfileHead Name="@account.Name" Person="true" Line="@account.RoleLabel(L)" Facts="@([("mail", account.Email), .. Works is { } place ? [("landmark", place)] : Array.Empty<(string, string)>()])"
+                   Numbers="@([(L.T("حلول قيّمتها", "Solutions scored"), L.Number(done.Evaluated)), (L.T("تنتظر التقييم", "Waiting to be scored"), L.Number(done.ToEvaluate))])">
+        <a href="evaluator/challenges" class="btn btn-primary"><Icon Name="target" />@L.T("التحديات والحلول", "Challenges")</a>
+        <a href="evaluator/settings" class="btn btn-outline"><Icon Name="settings" />@L.T("الإعدادات", "Settings")</a>
+      </ProfileHead>
+
+      <section class="panel">
+        <h2><Icon Name="id-card" />@L.T("بياناتي", "My details")</h2>
+        <dl class="facts">
+          <dt>@L.T("الاسم", "Name")</dt><dd><bdi>@account.Name</bdi></dd>
+          <dt>@L.T("البريد الإلكتروني", "Email")</dt><dd dir="ltr">@account.Email</dd>
+          <dt>@L.T("نوع الحساب", "Account type")</dt><dd>@(account.AtUniversity ? L.T("مقيّم في جامعة", "Evaluator at a university") : L.T("مقيّم في شركة", "Evaluator at a company"))</dd>
+          @if (Works is { } organization)
+          {
+              <dt>@L.T("الجهة", "Organization")</dt><dd><bdi>@organization</bdi></dd>
+          }
+        </dl>
+        <p class="small-note">@L.T("يعدّل ممثلو جهتك اسمك ويديرون حسابك.", "Your organization's representatives can correct your name and manage your account.")</p>
+      </section>
+      <MyPictures />
+  }
+</main>
+
+@code {
+    private EvaluatorStatistics? done;
+    private PagedResponse<ChallengeResponse>? posted;
+    private ApiError? error;
+
+    // The API tells an evaluator the organization's name only with its challenges.
+    private string? Works => posted?.Items.FirstOrDefault()?.PostedByOrganization.Name;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        var numbers = Api.GetAsync<StatisticsResponse>("api/statistics", ct: Leaving);
+        var latest = Api.GetAsync<PagedResponse<ChallengeResponse>>("api/challenges?mine=true&pageSize=1", ct: Leaving);
+        await Task.WhenAll(numbers, latest);
+        (done, posted, error) = ((await numbers).Value?.Evaluator, (await latest).Value, (await numbers).Error);
+    }
+}

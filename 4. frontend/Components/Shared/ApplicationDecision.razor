@@ -1,0 +1,182 @@
+@* The decision on an ID application (flow 9, D53, D56, D116): approve it with the university and the major that are on the card, or
+   reject it with a note to the applicant. The page sends it. *@
+@using TalentBridge.Api
+@inherits DataPage
+
+<section class="panel decision">
+  <h2><Icon Name="scale" />@L.T("القرار", "Your decision")</h2>
+
+  <form class="decision-form" @onsubmit="ApproveAsync">
+    @if (Application.University is { IsPartner: true })
+    {
+        <p class="notice error"><Icon Name="circle-alert" /><span><bdi>@Application.University.Name</bdi> @L.T("صارت جامعة شريكة، ويسجّل طلابها ببريدهم الجامعي. ارفض الطلب واكتب ذلك لصاحبه.", "has become a partner, and its students register with their university email. Reject the application and tell the applicant so.")</span></p>
+    }
+    @if (Application.NewUniversityName is { } typedName)
+    {
+        <p class="small-note">@L.T("كتب الطالب اسم جامعة ليست في القائمة:", "The student typed a university that is not in the list:") <strong><bdi>@typedName</bdi></strong></p>
+        @if (alike.Count > 0)
+        {
+            <div class="alike">
+              <p>@L.T("أسماء تشبهه في القائمة:", "Similar names in the list:")</p>
+              @foreach (var option in alike)
+              {
+                  if (option.IsPartner)
+                  {
+                      <p class="row-facts"><span><Icon Name="badge-check" /><bdi>@option.Name</bdi></span><span>@L.T("شريكة: يسجّل طلابها ببريدهم الجامعي، فإن كانت هي فارفض الطلب.", "Partner: its students register with their university email, so reject the application if this is the one.")</span></p>
+                  }
+                  else
+                  {
+                      <button type="button" class="mini-btn" aria-pressed="@(university?.Item?.Id == option.Id ? "true" : "false")" @onclick="() => LinkAsync(option)"><Icon Name="landmark" /><bdi>@option.Name</bdi></button>
+                  }
+              }
+            </div>
+        }
+        <fieldset class="choices">
+          <legend>@L.T("جامعة الطالب", "The student's university") <span class="req">*</span></legend>
+          <label class="@(addNew == false ? "on" : "")"><input type="radio" name="a-uni" value="listed" required checked="@(addNew == false)" @onchange="() => ChooseAsync(false)"><Icon Name="landmark" />@L.T("من القائمة", "One of the list")</label>
+          <label class="@(addNew == true ? "on" : "")"><input type="radio" name="a-uni" value="new" required checked="@(addNew == true)" @onchange="() => ChooseAsync(true)"><Icon Name="circle-plus" />@L.T("إضافتها جامعة جديدة", "Add it as a new one")</label>
+        </fieldset>
+        @if (addNew == true)
+        {
+            <p class="hint">@L.T("تُضاف بالاسم الذي كتبه الطالب، دون كليات. لاسم أفضل، أو باللغتين، أضفها أولاً من صفحة", "It is added with the name that the student typed, and without colleges. For a better name, or one in both languages, add it first under") <a href="admin/organizations">@L.T("الجهات", "Organizations")</a>@L.T("، ثم اخترها هنا.", ", then choose it here.")</p>
+        }
+    }
+    @if (addNew == false)
+    {
+        <div class="field">
+          <label for="a-university">@L.T("الجامعة كما في البطاقة", "University, as on the card") <span class="req">*</span></label>
+          <SearchField @ref="universityField" TItem="UniversityOption" Id="a-university" Icon="landmark" Required="true"
+                       Placeholder="@L.T("ابحث عن جامعة...", "Search for a university...")"
+                       Search="FindListedAsync" Limit="UniversitySearch.Limit" Name="u => u.Name"
+                       Value="university" ValueChanged="UniversityChangedAsync" />
+        </div>
+        @if (majorsError is not null)
+        {
+            <Loading Error="majorsError" OnRetry="LoadMajorsAsync" />
+        }
+        else if (majors is { Count: 0 })
+        {
+            <p class="hint">@L.T("لا تخصصات لهذه الجامعة بعد. يحدّد ممثلها الرئيسي أو مشرف تخصص الطالب لاحقاً.", "This university has no majors yet. Its lead representative or an Admin sets the student's major later.")</p>
+        }
+        else if (majors is not null)
+        {
+            <div class="field">
+              <label for="a-major">@L.T("التخصص كما في البطاقة", "Major, as on the card") <span class="@(majorKept ? "req" : "optional")">@(majorKept ? "*" : L.T("(اختياري)", "(optional)"))</span></label>
+              <SearchField @ref="majorField" @key="university" TItem="MajorChoice" Id="a-major" Icon="book-open" Required="majorKept"
+                           Placeholder="@L.T("ابحث عن تخصص...", "Search for a major...")"
+                           Search="FindMajorsAsync" Name="m => m.Name" Detail="m => m.College" @bind-Value="major" />
+              @if (Application.Major is { } chosen)
+              {
+                  <p class="hint">@L.T("اختار الطالب:", "The student chose:") <bdi>@chosen.Name</bdi>. @L.T("صحّحه إن كان في البطاقة غيره.", "Correct it if the card says something else.")</p>
+              }
+              else
+              {
+                  <p class="hint">@L.T("لم يختر الطالب تخصصاً. إن لم يظهر في البطاقة فاتركه، ويحدّده ممثل الجامعة الرئيسي أو مشرف لاحقاً.", "The student did not choose one. Leave it empty if the card does not show it: the lead representative or an Admin sets it later.")</p>
+              }
+            </div>
+        }
+    }
+    <button type="submit" class="btn btn-primary btn-block" disabled="@(Working || (addNew == false && majors is null && university is not null))"><Icon Name="check" />@L.T("قبول الطلب وإنشاء الحساب", "Approve and create the account")</button>
+  </form>
+
+  <form class="decision-form" @onsubmit="RejectAsync">
+    <div class="field">
+      <label for="a-note">@L.T("أو ارفض الطلب، واكتب السبب", "Or reject it, and say why") <span class="req">*</span></label>
+      <div class="input-box textarea-box"><Icon Name="message-square" /><textarea id="a-note" dir="auto" rows="4" maxlength="@VerificationResponse.MaxNoteLength" required aria-describedby="a-note-hint" @bind="note"></textarea></div>
+      <p class="hint" id="a-note-hint">@L.T("يقرأه الطالب عند الدخول ببريده وكلمة مروره، ويستطيع بعده تقديم طلب جديد.", "The student reads it when signing in with their email and password, and can then apply again.")</p>
+    </div>
+    <button type="submit" class="btn btn-outline btn-block" disabled="@Working"><Icon Name="x" />@L.T("رفض الطلب", "Reject the application")</button>
+  </form>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public VerificationResponse Application { get; set; } = default!;
+    /// <summary>What the API is to be asked: <c>PUT /api/verifications/{id}/review</c>.</summary>
+    [Parameter, EditorRequired] public EventCallback<object> OnDecided { get; set; }
+    [Parameter] public bool Working { get; set; }
+
+    private UniversitySearch universities = default!;
+    private IReadOnlyList<UniversityOption> alike = [];
+    private SearchField<UniversityOption>? universityField;
+    private SearchField<MajorChoice>? majorField;
+    private Picked<UniversityOption>? university;
+    private Picked<MajorChoice>? major;
+    private IReadOnlyList<MajorChoice>? majors; // of the chosen university; null until they are there
+    private ApiError? majorsError;
+    private bool? addNew = false;               // null: the Admin has to choose first
+    private bool majorKept;                     // the applicant's major exists there: it can be corrected, but not removed
+    private string? note;
+
+    protected override async Task OnInitializedAsync()
+    {
+        universities = new UniversitySearch(Api);
+        if (Application.University is { IsPartner: false } chosen)
+            await LinkAsync(new UniversityOption(chosen.Id, chosen.Name, false, null));
+        else if (Application.NewUniversityName is { } typed)
+        {
+            addNew = null;
+            alike = await universities.AlikeAsync(typed, Leaving);
+            if (alike.Count == 0 && university is null)
+                addNew = true;
+        }
+    }
+
+    private async Task<IReadOnlyList<UniversityOption>?> FindListedAsync(string typed, CancellationToken ct) =>
+        (await universities.FindAsync(typed, ct))?.Where(u => !u.IsPartner).ToList();
+
+    private Task<IReadOnlyList<MajorChoice>?> FindMajorsAsync(string typed, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<MajorChoice>?>(MajorChoice.Find(majors ?? [], typed));
+
+    private Task ChooseAsync(bool isNew)
+    {
+        addNew = isNew;
+        return isNew ? UniversityChangedAsync(null) : Task.CompletedTask;
+    }
+
+    private Task LinkAsync(UniversityOption option)
+    {
+        addNew = false;
+        return UniversityChangedAsync(new Picked<UniversityOption>(option.Name, option));
+    }
+
+    private Task UniversityChangedAsync(Picked<UniversityOption>? picked)
+    {
+        university = picked;
+        return LoadMajorsAsync();
+    }
+
+    private async Task LoadMajorsAsync()
+    {
+        (majors, major, majorsError, majorKept) = (null, null, null, false);
+        if (university is not { Item: { } item } wanted)
+            return;
+        var result = await Api.GetAsync<List<CollegeOption>>($"api/universities/{item.Id}/colleges", ApiAuth.None, Leaving);
+        if (!ReferenceEquals(university, wanted))
+            return; // another one was chosen meanwhile
+        majorsError = result.Error;
+        if (result.Value is null)
+            return;
+        majors = MajorChoice.Of(result.Value);
+        // The same major, or the one with the same name at this university, as the API finds it (D67).
+        var same = Application.Major is not { } applied ? null
+            : majors.FirstOrDefault(m => m.Id == applied.Id) ?? majors.FirstOrDefault(m => string.Equals(m.Name, applied.Name, StringComparison.OrdinalIgnoreCase));
+        (major, majorKept) = (same is null ? null : new Picked<MajorChoice>(same.Name, same), same is not null);
+    }
+
+    private async Task ApproveAsync()
+    {
+        if (Working || addNew is null)
+            return;
+        if (addNew == true)
+            await OnDecided.InvokeAsync(new { approve = true });
+        else if (university?.Item is { } linked && majors is not null && universityField is not { Unresolved: true } && majorField is not { Unresolved: true }
+                 && (major is not null || !majorKept))
+            await OnDecided.InvokeAsync(new { approve = true, universityId = linked.Id, majorId = major?.Item?.Id });
+    }
+
+    private async Task RejectAsync()
+    {
+        if (!Working && !string.IsNullOrWhiteSpace(note))
+            await OnDecided.InvokeAsync(new { approve = false, note = note.Trim() });
+    }
+}

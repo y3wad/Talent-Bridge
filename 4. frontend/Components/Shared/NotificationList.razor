@@ -1,0 +1,180 @@
+@* The account's notifications, the newest first (D104). Each leads to the page it is about, and is read once it is opened.
+   The pages: /notifications, /company/notifications, /university/notifications and /evaluator/notifications. *@
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@using TalentBridge.Data
+@inherits DataPage
+@inject AuthSession Session
+@inject UnreadNotifications Unread
+@inject TimeProvider Time
+
+<PageTitle>@L.T("الإشعارات", "Notifications") | TalentBridge</PageTitle>
+<div class="page-title">
+  <div>
+    <h1><Icon Name="bell" />@L.T("الإشعارات", "Notifications")</h1>
+    <p>@L.T($"تُحذف الإشعارات بعد {L.Count(NotificationResponse.KeepDays, Noun.Day)}.", $"Notifications are deleted after {L.Count(NotificationResponse.KeepDays, Noun.Day)}.")</p>
+  </div>
+  @if (Unread.Count > 0 && page == 1 && found?.Items.Count > 0) @* the newest one stands only on the first page *@
+  {
+      <button type="button" class="btn btn-outline" disabled="@(working || ApiProblem.Blocks(problem, Time))" @onclick="ReadAllAsync"><Icon Name="check-check" />@L.T("تحديد الكل كمقروء", "Mark all as read")</button>
+  }
+</div>
+
+<nav class="pill-tabs" aria-label="@L.T("الإشعارات المعروضة", "Which notifications are shown")">
+  <a href="@AddressOf(false, 1)" class="@(onlyUnread ? "" : "on")" aria-current="@(onlyUnread ? null : "page")"><Icon Name="layout-grid" />@L.T("الكل", "All")</a>
+  <a href="@AddressOf(true, 1)" class="@(onlyUnread ? "on" : "")" aria-current="@(onlyUnread ? "page" : null)"><Icon Name="mail" />@L.T("غير المقروءة", "Unread")</a>
+</nav>
+
+@if (problem is not null)
+{
+    <ApiProblem Error="problem" OnRetryAllowed="StateHasChanged" />
+}
+
+@if (found is null)
+{
+    <Loading Error="error" OnRetry="LoadAsync" />
+}
+else if (found.Items.Count == 0)
+{
+    <section class="empty-box">
+      <Icon Name="@(onlyUnread ? "check-check" : "bell-off")" />
+      <h2>@(onlyUnread ? L.T("قرأت كل الإشعارات", "You have read everything") : L.T("لا إشعارات بعد", "No notifications yet"))</h2>
+      @if (!onlyUnread)
+      {
+          <p>@WhatComes</p>
+      }
+    </section>
+}
+else if (Session.Account is { } account)
+{
+    @foreach (var day in found.Items.GroupBy(n => Clock.ToLocal(n.CreatedAt).Date))
+    {
+        <section class="n-group">
+          <h2>@NameOf(day.Key)</h2>
+          <ul>
+            @foreach (var note in day)
+            {
+                var look = NotificationTexts.Of(note.Kind);
+                var unread = !note.Read && !read.Contains(note.Id);
+                <li @key="note.Id">
+                  <a class="notif @(unread ? "unread" : "")" href="@NotificationTexts.AddressOf(note, account)" @onclick="() => ReadAsync(note)">
+                    <span class="n-icon @look.Color"><Icon Name="@look.Icon" /></span>
+                    <span class="n-body">
+                      <span class="n-text">@foreach (var (text, typed) in NotificationTexts.Parts(note, L.IsEnglish)) { if (typed) { <bdi>@text</bdi> } else { @text } }</span>
+                      <time datetime="@note.CreatedAt.ToString("s", System.Globalization.CultureInfo.InvariantCulture)Z">@L.Time(TimeOnly.FromDateTime(Clock.ToLocal(note.CreatedAt)))</time>
+                    </span>
+                    @if (unread)
+                    {
+                        <span class="n-dot" role="img" aria-label="@L.T("غير مقروء", "Unread")"></span>
+                    }
+                  </a>
+                </li>
+            }
+          </ul>
+        </section>
+    }
+    <Pager Page="page" Pages="LastPage" Address="@(number => AddressOf(onlyUnread, number))" />
+}
+
+@code {
+    private const string UnreadTab = "unread"; // as in the address
+    private const int PageSize = 20;
+
+    /// <summary>The address of the page with this list.</summary>
+    [Parameter, EditorRequired] public string Address { get; set; } = "";
+
+    [SupplyParameterFromQuery(Name = "show")] private string? TabInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private string? PageInAddress { get; set; }
+
+    private readonly HashSet<long> read = []; // opened from this list
+    private bool onlyUnread, loaded, working;
+    private int page = 1, known;
+    private PagedResponse<NotificationResponse>? found;
+    private ApiError? error, problem;
+
+    private int LastPage => (found!.Total + PageSize - 1) / PageSize;
+
+    private string WhatComes => Session.Account switch
+    {
+        { IsStudent: true } => L.T("تجد هنا الدعوات إلى الفرق، ونتائج الحلول، وعروض العمل.", "Invitations to teams, results of solutions and job offers appear here."),
+        { IsRepresentative: true, AtUniversity: true } => L.T("تجد هنا طلبات الفرق والنقل، وقرارات المنصة في تحدياتك.", "Requests from teams, transfers, and the platform's decisions about your challenges appear here."),
+        { IsRepresentative: true } => L.T("تجد هنا ردود الطلاب على عروضك، وقرارات المنصة في تحدياتك.", "Students' answers to your offers, and the platform's decisions about your challenges, appear here."),
+        _ => L.T("تجد هنا الحلول التي تنتظر تقييمك، وقرارات المنصة في تحدياتك.", "Solutions that wait for your score, and the platform's decisions about your challenges, appear here."),
+    };
+
+    protected override void OnInitialized()
+    {
+        known = Unread.Count;
+        Unread.Changed += OnCountChanged;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var wanted = (TabInAddress == UnreadTab, int.TryParse(PageInAddress, out var number) && number > 1 ? number : 1);
+        if (loaded && wanted == (onlyUnread, page))
+            return;
+        loaded = true;
+        (onlyUnread, page) = wanted;
+        (found, problem) = (null, null);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var wanted = (onlyUnread, page);
+        error = null;
+        var result = await Api.GetAsync<PagedResponse<NotificationResponse>>(Query.Of(NotificationResponse.List, new()
+        {
+            ["unread"] = onlyUnread ? "true" : null,
+            ["page"] = page,
+            ["pageSize"] = PageSize,
+        }), ct: Leaving);
+        if (wanted != (onlyUnread, page))
+            return;
+        if (result.Value is { Items.Count: 0, Total: > 0 }) // what stood here was read since
+            Nav.NavigateTo(AddressOf(onlyUnread, 1), replace: true);
+        else if (result.Value is not null || found is null) // an old list is better than none
+            (found, error) = (result.Value ?? found, result.Error);
+    }
+
+    // A new notification appears by itself. A smaller number means that some were read, here or in another tab.
+    private void OnCountChanged() => InvokeAsync(async () =>
+    {
+        var before = known;
+        known = Unread.Count;
+        if (known > before && page == 1 && found is not null)
+            await LoadAsync();
+        StateHasChanged();
+    });
+
+    // The link opens the page at the same time, so this must not stop when the visitor leaves.
+    private Task ReadAsync(NotificationResponse note) => !note.Read && read.Add(note.Id) ? Unread.ReadAsync(note.Id) : Task.CompletedTask;
+
+    private async Task ReadAllAsync()
+    {
+        working = true;
+        problem = await Unread.ReadUpToAsync(found!.Items[0].Id);
+        if (problem is null)
+            await LoadAsync();
+        working = false;
+    }
+
+    private string NameOf(DateTime day) => (Clock.Now.Date - day).Days switch
+    {
+        0 => L.T("اليوم", "Today"),
+        1 => L.T("أمس", "Yesterday"),
+        _ => L.LongDate(day),
+    };
+
+    private string AddressOf(bool unread, int number) => Query.Of(Address, new()
+    {
+        ["show"] = unread ? UnreadTab : null,
+        ["page"] = number > 1 ? number : null,
+    });
+
+    protected override void OnDispose()
+    {
+        Unread.Changed -= OnCountChanged;
+        base.OnDispose();
+    }
+}

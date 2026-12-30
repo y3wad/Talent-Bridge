@@ -1,0 +1,13 @@
+@* Links to the privacy policy and the terms (D126). At the registration they open in a new tab: leaving the page would lose
+   the password and the picture that were chosen already. *@
+@inherits TranslatedComponent
+
+<a href="privacy" target="@Target" rel="@Rel">@L.T("سياسة الخصوصية", "Privacy policy")</a>
+<a href="terms" target="@Target" rel="@Rel">@L.T("شروط الاستخدام", "Terms of use")</a>
+
+@code {
+    [Parameter] public bool NewTab { get; set; }
+
+    private string? Target => NewTab ? "_blank" : null;
+    private string? Rel => NewTab ? "noopener" : null;
+}

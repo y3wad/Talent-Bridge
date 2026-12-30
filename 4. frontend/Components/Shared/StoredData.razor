@@ -1,0 +1,21 @@
+@* One kind of data in the privacy policy (D126): what is stored, why, and for how long. *@
+@inherits TranslatedComponent
+
+<section class="stored-data">
+  <h3><Icon Name="@Icon" />@Title</h3>
+  <p>@What</p>
+  <dl>
+    <div><dt>@L.T("لماذا", "Why")</dt><dd>@Why</dd></div>
+    <div><dt>@L.T("إلى متى", "For how long")</dt><dd>@HowLong @Open</dd></div>
+  </dl>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Icon { get; set; } = "";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string What { get; set; } = "";
+    [Parameter, EditorRequired] public string Why { get; set; } = "";
+    [Parameter, EditorRequired] public string HowLong { get; set; } = "";
+    /// <summary>What is still to be decided about the time.</summary>
+    [Parameter] public RenderFragment? Open { get; set; }
+}

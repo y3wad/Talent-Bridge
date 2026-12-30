@@ -328,6 +328,31 @@ public class ChallengesTests(ApiFactory api) : ApiTest(api)
         Expect(await Put($"/api/challenges/{id}", ChallengeBody(deadline: past.AddDays(1)), rep), 400, "deadline must be in the future");
     }
 
+    /// <summary>A closed Public challenge is read by every company and university (D36), and nobody approved this text (D118).</summary>
+    [Fact]
+    public async Task A_challenge_that_is_blocked_or_waits_for_a_review_cannot_be_closed()
+    {
+        var rep = await AddRepresentative(await CreateCompany());
+        var admin = await Admin();
+        var blocked = await PostChallenge(rep, Body(b => b["goals"] = "Too short.", "Blocked one"));
+        Api.TextAi.GoDown();
+        var waiting = await PostChallenge(rep, ChallengeBody("Waiting one"));
+
+        foreach (var (challenge, status) in new[] { (blocked, "Blocked"), (waiting, "PendingReview") })
+        {
+            Assert.Equal(status, challenge["status"].GetString());
+            var url = $"/api/challenges/{challenge["id"].GetGuid()}";
+            Expect(await Post(url + "/close", null, rep), 409, "Only an open challenge can be closed.");
+            Expect(await Post(url + "/close", null, admin), 409, "Only an open challenge can be closed.");
+            Assert.Equal(status, (await Get(url, rep))["status"].GetString());
+            Expect(await Get(url, await AddRepresentative(await CreateCompany())), 404);
+        }
+
+        // Once an Admin has opened it, it can be closed.
+        Expect(await Post($"/api/challenges/{blocked["id"].GetGuid()}/unblock", null, admin), 200);
+        Expect(await Post($"/api/challenges/{blocked["id"].GetGuid()}/close", null, rep), 200);
+    }
+
     [Fact]
     public async Task Only_the_posting_organization_changes_a_challenge_and_not_after_closing()
     {
@@ -584,6 +609,33 @@ public class ChallengesTests(ApiFactory api) : ApiTest(api)
 
         await using var db = Api.CreateDb();
         Assert.Equal(3, await db.Skills.CountAsync());
+    }
+
+    [Fact]
+    public async Task The_same_new_skill_in_challenges_saved_at_the_same_moment_is_stored_once()
+    {
+        var rep = await AddRepresentative(await CreateCompany());
+        var edited = await CreateOpenChallenge(rep, ChallengeBody("An older challenge", skills: ["Python"]));
+
+        // Every request waits in the AI check until all of them are there, so all are saved together.
+        using var together = new Barrier(5);
+        Ai.Quality = text =>
+        {
+            Assert.True(together.SignalAndWait(TimeSpan.FromSeconds(20)), "The requests did not come together.");
+            return FakeTextAi.DefaultQuality(text);
+        };
+        var answers = await Task.WhenAll(
+            Task.Run(() => PostChallenge(rep, ChallengeBody("First", skills: ["Quantum optics", "Laser safety"]))),
+            Task.Run(() => PostChallenge(rep, ChallengeBody("Second", skills: ["Laser safety", "Quantum optics"]))),
+            Task.Run(() => PostChallenge(rep, ChallengeBody("Third", skills: ["quantum OPTICS", "python"]))),
+            Task.Run(() => PostChallenge(rep, ChallengeBody("Fourth", skills: ["Quantum optics"]))),
+            Task.Run(() => Put($"/api/challenges/{edited}", ChallengeBody("An older challenge", skills: ["Quantum optics", "Python"]), rep)));
+
+        Assert.All(answers[..4], a => Expect(a, 201));
+        Expect(answers[4], 200);
+        await using var db = Api.CreateDb();
+        Assert.Equal(["laser safety", "python", "quantum optics"], (await db.Skills.Select(s => s.Name.ToLower()).ToListAsync()).Order());
+        Assert.Equal(5, await db.ChallengeSkills.CountAsync(s => s.Skill.Name.ToLower() == "quantum optics"));
     }
 
     // ---------- recommendations ----------

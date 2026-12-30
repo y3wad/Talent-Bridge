@@ -7,6 +7,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+MODEL_NAME = "intfloat/multilingual-e5-base"
+# The fixed version of that model. ai/models/models.json lists its files, and both change together (D111).
+MODEL_REVISION = "d128750597153bb5987e10b1c3493a34e5a4502a"
+
+
 def _float(name: str, default: float) -> float:
     value = os.environ.get(name)
     return float(value) if value else default
@@ -14,7 +19,8 @@ def _float(name: str, default: float) -> float:
 
 @dataclass(frozen=True)
 class Settings:
-    model_name: str = "intfloat/multilingual-e5-base"
+    model_name: str = MODEL_NAME
+    model_revision: str | None = MODEL_REVISION
     device: str = "cpu"
     database: Path = Path(__file__).resolve().parents[1] / "data" / "vectors.db"
     # Classification (calibrated 17 Dec 2026 on English and Arabic challenges; see README). E5 similarities sit in a
@@ -42,8 +48,11 @@ class Settings:
     @staticmethod
     def from_env() -> "Settings":
         database = os.environ.get("TEXT_AI_DB")
+        model_name = os.environ.get("TEXT_AI_MODEL") or MODEL_NAME
         return Settings(
-            model_name=os.environ.get("TEXT_AI_MODEL", "intfloat/multilingual-e5-base"),
+            model_name=model_name,
+            # Another model has its own versions: its latest is used unless one is named.
+            model_revision=os.environ.get("TEXT_AI_MODEL_REVISION") or (MODEL_REVISION if model_name == MODEL_NAME else None),
             device=os.environ.get("TEXT_AI_DEVICE", "cpu"),
             database=Path(database) if database else Settings.database,
             unclear_z=_float("TEXT_AI_UNCLEAR_Z", 2.0),

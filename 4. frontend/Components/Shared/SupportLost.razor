@@ -1,0 +1,29 @@
+@* Says that new messages do not come by themselves now, because the connection to the support hub was lost (D120). It is tried
+   again all the time, and the page then reads what it missed. *@
+@inherits TranslatedComponent
+@inject ISupportLive Live
+
+@if (Live.IsLost)
+{
+    <p class="notice warn support-lost" role="status"><Icon Name="refresh-cw" /><span>@L.T("انقطع الاتصال المباشر، فلا تظهر الرسائل الجديدة وحدها الآن. نحاول من جديد.", "The live connection was lost, so new messages do not appear by themselves now. We keep trying.")</span>
+      <button type="button" class="mini-btn" disabled="@working" @onclick="RefreshAsync">@L.T("تحديث الآن", "Refresh now")</button></p>
+}
+
+@code {
+    [Parameter, EditorRequired] public EventCallback OnRefresh { get; set; }
+
+    private bool working;
+
+    protected override void OnInitialized() => Live.StateChanged += Redraw;
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
+
+    private async Task RefreshAsync()
+    {
+        working = true;
+        await OnRefresh.InvokeAsync();
+        working = false;
+    }
+
+    protected override void OnDispose() => Live.StateChanged -= Redraw;
+}

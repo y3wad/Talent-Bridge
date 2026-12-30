@@ -1,0 +1,156 @@
+@* One college with its majors, and for those who manage it the changes: rename the college, add, change and remove a major (D55). *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject ApiClient Api
+
+<section class="panel college">
+  <div class="review-head">
+    <span class="tile @Initial.Color(College.Name)" aria-hidden="true"><Icon Name="landmark" /></span>
+    <div>
+      <h2><bdi>@College.Name</bdi></h2>
+      <p class="row-facts">
+        <span><Icon Name="book-open" />@L.Count(College.Majors.Count, Noun.Major)</span>
+        @if (Summary is not null)
+        {
+            <span><Icon Name="graduation-cap" />@L.Count(Summary.StudentCount, Noun.Student)</span>
+            <span><Icon Name="users-round" />@L.Count(Summary.RepresentativeCount, Noun.Representative)</span>
+        }
+      </p>
+    </div>
+    <button type="button" class="icon-btn" aria-expanded="@(open ? "true" : "false")" aria-label="@L.T("تخصصات", "Majors of") @College.Name" @onclick="() => open = !open"><Icon Name="@(open ? "chevron-down" : "chevron-left")" /></button>
+  </div>
+
+  @if (open)
+  {
+      @if (MayRename || MayEdit)
+      {
+          <div class="person-actions college-actions">
+            @if (MayEdit)
+            {
+                <button type="button" class="mini-btn" aria-expanded="@(editing == New ? "true" : "false")" @onclick="() => Edit(New)"><Icon Name="plus" />@L.T("إضافة تخصص", "Add a major")</button>
+            }
+            @if (MayRename)
+            {
+                <button type="button" class="mini-btn" aria-expanded="@(renaming ? "true" : "false")" @onclick="StartRenaming"><Icon Name="pencil" />@L.T("تغيير اسم الكلية", "Rename the college")</button>
+            }
+          </div>
+      }
+      @if (renaming)
+      {
+          <form class="inline-form" @onsubmit="RenameAsync">
+            <label for="college-@College.Id">@L.T("الاسم الجديد", "New name")</label>
+            <div class="input-box"><Icon Name="landmark" /><input id="college-@College.Id" type="text" dir="auto" maxlength="@MajorForm.MaxNameLength" required autocomplete="off" @bind="newName"></div>
+            <button type="submit" class="mini-btn" disabled="@working">@L.T("حفظ", "Save")</button>
+            <button type="button" class="mini-btn plain" @onclick="() => renaming = false">@L.T("إلغاء", "Cancel")</button>
+          </form>
+      }
+      @if (error is not null)
+      {
+          <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+      }
+      @if (editing == New)
+      {
+          <MajorForm Id="@($"new-major-{College.Id}")" CollegeId="College.Id" Categories="Categories" OnSaved="SavedAsync" OnClosed="() => editing = null" />
+      }
+      @if (College.Majors.Count == 0)
+      {
+          <p class="panel-empty">@L.T("لا تخصصات بعد. لا يستطيع طلاب الكلية اختيار تخصصهم حتى تُضاف.", "No majors yet. Its students cannot choose theirs until they are added.")</p>
+      }
+      <ul class="majors">
+        @foreach (var major in College.Majors)
+        {
+            <li class="person" @key="major.Id">
+              <div class="person-who">
+                <strong><bdi>@major.Name</bdi></strong>
+                @if (major.Category is { } category)
+                {
+                    <small><Icon Name="tag" />@L.Category(category.Name)</small>
+                }
+                else
+                {
+                    <small class="missing"><Icon Name="tag" />@L.T("غير مربوط بمجال", "Not linked to a field")</small>
+                }
+              </div>
+              @if (MayEdit)
+              {
+                  <div class="person-actions">
+                    <button type="button" class="mini-btn" aria-expanded="@(editing == major.Id ? "true" : "false")" @onclick="() => Edit(major.Id)"><Icon Name="pencil" />@L.T("تعديل", "Edit")</button>
+                    <ConfirmButton Class="mini-btn danger" Disabled="working" Question="@L.T("حذف هذا التخصص؟", "Remove this major?")" Answer="@L.T("حذف", "Remove")"
+                                   OnConfirmed="() => RemoveAsync(major)"><Icon Name="trash-2" />@L.T("حذف", "Remove")</ConfirmButton>
+                  </div>
+              }
+              @if (editing == major.Id || (refused?.Major == major.Id))
+              {
+                  <div class="person-below">
+                    @if (editing == major.Id)
+                    {
+                        <MajorForm Id="@($"major-{major.Id}")" CollegeId="College.Id" Major="major" Categories="Categories" OnSaved="SavedAsync" OnClosed="() => editing = null" />
+                    }
+                    else
+                    {
+                        <ApiProblem Error="refused!.Value.Error" OnRetryAllowed="StateHasChanged" />
+                    }
+                  </div>
+              }
+            </li>
+        }
+      </ul>
+  }
+</section>
+
+@code {
+    private const int New = 0; // the form for a new major; the others have the major's ID
+
+    [Parameter, EditorRequired] public int UniversityId { get; set; }
+    [Parameter, EditorRequired] public CollegeOption College { get; set; } = default!;
+    /// <summary>How many students and representatives it has.</summary>
+    [Parameter] public CollegeSummaryResponse? Summary { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<NamedOption> Categories { get; set; } = [];
+    /// <summary>The university's lead and the Admins.</summary>
+    [Parameter] public bool MayRename { get; set; }
+    /// <summary>The same, and the college's own representatives.</summary>
+    [Parameter] public bool MayEdit { get; set; }
+    /// <summary>The majors are shown from the start.</summary>
+    [Parameter] public bool StartsOpen { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnChanged { get; set; }
+
+    private bool open, renaming, working;
+    private int? editing;
+    private string? newName;
+    private ApiError? error;
+    private (int Major, ApiError Error)? refused; // a major that could not be removed
+
+    protected override void OnInitialized() => open = StartsOpen;
+
+    private void Edit(int major) => (editing, renaming, refused, error) = (editing == major ? null : major, false, null, null);
+
+    private void StartRenaming() => (renaming, newName, editing, error) = (!renaming, College.Name, null, null);
+
+    private Task SavedAsync()
+    {
+        editing = null;
+        return OnChanged.InvokeAsync();
+    }
+
+    private async Task RenameAsync()
+    {
+        if (working || string.IsNullOrWhiteSpace(newName))
+            return;
+        working = true;
+        var result = await Api.PutAsync<CollegeOption>($"api/universities/{UniversityId}/colleges/{College.Id}", new { name = newName.Trim() });
+        (working, error) = (false, result.Error);
+        if (!result.Succeeded)
+            return;
+        renaming = false;
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task RemoveAsync(MajorOption major)
+    {
+        working = true;
+        var result = await Api.DeleteAsync<NoContent>($"api/colleges/{College.Id}/majors/{major.Id}");
+        (working, editing, refused) = (false, null, result.Error is { } problem ? (major.Id, problem) : null);
+        if (result.Succeeded)
+            await OnChanged.InvokeAsync();
+    }
+}

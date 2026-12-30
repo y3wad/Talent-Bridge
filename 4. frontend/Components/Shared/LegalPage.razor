@@ -1,0 +1,18 @@
+@* The frame of the privacy policy and the terms (D126): the title, the note that this is a draft, and the date.
+   The page puts it into <main class="container legal">. *@
+@inherits TranslatedComponent
+
+<PageTitle>@Title | TalentBridge</PageTitle>
+  <h1>@Title</h1>
+  <p class="notice"><Icon Name="info" /><span>@L.T("مسودة للمراجعة القانونية، ولم تصبح سارية بعد. ما هو معلَّم في النص لم يُستكمل.", "A draft for legal review, not in force yet. What is marked in the text is still open.")</span></p>
+  <p class="legal-date">@L.T("آخر تعديل:", "Last changed:") @L.Date(LastChanged)</p>
+  @ChildContent
+  <nav class="legal-links" aria-label="@L.T("سياسة الخصوصية وشروط الاستخدام", "Privacy policy and terms of use")"><LegalLinks /></nav>
+
+@code {
+    /// <summary>Change it with every change of either text.</summary>
+    public static readonly DateOnly LastChanged = new(2026, 12, 30);
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+}

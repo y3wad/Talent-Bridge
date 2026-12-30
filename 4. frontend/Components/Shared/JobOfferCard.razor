@@ -1,0 +1,73 @@
+@* One job offer with the answers of its students. The company's representatives and the Admins can withdraw it from those who
+   have not answered (D21). Part of Shared/JobOffers.razor. *@
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inherits DataPage
+@inject AuthSession Session
+
+<li class="panel offer">
+  <div class="review-head">
+    <span class="tile @Initial.Color(Offer.Company.Name)" aria-hidden="true"><Icon Name="briefcase" /></span>
+    <div>
+      <h2><bdi>@Offer.Title</bdi></h2>
+      <p class="row-facts">
+        @if (ForAdmin)
+        {
+            <span><Icon Name="building-2" /><a href="@($"admin/organizations/{Offer.Company.Id}")"><bdi>@Offer.Company.Name</bdi></a></span>
+        }
+        <span><Icon Name="calendar" />@L.T("أُرسل في", "Sent on") @When(Offer.SentAt)</span>
+        <span><Icon Name="mail" /><PersonEmail Address="@Offer.SentByEmail" /></span>
+        @if (Offer.Win is { } win)
+        {
+            <span><Icon Name="trophy" /><span>@L.T("مع الفوز في", "With the win in") <a href="@($"{SolutionsAddress}/{win.SubmissionId}")"><bdi>@win.ChallengeTitle</bdi></a></span></span>
+        }
+      </p>
+    </div>
+  </div>
+
+  <ul>
+    @foreach (var student in Offer.Recipients)
+    {
+        <li class="person" @key="student.Email">
+          <span class="tile round @Initial.Color(student.Email)" aria-hidden="true"><Photo Ticket="@student.Photo" Name="@student.FullName" /></span>
+          <div class="person-who">
+            <strong><bdi>@student.FullName</bdi></strong>
+            <small><PersonEmail Address="@student.Email" /></small>
+          </div>
+          <div class="person-marks">
+            @if (student.RespondedAt is { } answered)
+            {
+                <span class="due">@Day(answered)</span>
+            }
+            <span class="stage @student.Status.Color()">@L.Label(student.Status)</span>
+          </div>
+        </li>
+    }
+  </ul>
+
+  <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+  @if (Offer.Waits && (ForAdmin || Session.Account?.IsRepresentative == true))
+  {
+      <ConfirmButton Class="btn btn-outline" Question="@L.T("سحب العرض ممن لم يردوا؟", "Withdraw it from everyone who has not answered?")" Answer="@L.T("سحب", "Withdraw")"
+                     OnConfirmed="WithdrawAsync"><Icon Name="rotate-ccw" />@L.T("سحب العرض", "Withdraw the offer")</ConfirmButton>
+  }
+</li>
+
+@code {
+    [Parameter, EditorRequired] public JobOfferResponse Offer { get; set; } = default!;
+    [Parameter, EditorRequired] public string SolutionsAddress { get; set; } = "";
+    [Parameter] public bool ForAdmin { get; set; }
+    /// <summary>The offer as it is now.</summary>
+    [Parameter, EditorRequired] public EventCallback<JobOfferResponse> OnChanged { get; set; }
+
+    private ApiError? error;
+
+    private async Task WithdrawAsync()
+    {
+        var result = await Api.PostAsync<JobOfferResponse>($"{JobOfferResponse.List}/{Offer.Id}/withdraw");
+        error = result.Error;
+        // Refused: the last student answered in the meantime, or somebody else withdrew it.
+        if ((result.Value ?? (await Api.GetAsync<JobOfferResponse>($"{JobOfferResponse.List}/{Offer.Id}", ct: Leaving)).Value) is { } now)
+            await OnChanged.InvokeAsync(now);
+    }
+}

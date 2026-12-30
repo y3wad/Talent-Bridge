@@ -1,0 +1,117 @@
+@* One company or university, with its representatives and evaluators (UC5, UC6, D55, D63, D113), and a university's colleges and majors
+   (UC46, D117). *@
+@page "/admin/organizations/{Id:int}"
+@attribute [Translated]
+@layout AdminLayout
+@inherits DataPage
+@using TalentBridge.Api
+
+<PageTitle>@(details?.Organization.Name ?? L.T("جهة", "Organization")) | TalentBridge</PageTitle>
+<main class="page">
+  <nav class="crumbs" aria-label="@L.T("مكان الصفحة", "Where this page is")">
+    <a href="admin/organizations"><Icon Name="landmark" />@L.T("الجهات", "Organizations")</a>
+    <Icon Name="chevron-left" />
+    <bdi>@(details?.Organization.Name ?? "…")</bdi>
+  </nav>
+
+  @if (error?.Status == 404)
+  {
+      <section class="empty-box"><Icon Name="search-x" /><h1>@L.T("لم نجد هذه الجهة", "This organization was not found")</h1></section>
+  }
+  else if (details is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else
+  {
+      var organization = details.Organization;
+      <section class="panel review-head">
+        <span class="tile @Initial.Color(organization.Name)" aria-hidden="true">@Initial.Of(organization.Name)</span>
+        <div>
+          <h1><bdi>@organization.Name</bdi></h1>
+          <p class="row-facts">
+            <span><Icon Name="@(organization.IsUniversity ? "landmark" : "building-2")" />@L.Label(organization.Type)</span>
+            @if (organization.City is not null)
+            {
+                <span><Icon Name="map-pin" /><bdi>@organization.City</bdi></span>
+            }
+            @if (organization.EmailDomain is not null)
+            {
+                <span><Icon Name="mail" /><bdi dir="ltr">@("@" + organization.EmailDomain)</bdi></span>
+            }
+            <span><Icon Name="calendar" />@L.T("أُضيفت في", "Added on") @Day(organization.CreatedAt)</span>
+          </p>
+        </div>
+        @if (organization.IsPartner)
+        {
+            <span class="stage green"><Icon Name="handshake" />@L.T("شريكة", "Partner")</span>
+        }
+        @if (!changing)
+        {
+            <button type="button" class="mini-btn" @onclick="() => (changing, changed) = (true, false)"><Icon Name="pencil" />@L.T("تعديل البيانات", "Change the details")</button>
+        }
+      </section>
+
+      @if (changing)
+      {
+          <section class="panel">
+            <h2><Icon Name="pencil" />@L.T("تعديل البيانات", "Change the details")</h2>
+            <OrganizationForm Existing="organization" OnSaved="ChangedAsync" OnCancelled="() => changing = false" />
+          </section>
+      }
+      else if (changed)
+      {
+          <p class="notice" role="status"><Icon Name="circle-check" /><span>@L.T("حُفظت البيانات.", "The details are saved.")</span></p>
+      }
+
+      <RepresentativesCard Details="details" CanManage="true" ByAdmin="true" OnChanged="ReloadAsync" />
+
+      <EvaluatorsCard OrganizationId="organization.Id" Evaluators="details.Evaluators" Colleges="@(organization.IsUniversity ? details.Colleges : null)" CanManage="true" ByAdmin="true" OnChanged="ReloadAsync" />
+
+      @if (organization.IsUniversity)
+      {
+          <div class="page-title part-title">
+            <h2><Icon Name="landmark" />@L.T("الكليات والتخصصات", "Colleges and majors")</h2>
+            <a href="@($"admin/organizations/{Id}/students")" class="btn btn-outline"><Icon Name="graduation-cap" />@L.T("طلاب الجامعة", "The university's students")</a>
+          </div>
+          <CollegeList @key="organization.Id" UniversityId="organization.Id" Summaries="details.Colleges" OnChanged="ReloadAsync" />
+      }
+  }
+</main>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private OrganizationDetailResponse? details;
+    private ApiError? error;
+    private int? shownFor;
+    private bool changing, changed;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (shownFor == Id)
+            return;
+        shownFor = Id;
+        await LoadAsync();
+    }
+
+    private Task LoadAsync()
+    {
+        (details, error, changing, changed) = (null, null, false, false);
+        return ReloadAsync();
+    }
+
+    private Task ChangedAsync(OrganizationSummaryResponse saved)
+    {
+        (changing, changed) = (false, true);
+        details = details! with { Organization = saved };
+        return ReloadAsync();
+    }
+
+    // After a change the page stays as it is until the answer is there.
+    private async Task ReloadAsync()
+    {
+        var result = await Api.GetAsync<OrganizationDetailResponse>($"api/organizations/{Id}", ct: Leaving);
+        (details, error) = (result.Value ?? details, result.Error);
+    }
+}

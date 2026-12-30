@@ -1,207 +1,209 @@
-@page "/challenge-details"
+@* One challenge, and the student's way into it: an invitation, a new team, or the team they are already in (D101). *@
+@page "/challenges/{Id:guid}"
+@attribute [Translated]
+@inherits DataPage
+@using TalentBridge.Api
+@inject TimeProvider Time
 
-<PageTitle>تفاصيل التحدي | TalentBridge</PageTitle>
+<PageTitle>@(challenge?.Title ?? L.T("تفاصيل التحدي", "Challenge")) | TalentBridge</PageTitle>
 <main class="page">
 
   <!-- ================= Breadcrumb ================= -->
-  <nav class="crumbs">
-    <a href="challenges"><Icon Name="target" />التحديات</a>
+  <nav class="crumbs" aria-label="@L.T("مسار الصفحة", "Breadcrumb")">
+    <a href="challenges"><Icon Name="target" />@L.T("التحديات", "Challenges")</a>
     <Icon Name="chevron-left" />
-    <span>حلول مبتكرة لتحسين تجربة العملاء</span>
+    <span><bdi>@(challenge?.Title ?? L.T("تفاصيل التحدي", "Challenge"))</bdi></span>
   </nav>
 
-  <!-- ================= Challenge header ================= -->
-  <section class="cd-hero">
-    <div class="cd-cover">
-      <img src="assets/challenge-2.jpg" alt="">
-      <span class="cd-status"><span class="dot"></span>مفتوح للتسجيل</span>
-    </div>
+  @if (error is { Status: 404 })
+  {
+      <section class="empty-box">
+        <Icon Name="search-x" />
+        <h1>@L.T("هذا التحدي غير متاح", "This challenge is not available")</h1>
+        <p>@L.T("انتهى موعده أو أُغلق، أو هو لطلاب جامعة أخرى.", "Its deadline has passed, it was closed, or it is for students of another university.")</p>
+        <a href="challenges" class="btn btn-primary">@L.T("التحديات المفتوحة", "Open challenges")</a>
+      </section>
+  }
+  else if (challenge is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else
+  {
+      var running = challenge.IsRunning(Clock.UtcNow);
 
-    <div class="cd-head">
-      <span class="cd-logo" style="color:#6d28d9">أفق</span>
-      <div class="cd-title">
-        <h1>حلول مبتكرة لتحسين تجربة العملاء باستخدام الذكاء الاصطناعي</h1>
-        <p class="cd-org"><Icon Name="building-2" />شركة أفق للاتصالات <Icon Name="badge-check" class="verified" /></p>
-        <div class="cd-tags">
-          <span class="tag"><Icon Name="globe" />عام</span>
-          <span class="tag red"><Icon Name="flame" />صعب</span>
-          <span class="tag"><Icon Name="tag" />الذكاء الاصطناعي</span>
-          <span class="tag"><Icon Name="calendar" />ينتهي في 30 ديسمبر 2026</span>
+      <!-- ================= Challenge header ================= -->
+      <section class="cd-hero">
+        <div class="cd-cover">
+          <ChallengeCover Category="@challenge.Categories.FirstOrDefault()?.Name" />
+          @if (running)
+          {
+              <span class="cd-status"><span class="dot"></span>@L.T("مفتوح", "Open")</span>
+          }
+          else
+          {
+              <span class="cd-status closed">@L.T("مغلق", "Closed")</span>
+          }
         </div>
+
+        <div class="cd-head">
+          <span class="cd-logo tile @Initial.Color(challenge.PostedByOrganization.Name)" aria-hidden="true">@Initial.Of(challenge.PostedByOrganization.Name)</span>
+          <div class="cd-title">
+            <h1><bdi>@challenge.Title</bdi></h1>
+            <p class="cd-org"><Icon Name="landmark" /><bdi>@challenge.PostedByOrganization.Name</bdi></p>
+            <div class="cd-tags">
+              @if (challenge.Visibility == ChallengeVisibility.University)
+              {
+                  <span class="tag"><Icon Name="graduation-cap" />@L.T("لطلاب", "For students of") <bdi>@challenge.TargetUniversity?.Name</bdi></span>
+              }
+              else
+              {
+                  <span class="tag"><Icon Name="globe" />@L.T("لجميع الطلاب", "Open to all students")</span>
+              }
+              @foreach (var category in challenge.Categories)
+              {
+                  <span class="tag"><Icon Name="tag" />@L.Category(category.Name)</span>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="cd-numbers">
+          <div><Icon Name="clock" /><strong>@(running ? L.Duration(challenge.Deadline - Clock.UtcNow) : L.T("انتهى", "Over"))</strong><small>@L.T("الوقت المتبقي", "Time left")</small></div>
+          <div><Icon Name="users-round" /><strong>@L.TeamSize(challenge.MinTeamSize, challenge.MaxTeamSize)</strong><small>@L.T("حجم الفريق", "Team size")</small></div>
+          <div><Icon Name="gauge" /><strong>@(challenge.Difficulty is { } difficulty ? L.Label(difficulty) : L.T("غير محدد", "Not given"))</strong><small>@L.T("المستوى", "Level")</small></div>
+          <div><Icon Name="hourglass" /><strong>@(challenge.EstimatedHours is { } hours ? L.Count(hours, Noun.Hour) : L.T("غير محدد", "Not given"))</strong><small>@L.T("العمل المتوقع", "Expected work")</small></div>
+        </div>
+      </section>
+
+      <div class="cd-grid">
+
+        <!-- ================= Main column ================= -->
+        <div class="cd-main">
+          <ChallengeText Challenge="challenge" />
+
+          <section class="cd-card">
+            <h2><Icon Name="calendar-range" />@L.T("الجدول الزمني", "Timeline")</h2>
+            <ol class="timeline">
+              <li class="done"><span class="t-dot"><Icon Name="check" /></span><div><strong>@L.T("نشر التحدي", "Challenge posted")</strong><small>@Day(challenge.CreatedAt)</small></div></li>
+              <li class="@(running ? "now" : "done")"><span class="t-dot">@if (!running) {<Icon Name="check" />}</span><div><strong>@L.T("آخر موعد لتسليم الحل", "Last day to send a solution")</strong><small>@When(challenge.Deadline)</small></div></li>
+              <li class="@(running ? "" : "now")"><span class="t-dot"></span><div><strong>@L.T("التقييم وإعلان الفائز", "Evaluation and winner")</strong><small>@L.T("بعد إغلاق التحدي", "After the challenge closes")</small></div></li>
+            </ol>
+          </section>
+        </div>
+
+        <!-- ================= Side column ================= -->
+        <aside class="cd-side">
+          <section class="cd-card join-card">
+            @if (team is not null)
+            {
+                <h2><Icon Name="users" />@L.T("فريقك في هذا التحدي", "Your team for this challenge")</h2>
+                <p class="my-team"><span class="tile @Initial.Color(team.Id.ToString())" aria-hidden="true">@Initial.Of(team.Name)</span><span><strong><bdi>@team.Name</bdi></strong><small>@L.Label(team.Stage) · @L.Count(team.Members.Count, Noun.Member)</small></span></p>
+                <a href="@($"team/{team.Id}")" class="btn btn-primary btn-block"><Icon Name="users-round" />@L.T("فتح صفحة الفريق", "Open the team")</a>
+                @if (team.Stage is TeamStage.Forming)
+                {
+                    <a href="@($"team/{team.Id}/solution")" class="btn btn-outline btn-block"><Icon Name="send" />@L.T("تسليم الحل", "Send the solution")</a>
+                }
+                else if (team.SubmissionId is not null)
+                {
+                    <a href="@($"team/{team.Id}/solution")" class="btn btn-outline btn-block"><Icon Name="file-check" />@L.T("الحل والنتيجة", "Solution and result")</a>
+                }
+            }
+            else if (!running)
+            {
+                <h2><Icon Name="lock" />@L.T("انتهى هذا التحدي", "This challenge is over")</h2>
+                <p>@L.T("لا يمكن تشكيل فرق جديدة له.", "New teams can no longer be formed for it.")</p>
+            }
+            else
+            {
+                @if (invitations.Count > 0)
+                {
+                    <h2><Icon Name="mail-plus" />@L.T("دعوات إلى هذا التحدي", "Your invitations to this challenge")</h2>
+                    @foreach (var invitation in invitations)
+                    {
+                        <InvitationCard @key="invitation.Id" Invitation="invitation" OnAccepted="OpenTeam" OnDeclined="() => invitations.Remove(invitation)" />
+                    }
+                }
+                <h2><Icon Name="users-round" />@L.T("شكّل فريقك", "Form your team")</h2>
+                <p>@L.T("تكون قائد الفريق، وتدعو زملاءك بعد ذلك.", "You lead the team, and invite other students afterwards.")</p>
+                <form @onsubmit="FormTeamAsync">
+                  <div class="field">
+                    <label for="team-name">@L.T("اسم الفريق", "Team name") <span class="req">*</span></label>
+                    <div class="input-box"><Icon Name="users" /><input id="team-name" type="text" dir="auto" maxlength="100" required autocomplete="off" @bind="teamName" aria-describedby="team-note"></div>
+                    <span class="hint" id="team-note">@L.T("تشارك في فريق واحد لكل تحدٍ، وقائد الفريق لا يستطيع مغادرته.", "You can be in one team per challenge, and its leader cannot leave it.")</span>
+                  </div>
+                  @if (formError is not null)
+                  {
+                      <ApiProblem Error="formError" OnRetryAllowed="StateHasChanged" />
+                  }
+                  <button type="submit" class="btn btn-primary btn-block" disabled="@(working || ApiProblem.Blocks(formError, Time))"><Icon Name="plus" />@L.T("تشكيل الفريق", "Form the team")</button>
+                </form>
+            }
+          </section>
+
+          @if (challenge.Skills.Count > 0)
+          {
+              <section class="cd-card">
+                <h2><Icon Name="sparkles" />@L.T("المهارات المطلوبة", "Skills needed")</h2>
+                <div class="cd-skills">
+                  @foreach (var name in challenge.Skills)
+                  {
+                      <span><bdi>@L.Skill(name)</bdi></span>
+                  }
+                </div>
+              </section>
+          }
+        </aside>
       </div>
-
-      <!-- save button: a checkbox styled as a button (CSS only) -->
-      <label class="save-btn" title="حفظ التحدي">
-        <input type="checkbox">
-        <span class="save-off"><Icon Name="bookmark" />حفظ</span>
-        <span class="save-on"><Icon Name="bookmark-check" />محفوظ</span>
-      </label>
-    </div>
-
-    <div class="cd-numbers">
-      <div><Icon Name="users" /><strong>72</strong><small>مشارك</small></div>
-      <div><Icon Name="users-round" /><strong>18</strong><small>فريق</small></div>
-      <div><Icon Name="send" /><strong>9</strong><small>حلول مقدّمة</small></div>
-      <div><Icon Name="clock" /><strong>51</strong><small>يوم متبقي</small></div>
-    </div>
-  </section>
-
-  <div class="cd-grid">
-
-    <!-- ================= Main column ================= -->
-    <div class="cd-main">
-
-      <!-- Description -->
-      <section class="cd-card">
-        <h2><Icon Name="file-text" />وصف التحدي</h2>
-        <p>
-          تستقبل شركة أفق للاتصالات آلاف الاستفسارات يومياً عبر مركز الاتصال والتطبيق ووسائل التواصل.
-          يتأخر الرد على جزء كبير منها، ويتكرر نفس السؤال كثيراً، مما يؤثر على رضا العملاء.
-        </p>
-        <p>
-          نبحث عن حلول مبتكرة تعتمد على الذكاء الاصطناعي لفهم استفسارات العملاء باللغة العربية (الفصحى واللهجة المحلية)،
-          وتصنيفها، واقتراح الرد المناسب أو تحويلها للقسم المختص بسرعة.
-        </p>
-      </section>
-
-      <!-- Goals -->
-      <section class="cd-card">
-        <h2><Icon Name="crosshair" />أهداف التحدي</h2>
-        <ul class="goals">
-          <li><span>1</span>تقليل زمن الرد على استفسارات العملاء.</li>
-          <li><span>2</span>تصنيف الاستفسارات تلقائياً حسب نوعها وأولويتها.</li>
-          <li><span>3</span>فهم النصوص العربية باللهجة المحلية بدقة جيدة.</li>
-          <li><span>4</span>تقديم لوحة متابعة بسيطة لفريق خدمة العملاء.</li>
-        </ul>
-      </section>
-
-      <!-- Requirements + deliverables -->
-      <section class="cd-card">
-        <h2><Icon Name="list-checks" />المتطلبات والتسليمات</h2>
-        <div class="two-cols">
-          <div>
-            <h3>المتطلبات</h3>
-            <ul class="checks">
-              <li><Icon Name="check" />نموذج يعمل على عينة البيانات المرفقة</li>
-              <li><Icon Name="check" />دعم اللغة العربية واللهجة المحلية</li>
-              <li><Icon Name="check" />واجهة بسيطة لتجربة الحل</li>
-              <li><Icon Name="check" />الالتزام بخصوصية بيانات العملاء</li>
-            </ul>
-          </div>
-          <div>
-            <h3>ما يجب تسليمه</h3>
-            <ul class="checks files">
-              <li><Icon Name="file-code" />رابط الكود المصدري (GitHub)</li>
-              <li><Icon Name="presentation" />عرض تقديمي لا يزيد عن 10 شرائح</li>
-              <li><Icon Name="video" />فيديو قصير يشرح الحل (3 دقائق)</li>
-              <li><Icon Name="file-text" />تقرير فني مختصر</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <!-- Evaluation -->
-      <section class="cd-card">
-        <h2><Icon Name="scale" />معايير التقييم</h2>
-        <ul class="criteria">
-          <li><span>الابتكار وجودة الفكرة</span><div class="c-bar"><i style="width:30%"></i></div><b>30%</b></li>
-          <li><span>دقة النموذج وأداؤه</span><div class="c-bar"><i style="width:30%"></i></div><b>30%</b></li>
-          <li><span>قابلية التطبيق</span><div class="c-bar"><i style="width:25%"></i></div><b>25%</b></li>
-          <li><span>جودة العرض والتوثيق</span><div class="c-bar"><i style="width:15%"></i></div><b>15%</b></li>
-        </ul>
-      </section>
-
-      <!-- Timeline -->
-      <section class="cd-card">
-        <h2><Icon Name="calendar-range" />الجدول الزمني</h2>
-        <ol class="timeline">
-          <li class="done"><span class="t-dot"><Icon Name="check" /></span><div><strong>فتح التسجيل</strong><small>1 نوفمبر 2026</small></div></li>
-          <li class="now"><span class="t-dot"></span><div><strong>العمل على الحلول</strong><small>حتى 30 ديسمبر 2026</small></div></li>
-          <li><span class="t-dot"></span><div><strong>آخر موعد للتسليم</strong><small>30 ديسمبر 2026</small></div></li>
-          <li><span class="t-dot"></span><div><strong>التقييم</strong><small>1 - 15 يناير 2027</small></div></li>
-          <li><span class="t-dot"></span><div><strong>إعلان النتائج</strong><small>20 يناير 2027</small></div></li>
-        </ol>
-      </section>
-
-      <!-- FAQ (details / summary opens without JS) -->
-      <section class="cd-card">
-        <h2><Icon Name="circle-help" />الأسئلة الشائعة</h2>
-        <div class="faq">
-          <details>
-            <summary>هل يمكنني المشاركة بشكل فردي؟<Icon Name="chevron-down" /></summary>
-            <p>نعم، يمكنك المشاركة بشكل فردي، أو ضمن فريق من 2 إلى 5 أعضاء.</p>
-          </details>
-          <details>
-            <summary>هل يمكن أن يكون أعضاء الفريق من جامعات مختلفة؟<Icon Name="chevron-down" /></summary>
-            <p>نعم، لا يشترط أن يكون أعضاء الفريق من نفس الجامعة أو التخصص.</p>
-          </details>
-          <details>
-            <summary>من يملك الحل بعد انتهاء التحدي؟<Icon Name="chevron-down" /></summary>
-            <p>تبقى ملكية الحل لأصحابه، ويتم الاتفاق مع الشركة في حال رغبت بتطبيقه.</p>
-          </details>
-          <details>
-            <summary>هل يمكنني تعديل الحل بعد تسليمه؟<Icon Name="chevron-down" /></summary>
-            <p>يمكنك تعديل الحل وإعادة تسليمه حتى آخر موعد للتسليم.</p>
-          </details>
-        </div>
-      </section>
-    </div>
-
-    <!-- ================= Side column ================= -->
-    <aside class="cd-side">
-
-      <!-- Join -->
-      <section class="cd-card join-card">
-        <div class="countdown">
-          <span class="cd-ring" style="--p:85"><b>51<small>يوم</small></b></span>
-          <div>
-            <strong>متبقٍ على التسليم</strong>
-            <small>آخر موعد: 30 ديسمبر 2026</small>
-          </div>
-        </div>
-        <ul class="join-info">
-          <li><span><Icon Name="users" />حجم الفريق</span><b>2 - 5 أعضاء</b></li>
-          <li><span><Icon Name="graduation-cap" />الفئة</span><b>جميع الطلاب</b></li>
-          <li><span><Icon Name="languages" />لغة التسليم</span><b>العربية أو الإنجليزية</b></li>
-        </ul>
-        <a href="#" @onclick:preventDefault class="btn btn-primary btn-block btn-lg"><Icon Name="users-round" />انضم مع فريق</a>
-        <a href="#" @onclick:preventDefault class="btn btn-outline btn-block"><Icon Name="user" />مشاركة فردية</a>
-      </section>
-
-      <!-- Prizes -->
-      <section class="cd-card">
-        <h2><Icon Name="trophy" />الجوائز</h2>
-        <ul class="prizes">
-          <li class="first"><span class="medal">1</span><div><strong>المركز الأول</strong><small>1,500 دينار + فرصة تدريب</small></div></li>
-          <li class="second"><span class="medal">2</span><div><strong>المركز الثاني</strong><small>800 دينار + فرصة تدريب</small></div></li>
-          <li class="third"><span class="medal">3</span><div><strong>المركز الثالث</strong><small>400 دينار</small></div></li>
-        </ul>
-        <p class="note"><Icon Name="award" />جميع المشاركين يحصلون على شهادة مشاركة.</p>
-      </section>
-
-      <!-- Skills -->
-      <section class="cd-card">
-        <h2><Icon Name="sparkles" />المهارات المطلوبة</h2>
-        <div class="cd-skills"><span>AI</span><span>Machine Learning</span><span>Python</span><span>NLP</span><span>Data Analysis</span></div>
-      </section>
-
-      <!-- Files -->
-      <section class="cd-card">
-        <h2><Icon Name="paperclip" />الملفات المرفقة</h2>
-        <ul class="attachments">
-          <li><span class="f-icon pdf">PDF</span><div><strong>دليل التحدي</strong><small>2.4 MB</small></div><a href="#" @onclick:preventDefault aria-label="تحميل"><Icon Name="download" /></a></li>
-          <li><span class="f-icon csv">CSV</span><div><strong>عينة البيانات</strong><small>8.1 MB</small></div><a href="#" @onclick:preventDefault aria-label="تحميل"><Icon Name="download" /></a></li>
-        </ul>
-      </section>
-
-      <!-- Organizer -->
-      <section class="cd-card org-card">
-        <span class="cd-logo" style="color:#6d28d9">أفق</span>
-        <strong>شركة أفق للاتصالات</strong>
-        <small>الاتصالات · عمّان، الأردن</small>
-        <p>شركة اتصالات تقدم خدمات الإنترنت والهاتف المحمول، وتهتم بدعم الطلاب والابتكار المحلي.</p>
-        <div class="org-numbers"><div><b>6</b><small>تحديات</small></div><div><b>240</b><small>مشارك</small></div></div>
-      </section>
-    </aside>
-  </div>
+  }
 </main>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private Guid loadedFor;
+    private ChallengeResponse? challenge;
+    private TeamResponse? team; // the student's team for this challenge
+    private List<InvitationResponse> invitations = [];
+    private ApiError? error, formError;
+    private string? teamName;
+    private bool working;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedFor == Id)
+            return;
+        loadedFor = Id;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        (challenge, error) = (null, null);
+        var details = Api.GetAsync<ChallengeResponse>($"api/challenges/{Id}", ct: Leaving);
+        var teams = Api.GetAsync<List<TeamResponse>>($"api/teams?challengeId={Id}", ct: Leaving);
+        var invited = Api.GetAsync<List<InvitationResponse>>("api/invitations", ct: Leaving);
+        await Task.WhenAll(details, teams, invited);
+
+        // The team decides what the page offers, so it is needed too. The invitations are not.
+        error = details.Result.Error ?? teams.Result.Error;
+        if (error is not null)
+            return;
+        team = teams.Result.Value!.FirstOrDefault();
+        invitations = invited.Result.Value?.Where(i => i.Challenge.Id == Id).ToList() ?? [];
+        challenge = details.Result.Value;
+    }
+
+    private async Task FormTeamAsync()
+    {
+        if (string.IsNullOrWhiteSpace(teamName) || working)
+            return;
+        working = true;
+        var result = await Api.PostAsync<TeamResponse>($"api/challenges/{Id}/teams", new { name = teamName.Trim() });
+        (working, formError) = (false, result.Error);
+        if (result.Value is { } formed)
+            OpenTeam(formed);
+    }
+
+    private void OpenTeam(TeamResponse joined) => Nav.NavigateTo($"team/{joined.Id}");
+}

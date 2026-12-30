@@ -1,0 +1,132 @@
+@* The setup after a student's first sign-in (UC29, D102): the major, when the student may still choose it from the university's
+   list, then the skills. "Later" is always possible: the home page reminds of it until it is finished. *@
+@page "/welcome"
+@attribute [Translated]
+@inherits DataPage
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inject AuthSession Session
+@inject IJSRuntime Js
+
+<PageTitle>@L.T("إعداد ملفك", "Set up your profile") | TalentBridge</PageTitle>
+<main class="page">
+  @if (profile is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else
+  {
+      <div class="one-card wide">
+        <section>
+          @if (step == Step.Major)
+          {
+              <p class="steps">@StepText</p>
+              <h1 @ref="title" tabindex="-1">@L.T("أهلاً،", "Welcome,") <bdi>@Session.Account?.Name</bdi></h1>
+              <p class="lead">@L.T("ما تخصصك؟ يضعك في كليتك، وتظهر لك تحديات تناسبه. تختاره مرة واحدة، وبعدها يغيّره ممثل كليتك.", "What is your major? It places you in your college, and the challenges suggested to you fit it. You choose it once; after that your college's representative changes it.")</p>
+              <FirstMajor Majors="majors" OnSaved="MajorSavedAsync" />
+              <p class="below"><button type="button" class="text-link" @onclick="() => GoToAsync(Step.Skills)">@L.T("تخصصي ليس في القائمة", "My major is not in the list")</button></p>
+          }
+          else if (step == Step.Skills)
+          {
+              @if (majors.Count > 0)
+              {
+                  <p class="steps">@StepText</p>
+              }
+              <h1 @ref="title" tabindex="-1">@if (majors.Count == 0) {<text>@L.T("أهلاً،", "Welcome,") <bdi>@Session.Account?.Name</bdi></text>} else {@L.T("ما مهاراتك؟", "What are your skills?")}</h1>
+              <p class="lead">@L.T("اختر ما تجيده، لتظهر لك التحديات التي تطلبه أولاً. لا يرى مهاراتك أحد غيرك، ويمكنك تغييرها متى شئت.", "Choose what you are good at, to see the challenges that ask for it first. Nobody but you sees your skills, and you can change them at any time.")</p>
+              <form @onsubmit="FinishAsync">
+                <StudentSkills @ref="skillChoice" Id="w-skill" Skills="skills" OnChanged="StateHasChanged" />
+                @if (error is not null)
+                {
+                    <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+                }
+                <button type="submit" class="btn btn-primary btn-block btn-lg" disabled="@(working || skills.Count == 0 || ApiProblem.Blocks(error, Time))"><Icon Name="check" />@L.T("حفظ وإنهاء", "Save and finish")</button>
+              </form>
+          }
+          else
+          {
+              <div class="done-mark"><Icon Name="circle-check" /></div>
+              <h1 @ref="title" tabindex="-1">@L.T("أصبح ملفك جاهزاً", "Your profile is ready")</h1>
+              <p class="lead">@L.T("تجد في صفحتك الرئيسية التحديات التي تناسبك. وتغيّر مهاراتك من ملفك الشخصي.", "Your home page shows the challenges that fit you. You change your skills in your profile.")</p>
+              <a href="@(Return ?? "challenges")" class="btn btn-primary btn-block btn-lg"><Icon Name="@(Return is null ? "compass" : "check")" />@(Return is null ? L.T("استكشف التحديات", "Explore the challenges") : L.T("متابعة", "Continue"))</a>
+              <p class="below"><a href="dashboard">@L.T("إلى الصفحة الرئيسية", "To the home page")</a></p>
+          }
+          @if (step != Step.Done)
+          {
+              <p class="below"><a href="@(Return ?? "dashboard")">@L.T("لاحقاً", "Later")</a></p>
+          }
+        </section>
+      </div>
+  }
+</main>
+
+@code {
+    private enum Step { Major, Skills, Done }
+
+    /// <summary>The page that the student had opened before signing in.</summary>
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+    [Inject] private TimeProvider Time { get; set; } = default!;
+
+    private StudentProfileResponse? profile;
+    private IReadOnlyList<MajorChoice> majors = [];
+    private List<string> skills = [];
+    private StudentSkills? skillChoice;
+    private ElementReference title;
+    private Step step;
+    private ApiError? error;
+    private bool working, moved;
+
+    private string? Return => LoginPaths.SafeReturn(ReturnUrl);
+    private string StepText => step == Step.Major ? L.T("الخطوة 1 من 2", "Step 1 of 2") : L.T("الخطوة 2 من 2", "Step 2 of 2");
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        var found = await Api.GetAsync<StudentProfileResponse>(StudentProfileResponse.Path, ct: Leaving);
+        if (found.Value is not { } mine)
+        {
+            error = found.Error;
+            return;
+        }
+        if (mine.SetupCompleted)
+        {
+            Nav.NavigateTo("dashboard"); // an old link, or the button for "back" after the end
+            return;
+        }
+        majors = await FirstMajor.LoadAsync(Api, mine, Leaving);
+        (skills, step) = ([.. mine.Skills], majors.Count > 0 ? Step.Major : Step.Skills);
+        profile = mine;
+    }
+
+    private Task MajorSavedAsync(StudentMajorResponse _) => GoToAsync(Step.Skills);
+
+    private Task GoToAsync(Step next)
+    {
+        (step, moved, error) = (next, true, null);
+        return Task.CompletedTask;
+    }
+
+    private async Task FinishAsync()
+    {
+        if (working || skills.Count == 0 || skillChoice is { Unresolved: true })
+            return;
+        working = true;
+        var saved = await Api.PutAsync<StudentProfileResponse>(StudentProfileResponse.SkillsPath, new { skills });
+        if (saved.Succeeded)
+            saved = await Api.PostAsync<StudentProfileResponse>(StudentProfileResponse.FinishPath);
+        (working, error) = (false, saved.Error);
+        if (saved.Succeeded)
+            await GoToAsync(Step.Done);
+    }
+
+    // A screen reader starts at the title of the new step.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!moved)
+            return;
+        moved = false;
+        await title.FocusAsync();
+    }
+}

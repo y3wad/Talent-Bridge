@@ -1,9 +1,25 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Publishes Blazor's own script (_framework/blazor.web.js). The SDK adds it by itself only when it sees the pages
+         during the restore, and the Docker image restores before they are copied. Without it the site loads, but
+         nothing on it works (D99). -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Data/common-passwords.gz" LogicalName="common-passwords.gz" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- the live support chat: this server listens to the API's hub for the visitor (D120) -->
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="frontend.Tests" />
+  </ItemGroup>
 
 </Project>

@@ -1,0 +1,138 @@
+@* The numbers at the top of every home page (D105), by role. The API counts them, and only what this account may see. Each leads to its page. *@
+@inherits DataPage
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inject AuthSession Session
+
+<section class="numbers" aria-label="@L.T("أرقامك", "Your numbers")" aria-busy="@((numbers is null && error is null) ? "true" : "false")">
+  @if (error is not null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else
+  {
+      @foreach (var group in Groups)
+      {
+          @if (group.Title is not null)
+          {
+              <h2>@group.Title</h2>
+          }
+          <ul class="number-grid" style="--columns: @Columns(group.Items.Length)">
+            @foreach (var item in group.Items)
+            {
+                <li class="number">
+                  <span class="tile @item.Color" aria-hidden="true"><Icon Name="@item.Icon" /></span>
+                  <span class="number-text">
+                    <strong>@(item.Number is { } known ? L.Number(known) : "–")</strong>
+                    @if (item.Href is null)
+                    {
+                        <span>@item.Label</span>
+                    }
+                    else
+                    {
+                        <a href="@item.Href">@item.Label</a>
+                    }
+                  </span>
+                </li>
+            }
+          </ul>
+      }
+      @if (numbers is not null)
+      {
+          <p class="numbers-time">@L.T("حُسبت هذه الأرقام الساعة", "Counted at") @L.Time(TimeOnly.FromDateTime(Clock.ToLocal(numbers.CountedAt)))</p>
+      }
+  }
+</section>
+@if (numbers?.Admin is { } admin)
+{
+    <WeeklyCharts Weeks="admin.Weeks" />
+}
+
+@code {
+    /// <summary>Boxes in a row on a wide screen, so that none stands alone in the last one.</summary>
+    private static int Columns(int boxes) => boxes switch { 6 => 3, > 6 => 4, _ => boxes };
+
+    private sealed record Item(string Icon, string Color, int? Number, string Label, string? Href);
+
+    private StatisticsResponse? numbers;
+    private ApiError? error;
+
+    // Before the numbers are there, the same boxes stand with a dash, so the page does not jump.
+    private IEnumerable<(string? Title, Item[] Items)> Groups => Session.Account switch
+    {
+        { Role: Roles.Student } => [(null, OfStudent(numbers?.Student))],
+        { Role: Roles.Representative } account => [(null, account.AtUniversity ? OfUniversity(numbers?.Representative) : OfCompany(numbers?.Representative))],
+        { Role: Roles.Evaluator } => [(null, OfEvaluator(numbers?.Evaluator))],
+        { Role: Roles.Admin } =>
+        [
+            (L.T("ينتظر المراجعة", "Waiting"), OfWaiting(numbers?.Admin?.Waiting)),
+            (L.T("على المنصة", "On the platform"), OfTotals(numbers?.Admin?.Totals)),
+        ],
+        _ => [],
+    };
+
+    private Item[] OfStudent(StudentStatistics? of) =>
+    [
+        new("target", "blue", of?.OpenChallenges, L.T("تحديات مفتوحة لك", "Open challenges"), "challenges"),
+        new("users", "purple", of?.Teams, L.T("فرقك", "Your teams"), "projects"),
+        new("hourglass", "orange", of?.WaitingSubmissions, L.T("حلول تنتظر النتيجة", "Solutions waiting"), "projects"),
+        new("trophy", "green", of?.Wins, L.T("مرات الفوز", "Wins"), "profile"),
+        new("mail-plus", "pink", of?.Invitations, L.T("دعوات تنتظر ردك", "Invitations to answer"), "team"),
+        new("briefcase", "blue", of?.JobOffers, L.T("عروض عمل تنتظر ردك", "Job offers to answer"), "offers"),
+    ];
+
+    private Item[] OfPoster(RepresentativeStatistics? of, string path) =>
+    [
+        new("target", "blue", of?.OpenChallenges, L.T("تحديات مفتوحة", "Open challenges"), $"{path}/challenges"),
+        new("trophy", "green", of?.DecidedChallenges, L.T("تحديات لها فائز", "Challenges with a winner"), $"{path}/challenges"),
+        new("inbox", "purple", of?.Submissions, L.T("حلول وصلت", "Solutions received"), $"{path}/challenges"),
+        new("scale", "orange", of?.ToEvaluate, L.T("حلول تنتظر التقييم", "Solutions to score"), $"{path}/challenges"),
+    ];
+
+    private Item[] OfCompany(RepresentativeStatistics? of) =>
+    [
+        .. OfPoster(of, "company"),
+        new("send", "blue", of?.JobOffers?.Sent, L.T("عروض عمل مرسلة", "Job offers sent"), "company/offers"),
+        new("handshake", "green", of?.JobOffers?.Accepted, L.T("عروض مقبولة", "Offers accepted"), "company/offers"),
+    ];
+
+    private Item[] OfUniversity(RepresentativeStatistics? of) =>
+    [
+        .. OfPoster(of, "university"),
+        new("graduation-cap", "blue", of?.University?.Students, L.T("الطلاب", "Students"), "university/students"),
+        new("users", "pink", of?.University?.TeamRequests, L.T("طلبات تمثيل للرد", "Team requests to answer"), "university/requests"),
+        new("arrow-up-down", "orange", of?.University?.MajorTransfers, L.T("طلبات نقل للرد", "Transfers to answer"), "university/transfers"),
+    ];
+
+    private Item[] OfEvaluator(EvaluatorStatistics? of) =>
+    [
+        new("scale", "orange", of?.ToEvaluate, L.T("حلول تنتظر التقييم", "Solutions to score"), "evaluator/challenges"),
+        new("clipboard-check", "green", of?.Evaluated, L.T("حلول قيّمتها", "Solutions you scored"), "evaluator/challenges"),
+        new("hourglass", "purple", of?.WithoutResult, L.T("تحديات انتهت بلا نتيجة", "Ended without a result"), "evaluator/challenges"),
+    ];
+
+    private Item[] OfWaiting(WaitingStatistics? of) =>
+    [
+        new("id-card", "orange", of?.IdApplications, L.T("طلبات البطاقات", "ID applications"), "admin/applications"),
+        new("clipboard-check", "purple", of?.Challenges, L.T("تحديات للمراجعة", "Challenges to review"), "admin/challenges"),
+        new("message-circle", "pink", of?.SupportThreads, L.T("محادثات لم يستلمها أحد", "Conversations nobody took"), "admin/support?show=waiting"),
+    ];
+
+    private Item[] OfTotals(TotalStatistics? of) =>
+    [
+        new("graduation-cap", "blue", of?.Students, L.T("طلاب", "Students"), null),
+        new("landmark", "purple", of?.Universities, L.T("جامعات", "Universities"), "admin/organizations"),
+        new("building-2", "green", of?.Companies, L.T("شركات", "Companies"), "admin/organizations"),
+        new("target", "blue", of?.Challenges, L.T("تحديات", "Challenges"), "admin/challenges"),
+        new("send", "orange", of?.Submissions, L.T("حلول", "Solutions"), null),
+    ];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        var result = await Api.GetAsync<StatisticsResponse>("api/statistics", ct: Leaving);
+        (numbers, error) = (result.Value, result.Error);
+    }
+}

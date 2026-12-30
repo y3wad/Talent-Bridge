@@ -1,0 +1,9 @@
+@* A place in a draft that somebody still has to fill in (D126), marked so that nobody takes it for finished.
+   Use:  <OpenPoint>@L.T("القانون المطبَّق", "the law that applies")</OpenPoint> *@
+@inherits TranslatedComponent
+
+<mark class="open-point">@L.T("يُستكمل:", "To be added:") @ChildContent</mark>
+
+@code {
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+}

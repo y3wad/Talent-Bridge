@@ -1,0 +1,88 @@
+@* The fields (categories) of a challenge, for those who may choose them: when the automatic check was not sure, or chose wrong ones
+   (D34, D39, D118). Part of Shared/ChallengeFacts.razor. *@
+@using TalentBridge.Api
+@using TalentBridge.Data
+@inherits TranslatedComponent
+@inject ApiClient Api
+
+@if (!choosing)
+{
+    @if (Challenge.Categories.Count == 0)
+    {
+        <p class="notice warn"><Icon Name="tag" /><span>@L.T("لم يتأكد الفحص من مجال هذا التحدي. اختره أنت، فيجده الطلاب المناسبون.", "The check was not sure about the field of this challenge. Choose it, so that the right students find it.")</span></p>
+    }
+    <button type="button" class="mini-btn" @onclick="StartAsync"><Icon Name="tag" />@(Challenge.Categories.Count == 0 ? L.T("اختيار المجال", "Choose the field") : L.T("تغيير المجالات", "Change the fields"))</button>
+}
+else if (all is null)
+{
+    <Loading Error="error" OnRetry="StartAsync" />
+}
+else
+{
+    <form class="fields-form" @onsubmit="SaveAsync">
+      <ul class="picked-skills">
+        @foreach (var category in chosen)
+        {
+            <li class="skill" @key="category.Id"><bdi>@L.Category(category.Name)</bdi><button type="button" class="skill-remove" aria-label="@L.T("حذف", "Remove") @L.Category(category.Name)" @onclick="() => chosen.Remove(category)"><Icon Name="x" /></button></li>
+        }
+      </ul>
+      @if (chosen.Count < ChallengeTemplate.MaxCategories)
+      {
+          <label for="f-add">@L.T("إضافة مجال", "Add a field")</label>
+          <div class="input-box"><Icon Name="tag" />
+            <select id="f-add" value="" @onchange="Add" aria-describedby="f-hint">
+              <option value="">@L.T("اختر...", "Choose...")</option>
+              @foreach (var category in all.Where(c => chosen.All(x => x.Id != c.Id)).OrderBy(c => L.Category(c.Name), StringComparer.Create(L.Culture, true)))
+              {
+                  <option value="@category.Id" @key="category.Id">@L.Category(category.Name)</option>
+              }
+            </select>
+          </div>
+      }
+      <p class="hint" id="f-hint">@L.T($"من مجال واحد إلى {ChallengeTemplate.MaxCategories}. إن تغيّر نص التحدي فقد يختارها الفحص من جديد.", $"One to {ChallengeTemplate.MaxCategories}. If the text of the challenge changes, the check may choose them again.")</p>
+      <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+      <div class="form-buttons">
+        <button type="submit" class="mini-btn" disabled="@(working || chosen.Count == 0)"><Icon Name="check" />@L.T("حفظ", "Save")</button>
+        <button type="button" class="mini-btn plain" disabled="@working" @onclick="() => (choosing, error) = (false, null)">@L.T("إلغاء", "Cancel")</button>
+      </div>
+    </form>
+}
+
+@code {
+    [Parameter, EditorRequired] public ChallengeResponse Challenge { get; set; } = default!;
+    [Parameter, EditorRequired] public EventCallback<ChallengeResponse> OnChanged { get; set; }
+
+    private bool choosing, working;
+    private IReadOnlyList<NamedOption>? all;
+    private List<NamedOption> chosen = [];
+    private ApiError? error;
+
+    private async Task StartAsync()
+    {
+        (choosing, error) = (true, null);
+        chosen = [.. Challenge.Categories.Select(c => new NamedOption(c.Id, c.Name))];
+        if (all is not null)
+            return;
+        var result = await Api.GetAsync<List<NamedOption>>("api/categories");
+        (all, error) = (result.Value, result.Error);
+    }
+
+    private void Add(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var id) && all!.FirstOrDefault(c => c.Id == id) is { } category && !chosen.Contains(category))
+            chosen.Add(category);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (working || chosen.Count == 0)
+            return;
+        working = true;
+        var result = await Api.PutAsync<ChallengeResponse>($"api/challenges/{Challenge.Id}/categories", new { categoryIds = chosen.Select(c => c.Id) });
+        (working, error) = (false, result.Error);
+        if (result.Value is not { } changed)
+            return;
+        choosing = false;
+        await OnChanged.InvokeAsync(changed);
+    }
+}

@@ -1,0 +1,8 @@
+@page "/admin/support"
+@attribute [Translated]
+@layout AdminLayout
+@inject AdminCounts Counts
+
+<main class="page">
+  <SupportThreads Address="admin/support" ForAdmin="true" OnWaiting="Counts.SetSupport" />
+</main>

@@ -1,0 +1,186 @@
+@* A challenge as the organization that posted it sees it (D114): where it stands and why, its text, which can be changed until the
+   challenge is closed (UC8), and the solutions that teams sent (UC18). For representatives and, with Evaluates, for the evaluators who score them (D115).
+   The pages: /company/challenges/{id}, /university/challenges/{id} and /evaluator/challenges/{id}. *@
+@using TalentBridge.Api
+@inherits DataPage
+@inject IJSRuntime Js
+
+<PageTitle>@(challenge?.Title ?? L.T("التحدي", "Challenge")) | TalentBridge</PageTitle>
+<nav class="crumbs" aria-label="@L.T("مكان الصفحة", "Where this page is")">
+  <a href="@Address"><Icon Name="target" />@L.T("التحديات", "Challenges")</a>
+  <Icon Name="chevron-left" />
+  <bdi>@(challenge?.Title ?? "…")</bdi>
+</nav>
+
+@if (error?.Status == 404)
+{
+    <section class="empty-box"><Icon Name="search-x" /><h1>@L.T("لم نجد هذا التحدي", "This challenge was not found")</h1></section>
+}
+else if (challenge is null)
+{
+    <Loading Error="error" OnRetry="LoadAsync" />
+}
+else
+{
+    <section class="panel review-head">
+      <div>
+        <h1 @ref="title" tabindex="-1"><bdi>@challenge.Title</bdi></h1>
+        <p class="row-facts">
+          @if (!Manages)
+          {
+              <span><Icon Name="landmark" /><bdi>@challenge.PostedByOrganization.Name</bdi></span>
+          }
+          @if (challenge.College is { } college)
+          {
+              <span><Icon Name="graduation-cap" /><bdi>@college.Name</bdi></span>
+          }
+          <span><Icon Name="mail" /><PersonEmail Address="@challenge.PostedByEmail" /></span>
+          @if (challenge.Status == ChallengeStatus.Open)
+          {
+              <span class="@(IsUrgent(challenge.Deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(challenge.Deadline)</span>
+          }
+        </p>
+      </div>
+      <span class="stage @challenge.Status.Color()">@L.Label(challenge.Status)</span>
+    </section>
+
+    @if (editing)
+    {
+        <ChallengeForm Existing="challenge" AtUniversity="AtUniversity" OnSaved="SavedAsync" OnCancelled="StopEditing" />
+    }
+    else
+    {
+        <section class="notice @(challenge.Status == ChallengeStatus.Blocked ? "error" : "")" role="status">
+          <Icon Name="@StateIcon" />
+          <div>
+            <p>@State</p>
+            @if (challenge.Status == ChallengeStatus.Blocked && Reasons is { Count: > 0 } reasons)
+            {
+                <ul class="reasons">
+                  @foreach (var reason in reasons)
+                  {
+                      <li><Icon Name="circle-alert" /><bdi>@reason</bdi></li>
+                  }
+                </ul>
+            }
+            @if (CanChange)
+            {
+                <button type="button" class="btn @(challenge.Status == ChallengeStatus.Blocked ? "btn-primary" : "btn-outline")" @onclick="() => editing = true"><Icon Name="pencil" />@L.T("تعديل التحدي", "Change the challenge")</button>
+            }
+          </div>
+        </section>
+
+        <div class="page-cols">
+          <div>
+            @if (Manages && (solutions is not { Count: 0 } || challenge.Status is ChallengeStatus.Open or ChallengeStatus.Closed))
+            {
+                <SolutionList Challenge="challenge" Solutions="solutions" Address="@SolutionsAddress" Error="solutionsError" OnRetry="LoadSolutionsAsync" />
+            }
+            <ChallengeText Challenge="challenge" />
+          </div>
+
+          <aside>
+            @if (CheckResult.Exists(challenge))
+            {
+                <CheckResult Challenge="challenge" />
+            }
+            <ChallengeFacts Challenge="challenge" OnFieldsChanged="@(CanChange ? EventCallback.Factory.Create<ChallengeResponse>(this, c => challenge = c) : default)" />
+            @if (CanChange && challenge.Status == ChallengeStatus.Open)
+            {
+                <CloseChallenge Challenge="challenge" OnClosed="ClosedAsync" />
+            }
+          </aside>
+        </div>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+    /// <summary>The page with the list, such as "company/challenges".</summary>
+    [Parameter, EditorRequired] public string Address { get; set; } = "";
+    /// <summary>The address of a solution without its number, such as "company/solutions".</summary>
+    [Parameter, EditorRequired] public string SolutionsAddress { get; set; } = "";
+    [Parameter] public bool AtUniversity { get; set; }
+    /// <summary>The viewer scores the solutions: those without a score come first.</summary>
+    [Parameter] public bool Evaluates { get; set; }
+
+    private ChallengeResponse? challenge;
+    private IReadOnlyList<SubmissionResponse>? solutions;
+    private ApiError? error, solutionsError;
+    private bool editing;
+    private Guid? shownFor;
+    private ElementReference title;
+
+    /// <summary>The API shows the result of the check only to those who manage the challenge: at a university its college and the lead (D64).</summary>
+    private bool Manages => challenge?.Moderation is not null;
+    private bool CanChange => Manages && challenge!.Status is not (ChallengeStatus.Closed or ChallengeStatus.Archived);
+    private IReadOnlyList<string> Reasons => ReviewReasons.Of(challenge?.Moderation?.QualityReasons, L.IsEnglish);
+
+    private string State => !Manages
+        ? L.T("تستطيع قراءة هذا التحدي فقط. يديره من نشره.", "You can only read this challenge. Those who posted it manage it.")
+        : challenge!.Status switch
+        {
+            ChallengeStatus.PendingReview => L.T("لم يعمل الفحص التلقائي، فسيراجع التحدي شخص من TalentBridge. لا يراه الطلاب قبل ذلك.", "The automatic check did not work, so a person at TalentBridge will review the challenge. Students do not see it until then."),
+            ChallengeStatus.Blocked => L.T("لا يرى الطلاب هذا التحدي. اقرأ السبب وعدّل التحدي، فيُفحص من جديد عند الحفظ.", "Students do not see this challenge. Read why and change it: it is checked again when you save it."),
+            ChallengeStatus.Open when challenge.IsRunning(Clock.UtcNow) => L.T("التحدي مفتوح: يراه الطلاب ويشكّلون الفرق ويسلّمون الحلول.", "The challenge is open: students see it, form teams and send solutions."),
+            ChallengeStatus.Open when Evaluates => L.T("انتهت المهلة. قيّم كل حل أو ارفضه، ثم اختر الفائز من صفحة حله.", "The deadline has passed. Score or reject every solution, then choose the winner on the page of its solution."),
+            ChallengeStatus.Open => L.T("انتهت المهلة. يقيّم المقيّمون الآن الحلول ويختارون الفائز.", "The deadline has passed. The evaluators now score the solutions and choose the winner."),
+            ChallengeStatus.Closed when solutions?.Any(s => s.Status == SubmissionStatus.Winner) == true => L.T("انتهى التحدي واختير الفائز.", "The challenge is over, and the winner has been chosen."),
+            ChallengeStatus.Closed when solutions?.Any(s => !s.HasResult) == true => Evaluates
+                ? L.T("أُغلق التحدي. قيّم كل حل أو ارفضه، ثم اختر الفائز من صفحة حله.", "The challenge is closed. Score or reject every solution, then choose the winner on the page of its solution.")
+                : L.T("أُغلق التحدي ولا تصل حلول جديدة. يقيّم المقيّمون الآن ما وصل.", "The challenge is closed, and no new solutions come in. The evaluators now score those that were sent."),
+            _ => L.T("انتهى هذا التحدي.", "This challenge is over."),
+        };
+
+    private string StateIcon => !Manages ? "info" : challenge!.Status switch
+    {
+        ChallengeStatus.PendingReview => "hourglass",
+        ChallengeStatus.Blocked => "ban",
+        ChallengeStatus.Open => challenge.IsRunning(Clock.UtcNow) ? "circle-check" : "scale",
+        _ => "lock",
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (shownFor == Id)
+            return;
+        shownFor = Id;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        (challenge, solutions, error, solutionsError, editing) = (null, null, null, null, false);
+        var result = await Api.GetAsync<ChallengeResponse>($"api/challenges/{Id}", ct: Leaving);
+        (challenge, error) = (result.Value, result.Error);
+        if (Manages)
+            await LoadSolutionsAsync();
+    }
+
+    private async Task LoadSolutionsAsync()
+    {
+        solutionsError = null;
+        var result = await Api.GetAsync<List<SubmissionResponse>>($"api/challenges/{Id}/submissions", ct: Leaving);
+        // the winner first, then the best scores; for evaluators, first those that they still have to score
+        (solutions, solutionsError) = (result.Value?.OrderByDescending(s => s.Status == SubmissionStatus.Winner || (Evaluates && s.IsWaiting)).ThenByDescending(s => s.Review?.AverageScore ?? -1).ToList(), result.Error);
+    }
+
+    private async Task SavedAsync(ChallengeResponse saved)
+    {
+        (challenge, editing) = (saved, false);
+        await Js.InvokeVoidAsync("tb.showResult", title);
+    }
+
+    private async Task ClosedAsync(ChallengeResponse closed)
+    {
+        challenge = closed;
+        await LoadSolutionsAsync(); // a team may have sent one a moment ago
+        await Js.InvokeVoidAsync("tb.showResult", title);
+    }
+
+    private async Task StopEditing()
+    {
+        editing = false;
+        await Js.InvokeVoidAsync("tb.showResult", title);
+    }
+}

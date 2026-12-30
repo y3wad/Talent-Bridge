@@ -1,0 +1,73 @@
+@* For Admins, under an account of the list: its photo and background, each with a button to remove it (D124). They are read only
+   when they are opened. *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject ApiClient Api
+
+<button type="button" class="mini-btn plain" aria-expanded="@(open ? "true" : "false")" @onclick="ToggleAsync"><Icon Name="image" />@L.T("الصورة والخلفية", "Photo and background")</button>
+@if (open)
+{
+    if (pictures is null)
+    {
+        <Loading Error="error" OnRetry="ReadAsync" />
+    }
+    else
+    {
+        <ul class="account-pictures">
+          @foreach (var kind in Enum.GetValues<PictureKind>().Where(k => pictures.Of(k) is not null))
+          {
+              <li @key="kind">
+                <strong>@(kind == PictureKind.Photo ? L.T("الصورة الشخصية", "Photo") : L.T("خلفية الملف", "Background"))</strong>
+                @if (kind == PictureKind.Photo)
+                {
+                    <span class="tile round"><Photo Ticket="@pictures.Photo" Name="@Name" Large="true" /></span>
+                }
+                else
+                {
+                    <div class="my-cover"><Background Ticket="@pictures.Background" /></div>
+                }
+                <ConfirmButton Class="mini-btn danger" Disabled="working" Question="@L.T("حذف صورة هذا الحساب؟ يصل إشعار إلى صاحبه.", "Remove this account's picture? Its owner gets a notification.")" Answer="@L.T("حذف", "Remove")"
+                               OnConfirmed="() => RemoveAsync(kind)"><Icon Name="x" />@L.T("حذف", "Remove")</ConfirmButton>
+              </li>
+          }
+        </ul>
+        <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public string Email { get; set; } = "";
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    /// <summary>A picture was removed.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool open, working;
+    private AccountPicturesResponse? pictures;
+    private ApiError? error;
+
+    private string Address => $"api/admin/accounts/{Uri.EscapeDataString(Email)}/pictures";
+
+    private Task ToggleAsync()
+    {
+        open = !open;
+        return open && pictures is null ? ReadAsync() : Task.CompletedTask;
+    }
+
+    private async Task ReadAsync()
+    {
+        error = null;
+        var result = await Api.GetAsync<AccountPicturesResponse>(Address);
+        (pictures, error) = (result.Value, result.Error);
+    }
+
+    private async Task RemoveAsync(PictureKind kind)
+    {
+        working = true;
+        var result = await Api.DeleteAsync<AccountPicturesResponse>($"{Address}/{kind}");
+        (working, error) = (false, result.Error);
+        if (result.Value is not { } left)
+            return;
+        pictures = left;
+        await OnChanged.InvokeAsync();
+    }
+}

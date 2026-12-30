@@ -3,6 +3,8 @@ using backend.Ai;
 using backend.Common;
 using backend.Data;
 using backend.Models;
+using backend.Notifications;
+using backend.Students;
 using backend.Support;
 using Microsoft.EntityFrameworkCore;
 
@@ -84,7 +86,7 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             challenges = challenges.Where(c => c.Categories.Any(x => x.CategoryId == categoryId));
         if (!string.IsNullOrWhiteSpace(query.Skill))
         {
-            var skill = NormalizeSkillName(query.Skill).ToLower();
+            var skill = SkillText.Clean(query.Skill).ToLower();
             challenges = challenges.Where(c => c.RequiredSkills.Any(x => x.Skill.Name.ToLower() == skill));
         }
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -144,9 +146,8 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         };
         ApplyTemplate(challenge, request, lists.Value!);
         db.Challenges.Add(challenge);
-        await SetSkillsAsync(challenge, skillNames.Value!, ct);
         await RunChecksAsync(challenge, skillNames.Value!, ct);
-        await db.SaveChangesAsync(ct);
+        await SaveWithSkillsAsync(challenge, skillNames.Value!, ct);
 
         return await GetAfterChangeAsync(challenge.Id, poster, ct);
     }
@@ -184,23 +185,29 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         challenge.TargetUniversityId = target.Value;
         challenge.CollegeId = college.Value;
         challenge.Deadline = deadline;
-        await SetSkillsAsync(challenge, skillNames.Value!, ct);
         if (editor.IsAdmin)
         {
             // Admins are trusted: no checks (D62). The AI service still gets the new text for recommendations.
+            var opens = challenge.Status is ChallengeStatus.Blocked or ChallengeStatus.PendingReview;
             challenge.EditByAdmin(editor.AdminId!.Value);
-            await db.SaveChangesAsync(ct);
+            if (opens)
+                await db.NotifyPosterAsync(challenge, NotificationKind.ChallengeOpened, ct);
+            await SaveWithSkillsAsync(challenge, skillNames.Value!, ct);
             await ReindexAsync(challenge, skillNames.Value!, ct);
         }
         else
         {
             await RunChecksAsync(challenge, skillNames.Value!, ct);
-            await db.SaveChangesAsync(ct);
+            await SaveWithSkillsAsync(challenge, skillNames.Value!, ct);
         }
 
         return await GetAfterChangeAsync(challenge.Id, editor, ct);
     }
 
+    /// <summary>
+    /// Ends an open challenge early. A blocked one, or one that waits for a review, cannot be closed: everybody in a company or a
+    /// university may read a closed Public challenge (D36), and nobody has approved its text (D118).
+    /// </summary>
     public async Task<ServiceResult<ChallengeResponse>> CloseAsync(Viewer editor, Guid id, CancellationToken ct)
     {
         var challenge = await db.Challenges.FirstOrDefaultAsync(c => c.Id == id, ct);
@@ -208,7 +215,12 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         if (denied is not null)
             return ServiceResult<ChallengeResponse>.Fail(denied.Value.Error, denied.Value.Message);
 
-        challenge!.Close();
+        if (challenge!.Status != ChallengeStatus.Open)
+            return ServiceResult<ChallengeResponse>.Fail(ServiceError.Conflict, "Only an open challenge can be closed.");
+
+        challenge.Close();
+        if (challenge.Deadline > DateTime.UtcNow) // closed early; a deadline that passed is told by NotificationUpkeep
+            await db.NotifySolutionsToScoreAsync(challenge, ct, closedBy: editor.Email);
         await db.SaveChangesAsync(ct);
         return await GetAfterChangeAsync(id, editor, ct);
     }
@@ -242,6 +254,7 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             return ServiceResult<ChallengeResponse>.Fail(ServiceError.Conflict, "Only a blocked challenge can be unblocked.");
 
         challenge.Unblock(admin.AdminId!.Value);
+        await db.NotifyPosterAsync(challenge, NotificationKind.ChallengeOpened, ct);
         await db.SaveChangesAsync(ct);
         return await GetAfterChangeAsync(id, admin, ct);
     }
@@ -260,6 +273,7 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             return ServiceResult<ChallengeResponse>.Fail(ServiceError.Validation, "Reasons are required to block a challenge.");
         else
             challenge.BlockByAdmin(admin.AdminId!.Value, request.Reasons.Trim());
+        await db.NotifyPosterAsync(challenge, request.Approve ? NotificationKind.ChallengeOpened : NotificationKind.ChallengeBlocked, ct);
 
         await db.SaveChangesAsync(ct);
         return await GetAfterChangeAsync(id, admin, ct);
@@ -369,15 +383,37 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
 
     // ---------- Skills (D35) ----------
 
-    /// <summary>Links the challenge to the named skills, creating skills that do not exist yet (case-insensitive match).</summary>
-    private async Task SetSkillsAsync(Challenge challenge, IReadOnlyList<string> names, CancellationToken ct)
+    /// <summary>
+    /// Links the challenge to the named skills (case-insensitive match), creating those that do not exist yet, and saves
+    /// everything. New skills are added by one request at a time: when two challenges bring the same one at the same
+    /// moment, the second finds the skill that the first has just added.
+    /// </summary>
+    private async Task SaveWithSkillsAsync(Challenge challenge, IReadOnlyList<string> names, CancellationToken ct)
     {
         var lowered = names.Select(n => n.ToLowerInvariant()).ToList();
         var existing = await db.Skills.Where(s => lowered.Contains(s.Name.ToLower())).ToListAsync(ct);
+        if (names.All(n => existing.Any(s => IsSkill(s, n))))
+        {
+            LinkSkills(challenge, names, existing);
+            await db.SaveChangesAsync(ct);
+            return;
+        }
 
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await SkillSeeder.HoldNewSkillsAsync(db, ct);
+        existing = await db.Skills.Where(s => lowered.Contains(s.Name.ToLower())).ToListAsync(ct);
+        LinkSkills(challenge, names, existing);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+    }
+
+    private static bool IsSkill(Skill skill, string name) => string.Equals(skill.Name, name, StringComparison.OrdinalIgnoreCase);
+
+    private void LinkSkills(Challenge challenge, IReadOnlyList<string> names, List<Skill> existing)
+    {
         var skills = names.Select(name =>
         {
-            var skill = existing.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
+            var skill = existing.FirstOrDefault(s => IsSkill(s, name));
             if (skill is null)
             {
                 skill = new Skill { Name = name };
@@ -401,7 +437,7 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         {
             if (string.IsNullOrWhiteSpace(raw))
                 continue;
-            var name = NormalizeSkillName(raw);
+            var name = SkillText.Clean(raw);
             if (name.Length > ChallengeLimits.MaxSkillLength)
                 return ServiceResult<IReadOnlyList<string>>.Fail(ServiceError.Validation,
                     $"Skill names can be at most {ChallengeLimits.MaxSkillLength} characters.");
@@ -410,8 +446,6 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         }
         return result;
     }
-
-    private static string NormalizeSkillName(string name) => string.Join(' ', name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     // ---------- Template (D41) ----------
 

@@ -1,0 +1,57 @@
+@* The people of the representative's own organization: its evaluators, which they manage, and its representatives. A company's
+   representatives manage all of its evaluators. At a university a college's representatives manage those of their college, and
+   the lead those of a college without an active representative (D64), and the colleges' representatives (D55). The pages:
+   /company/people and /university/people. *@
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inherits DataPage
+@inject AuthSession Session
+
+<PageTitle>@L.T("المقيّمون والممثلون", "Evaluators and representatives") | TalentBridge</PageTitle>
+<div class="page-title">
+  <div>
+    <h1><Icon Name="users-round" />@L.T("المقيّمون والممثلون", "Evaluators and representatives")</h1>
+    <p>@L.T("من يقيّم الحلول ويختار الفائز، ومن يمثّل الجهة.", "Who scores the solutions and chooses the winner, and who represents the organization.")</p>
+  </div>
+</div>
+
+@if (details is null)
+{
+    <Loading Error="error" OnRetry="LoadAsync" />
+}
+else
+{
+    <EvaluatorsCard OrganizationId="details.Organization.Id" Evaluators="details.Evaluators" Colleges="@ManagedColleges" Hint="@EvaluatorsHint" CanManage="true" OnChanged="LoadAsync" />
+    <RepresentativesCard Details="details" CanManage="IsLead" OnChanged="LoadAsync" />
+}
+
+@code {
+    private OrganizationDetailResponse? details;
+    private ApiError? error;
+
+    private RepresentativeResponse? Me => details?.Representatives.FirstOrDefault(r => string.Equals(r.Email, Session.Account?.Email, StringComparison.OrdinalIgnoreCase));
+    private bool IsLead => Me?.IsLead == true;
+
+    /// <summary>The colleges whose evaluators this representative manages, as the API decides it; null for a company.</summary>
+    private IReadOnlyList<CollegeSummaryResponse>? ManagedColleges => details is { Organization.IsUniversity: true } university
+        ? university.Colleges.Where(c => IsLead ? !HasRepresentative(c) : c.Id == Me?.College?.Id).ToList()
+        : null;
+
+    private bool HasRepresentative(CollegeSummaryResponse college) => details!.Representatives.Any(r => r.IsActive && r.College?.Id == college.Id);
+
+    private string? EvaluatorsHint => details is not { Organization.IsUniversity: true, Colleges.Count: > 0 } ? null
+        : IsLead ? L.T("يدير ممثلو كل كلية مقيّميها. وتدير أنت مقيّمي الكليات التي لا ممثل فعّالاً لها.", "The representatives of a college manage its evaluators. You manage those of the colleges without an active representative.")
+        : L.T("تدير مقيّمي كليتك.", "You manage the evaluators of your college.");
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    // After a change the page stays as it is until the answer is there.
+    private async Task LoadAsync()
+    {
+        if (Session.Account?.OrganizationId is not { } id)
+            return;
+        error = null;
+        var result = await Api.GetAsync<OrganizationDetailResponse>($"api/organizations/{id}", ct: Leaving);
+        (details, error) = (result.Value ?? details, result.Error);
+    }
+}

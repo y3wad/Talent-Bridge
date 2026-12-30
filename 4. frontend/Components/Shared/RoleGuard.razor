@@ -1,0 +1,48 @@
+@*
+    Shows its content only to a signed-in account of the given roles. Signed out: to the sign-in page, and back here
+    afterwards. Another role: to that account's own home page. The API checks every call as well; this only keeps
+    people out of pages they cannot use.
+    Use (in a layout):  <RoleGuard Roles="@Roles.Student">@Body</RoleGuard>
+*@
+@using TalentBridge.Auth
+@implements IDisposable
+@inject AuthSession Session
+@inject NavigationManager Nav
+
+@if (Allowed)
+{
+    @ChildContent
+}
+
+@code {
+    /// <summary>The roles that may see the content, separated by commas.</summary>
+    [Parameter, EditorRequired] public string Roles { get; set; } = string.Empty;
+
+    /// <summary>Optional extra condition on the account, for example a university representative.</summary>
+    [Parameter] public Func<AccountInfo, bool>? When { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool Allowed => Session.Account is { } account && Fits(account);
+
+    private bool Fits(AccountInfo account) =>
+        Roles.Split(',', StringSplitOptions.TrimEntries).Contains(account.Role) && (When?.Invoke(account) ?? true);
+
+    protected override void OnInitialized() => Session.Changed += OnChanged;
+
+    protected override void OnParametersSet() => Redirect();
+
+    private void OnChanged() => InvokeAsync(() => { Redirect(); StateHasChanged(); });
+
+    private void Redirect()
+    {
+        if (!Session.Restored)
+            return;
+        if (Session.Account is not { } account)
+            Nav.NavigateTo(LoginPaths.ForReturn(Nav.ToBaseRelativePath(Nav.Uri), expired: false));
+        else if (!Fits(account))
+            Nav.NavigateTo(account.HomePath);
+    }
+
+    public void Dispose() => Session.Changed -= OnChanged;
+}

@@ -3,11 +3,9 @@
     Same look as the student layout (AppLayout.razor), with the company's own links.
     A company page uses it with:  @layout CompanyLayout
 *@
-@inherits LayoutComponentBase
-@implements IDisposable
+@inherits TranslatedLayout
+@using TalentBridge.Api
 @inject NavigationManager Nav
-@inject IJSRuntime JS
-@inject CompanyNotificationState Notes
 
 <div class="app">
 
@@ -18,31 +16,26 @@
             <span>TalentBridge</span>
         </a>
 
-        <span class="account-type"><Icon Name="building-2" />حساب شركة</span>
+        <span class="account-type"><Icon Name="building-2" />@L.T("حساب شركة", "Company account")</span>
 
         @* NavLink adds class="active" by itself when its page is open.
            Match="NavLinkMatch.All": "company" is active only on /company itself, not on /company/... *@
         <nav class="side-nav">
-            <NavLink href="company" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>لوحة التحكم</span></NavLink>
-            <NavLink href="company/challenges"><Icon Name="target" /><span>تحدياتي</span></NavLink>
-            <NavLink href="company/new-challenge"><Icon Name="circle-plus" /><span>نشر تحدٍ جديد</span></NavLink>
-            <NavLink href="company/solutions"><Icon Name="inbox" /><span>الحلول المقدّمة</span> <span class="nav-count">9</span></NavLink>
-            <NavLink href="company/profile"><Icon Name="building" /><span>ملف الشركة</span></NavLink>
-            <NavLink href="company/notifications">
-                <Icon Name="bell" /><span>الإشعارات</span>
-                @if (Notes.UnreadCount > 0)
-                {
-                    <span class="nav-dot"></span>
-                }
-            </NavLink>
-            <NavLink href="company/settings"><Icon Name="settings" /><span>الإعدادات</span></NavLink>
+            <NavLink href="company" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>@L.T("لوحة التحكم", "Dashboard")</span></NavLink>
+            <NavLink href="company/challenges"><Icon Name="target" /><span>@L.T("التحديات والحلول", "Challenges")</span></NavLink>
+            <NavLink href="company/new-challenge"><Icon Name="circle-plus" /><span>@L.T("نشر تحدٍ جديد", "Post a challenge")</span></NavLink>
+            <NavLink href="company/offers"><Icon Name="briefcase" /><span>@L.T("عروض العمل", "Job offers")</span></NavLink>
+            <NavLink href="company/people"><Icon Name="users-round" /><span>@L.T("المقيّمون والممثلون", "Evaluators")</span></NavLink>
+            <NavLink href="company/support"><Icon Name="message-circle" /><span>@L.T("الدعم", "Support")</span></NavLink>
+            <NavLink href="company/profile"><Icon Name="building" /><span>@L.T("ملف الشركة", "Company profile")</span></NavLink>
+            <NavLink href="company/settings"><Icon Name="settings" /><span>@L.T("الإعدادات", "Settings")</span></NavLink>
         </nav>
 
         <div class="help-card">
             <span class="help-icon"><Icon Name="lightbulb" /></span>
-            <h4>نصيحة لتحدٍ ناجح</h4>
-            <p>اكتب المشكلة بوضوح، وأرفق بيانات حقيقية، وحدد معايير التقييم مسبقاً لتصلك حلول أفضل.</p>
-            <a href="company/new-challenge" class="btn btn-primary btn-block"><Icon Name="circle-plus" /><span>نشر تحدٍ جديد</span></a>
+            <h4>@L.T("نصيحة لتحدٍ ناجح", "A tip for a good challenge")</h4>
+            <p>@L.T("اكتب المشكلة بوضوح، واذكر البيانات المتوفرة، وحدد معايير التقييم مسبقاً لتصلك حلول أفضل.", "Describe the problem clearly, say which data there is, and set the evaluation criteria in advance to receive better solutions.")</p>
+            <a href="company/new-challenge" class="btn btn-primary btn-block"><Icon Name="circle-plus" /><span>@L.T("نشر تحدٍ جديد", "Post a challenge")</span></a>
         </div>
     </aside>
 
@@ -52,43 +45,36 @@
     <div class="app-main">
         <!-- ================= Top bar ================= -->
         <header class="topbar">
-            <button class="icon-btn menu-toggle" aria-label="القائمة" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
+            <button class="icon-btn menu-toggle" aria-label="@L.T("القائمة", "Menu")" @onclick="() => sidebarOpen = true"><Icon Name="menu" /></button>
 
-            <form class="topbar-search" @onsubmit:preventDefault>
+            <form class="topbar-search" role="search" @onsubmit="Search">
                 <Icon Name="search" />
-                <input type="search" placeholder="ابحث في التحديات، الحلول، الطلاب...">
+                <input type="search" dir="auto" maxlength="200" aria-label="@L.T("البحث في تحدياتكم", "Search your challenges")" placeholder="@L.T("ابحث في تحدياتكم...", "Search your challenges...")" @bind="searched">
             </form>
 
             <div class="topbar-actions">
-                <a href="company/notifications" class="icon-btn" aria-label="الإشعارات">
-                    <Icon Name="bell" />
-                    @if (Notes.UnreadCount > 0)
-                    {
-                        <span class="bell-dot"></span>
-                    }
-                </a>
-                <a href="company/profile" class="user-chip">
-                    <span class="user-avatar company-avatar">أفق</span>
-                    <span class="user-name"><strong>شركة أفق للاتصالات</strong><small>حساب شركة</small></span>
-                    <Icon Name="chevron-down" />
-                </a>
+                <LanguageSwitch />
+                <NotificationBell Href="company/notifications" />
+                <UserChip Href="company/profile" AvatarClass="company-avatar" />
             </div>
         </header>
 
-        @Body
+        <RoleGuard Roles="@Roles.Representative" When="@((a => a.AtCompany))">@Body</RoleGuard>
     </div>
 </div>
 
 @code {
     private bool sidebarOpen; // the sidebar on small screens
+    private string? searched;
 
-    protected override void OnInitialized()
+    private void Search()
     {
-        Nav.LocationChanged += OnPageChanged;   // close the sidebar after moving to another page
-        Notes.Changed += Redraw;                // the red dots follow the unread notifications
+        Nav.NavigateTo(Query.Of("company/challenges", new() { ["search"] = searched?.Trim() }));
+        searched = null;
     }
 
-    private void Redraw() => InvokeAsync(StateHasChanged);
+    // close the sidebar after moving to another page
+    protected override void OnInitialized() => Nav.LocationChanged += OnPageChanged;
 
     private void OnPageChanged(object? sender, LocationChangedEventArgs e)
     {
@@ -96,15 +82,5 @@
         InvokeAsync(StateHasChanged);
     }
 
-    // company pages are Arabic only: make sure the page is right-to-left
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender) await JS.InvokeVoidAsync("tb.setLanguage", "ar");
-    }
-
-    public void Dispose()
-    {
-        Nav.LocationChanged -= OnPageChanged;
-        Notes.Changed -= Redraw;
-    }
+    protected override void OnDispose() => Nav.LocationChanged -= OnPageChanged;
 }

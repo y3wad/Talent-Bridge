@@ -28,6 +28,10 @@ public class ChallengesController(ChallengeService challenges, RecommendationSer
     public Task<IActionResult> Recommended(CancellationToken ct) =>
         WithViewer(async v => Ok(await recommendations.GetAsync(v, ct)), ct);
 
+    /// <summary>
+    /// One challenge that you may see; 404 for any other. Students: open ones for their university, and those their team
+    /// submitted to. The check of its text (moderation) is only shown to the organization that posted it and to Admins.
+    /// </summary>
     [HttpGet("{id:guid}")]
     public Task<IActionResult> Get(Guid id, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await challenges.GetAsync(v, id, ct), Ok), ct);
@@ -45,7 +49,7 @@ public class ChallengesController(ChallengeService challenges, RecommendationSer
     public Task<IActionResult> Update(Guid id, ChallengeRequest request, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await challenges.UpdateAsync(v, id, request, ct), Ok), ct);
 
-    /// <summary>Close a challenge to new submissions (UC8). The posting organization or an Admin (D62).</summary>
+    /// <summary>Close an open challenge to new submissions (UC8). The posting organization or an Admin (D62). 409 when it is not open: blocked, waiting for a review, or closed before (D118).</summary>
     [HttpPost("{id:guid}/close")]
     [Authorize(Roles = Managers)]
     public Task<IActionResult> Close(Guid id, CancellationToken ct) =>

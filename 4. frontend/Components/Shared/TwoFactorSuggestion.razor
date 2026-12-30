@@ -1,0 +1,37 @@
+@* On a representative's home page: a suggestion to turn on two-step verification, until it is on or dismissed (D123). It shows
+   nothing while the answer is not there or when it cannot be read: the rest of the page does not need it. *@
+@inherits DataPage
+@using TalentBridge.Api
+
+@if (suggested)
+{
+    <section class="major-card setup-card" aria-labelledby="two-step-suggestion">
+      <div>
+        <h2 id="two-step-suggestion"><Icon Name="shield-check" />@L.T("احمِ حسابك بالتحقق بخطوتين", "Protect your account with two-step verification")</h2>
+        <p>@L.T("يدير حسابك بيانات جهتك وأشخاصها. مع التحقق بخطوتين لا تكفي كلمة المرور وحدها للدخول إليه: يلزم أيضاً رمز من هاتفك.", "Your account manages the data and the people of your organization. With two-step verification the password alone does not open it: a code from your phone is needed too.")</p>
+        <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+      </div>
+      <div class="form-buttons">
+        <a href="@($"{Path}/settings#two-step")" class="btn btn-primary"><Icon Name="shield-check" />@L.T("تفعيله", "Turn it on")</a>
+        <button type="button" class="btn btn-outline" disabled="@working" @onclick="DismissAsync">@L.T("عدم الإظهار مجدداً", "Don't show this again")</button>
+      </div>
+    </section>
+}
+
+@code {
+    /// <summary>company or university: where the settings are.</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+
+    private bool suggested, working;
+    private ApiError? error;
+
+    protected override async Task OnInitializedAsync() =>
+        suggested = (await Api.GetAsync<TwoFactorStatusResponse>("api/auth/2fa", ct: Leaving)).Value is { Suggested: true };
+
+    private async Task DismissAsync()
+    {
+        (working, error) = (true, null);
+        var result = await Api.PostAsync<NoContent>("api/auth/2fa/suggestion/dismiss", new { });
+        (working, error, suggested) = (false, result.Error, !result.Succeeded);
+    }
+}

@@ -1,0 +1,30 @@
+@* The password and two-step verification of the signed-in account, for the Settings page (D121). *@
+@inherits DataPage
+@using TalentBridge.Api
+
+@if (status is null)
+{
+    <SettingsCard Id="password" Icon="lock" Title="@L.T("كلمة المرور والتحقق بخطوتين", "Password and two-step verification")">
+      <Loading Error="error" OnRetry="LoadAsync" />
+    </SettingsCard>
+}
+else
+{
+    <PasswordSettings NeedsCode="status.Enabled" OnOutdated="LoadAsync" />
+    <TwoFactorSettings Status="status" OnChanged="LoadAsync" />
+}
+
+@code {
+    private TwoFactorStatusResponse? status;
+    private ApiError? error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    // The old status stays until the new one is there: the boxes hold what was typed, and new recovery codes.
+    private async Task LoadAsync()
+    {
+        error = null;
+        var result = await Api.GetAsync<TwoFactorStatusResponse>("api/auth/2fa", ct: Leaving);
+        (status, error) = (result.Value ?? status, result.Error);
+    }
+}

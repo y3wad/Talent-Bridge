@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using backend.Common;
@@ -50,6 +51,10 @@ public class AuthRateLimitOptions
     public int TwoFactorAttemptsPerIp { get; set; } = 30;
     public int TwoFactorAddressWindowMinutes { get; set; } = 15;
 
+    /// <summary>Password changes per IP address (any outcome, D92). Failures per account share TwoFactorFailuresPerAccount.</summary>
+    public int PasswordPerIp { get; set; } = 10;
+    public int PasswordWindowMinutes { get; set; } = 15;
+
     /// <summary>GET /health calls per IP address (D77). The Docker probe calls from 127.0.0.1 inside the container,
     /// a counter of its own, about twice a minute.</summary>
     public int HealthPerIp { get; set; } = 60;
@@ -72,10 +77,34 @@ public static class AuthRateLimitPolicies
 {
     public const string Login = "auth-login";
     public const string Register = "auth-register";
+    /// <summary>Asking for an email code and sending one in (D100): the numbers of registration, counted on their own.</summary>
+    public const string EmailCode = "auth-email-code";
+    public const string EmailCodeConfirm = "auth-email-code-confirm";
+    /// <summary>The same two steps for a forgotten password (D103), again with the numbers of registration.</summary>
+    public const string PasswordReset = "auth-password-reset";
+    public const string PasswordResetConfirm = "auth-password-reset-confirm";
+    /// <summary>And for two-factor authentication reset by email: asking for the code, and confirming or cancelling (D108).</summary>
+    public const string TwoFactorReset = "auth-two-factor-reset";
+    public const string TwoFactorResetConfirm = "auth-two-factor-reset-confirm";
     public const string Refresh = "auth-refresh";
+    public const string Password = "auth-password";
 
-    /// <summary>The address a client is counted under; IPv4 addresses written as IPv6 are read as IPv4.</summary>
+    /// <summary>
+    /// The address a client is counted under. For IPv6 it is the network of 64 bits: a home or a phone gets at least that
+    /// much, so whoever was counted by single addresses could take a new one for every try (D125).
+    /// </summary>
     public static IPAddress? ClientAddress(HttpContext context)
+    {
+        var address = ExactAddress(context);
+        if (address is not { AddressFamily: AddressFamily.InterNetworkV6 })
+            return address;
+        var bytes = address.GetAddressBytes();
+        bytes.AsSpan(8).Clear();
+        return new IPAddress(bytes);
+    }
+
+    /// <summary>The address as it is, for comparing it with configured networks; IPv4 written as IPv6 is read as IPv4.</summary>
+    public static IPAddress? ExactAddress(HttpContext context)
     {
         var address = context.Connection.RemoteIpAddress;
         return address is { IsIPv4MappedToIPv6: true } ? address.MapToIPv4() : address;
@@ -153,13 +182,18 @@ public sealed class AuthAttemptLimiter(IOptions<AuthRateLimitOptions> options, I
 /// <summary>Plain-language 429 answers with a Retry-After header (D53, D70).</summary>
 public static class RateLimitAnswers
 {
-    /// <summary>"Try again in a minute." or "Try again in 12 minutes."</summary>
+    /// <summary>"Try again in a minute.", "Try again in 12 minutes." or, from an hour and a half on, "Try again in 5 hours."</summary>
     public static string TryAgainIn(TimeSpan? retryAfter)
     {
         if (retryAfter is not { } wait)
             return "Try again later.";
         var minutes = (int)Math.Ceiling(Math.Max(1, wait.TotalSeconds) / 60);
-        return minutes <= 1 ? "Try again in a minute." : $"Try again in {minutes} minutes.";
+        return minutes switch
+        {
+            <= 1 => "Try again in a minute.",
+            < 90 => $"Try again in {minutes} minutes.",
+            _ => $"Try again in {(int)Math.Ceiling(wait.TotalHours)} hours."
+        };
     }
 
     public static void SetRetryAfter(HttpResponse response, TimeSpan? retryAfter)
@@ -172,8 +206,11 @@ public static class RateLimitAnswers
     public static string ForAddress(string? policy, TimeSpan? retryAfter) => policy switch
     {
         AuthRateLimitPolicies.Login => "Too many sign-in attempts from this network. " + TryAgainIn(retryAfter),
-        AuthRateLimitPolicies.Register => "Too many registrations from this network. " + TryAgainIn(retryAfter),
+        AuthRateLimitPolicies.Register or AuthRateLimitPolicies.EmailCode or AuthRateLimitPolicies.EmailCodeConfirm => "Too many registrations from this network. " + TryAgainIn(retryAfter),
+        AuthRateLimitPolicies.PasswordReset or AuthRateLimitPolicies.PasswordResetConfirm => "Too many password resets from this network. " + TryAgainIn(retryAfter),
+        AuthRateLimitPolicies.TwoFactorReset or AuthRateLimitPolicies.TwoFactorResetConfirm => "Too many two-factor attempts from this network. " + TryAgainIn(retryAfter),
         AuthRateLimitPolicies.Refresh => "Too many session refreshes from this network. " + TryAgainIn(retryAfter),
+        AuthRateLimitPolicies.Password => "Too many password changes from this network. " + TryAgainIn(retryAfter),
         HealthEndpoint.RateLimitPolicy => "Too many health checks from this address. " + TryAgainIn(retryAfter),
         _ => "Too many applications from this address. Try again later."
     };

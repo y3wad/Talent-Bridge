@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using backend.Challenges;
 using backend.Models;
+using backend.Pictures;
 
 namespace backend.JobOffers;
 
@@ -17,7 +18,13 @@ public record SendJobOfferRequest(
 /// <summary>A student's answer to an offer.</summary>
 public record RespondJobOfferRequest([Required] bool? Accept);
 
-public record JobOfferRecipientResponse(string Email, string FullName, JobOfferStatus Status, DateTime? RespondedAt);
+public record JobOfferRecipientResponse(string Email, string FullName, JobOfferStatus Status, DateTime? RespondedAt) : IShowsPhotos
+{
+    /// <summary>A short-lived address of the photo for <c>GET /api/pictures/{ticket}</c> (D124), or null.</summary>
+    public string? Photo { get; set; }
+
+    void IShowsPhotos.SetPhotos(Func<string, string?> photoOf) => Photo = photoOf(Email);
+}
 
 /// <summary>The win an offer is attached to.</summary>
 public record JobOfferWinRef(int SubmissionId, int RewardId, Guid ChallengeId, string ChallengeTitle);
@@ -30,7 +37,10 @@ public record JobOfferResponse(
     string SentByEmail,
     DateTime SentAt,
     JobOfferWinRef? Win,
-    IReadOnlyList<JobOfferRecipientResponse> Recipients);
+    IReadOnlyList<JobOfferRecipientResponse> Recipients) : IShowsPhotos
+{
+    void IShowsPhotos.SetPhotos(Func<string, string?> photoOf) => ShownPhotos.Set(Recipients, photoOf);
+}
 
 /// <summary>An offer as its recipient sees it: their own answer only, not the other recipients (D51).</summary>
 public record ReceivedJobOfferResponse(

@@ -1,0 +1,267 @@
+@* One support conversation (UC43, flow 11, D120): its messages as they come, the field for a new one, and what the account may
+   do with it. The pages: /company/support/{id}, /university/support/{id} and /admin/support/{id}. *@
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inherits DataPage
+@inject AuthSession Session
+@inject ISupportLive Live
+@inject TimeProvider Time
+@inject IJSRuntime Js
+
+<PageTitle>@(thread?.Subject ?? L.T("محادثة", "Conversation")) | TalentBridge</PageTitle>
+<nav class="crumbs" aria-label="@L.T("مكان الصفحة", "Where this page is")">
+  <a href="@Address"><Icon Name="message-circle" />@L.T("الدعم", "Support")</a>
+  <Icon Name="chevron-left" />
+  <bdi>@(thread?.Subject ?? "…")</bdi>
+</nav>
+
+@if (gone)
+{
+    <section class="empty-box">
+      <Icon Name="@(thread is null ? "search-x" : "lock")" />
+      <h1>@(thread is null ? L.T("لم نجد هذه المحادثة", "This conversation was not found") : L.T("لم تعد ترى هذه المحادثة", "You no longer see this conversation"))</h1>
+      @if (thread is not null)
+      {
+          <p>@L.T("انتقلت إلى كلية أخرى أو إلى الجامعة كلها.", "It has moved to another college or to the whole university.")</p>
+      }
+      <a href="@Address" class="btn btn-outline">@L.T("كل المحادثات", "All conversations")</a>
+    </section>
+}
+else if (thread is null)
+{
+    <Loading Error="error" OnRetry="ReadAsync" />
+}
+else
+{
+    <section class="panel support-head">
+      <div class="review-head">
+        <div>
+          <h1><bdi>@thread.Subject</bdi></h1>
+          <SupportFacts Thread="thread" ForAdmin="ForAdmin" Links="true" />
+        </div>
+        <span class="stage @thread.Color()">@L.Label(thread)</span>
+      </div>
+      <SupportActions Thread="thread" ForAdmin="ForAdmin" OnChanged="ChangedAsync" OnMoved="@(() => Nav.NavigateTo(Query.Of(Address, new() { ["moved"] = 1 })))" />
+    </section>
+    <SupportLost OnRefresh="ReadAsync" />
+
+    <section class="panel chat" aria-label="@L.T("الرسائل", "Messages")">
+      <div class="chat-log" role="log" tabindex="0" aria-label="@L.T("الرسائل", "Messages")" @ref="log">
+        <ol>
+          @{ MessageResponse? before = null; }
+          @foreach (var message in messages.Values)
+          {
+              var newDay = before is null || DayOf(before) != DayOf(message);
+              if (newDay)
+              {
+                  <li class="chat-day" @key="@($"day-{message.Id}")"><span>@L.LongDate(DayOf(message))</span></li>
+              }
+              <li class="msg @(IsMine(message) ? "mine" : "") @(message.FromAdmin ? "staff" : "")" @key="message.Id">
+                @if (newDay || before!.SenderEmail != message.SenderEmail)
+                {
+                    <p class="msg-who">@if (IsMine(message)) {@L.T("أنت", "You")} else {<span class="tile round small @Initial.Color(message.SenderEmail)" aria-hidden="true"><Photo Ticket="@PhotoOf(message)" Name="@message.SenderName" /></span><bdi>@message.SenderName</bdi>}@if (message.FromAdmin) {<span class="stage blue">TalentBridge</span>}</p>
+                }
+                <div class="bubble"><p dir="auto">@message.Body</p><time datetime="@message.SentAt.ToString("o")">@L.Time(TimeOnly.FromDateTime(Clock.ToLocal(message.SentAt)))</time></div>
+              </li>
+              before = message;
+          }
+          @foreach (var text in sending)
+          {
+              <li class="msg mine waiting" @key="text"><div class="bubble"><p dir="auto">@text.Body</p><time>@L.T("تُرسل...", "Sending...")</time></div></li>
+          }
+        </ol>
+      </div>
+      <button type="button" class="mini-btn chat-more" hidden @ref="more"><Icon Name="chevron-down" />@L.T("رسائل جديدة", "New messages")</button>
+
+      <ApiProblem Error="problem" OnRetryAllowed="StateHasChanged" />
+      @if (!thread.IsOpen)
+      {
+          <p class="notice"><Icon Name="lock" /><span>@(ForAdmin
+              ? L.T("المحادثة مغلقة. أعد فتحها لتكتب فيها.", "This conversation is closed. Reopen it to write in it.")
+              : L.T("المحادثة مغلقة، ولا تُكتب فيها رسائل. يستطيع فريق TalentBridge إعادة فتحها، أو ابدأ محادثة جديدة.", "This conversation is closed, so nothing can be written in it. The TalentBridge team can reopen it, or start a new one."))</span></p>
+      }
+      @* It stays on the page when the conversation is closed, so that what was typed is there again when it is reopened. *@
+      <form class="chat-form" hidden="@(!thread.IsOpen)" @ref="form">
+        <textarea id="chat-text" aria-label="@L.T("رسالتك", "Your message")" dir="auto" rows="2" maxlength="@MessageResponse.MaxBodyLength" placeholder="@L.T("اكتب رسالتك...", "Write your message...")" @ref="field"></textarea>
+        <button type="submit" class="btn btn-primary"><Icon Name="send" />@L.T("إرسال", "Send")</button>
+        <p class="hint">@L.T("Enter للإرسال، وShift+Enter لسطر جديد.", "Enter sends, Shift+Enter makes a new line.")</p>
+      </form>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public int Id { get; set; }
+    /// <summary>The address of the page with the list.</summary>
+    [Parameter, EditorRequired] public string Address { get; set; } = "";
+    [Parameter] public bool ForAdmin { get; set; }
+    /// <summary>The conversation was taken, closed or reopened here.</summary>
+    [Parameter] public EventCallback OnAnswered { get; set; }
+
+    private int? shownFor;
+    private ThreadSummaryResponse? thread;
+    private readonly SortedDictionary<int, MessageResponse> messages = []; // by their number, which is their order; each comes from the API and from the hub
+    private readonly List<Draft> sending = [];
+    private readonly SemaphoreSlim turn = new(1, 1); // one after the other, so they stay in order
+    private ApiError? error, problem;
+    private bool gone, reading, again;
+
+    private ElementReference log, more, form, field;
+    private string? ready;
+    private DotNetObjectReference<SupportChat>? self;
+
+    /// <summary>A message on its way.</summary>
+    private sealed class Draft(string body) { public string Body { get; } = body; }
+
+    private bool IsMine(MessageResponse message) => string.Equals(message.SenderEmail, Session.Account?.Email, StringComparison.OrdinalIgnoreCase);
+    /// <summary>A live message comes without the photo (D124); an earlier one of the same person has it, or none if they have no photo.</summary>
+    private string? PhotoOf(MessageResponse message) => message.Photo ?? messages.Values.LastOrDefault(m => m.SenderEmail == message.SenderEmail && m.Photo is not null)?.Photo;
+    private DateTime DayOf(MessageResponse message) => Clock.ToLocal(message.SentAt).Date;
+
+    protected override void OnInitialized()
+    {
+        Live.MessageAdded += OnMessageAdded;
+        Live.ThreadChanged += OnThreadChanged;
+        Live.Missed += OnMissed;
+        Live.Open();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (shownFor == Id)
+            return;
+        if (shownFor is { } other)
+            Live.Leave(other);
+        shownFor = Id;
+        (thread, error, problem, gone) = (null, null, null, false);
+        messages.Clear();
+        await Live.JoinAsync(Id); // first, so that nothing falls between the two
+        await ReadAsync();
+    }
+
+    /// <summary>Reads the conversation. What is shown stays until the answer is there.</summary>
+    private async Task ReadAsync()
+    {
+        if (reading)
+        {
+            again = true;
+            return;
+        }
+        reading = true;
+        do
+        {
+            again = false;
+            var id = Id;
+            var result = await Api.GetAsync<ThreadDetailResponse>($"{ThreadSummaryResponse.List}/{id}", ct: Leaving);
+            if (id != Id)
+                again = true;
+            else if (result.Value is { } now)
+            {
+                (thread, error, gone) = (now.Thread, null, false);
+                foreach (var message in now.Messages)
+                    messages[message.Id] = message;
+            }
+            else
+                (error, gone) = (result.Error, gone || result.Error!.Status == 404);
+        } while (again);
+        reading = false;
+    }
+
+    private void OnMissed() => InvokeAsync(async () => { await ReadAsync(); StateHasChanged(); });
+
+    private void OnMessageAdded(MessageResponse message) => InvokeAsync(async () =>
+    {
+        var known = IsMine(message) || messages.Values.Any(m => m.SenderEmail == message.SenderEmail);
+        if (message.ThreadId != Id || !messages.TryAdd(message.Id, message))
+            return;
+        if (IsMine(message) && sending.Find(d => d.Body == message.Body) is { } arrived)
+            sending.Remove(arrived); // before the API has answered: it must not be shown twice
+        StateHasChanged();
+        if (known)
+            return;
+        await ReadAsync(); // the first message of somebody else: only the API's answer has their photo
+        StateHasChanged();
+    });
+
+    private void OnThreadChanged(ThreadSummaryResponse changed) => InvokeAsync(async () =>
+    {
+        if (changed.Id != Id || thread is null)
+            return;
+        // It moved, so this account may not see it any more, or a message did not come through: the API knows.
+        if (reading || changed.College?.Id != thread.College?.Id || changed.MessageCount > messages.Count)
+            await ReadAsync();
+        else
+            thread = changed;
+        StateHasChanged();
+    });
+
+    private async Task ChangedAsync(ThreadSummaryResponse changed)
+    {
+        thread = changed;
+        problem = null;
+        await OnAnswered.InvokeAsync();
+    }
+
+    /// <summary>Sends what was typed. js/app.js has emptied the field already, so that the next message can be typed meanwhile.</summary>
+    [JSInvokable]
+    public async Task SendAsync(string typed)
+    {
+        var text = typed.Trim();
+        if (text.Length == 0)
+            return;
+        if (thread is not { IsOpen: true } || ApiProblem.Blocks(problem, Time))
+        {
+            await GiveBackAsync(typed);
+            return;
+        }
+        var draft = new Draft(text);
+        sending.Add(draft);
+        problem = null;
+        StateHasChanged();
+        await turn.WaitAsync();
+        try
+        {
+            var known = messages.Keys.ToHashSet();
+            var result = await Api.PostAsync<MessageResponse>($"{ThreadSummaryResponse.List}/{Id}/messages", new { body = text });
+            if (result.Value is { } sent)
+                messages[sent.Id] = sent;
+            else
+            {
+                // Closed or moved in the meantime; or only the answer got lost, and the message is there.
+                await ReadAsync();
+                if (!messages.Values.Any(m => !known.Contains(m.Id) && IsMine(m) && m.Body == text))
+                {
+                    problem = result.Error;
+                    await GiveBackAsync(typed);
+                }
+            }
+        }
+        finally
+        {
+            sending.Remove(draft);
+            turn.Release();
+            StateHasChanged();
+        }
+    }
+
+    private async Task GiveBackAsync(string text) => await Js.InvokeVoidAsync("tb.giveBack", field, text);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (thread is null || gone || form.Id == ready)
+            return;
+        ready = form.Id;
+        self ??= DotNetObjectReference.Create(this);
+        await Js.InvokeVoidAsync("tb.openChat", log, more, form, self);
+    }
+
+    protected override void OnDispose()
+    {
+        Live.MessageAdded -= OnMessageAdded;
+        Live.ThreadChanged -= OnThreadChanged;
+        Live.Missed -= OnMissed;
+        if (shownFor is { } id)
+            Live.Leave(id);
+        self?.Dispose();
+        base.OnDispose();
+    }
+}

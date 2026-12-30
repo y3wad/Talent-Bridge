@@ -13,6 +13,7 @@ public record UpdateSubmissionRequest([Required, MaxLength(SubmissionLimits.MaxU
 public record ChallengeSummary(Guid Id, string Title, OrganizationRef PostedByOrganization, ChallengeStatus Status, DateTime Deadline);
 
 /// <summary>A member as recorded when the team submitted (D46).</summary>
+/// <remarks>Without a photo, for everybody (D124): a solution is what gets judged, by evaluators and by whoever chooses the winner.</remarks>
 public record SubmissionMemberResponse(string Email, string FullName, MemberRole Role);
 
 /// <summary>The team and the members it had when it submitted (D46).</summary>

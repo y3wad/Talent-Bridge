@@ -1,0 +1,190 @@
+@* A university's students (D22, D55, D117): the lead and the Admins see all of them, a college's representative those of the
+   college. The pages: /university/students and /admin/organizations/{id}/students. The search, the college and the page are in
+   the address. *@
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inherits DataPage
+@inject AuthSession Session
+
+@if (colleges is null)
+{
+    <Loading Error="error" OnRetry="LoadAllAsync" />
+}
+else
+{
+    <div class="list-filters">
+      <form class="list-search" role="search" @onsubmit="Go">
+        <label for="s-search">@L.T("بحث", "Search")</label>
+        <div class="input-box"><Icon Name="search" /><input id="s-search" type="search" dir="auto" maxlength="200" placeholder="@L.T("اسم أو بريد", "A name or an email")" @bind="typed" @bind:after="Go"></div>
+      </form>
+      @if (OwnCollege is null)
+      {
+          <div class="list-search">
+            <label for="s-college">@L.T("الكلية", "College")</label>
+            <div class="input-box"><Icon Name="landmark" />
+              <select id="s-college" @bind="place" @bind:after="Go">
+                <option value="">@L.T("كل الكليات", "All colleges")</option>
+                <option value="@NoMajor">@L.T("طلاب بلا تخصص", "Students without a major")</option>
+                @foreach (var college in colleges)
+                {
+                    <option value="@college.Id">@college.Name</option>
+                }
+              </select>
+            </div>
+          </div>
+      }
+    </div>
+
+    @if (last is { } done && students?.Any(s => s.Email == done.Student.Email) != true)
+    {
+        @Told(done) @* the student is not in this list any more, so the row cannot say it *@
+    }
+    @if (students is null)
+    {
+        <Loading Error="error" OnRetry="LoadStudentsAsync" />
+    }
+    else if (students.Count == 0)
+    {
+        <section class="empty-box">
+          <Icon Name="@(Filtered ? "search-x" : "graduation-cap")" />
+          <h2>@(Filtered ? L.T("لا طلاب بهذا البحث", "No students match") : L.T("لا يوجد طلاب بعد", "No students yet"))</h2>
+          @if (!Filtered)
+          {
+              <p>@L.T("يظهر الطالب هنا بعد أن ينشئ حسابه ويختار تخصصه.", "A student appears here after making an account and choosing a major.")</p>
+          }
+        </section>
+    }
+    else
+    {
+        <p class="found" role="status">@L.Count(students.Count, Noun.Student)@if (capped) {@L.T($". هؤلاء أول {L.Number(UniversityStudentResponse.MostAtOnce)} بترتيب الأسماء، فابحث باسم لتجد غيرهم.", $". Only the first {L.Number(UniversityStudentResponse.MostAtOnce)} by name are read: search to find the others.")}</p>
+        <section class="panel">
+          <ul>
+            @foreach (var student in students.Skip((page - 1) * PageSize).Take(PageSize))
+            {
+                <StudentRow @key="student.Email" UniversityId="UniversityId" Student="student" Colleges="colleges" OnlyInCollege="OwnCollege"
+                            ReportAddress="@(Session.Account?.IsRepresentative == true ? Query.Of("university/support/new", new() { [NewSupportThread.StudentKey] = student.Email }) : null)"
+                            Waiting="@transfers.FirstOrDefault(t => t.Student.Email == student.Email)"
+                            Notice="@(last is { } change && change.Student.Email == student.Email ? Told(change) : null)" OnChanged="ChangedAsync" />
+            }
+          </ul>
+        </section>
+        <Pager Page="page" Pages="LastPage" Address="@(number => AddressOf(search, place, number))" />
+    }
+}
+
+@code {
+    private const string NoMajor = "none"; // as in the address
+    private const int PageSize = 20;
+
+    [Parameter, EditorRequired] public int UniversityId { get; set; }
+    /// <summary>The address of the page with this list.</summary>
+    [Parameter, EditorRequired] public string Address { get; set; } = "";
+    /// <summary>A major was changed or a transfer was asked for.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    [SupplyParameterFromQuery(Name = "search")] private string? SearchInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "college")] private string? CollegeInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private string? PageInAddress { get; set; }
+
+    private string? search, typed, place;
+    private int page = 1;
+    private (int University, string? Search, string? Place)? loaded;
+    private IReadOnlyList<CollegeOption>? colleges;
+    private IReadOnlyList<MajorTransferResponse> transfers = [];
+    private IReadOnlyList<UniversityStudentResponse>? students;
+    private bool capped; // there are more students than the API gives at once
+    private (UniversityStudentResponse Student, MajorChoice Major, bool Asked)? last;
+    private ApiError? error;
+
+    /// <summary>For a college's representative, who sees and changes only the own college.</summary>
+    private int? OwnCollege => Session.Account is { IsRepresentative: true, IsLead: false } account ? account.CollegeId ?? 0 : null;
+    private bool Filtered => search is not null || place is not null;
+    private int LastPage => (students!.Count + PageSize - 1) / PageSize;
+
+    private RenderFragment Told((UniversityStudentResponse Student, MajorChoice Major, bool Asked) change) =>
+        @<p class="notice" role="status"><Icon Name="circle-check" /><span><bdi>@change.Student.FullName</bdi>@L.T("، ", ", ")@(change.Asked
+            ? L.T("طُلب النقل إلى:", "transfer asked for:")
+            : L.T("التخصص الآن:", "the major is now:")) <bdi>@change.Major.Name</bdi> (<bdi>@change.Major.College</bdi>)</span></p>;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var before = loaded;
+        typed = search = string.IsNullOrWhiteSpace(SearchInAddress) ? null : SearchInAddress.Trim();
+        place = OwnCollege is not null ? null : CollegeInAddress == NoMajor || int.TryParse(CollegeInAddress, out _) ? CollegeInAddress : null;
+        page = int.TryParse(PageInAddress, out var number) ? Math.Max(1, number) : 1;
+        if (before?.University != UniversityId)
+            await LoadAllAsync();
+        else if (before != (UniversityId, search, place))
+        {
+            last = null;
+            await LoadStudentsAsync();
+        }
+        KeepPage();
+    }
+
+    private void KeepPage()
+    {
+        if (students is not null)
+            page = Math.Clamp(page, 1, Math.Max(1, LastPage));
+    }
+
+    private async Task LoadAllAsync()
+    {
+        (colleges, students, error) = (null, null, null);
+        var list = Api.GetAsync<List<CollegeOption>>($"api/universities/{UniversityId}/colleges", ct: Leaving);
+        await Task.WhenAll(list, LoadStudentsAsync(), LoadTransfersAsync());
+        colleges = (await list).Value;
+        error ??= (await list).Error;
+    }
+
+    private Task LoadStudentsAsync()
+    {
+        (students, error) = (null, null);
+        return ReadStudentsAsync();
+    }
+
+    // After a change the list stays as it is until the answer is there.
+    private async Task ReadStudentsAsync()
+    {
+        var wanted = (UniversityId, search, place);
+        loaded = wanted;
+        var result = await Api.GetAsync<List<UniversityStudentResponse>>(Query.Of($"api/universities/{UniversityId}/students", new()
+        {
+            ["collegeId"] = place == NoMajor ? null : place,
+            ["search"] = search,
+        }), ct: Leaving);
+        if (loaded != wanted)
+            return;
+        error = result.Error;
+        if (result.Value is not { } all)
+            return;
+        capped = all.Count >= UniversityStudentResponse.MostAtOnce;
+        students = place == NoMajor ? all.Where(s => s.Major is null).ToList() : all;
+    }
+
+    // Without an answer the rows only miss their mark: the API still refuses a second transfer.
+    private async Task LoadTransfersAsync() =>
+        transfers = (await Api.GetAsync<List<MajorTransferResponse>>($"api/universities/{UniversityId}/major-transfers?status={nameof(MajorTransferStatus.Pending)}", ct: Leaving)).Value ?? transfers;
+
+    private async Task ChangedAsync((UniversityStudentResponse, MajorChoice, bool) change)
+    {
+        last = change;
+        await Task.WhenAll(ReadStudentsAsync(), LoadTransfersAsync());
+        KeepPage();
+        await OnChanged.InvokeAsync();
+    }
+
+    private void Go()
+    {
+        var (words, where) = (string.IsNullOrWhiteSpace(typed) ? null : typed.Trim(), string.IsNullOrEmpty(place) ? null : place);
+        if ((UniversityId, words, where) != loaded)
+            Nav.NavigateTo(AddressOf(words, where, 1));
+    }
+
+    private string AddressOf(string? search, string? place, int page) => Query.Of(Address, new()
+    {
+        ["search"] = search,
+        ["college"] = place,
+        ["page"] = page > 1 ? page : null,
+    });
+}

@@ -1,0 +1,147 @@
+@* What an account may do with a support conversation besides writing (D23, D54, D55, D120). An Admin takes it or gives it to a
+   colleague, closes it and opens it again. An Admin and a university's lead move a university's conversation to a college or to the
+   whole university; a representative of a college can only do the second. *@
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inherits DataPage
+@inject AuthSession Session
+
+@if (ForAdmin || MayMove || MayHandOver)
+{
+    <div class="support-actions">
+      @if (ForAdmin)
+      {
+          @if (Thread.IsOpen && (Thread.AssignedAdmin is null || self is not null && self.Id != Thread.AssignedAdmin.Id))
+          {
+              <button type="button" class="mini-btn" disabled="@working" @onclick="() => AssignAsync(null)"><Icon Name="user-check" />@L.T("استلام المحادثة", "Take it")</button>
+          }
+          @if (Thread.IsOpen && Colleagues.Count > 0)
+          {
+              <button type="button" class="mini-btn" disabled="@working" aria-expanded="@(open == Giving ? "true" : "false")" @onclick="() => Toggle(Giving)"><Icon Name="users" />@L.T("إسناد إلى زميل", "Give it to a colleague")</button>
+          }
+      }
+      @if (MayMove)
+      {
+          <button type="button" class="mini-btn" disabled="@working" aria-expanded="@(open == Moving ? "true" : "false")" @onclick="() => Toggle(Moving)"><Icon Name="landmark" />@L.T("نقل", "Move")</button>
+      }
+      @if (MayHandOver)
+      {
+          <ConfirmButton Class="mini-btn" Disabled="working" Question="@L.T("لن تراها أنت بعد ذلك، بل ممثل الجامعة الرئيسي. تحويل؟", "You will not see it any more, only the university's lead will. Go on?")" Answer="@L.T("تحويل", "Hand it over")"
+                         OnConfirmed="() => MoveAsync(null)"><Icon Name="landmark" />@L.T("تحويل إلى الجامعة كلها", "Hand it to the whole university")</ConfirmButton>
+      }
+      @if (ForAdmin)
+      {
+          @if (Thread.IsOpen)
+          {
+              <button type="button" class="mini-btn danger" disabled="@working" @onclick="@(() => SendAsync("close"))"><Icon Name="lock" />@L.T("إغلاق", "Close")</button>
+          }
+          else
+          {
+              <button type="button" class="mini-btn" disabled="@working" @onclick="@(() => SendAsync("reopen"))"><Icon Name="rotate-ccw" />@L.T("إعادة فتحها", "Reopen it")</button>
+          }
+      }
+    </div>
+    @if (open == Giving)
+    {
+        <form class="decision-form support-choice" @onsubmit="() => AssignAsync(colleague)">
+          <div class="field">
+            <label for="support-colleague">@L.T("الزميل", "Colleague")</label>
+            <div class="input-box"><Icon Name="user-check" />
+              <select id="support-colleague" required @bind="colleague">
+                <option value="">@L.T("اختر...", "Choose...")</option>
+                @foreach (var person in Colleagues)
+                {
+                    <option value="@person.Id">@person.Name</option>
+                }
+              </select>
+            </div>
+          </div>
+          <div class="form-buttons">
+            <button type="submit" class="mini-btn" disabled="@working"><Icon Name="check" />@L.T("إسناد", "Give it")</button>
+            <button type="button" class="mini-btn plain" disabled="@working" @onclick="() => open = null">@L.T("إلغاء", "Cancel")</button>
+          </div>
+        </form>
+    }
+    else if (open == Moving)
+    {
+        <form class="decision-form support-choice" @onsubmit="() => MoveAsync(int.TryParse(place, out var to) ? to : null)">
+          <div class="field">
+            <label for="support-place">@L.T("لمن تكون؟", "Whose is it?")</label>
+            <div class="input-box"><Icon Name="landmark" />
+              <select id="support-place" aria-describedby="support-place-hint" @bind="place">
+                <option value="">@L.T("الجامعة كلها", "The whole university")</option>
+                @foreach (var college in colleges ?? [])
+                {
+                    <option value="@college.Id">@college.Name</option>
+                }
+              </select>
+            </div>
+            <p class="hint" id="support-place-hint">@L.T("محادثة الكلية يراها ممثلوها أيضاً. ومحادثة الجامعة كلها يراها ممثلها الرئيسي وفريق TalentBridge فقط.", "A college's representatives see its conversations too. Only the lead and the TalentBridge team see those of the whole university.")</p>
+          </div>
+          <div class="form-buttons">
+            <button type="submit" class="mini-btn" disabled="@(working || colleges is null || place == (Thread.College?.Id.ToString() ?? ""))"><Icon Name="check" />@L.T("نقل", "Move it")</button>
+            <button type="button" class="mini-btn plain" disabled="@working" @onclick="() => open = null">@L.T("إلغاء", "Cancel")</button>
+          </div>
+        </form>
+    }
+    <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+}
+
+@code {
+    private const string Giving = "giving", Moving = "moving";
+
+    [Parameter, EditorRequired] public ThreadSummaryResponse Thread { get; set; } = default!;
+    [Parameter] public bool ForAdmin { get; set; }
+    /// <summary>The conversation as it is now.</summary>
+    [Parameter, EditorRequired] public EventCallback<ThreadSummaryResponse> OnChanged { get; set; }
+    /// <summary>The representative of a college handed it over, and does not see it any more.</summary>
+    [Parameter, EditorRequired] public EventCallback OnMoved { get; set; }
+
+    private IReadOnlyList<StaffResponse> staff = [];
+    private IReadOnlyList<CollegeRef>? colleges;
+    private StaffResponse? self;
+    private string? open, colleague, place; // what the open form sends
+    private bool working;
+    private ApiError? error;
+
+    private AccountInfo? Account => Session.Account;
+    private bool MayMove => Thread.AtUniversity && (ForAdmin || Account?.IsLead == true);
+    private bool MayHandOver => Thread.College is not null && Account is { IsRepresentative: true, IsLead: false };
+    private IReadOnlyList<StaffResponse> Colleagues => staff.Where(s => s.IsActive && s.Id != self?.Id && s.Id != Thread.AssignedAdmin?.Id).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!ForAdmin)
+            return;
+        // Without an answer an Admin can still take a conversation that nobody has.
+        staff = (await Api.GetAsync<List<StaffResponse>>("api/admin/staff", ct: Leaving)).Value ?? staff;
+        self = staff.FirstOrDefault(s => string.Equals(s.Email, Account?.Email, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task Toggle(string what)
+    {
+        (open, error, colleague, place) = (open == what ? null : what, null, null, Thread.College?.Id.ToString() ?? "");
+        if (open != Moving || colleges is not null)
+            return;
+        var result = await Api.GetAsync<List<CollegeRef>>($"api/universities/{Thread.Organization.Id}/colleges", ApiAuth.None, Leaving);
+        (colleges, error) = (result.Value, result.Error);
+    }
+
+    private Task AssignAsync(string? to) => SendAsync("assign", new { adminId = int.TryParse(to, out var id) ? id : (int?)null });
+
+    private Task MoveAsync(int? college) => SendAsync("scope", new { collegeId = college });
+
+    private async Task SendAsync(string what, object? body = null)
+    {
+        if (working)
+            return;
+        working = true;
+        var losesIt = MayHandOver; // asked now: the conversation may already come back from the hub before the answer is here
+        var result = await Api.PutAsync<ThreadSummaryResponse>($"{ThreadSummaryResponse.List}/{Thread.Id}/{what}", body);
+        (working, error) = (false, result.Error);
+        if (result.Value is not { } now)
+            return;
+        open = null;
+        await (losesIt ? OnMoved.InvokeAsync() : OnChanged.InvokeAsync(now));
+    }
+}

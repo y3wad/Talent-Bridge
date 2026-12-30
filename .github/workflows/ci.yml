@@ -1,6 +1,7 @@
 # Continuous integration (D80). On every push and pull request: the backend tests, all of them, against a
-# PostgreSQL 18 service, and the backend's two Docker images. The AI images are built by ai-images.yml, only when
-# ai/ changes. No secrets: the tests use their own dummy keys, and the database below exists only for this job.
+# PostgreSQL 18 service; the frontend and its tests; the backend's two Docker images; and the frontend's image, started
+# once behind the staging site's nginx (D99). The AI images are built by ai-images.yml, only when ai/ changes. No
+# secrets: the tests use their own dummy keys, and the database below exists only for this job.
 name: CI
 
 on:
@@ -56,10 +57,43 @@ jobs:
           line="Tests: $(get total) total, $(get passed) passed, $(get failed) failed, $(get notExecuted) not run"
           echo "::notice title=backend.Tests::$line"
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          # The names of failed tests too: the log can be read only after signing in.
+          grep -oh '<UnitTestResult [^>]*outcome="Failed"' TestResults/*.trx | sed 's/.* testName="\([^"]*\)".*/\1/; s/%/%25/g; s/^/::error title=Failed test::/' || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: test-results
+          path: TestResults
+          retention-days: 14
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      # The Blazor app (D88) and its tests (the API client: the user's address, tokens, refresh, errors).
+      - run: dotnet test frontend.Tests --logger trx --results-directory TestResults
+      - name: Test totals
+        if: always()
+        run: |
+          counters=$(grep -oh '<Counters [^>]*' TestResults/*.trx | head -1)
+          get() { echo "$counters" | grep -o " $1=\"[0-9]*\"" | grep -o '[0-9]*'; }
+          line="Tests: $(get total) total, $(get passed) passed, $(get failed) failed, $(get notExecuted) not run"
+          echo "::notice title=frontend.Tests::$line"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          # The names of failed tests too: the log can be read only after signing in.
+          grep -oh '<UnitTestResult [^>]*outcome="Failed"' TestResults/*.trx | sed 's/.* testName="\([^"]*\)".*/\1/; s/%/%25/g; s/^/::error title=Failed test::/' || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: frontend-test-results
           path: TestResults
           retention-days: 14
 
@@ -69,14 +103,22 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # docker-compose.yml must parse with every required value set (dummy values, nothing is started).
-      - name: Check docker-compose.yml
+      # Both Compose files must parse with every required value set (dummy values, nothing is started).
+      - name: Check the Compose files
         env:
           POSTGRES_PASSWORD: ci-dummy
           JWT_SIGNING_KEY: ci-dummy
           API_HOST: api.ci.example
+          SITE_HOST: app.ci.example
           FRONTEND_ORIGIN: https://app.ci.example
-        run: docker compose config --quiet
+          CERTIFICATE_DIR: /tmp
+        run: |
+          docker compose config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.staging.yml config --quiet
+      - name: Check the deploy scripts
+        run: |
+          shellcheck deploy/*.sh deploy/staging/*.sh
+          python3 -m py_compile deploy/staging/seed.py deploy/staging/check/check.py
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the backend image (runtime target)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -93,3 +135,55 @@ jobs:
           target: migrate
           push: false
           cache-from: type=gha,scope=backend
+
+  frontend-image:
+    name: Frontend image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.staging.yml:/tmp/ports.yml
+      CERTIFICATE_DIR: /tmp/certificate
+      SITE_HOST: app.ci.example
+      # Required by the Compose files, but not used here.
+      POSTGRES_PASSWORD: ci-dummy
+      JWT_SIGNING_KEY: ci-dummy
+      API_HOST: api.ci.example
+      FRONTEND_ORIGIN: https://app.ci.example
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the frontend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: 4. frontend
+          tags: talentbridge-frontend:latest
+          push: false
+          load: true
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+      # In Production mode behind the staging site's nginx, without the backend. Shows that the startup checks pass, both
+      # containers become healthy, and Blazor's own script is there: without it the pages load, but nothing works (D99).
+      - name: Start it behind nginx
+        run: |
+          # Ports of its own: now and then something on GitHub's machine already uses 443, and nginx could not start.
+          printf 'services:\n  nginx:\n    ports: !override ["127.0.0.1:18443:443", "127.0.0.1:18080:80"]\n' > /tmp/ports.yml
+          mkdir "$CERTIFICATE_DIR"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=$SITE_HOST" -addext "subjectAltName=DNS:$SITE_HOST" \
+            -keyout "$CERTIFICATE_DIR/site.key" -out "$CERTIFICATE_DIR/site.crt"
+          # From Docker Hub, which now and then does not answer.
+          for try in 1 2 3; do docker compose pull --quiet nginx && break; test "$try" -lt 3; sleep 15; done > start.log 2>&1
+          docker compose up -d --no-deps --no-build --wait frontend nginx >> start.log 2>&1
+          get() { curl -fsS --cacert "$CERTIFICATE_DIR/site.crt" --resolve "$SITE_HOST:18443:127.0.0.1" "https://$SITE_HOST:18443$1"; }
+          get /health
+          get /login > login.html
+          script=$(grep -o '_framework/blazor\.web[^"]*\.js' login.html | head -1)
+          get "/$script" > blazor.js
+          test "$(wc -c < blazor.js)" -gt 100000
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $SITE_HOST" http://127.0.0.1:18080/)" = 301
+      # In the log, and the last lines on the run's page: the log can be read only after signing in.
+      - name: What the containers say
+        if: failure()
+        run: |
+          { tail -n 15 start.log; docker compose ps -a --format '{{.Service}}: {{.Status}}'; docker compose logs --no-color --tail 15 frontend nginx; } > said.log 2>&1 || true
+          cat said.log
+          echo "::error title=The containers::$(sed 's/%/%25/g' said.log | awk '{ printf "%s%%0A", $0 }')"

@@ -1,0 +1,139 @@
+@* The companies and universities, and adding one (UC4, D113). Its people are added on its own page. *@
+@page "/admin/organizations"
+@attribute [Translated]
+@layout AdminLayout
+@inherits DataPage
+@using TalentBridge.Api
+
+<PageTitle>@L.T("الجهات", "Organizations") | TalentBridge</PageTitle>
+<main class="page">
+
+  <div class="page-title">
+    <div>
+      <h1><Icon Name="landmark" />@L.T("الجهات", "Organizations")</h1>
+      <p>@L.T("الشركات والجامعات، ومن يمثّل كلاً منها ويقيّم لها.", "The companies and universities, and who represents each of them and evaluates for it.")</p>
+    </div>
+    @if (!adding)
+    {
+        <button type="button" class="btn btn-primary" @onclick="() => adding = true"><Icon Name="plus" />@L.T("إضافة جهة", "Add an organization")</button>
+    }
+  </div>
+
+  @if (adding)
+  {
+      <section class="panel">
+        <h2><Icon Name="plus" />@L.T("جهة جديدة", "New organization")</h2>
+        <OrganizationForm OnSaved="@(added => Nav.NavigateTo($"admin/organizations/{added.Id}"))" OnCancelled="() => adding = false" />
+      </section>
+  }
+
+  <nav class="pill-tabs" aria-label="@L.T("نوع الجهة", "Kind of organization")">
+    @foreach (var (value, icon, text) in Tabs)
+    {
+        <a href="@AddressOf(value, search)" class="@(type == value ? "on" : "")" aria-current="@(type == value ? "page" : null)"><Icon Name="@icon" />@text</a>
+    }
+  </nav>
+
+  <form class="list-search" role="search" @onsubmit="Search">
+    <label for="o-search">@L.T("بحث", "Search")</label>
+    <div class="input-box"><Icon Name="search" /><input id="o-search" type="search" dir="auto" maxlength="200" placeholder="@L.T("اسم الجهة", "Name of the organization")" @bind="typed" @bind:after="Search"></div>
+  </form>
+
+  @if (found is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else if (found.Count == 0)
+  {
+      <section class="empty-box">
+        <Icon Name="@(search is null ? "landmark" : "search-x")" />
+        <h2>@(search is null ? L.T("لا توجد جهات بعد", "There are no organizations yet") : L.T("لا نتائج لهذا البحث", "Nothing matches this search"))</h2>
+      </section>
+  }
+  else
+  {
+      <p class="found" role="status">@L.Count(found.Count, Noun.Organization)</p>
+      <ul class="row-list">
+        @foreach (var organization in found.Take(shown))
+        {
+            <li class="row-card" @key="organization.Id">
+              <span class="tile @Initial.Color(organization.Name)" aria-hidden="true">@Initial.Of(organization.Name)</span>
+              <div class="row-main">
+                <h2><a href="@($"admin/organizations/{organization.Id}")"><bdi>@organization.Name</bdi></a></h2>
+                <p class="row-facts">
+                  <span><Icon Name="@(organization.IsUniversity ? "landmark" : "building-2")" />@L.Label(organization.Type)</span>
+                  @if (organization.City is not null)
+                  {
+                      <span><Icon Name="map-pin" /><bdi>@organization.City</bdi></span>
+                  }
+                  <span class="@(organization.RepresentativeCount == 0 ? "urgent" : "")"><Icon Name="users-round" />@(organization.RepresentativeCount == 0 ? L.T("بلا ممثل", "No representative") : L.Count(organization.RepresentativeCount, Noun.Representative))</span>
+                </p>
+              </div>
+              @if (organization.IsPartner)
+              {
+                  <span class="stage green"><Icon Name="handshake" />@L.T("شريكة", "Partner")</span>
+              }
+            </li>
+        }
+      </ul>
+      @if (found.Count > shown)
+      {
+          <div class="pager"><button type="button" class="btn btn-outline" @onclick="() => shown += Step">@L.T("عرض المزيد", "Show more")</button></div>
+      }
+  }
+</main>
+
+@code {
+    private const int Step = 50; // the API sends the whole list
+    private const string Companies = "companies", Universities = "universities"; // as in the address
+
+    [SupplyParameterFromQuery(Name = "show")] private string? TypeInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "search")] private string? SearchInAddress { get; set; }
+
+    private string? type, search, typed;
+    private bool adding, loaded;
+    private int shown = Step;
+    private IReadOnlyList<OrganizationSummaryResponse>? found;
+    private ApiError? error;
+
+    private (string? Value, string Icon, string Text)[] Tabs =>
+    [
+        (null, "layers", L.T("الكل", "All")),
+        (Companies, "building-2", L.T("الشركات", "Companies")),
+        (Universities, "landmark", L.T("الجامعات", "Universities")),
+    ];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var wanted = (TypeInAddress is Companies or Universities ? TypeInAddress : null,
+            string.IsNullOrWhiteSpace(SearchInAddress) ? null : SearchInAddress.Trim());
+        if (loaded && wanted == (type, search))
+            return;
+        loaded = true;
+        (type, search) = wanted;
+        typed = search;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var wanted = (type, search);
+        (found, error, shown) = (null, null, Step);
+        var result = await Api.GetAsync<List<OrganizationSummaryResponse>>(Query.Of("api/organizations", new()
+        {
+            ["type"] = type switch { Companies => nameof(OrganizationType.Company), Universities => nameof(OrganizationType.University), _ => null },
+            ["search"] = search,
+        }), ct: Leaving);
+        if (wanted == (type, search))
+            (found, error) = (result.Value, result.Error);
+    }
+
+    private void Search()
+    {
+        var wanted = string.IsNullOrWhiteSpace(typed) ? null : typed.Trim();
+        if (wanted != search)
+            Nav.NavigateTo(AddressOf(type, wanted));
+    }
+
+    private static string AddressOf(string? type, string? search) => Query.Of("admin/organizations", new() { ["show"] = type, ["search"] = search });
+}

@@ -1,0 +1,136 @@
+@* A student of the university with what they have done so far, and the change of the major (UC48, D56, D117). The lead and the
+   Admins choose any major of the university. A college's representative does that inside the college; for a major of another
+   college the same form asks for a transfer. *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject ApiClient Api
+
+<li class="person student @(Student.IsActive ? "" : "off")">
+  <span class="tile round @Initial.Color(Student.Email)" aria-hidden="true"><Photo Ticket="@Student.Photo" Name="@Student.FullName" /></span>
+  <div class="person-who">
+    <strong><bdi>@Student.FullName</bdi></strong>
+    <small dir="ltr">@Student.Email</small>
+    <small>@if (Student is { Major: { } major, College: { } college }) {<bdi>@major.Name</bdi>@(" · ")<bdi>@college.Name</bdi>} else {<b class="missing">@L.T("لا تخصص بعد", "No major yet")</b>}</small>
+  </div>
+  <p class="done-so-far">@Done</p>
+  <div class="person-marks">
+    @if (!Student.IsActive)
+    {
+        <span class="stage red">@L.T("الحساب موقوف", "Disabled")</span>
+    }
+    @if (Waiting is not null)
+    {
+        <span class="stage orange">@L.T("ينتظر النقل إلى", "Transfer asked to") <bdi>@Waiting.To.Major.Name</bdi></span>
+    }
+  </div>
+  <div class="person-actions">
+    <button type="button" class="mini-btn" aria-expanded="@(changing ? "true" : "false")" @onclick="Toggle"><Icon Name="pencil" />@(Student.Major is null ? L.T("تحديد التخصص", "Set the major") : L.T("تغيير التخصص", "Change the major"))</button>
+    @if (ReportAddress is not null)
+    {
+        <a href="@ReportAddress" class="mini-btn plain"><Icon Name="flag" />@L.T("إبلاغ فريق TalentBridge", "Report to TalentBridge")</a>
+    }
+  </div>
+  @if (changing || Notice is not null)
+  {
+      <div class="person-below">
+        @if (changing)
+        {
+            <form class="decision-form major-form" @onsubmit="SendAsync">
+              <div class="field">
+                <label for="@FieldId">@(OnlyInCollege is null ? L.T("التخصص الجديد", "New major") : L.T("التخصص الجديد، في كليتك أو في غيرها", "New major, in your college or in another one"))</label>
+                <SearchField @ref="field" TItem="MajorChoice" Id="@FieldId" Icon="book-open" Required="true"
+                             Placeholder="@L.T("ابحث عن تخصص...", "Search for a major...")"
+                             Search="FindAsync" Name="m => m.Name" Detail="m => m.College" @bind-Value="picked" />
+              </div>
+              @if (ElsewhereIn is { } other)
+              {
+                  if (Waiting is not null)
+                  {
+                      <p class="notice error"><Icon Name="circle-alert" />@L.T("لهذا الطالب طلب نقل ينتظر الرد. ألغه أولاً من صفحة نقل التخصص.", "A transfer of this student already waits. Cancel it first under Major transfers.")</p>
+                  }
+                  else
+                  {
+                      <p class="hint">@L.T("هذا التخصص في كلية أخرى:", "This major is in another college:") <bdi>@other.Name</bdi>. @L.T("يقرر ممثلوها، ويبقى تخصص الطالب كما هو حتى يقبلوا.", "Its representatives decide, and the student keeps the present major until they accept.")</p>
+                      <div class="field">
+                        <label for="@FieldId-note">@L.T("ملاحظة لهم", "A note for them") <span class="optional">@L.T("(اختياري)", "(optional)")</span></label>
+                        <div class="input-box textarea-box"><Icon Name="message-square" /><textarea id="@FieldId-note" dir="auto" rows="3" maxlength="@MajorTransferResponse.MaxNoteLength" @bind="note"></textarea></div>
+                      </div>
+                  }
+              }
+              else if (Waiting is not null && picked is not null)
+              {
+                  <p class="hint">@L.T("يُلغى طلب النقل الذي ينتظر الرد.", "The transfer that waits is cancelled by this change.")</p>
+              }
+              @if (error is not null)
+              {
+                  <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+              }
+              <div class="form-buttons">
+                <button type="submit" class="mini-btn" disabled="@(working || (ElsewhereIn is not null && Waiting is not null))"><Icon Name="@(ElsewhereIn is null ? "check" : "send")" />@(ElsewhereIn is null ? L.T("حفظ التخصص", "Save the major") : L.T("طلب النقل", "Ask for the transfer"))</button>
+                <button type="button" class="mini-btn plain" disabled="@working" @onclick="Toggle">@L.T("إلغاء", "Cancel")</button>
+              </div>
+            </form>
+        }
+        else
+        {
+            @Notice
+        }
+      </div>
+  }
+</li>
+
+@code {
+    [Parameter, EditorRequired] public int UniversityId { get; set; }
+    [Parameter, EditorRequired] public UniversityStudentResponse Student { get; set; } = default!;
+    /// <summary>The university's colleges with their majors.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<CollegeOption> Colleges { get; set; } = [];
+    /// <summary>The college of a college's representative, who changes majors only inside it. Null: any major.</summary>
+    [Parameter] public int? OnlyInCollege { get; set; }
+    /// <summary>The student's transfer that waits for an answer.</summary>
+    [Parameter] public MajorTransferResponse? Waiting { get; set; }
+    /// <summary>Where the university writes to the Admins about this student (UC44). Null for an Admin.</summary>
+    [Parameter] public string? ReportAddress { get; set; }
+    /// <summary>What was just done, once <see cref="OnChanged"/> told the list.</summary>
+    [Parameter] public RenderFragment? Notice { get; set; }
+    /// <summary>The new major, and whether it was only asked for.</summary>
+    [Parameter, EditorRequired] public EventCallback<(UniversityStudentResponse Student, MajorChoice Major, bool Asked)> OnChanged { get; set; }
+
+    private SearchField<MajorChoice>? field;
+    private Picked<MajorChoice>? picked;
+    private string? note;
+    private ApiError? error;
+    private bool changing, working;
+
+    private readonly string FieldId = $"major-{Guid.NewGuid().ToString("N")[..8]}";
+
+    private string Done => (Student.TeamCount, Student.SubmissionCount) == (0, 0) && Student.RewardCount + Student.JobOfferCount == 0
+        ? L.T("لا مشاركات بعد", "Nothing yet")
+        : string.Join(" · ", new[] { (Student.TeamCount, Noun.Team), (Student.SubmissionCount, Noun.Solution), (Student.RewardCount, Noun.Reward), (Student.JobOfferCount, Noun.JobOffer) }
+            .Where(c => c.Item1 > 0).Select(c => L.Count(c.Item1, c.Item2)));
+
+    /// <summary>The college of the picked major, when this representative may only ask for it.</summary>
+    private CollegeOption? ElsewhereIn => OnlyInCollege is not { } own || picked?.Item is not { } major ? null
+        : Colleges.FirstOrDefault(c => c.Id != own && c.Majors.Any(m => m.Id == major.Id));
+
+    private void Toggle() => (changing, picked, note, error) = (!changing, null, null, null);
+
+    private Task<IReadOnlyList<MajorChoice>?> FindAsync(string typed, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<MajorChoice>?>(MajorChoice.Find(MajorChoice.Of(Colleges).Where(m => m.Id != Student.Major?.Id), typed));
+
+    private async Task SendAsync()
+    {
+        if (working || field is { Unresolved: true } || picked?.Item is not { } major)
+            return;
+        working = true;
+        var ask = ElsewhereIn is not null;
+        error = ask
+            ? (await Api.PostAsync<MajorTransferResponse>($"api/universities/{UniversityId}/major-transfers",
+                new { studentEmail = Student.Email, toMajorId = major.Id, note = string.IsNullOrWhiteSpace(note) ? null : note.Trim() })).Error
+            : (await Api.PutAsync<StudentMajorResponse>($"api/universities/{UniversityId}/students/{Uri.EscapeDataString(Student.Email)}/major", new { majorId = major.Id })).Error;
+        working = false;
+        if (error is not null)
+            return;
+        changing = false;
+        await OnChanged.InvokeAsync((Student, major, ask));
+    }
+}

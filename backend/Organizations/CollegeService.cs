@@ -139,8 +139,7 @@ public class CollegeService(AppDbContext db)
         if (current is not null)
             return Fail<StudentMajorResponse>(ServiceError.Conflict,
                 "Your major is already set. Your college's representatives can change it.");
-        if (await db.StudentVerifications.AnyAsync(v => v.Email == student.Email
-                && v.Status == VerificationStatus.Verified && v.Method == VerificationMethod.StudentIdProof, ct))
+        if (await db.HasCheckedMajorAsync(student.Email, ct))
             return Fail<StudentMajorResponse>(ServiceError.Forbidden,
                 "Your major is checked against your student ID. Ask your university's lead representative or TalentBridge staff to set it.");
 
@@ -180,7 +179,7 @@ public class CollegeService(AppDbContext db)
             collegeId = own;
         }
 
-        var query = db.Students.AsNoTracking().Where(s => s.OrganizationId == universityId);
+        var query = db.Students.AsNoTracking().Where(s => s.OrganizationId == universityId && s.Account.ArchivedAt == null); // D130
         if (collegeId is not null)
             query = query.Where(s => s.Major != null && s.Major.CollegeId == collegeId);
         if (!string.IsNullOrWhiteSpace(search))
@@ -260,4 +259,15 @@ public class CollegeService(AppDbContext db)
             .FirstOrDefaultAsync(ct);
 
     private static ServiceResult<T> Fail<T>(ServiceError error, string message) => ServiceResult<T>.Fail(error, message);
+}
+
+public static class StudentMajorRules
+{
+    /// <summary>
+    /// True for a student whose ID an Admin checked: the major is checked against the ID too, so the student does not
+    /// choose it. The university's lead or an Admin sets a missing one (D56).
+    /// </summary>
+    public static Task<bool> HasCheckedMajorAsync(this AppDbContext db, string email, CancellationToken ct) =>
+        db.StudentVerifications.AnyAsync(v => v.Email == email
+            && v.Status == VerificationStatus.Verified && v.Method == VerificationMethod.StudentIdProof, ct);
 }

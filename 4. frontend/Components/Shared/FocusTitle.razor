@@ -1,0 +1,27 @@
+@*
+    After a move to another page the focus goes to its title, so a screen reader starts there. This replaces Blazor's
+    FocusOnNavigate, which comes a moment after the page and then also takes the focus out of a field that somebody is
+    already typing in: on a slow connection the letters were lost (D98).
+*@
+@inject IJSRuntime Js
+
+@code {
+    [Parameter, EditorRequired] public RouteData RouteData { get; set; } = default!;
+
+    private Type? page;
+    private bool moved;
+
+    protected override void OnParametersSet()
+    {
+        moved |= RouteData.PageType != page; // not when only the address of the same page changes
+        page = RouteData.PageType;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!moved)
+            return;
+        moved = false;
+        await Js.InvokeVoidAsync("tb.focusTitle");
+    }
+}

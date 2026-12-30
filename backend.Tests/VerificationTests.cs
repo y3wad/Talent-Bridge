@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 using backend.Ai;
+using backend.Models;
 using backend.Storage;
 using backend.Tests.Infrastructure;
 using backend.Verification;
@@ -29,6 +30,7 @@ public class VerificationTests(ApiFactory api) : ApiTest(api)
         var form = new MultipartFormDataContent
         {
             { new StringContent(email), "email" },
+            { new StringContent(ProofOf(email)), "emailProof" },
             { new StringContent(Password), "password" },
             { new StringContent(fullName), "fullName" }
         };
@@ -137,7 +139,10 @@ public class VerificationTests(ApiFactory api) : ApiTest(api)
         Expect(await Apply(Form(NewEmail(), uniId, image: [])), 400);
         Expect(await Apply(Form(NewEmail(), uniId, image: "not an image at all"u8.ToArray(), fileName: "id.jpg")), 400, "JPEG, PNG or WebP");
         Expect(await Apply(Form(NewEmail(), uniId, image: [0xFF, 0xD8, 0xFF, .. new byte[6 * 1024 * 1024]])), 400, "at most 5 MB");
+        // Under a kilobyte, but it claims 10,000 × 7,001 pixels (D125).
+        Expect(await Apply(Form(NewEmail(), uniId, image: PictureTests.PngThatSays(10_000, 7_001))), 400, "too many pixels");
         Assert.Empty(Api.IdAi.Calls);
+        await ApplyOk(Form(NewEmail(), uniId, image: PictureTests.PngThatSays(10_000, 7_000)));
 
         // PNG and WebP are accepted; a typed name of a listed university counts as picking it.
         await ApplyOk(Form(NewEmail(), uniId, image: Png));
@@ -244,6 +249,8 @@ public class VerificationTests(ApiFactory api) : ApiTest(api)
         var me = await Get("/api/auth/me", student);
         Assert.Equal(uniId, me["organizationId"].GetInt32());
         Assert.Equal("Hala Nasser", me["name"].GetString());
+        Assert.Equal(majorId, me["major"].GetProperty("id").GetInt32());
+        Assert.False(me["mayChooseMajor"].GetBoolean());
         await using var db = Api.CreateDb();
         Assert.Equal(majorId, (await db.Students.SingleAsync(s => s.Email == email)).MajorId);
     }
@@ -257,12 +264,16 @@ public class VerificationTests(ApiFactory api) : ApiTest(api)
         var other = await NonPartnerUniversity();
 
         // A new name becomes a non-partner university.
-        var typed = await ApplyOk(Form(NewEmail(), newUniversityName: "  Desert   Institute "));
+        var typedBy = NewEmail();
+        var typed = await ApplyOk(Form(typedBy, newUniversityName: "  Desert   Institute "));
         var created = await Review(typed, new { approve = true }, admin);
         Expect(created, 200);
         var university = created["application"].GetProperty("university");
         Assert.Equal("Desert Institute", university.GetProperty("name").GetString());
         Assert.False(university.GetProperty("isPartner").GetBoolean());
+        // No major yet, and the student may not choose it: it is checked against the ID (D56).
+        var me = await Get("/api/auth/me", await Login(typedBy, Password));
+        Assert.Equal((JsonValueKind.Null, false), (me["major"].ValueKind, me["mayChooseMajor"].GetBoolean()));
 
         // The Admin links a listed university instead (avoiding a duplicate) and sets the major checked on the card.
         var email = NewEmail();
@@ -326,6 +337,103 @@ public class VerificationTests(ApiFactory api) : ApiTest(api)
         var id = await ApplyOk(Form(email, uniId));
         await AddRepresentative(await CreateCompany(), email);
         Expect(await Review(id, new { approve = true }, await Admin()), 409, "account with this email already exists");
+    }
+
+    // ---------- deleting a rejected application (D132) ----------
+
+    private Task<Answer> Delete(int id, Session? as_) => Delete($"/api/verifications/{id}", as_);
+
+    [Fact]
+    public async Task Deleting_a_rejected_application_leaves_nothing_and_the_person_may_apply_again()
+    {
+        var (uniId, majorId) = await NonPartnerUniversity();
+        var admin = await Admin();
+        var email = NewEmail();
+        var id = await ApplyOk(Form(email, uniId, majorId: majorId));
+        Expect(await Review(id, new { approve = false, note = "The photo is blurry." }, admin), 200);
+        string file;
+        await using (var db = Api.CreateDb())
+        {
+            file = Path.Combine(Api.FilesRoot, (await db.StudentVerifications.SingleAsync(v => v.Id == id)).ProofReference!);
+            db.EmailConfirmations.Add(new EmailConfirmation
+            {
+                Id = Guid.NewGuid(), Email = email, Purpose = EmailCodePurpose.Registration, CodeHash = "used",
+                CreatedAt = DateTime.UtcNow.AddHours(-1), ExpiresAt = DateTime.UtcNow.AddMinutes(-45), ConfirmedAt = DateTime.UtcNow.AddMinutes(-59)
+            });
+            await db.SaveChangesAsync();
+            Assert.Equal(1, await db.OutgoingEmails.CountAsync(e => e.Email == email));
+        }
+        Assert.True(File.Exists(file));
+
+        Expect(await Delete(id, await AddRepresentative(await CreateCompany())), 403);
+        Expect(await Delete(id, null), 401);
+        Expect(await Delete(id, admin), 204);
+
+        Assert.False(File.Exists(file));
+        await using (var db = Api.CreateDb())
+        {
+            Assert.False(await db.StudentVerifications.AnyAsync(v => v.Email == email));
+            Assert.False(await db.OutgoingEmails.AnyAsync(e => e.Email == email)); // the email with the decision had not gone out yet
+            Assert.False(await db.EmailConfirmations.AnyAsync(c => c.Email == email));
+        }
+        Expect(await Get($"/api/verifications/{id}", admin), 404);
+        Expect(await Get($"/api/verifications/{id}/proof", admin), 404);
+        Expect(await Delete(id, admin), 404);
+        Expect(await LoginRaw(email, Password), 401); // no status to read any more
+
+        var again = await ApplyOk(Form(email, uniId, majorId: majorId));
+        Assert.Empty((await Get($"/api/verifications/{again}", admin))["otherAttempts"].EnumerateArray());
+        Expect(await Review(again, new { approve = true }, admin), 200);
+        await Login(email, Password);
+    }
+
+    [Fact]
+    public async Task Only_a_rejected_application_can_be_deleted()
+    {
+        var (uniId, _) = await NonPartnerUniversity();
+        var admin = await Admin();
+        var id = await ApplyOk(Form(NewEmail(), uniId));
+
+        Expect(await Delete(id, admin), 409, "Only a rejected application");
+        Expect(await Review(id, new { approve = true }, admin), 200);
+        Expect(await Delete(id, admin), 409, "Only a rejected application");
+
+        Expect(await Get($"/api/verifications/{id}/proof", admin), 200);
+    }
+
+    [Fact]
+    public async Task Deleting_one_application_keeps_the_others_of_the_same_address()
+    {
+        var (uniId, _) = await NonPartnerUniversity();
+        var admin = await Admin();
+        var email = NewEmail();
+        var first = await ApplyOk(Form(email, uniId));
+        Expect(await Review(first, new { approve = false, note = "Blurry." }, admin), 200);
+        var second = await ApplyOk(Form(email, uniId));
+        Expect(await Review(second, new { approve = false, note = "Not a student ID." }, admin), 200);
+
+        Expect(await Delete(first, admin), 204);
+
+        Expect(await Get($"/api/verifications/{second}/proof", admin), 200);
+        Assert.Equal("Not a student ID.", (await LoginRaw(email, Password))["reviewNote"].GetString());
+        await using var db = Api.CreateDb();
+        Assert.Equal(1, await db.OutgoingEmails.CountAsync(e => e.Email == email)); // about the second one
+    }
+
+    [Fact]
+    public async Task An_application_whose_picture_is_already_gone_can_be_deleted()
+    {
+        var (uniId, _) = await NonPartnerUniversity();
+        var admin = await Admin();
+        var id = await ApplyOk(Form(NewEmail(), uniId));
+        Expect(await Review(id, new { approve = false, note = "Blurry." }, admin), 200);
+        await using (var scope = Api.Services.CreateAsyncScope())
+            Assert.Equal(1, await ProofRetentionService.RunOnceAsync(scope.ServiceProvider.GetRequiredService<backend.Data.AppDbContext>(),
+                scope.ServiceProvider.GetRequiredService<IFileStorage>(), 0, CancellationToken.None));
+
+        Expect(await Delete(id, admin), 204);
+
+        Expect(await Get($"/api/verifications/{id}", admin), 404);
     }
 
     // ---------- retention (D11, D53) ----------

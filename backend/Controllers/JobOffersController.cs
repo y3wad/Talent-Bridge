@@ -27,6 +27,7 @@ public class JobOffersController(JobOfferService offers, ViewerResolver viewers)
     public Task<IActionResult> Sent(CancellationToken ct) =>
         WithViewer(async v => Ok(await offers.ListSentAsync(v, ct)), ct);
 
+    /// <summary>One offer with every recipient's answer, for the company that sent it and for Admins. 404 for others.</summary>
     [HttpGet("{id:int}")]
     [Authorize(Roles = Company + "," + Roles.Admin)]
     public Task<IActionResult> Get(int id, CancellationToken ct) =>

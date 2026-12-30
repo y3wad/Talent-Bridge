@@ -1,0 +1,91 @@
+@*
+    Wraps the router (Routes.razor). After the page loads it signs back in with the refresh token kept in the
+    browser (D90), then shows the pages, in the language saved in the browser (D95) and its time zone (D101). When a session ends on its own
+    (the refresh token was refused, or the user signed out in a duplicate of the tab) it sends the user to sign in
+    again, back to the same page afterwards. When another account signs in with "Remember me" in another tab, this tab
+    goes over to it: the page is loaded again, so nothing of the old account is left, and a notice says so (D90).
+*@
+@using TalentBridge.Auth
+@implements IDisposable
+@inject AuthSession Session
+@inject SignInService SignIn
+@inject NavigationManager Nav
+@inject LanguageState L
+@inject VisitorClock Clock
+@inject IJSRuntime JS
+
+@if (Session.Restored && !Session.IsReplaced)
+{
+    @if (Session.Before is { } before)
+    {
+        <AccountNotice Before="before" />
+    }
+    @ChildContent
+}
+else
+{
+    <div class="session-loading" aria-busy="true"><Icon Name="loader" Class="spin" /></div>
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private DotNetObjectReference<SessionGate>? self;
+    private bool leaving;
+
+    protected override void OnInitialized()
+    {
+        Session.RunOnTab = InvokeAsync; // for news from a duplicate of this tab (D97)
+        Session.Changed += Redraw;
+        Session.Expired += OnExpired;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // After the render, so a cancelled action is already noted in the browser (ApiClient) when the page is left.
+        if (Session.IsReplaced)
+            OpenHomePage();
+        // The browser's storage can only be read once the page is interactive.
+        if (!firstRender || Session.Restored)
+            return;
+        L.SetLanguage(await JS.InvokeAsync<string?>("tb.load", LanguageState.StorageKey));
+        Clock.SetZone(await JS.InvokeAsync<string?>("tb.timeZone"));
+        if (await SignIn.RestoreAsync() && Nav.ToBaseRelativePath(Nav.Uri) != Login)
+        {
+            OpenHomePage();
+            return;
+        }
+        Session.MarkRestored();
+        self = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("tb.watchSession", self, Session.PageKey);
+    }
+
+    /// <summary>Another tab changed the session that the browser remembers (js/app.js).</summary>
+    [JSInvokable]
+    public Task OnRememberedChanged() => Session.CheckRememberedAsync();
+
+    private const string Login = "login"; // it sends an account that is signed in to its home page
+
+    private void OpenHomePage()
+    {
+        if (leaving)
+            return;
+        leaving = true;
+        Nav.NavigateTo(Login, forceLoad: true, replace: true);
+    }
+
+    private void OnExpired() => InvokeAsync(() =>
+    {
+        var back = Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.NavigateTo(LoginPaths.ForReturn(back, expired: true));
+    });
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Session.Changed -= Redraw;
+        Session.Expired -= OnExpired;
+        self?.Dispose();
+    }
+}

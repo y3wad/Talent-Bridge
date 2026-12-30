@@ -1,251 +1,679 @@
+@* Student registration. The chosen university decides how (D98): a partner's students use their university email and get
+   the account at once (flow 1), the others send a picture of their university ID that an Admin checks (flow 9).
+   /apply is the same form for the second way, for example after a rejected application.
+   Two steps (D100): the university and the email address, which a 6-digit code confirms, then everything else. What was
+   confirmed is kept in the tab, so a reload or a lost connection goes on at the same step. *@
 @page "/register"
+@page "/apply"
 @layout PublicLayout
+@attribute [Translated]
+@inherits TranslatedComponent
+@using System.Net.Http.Headers
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inject ApiClient Api
+@inject AuthSession Session
+@inject SignInService SignIn
+@inject ITabStore<StartedRegistration> Kept
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+@inject TimeProvider Time
 
-<PageTitle>إنشاء حساب | TalentBridge</PageTitle>
+<PageTitle>@Title | TalentBridge</PageTitle>
 <main class="container auth-page">
 
   <!-- ================= Form card ================= -->
   <section class="auth-card">
-    <div class="auth-title">
-      <h1>إنشاء حساب جديد</h1>
-      <p>اختر نوع الحساب الذي يناسبك للبدء</p>
-    </div>
+    @if (done is { } result)
+    {
+        <div class="done">
+          <span class="done-icon"><Icon Name="@(result.WithId ? "hourglass" : "circle-check-big")" /></span>
+          <h1 @ref="title" tabindex="-1">@Title</h1>
+          <p>@(result.WithId
+              ? L.T("يراجع أحد مسؤولي المنصة صورة بطاقتك، وتصلك رسالة بالبريد عند صدور القرار. لمعرفة النتيجة، سجّل الدخول بهذا البريد وكلمة المرور التي اخترتها.", "An admin of the platform will check the picture of your ID, and you get an email when there is a decision. To see the result, sign in with this email and the password you chose.")
+              : L.T("سجّل الدخول بهذا البريد وكلمة المرور التي اخترتها.", "Sign in with this email and the password you chose."))</p>
+          <p class="done-email" dir="ltr">@result.Email</p>
+          <a href="login" class="btn btn-primary btn-block">@L.T("تسجيل الدخول", "Sign in") <Icon Name="arrow-left" /></a>
+        </div>
+    }
+    else if (stage == Stage.Email)
+    {
+        <div class="auth-title">
+          <p class="step">@L.T("الخطوة 1 من 2", "Step 1 of 2")</p>
+          <h1 @ref="title" tabindex="-1">@Title</h1>
+          <p>@(WithId
+              ? L.T("لطلاب الجامعات التي ليست شريكة بعد. يراجع أحد مسؤولي المنصة طلبك.", "For students of universities that are not partners yet. An admin of the platform reviews your application.")
+              : L.T("سجّل ببريدك الجامعي إذا كانت جامعتك شريكة، أو ببطاقتك الجامعية إن لم تكن.", "Sign up with your university email if your university is a partner, or with your university ID if it is not."))</p>
+        </div>
 
-    <!-- Account type: choosing a card shows its form (CSS only, see Register.razor.css) -->
-    <div class="role-picker">
-      <label class="role-card">
-        <input type="radio" name="role" id="role-student" checked>
-        <span class="role-box">
-          <Icon Name="graduation-cap" />
-          <strong>طالب</strong>
-          <small>أكمل رحلتك التعليمية وابنِ مستقبلك المهني</small>
-          <span class="role-dot"></span>
-        </span>
-      </label>
-      <label class="role-card">
-        <input type="radio" name="role" id="role-company">
-        <span class="role-box">
-          <Icon Name="building-2" />
-          <strong>شركة</strong>
-          <small>اكتشف المواهب واحصل على حلول مبتكرة</small>
-          <span class="role-dot"></span>
-        </span>
-      </label>
-      <label class="role-card">
-        <input type="radio" name="role" id="role-university">
-        <span class="role-box">
-          <Icon Name="landmark" />
-          <strong>جامعة</strong>
-          <small>اربط طلابك بالتحديات ووفر فرصاً مميزة</small>
-          <span class="role-dot"></span>
-        </span>
-      </label>
-    </div>
+        <form @onsubmit="SendEmailAsync">
+          <div class="form-grid">
+            <div class="field span-2">
+              <label for="s-uni">@L.T("الجامعة", "University") <span class="req">*</span></label>
+              <SearchField @ref="universityField" TItem="UniversityOption" Id="s-uni" Icon="landmark" Required="true"
+                           Placeholder="@L.T("ابحث عن جامعتك...", "Search for your university...")"
+                           Search="universities.FindAsync" Limit="UniversitySearch.Limit" Name="u => u.Name"
+                           Detail="@(u => u.IsPartner ? L.T("جامعة شريكة", "Partner university") : null)"
+                           OtherText="@(name => L.T($"جامعتي ليست في القائمة: «{name}»", $"My university is not in the list: “{name}”"))"
+                           @bind-Value="university" @bind-Value:after="LoadMajorsAsync" />
+            </div>
 
-    <!-- ============ Student form ============ -->
-    <form class="role-form form-student" @onsubmit:preventDefault>
-      <h2 class="form-title"><Icon Name="user-round" />معلومات الطالب</h2>
-      <div class="form-grid">
-        <div class="field">
-          <label for="s-name">الاسم الكامل <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="user" /><input id="s-name" type="text" placeholder="أدخل اسمك الكامل"></div>
-        </div>
-        <div class="field">
-          <label for="s-email">البريد الإلكتروني <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="mail" /><input id="s-email" type="email" placeholder="example@domain.com" dir="ltr"></div>
-        </div>
-        <div class="field">
-          <label for="s-pass">كلمة المرور <span class="req">*</span></label>
-          <PasswordInput Id="s-pass" Icon="lock" Placeholder="أدخل كلمة المرور" />
-        </div>
-        <div class="field">
-          <label for="s-pass2">تأكيد كلمة المرور <span class="req">*</span></label>
-          <PasswordInput Id="s-pass2" Icon="lock-keyhole" Placeholder="أعد إدخال كلمة المرور" />
-        </div>
-        <div class="field">
-          <label for="s-uni">الجامعة <span class="req">*</span></label>
-          <!-- search box with a drop-down list (js/lists.js + js/main.js) -->
-          <SearchSelect List="universities" Id="s-uni" Icon="landmark" Placeholder="ابحث عن جامعتك..." />
-        </div>
-        <div class="field">
-          <label for="s-id">الرقم الجامعي <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="id-card" /><input id="s-id" type="text" inputmode="numeric" placeholder="مثال: 2021901234" dir="ltr"></div>
-        </div>
-        <div class="field">
-          <label for="s-major">التخصص <span class="req">*</span></label>
-          <SearchSelect List="majors" Id="s-major" Icon="book-open" Placeholder="ابحث عن تخصصك..." />
-        </div>
-        <div class="field">
-          <label for="s-year">سنة الدراسة <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="calendar" />
-            <select id="s-year">
-              <option value="">اختر سنة الدراسة</option>
-              <option>السنة الأولى</option>
-              <option>السنة الثانية</option>
-              <option>السنة الثالثة</option>
-              <option>السنة الرابعة</option>
-              <option>السنة الخامسة</option>
-            </select>
+            @if (university is not null)
+            {
+                <p class="notice span-2" role="status">
+                  <Icon Name="@(WithId ? "id-card" : "badge-check")" />
+                  @(WithId
+                      ? L.T("جامعتك ليست شريكة بعد: أرفق صورة بطاقتك الجامعية، ويُفتح حسابك بعد أن يراجعها أحد مسؤولي المنصة.", "Your university is not a partner yet: attach a picture of your university ID. Your account opens once an admin of the platform has checked it.")
+                      : L.T("جامعتك شريكة: سجّل ببريدك الجامعي ويُفتح حسابك فوراً.", "Your university is a partner: sign up with your university email and your account opens at once."))
+                </p>
+            }
+
+            <div class="field span-2">
+              <label for="s-email">@(Domain is null ? L.T("البريد الإلكتروني", "Email") : L.T("البريد الجامعي", "University email")) <span class="req">*</span></label>
+              <div class="input-box"><Icon Name="mail" /><input id="s-email" type="email" dir="ltr" autocomplete="username" maxlength="256" required
+                   placeholder="@(Domain is null ? "example@domain.com" : "name@" + Domain)" @bind="email"
+                   aria-invalid="@(OtherDomain ? "true" : null)" aria-describedby="s-email-note"></div>
+              @if (OtherDomain)
+              {
+                  <p class="field-problem" id="s-email-note"><Icon Name="circle-alert" /><span>@L.T("يجب أن ينتهي بريدك بـ", "Your email must end in") <bdi dir="ltr">@("@" + Domain)</bdi></span></p>
+              }
+              else if (Domain is not null)
+              {
+                  <span class="hint" id="s-email-note">@L.T("ينتهي بـ", "It ends in") <bdi dir="ltr">@("@" + Domain)</bdi></span>
+              }
+              else if (WithId)
+              {
+                  <span class="hint" id="s-email-note">@L.T("ستسجّل الدخول به", "You will sign in with it")</span>
+              }
+            </div>
           </div>
-        </div>
-        <div class="field span-2">
-          <label>المهارات <span class="optional">(اضغط + لإضافة مهارة)</span></label>
-          <!-- x removes a skill, + lets you type a new one (js/main.js) -->
-          <SkillsBox Skills="@(new[] { "Machine Learning", "UI/UX", "JavaScript", "Python" })" Placeholder="اكتب المهارة ثم Enter" />
-        </div>
-        <div class="field span-2">
-          <label for="s-link">الرابط الشخصي <span class="optional">(اختياري)</span></label>
-          <div class="input-box"><Icon Name="link" /><input id="s-link" type="url" placeholder="https://github.com/username" dir="ltr"></div>
-        </div>
-      </div>
-      <button type="submit" class="btn btn-primary btn-block">إنشاء الحساب</button>
-    </form>
 
-    <!-- ============ Company form ============ -->
-    <form class="role-form form-company" @onsubmit:preventDefault>
-      <h2 class="form-title"><Icon Name="building-2" />معلومات الشركة</h2>
-      <div class="form-grid">
-        <div class="field">
-          <label for="c-name">اسم الشركة <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="building" /><input id="c-name" type="text" placeholder="أدخل اسم الشركة"></div>
+          @if (error is not null)
+          {
+              <div class="form-error">
+                <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+                @if (error.Status == 409)
+                {
+                    <p><a href="login">@L.T("سجّل الدخول بهذا البريد", "Sign in with this email")</a> @L.T("لفتح حسابك أو لمعرفة حالة طلبك.", "to open your account or to see where your application stands.")</p>
+                }
+              </div>
+          }
+          <button type="submit" class="btn btn-primary btn-block" disabled="@(working || ApiProblem.Blocks(error, Time))">
+            @if (working)
+            {
+                <Icon Name="loader" class="spin" />@L.T("جارٍ الإرسال...", "Sending...")
+            }
+            else
+            {
+                <Icon Name="mail" />@L.T("إرسال رمز التأكيد", "Send the confirmation code")
+            }
+          </button>
+        </form>
+
+        <LegalNote />
+        <p class="auth-switch">@L.T("لديك حساب بالفعل؟", "Already have an account?") <a href="login">@L.T("تسجيل الدخول", "Sign in")</a></p>
+        <p class="auth-switch auth-note">@L.T("الشركات والجامعات تُضاف من قِبل إدارة المنصة.", "Companies and universities are added by the platform's admins.")</p>
+    }
+    else if (stage == Stage.Code)
+    {
+        <div class="auth-title">
+          <p class="step">@L.T("الخطوة 1 من 2", "Step 1 of 2")</p>
+          <h1 @ref="title" tabindex="-1">@Title</h1>
+          <p id="s-code-note">@L.T("أرسلنا رمزاً من 6 أرقام إلى", "We sent a 6-digit code to") <bdi class="address sent-to" dir="ltr">@started!.Email</bdi>
+            @if (started.CodeExpiresAt - Now is { Ticks: > 0 } left)
+            {
+                @L.T($"الرمز صالح لمدة {L.WaitTime(left)}.", $"It works for {L.WaitTime(left)}.")
+            }
+          </p>
         </div>
-        <div class="field">
-          <label for="c-email">البريد الإلكتروني الرسمي <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="mail" /><input id="c-email" type="email" placeholder="example@company.com" dir="ltr"></div>
-        </div>
-        <div class="field">
-          <label for="c-pass">كلمة المرور <span class="req">*</span></label>
-          <PasswordInput Id="c-pass" Icon="lock" Placeholder="أدخل كلمة المرور" />
-        </div>
-        <div class="field">
-          <label for="c-pass2">تأكيد كلمة المرور <span class="req">*</span></label>
-          <PasswordInput Id="c-pass2" Icon="lock-keyhole" Placeholder="أعد إدخال كلمة المرور" />
-        </div>
-        <div class="field">
-          <label for="c-sector">المجال / القطاع <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="briefcase" />
-            <select id="c-sector">
-              <option value="">اختر المجال</option>
-              <option>تكنولوجيا المعلومات</option>
-              <option>الاتصالات</option>
-              <option>الطاقة</option>
-              <option>المياه</option>
-              <option>الصحة</option>
-              <option>التعليم</option>
-              <option>الخدمات المالية</option>
-              <option>أخرى</option>
-            </select>
+
+        @if (sentAgain)
+        {
+            <p class="notice" role="status"><Icon Name="mail" />@L.T("أرسلنا رمزاً جديداً. الرمز السابق لم يعد صالحاً.", "We sent a new code. The one before it no longer works.")</p>
+        }
+        <form @onsubmit="ConfirmCodeAsync">
+          <div class="field code-field">
+            <label for="s-code">@L.T("الرمز", "Code") <span class="req">*</span></label>
+            <div class="input-box"><Icon Name="shield-check" /><input id="s-code" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code"
+                 maxlength="16" required @bind="code" aria-describedby="s-code-note s-code-hint"></div>
+            <span class="hint" id="s-code-hint">@L.T("لم تصلك الرسالة؟ قد تتأخر دقيقة. انظر أيضاً في مجلد الرسائل غير المرغوبة (Spam).", "No email? It can take a minute. Look in the spam or junk folder too.")</span>
           </div>
+          @if (error is not null)
+          {
+              <div class="form-error">
+                <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+                @if (error.Status == 409)
+                {
+                    <p><a href="login">@L.T("سجّل الدخول بهذا البريد", "Sign in with this email")</a> @L.T("لفتح حسابك أو لمعرفة حالة طلبك.", "to open your account or to see where your application stands.")</p>
+                }
+              </div>
+          }
+          <button type="submit" class="btn btn-primary btn-block" disabled="@(working || !fromResend && ApiProblem.Blocks(error, Time))">
+            @if (working)
+            {
+                <Icon Name="loader" class="spin" />@L.T("لحظة...", "One moment...")
+            }
+            else
+            {
+                @L.T("تأكيد", "Confirm")
+            }
+          </button>
+        </form>
+        <div class="resend">
+          <WaitButton Until="ResendAt" Disabled="working" OnClick="SendAgainAsync">@L.T("إرسال رمز جديد", "Send a new code")</WaitButton>
         </div>
-        <div class="field">
-          <label for="c-size">حجم الشركة <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="users" />
-            <select id="c-size">
-              <option value="">اختر حجم الشركة</option>
-              <option>1 - 10 موظفين</option>
-              <option>11 - 50 موظف</option>
-              <option>51 - 200 موظف</option>
-              <option>أكثر من 200 موظف</option>
-            </select>
+        <p class="auth-switch">@L.T("البريد غير صحيح؟", "Wrong address?") <button type="button" class="text-link" disabled="@working" @onclick="ChangeEmail">@L.T("غيّر البريد أو الجامعة", "Change the email or the university")</button></p>
+    }
+    else if (stage == Stage.Details)
+    {
+        <div class="auth-title">
+          <p class="step">@L.T("الخطوة 2 من 2", "Step 2 of 2")</p>
+          <h1 @ref="title" tabindex="-1">@Title</h1>
+        </div>
+        <p class="notice confirmed"><Icon Name="badge-check" />
+          <span>@L.T("تم تأكيد بريدك", "Your email is confirmed"): <bdi class="address" dir="ltr">@started!.Email</bdi><br><bdi>@started.UniversityName</bdi>
+            · <button type="button" class="text-link" disabled="@working" @onclick="ChangeEmail">@L.T("تغيير", "Change")</button></span>
+        </p>
+
+        <form @onsubmit="SubmitAsync">
+          <div class="form-grid">
+            @if (majors.Count > 0)
+            {
+                <div class="field span-2">
+                  <label for="s-major">@L.T("التخصص", "Major") <span class="optional">@L.T("(اختياري)", "(optional)")</span></label>
+                  <SearchField @ref="majorField" @key="university" TItem="MajorChoice" Id="s-major" Icon="book-open"
+                               Placeholder="@L.T("ابحث عن تخصصك...", "Search for your major...")"
+                               Search="FindMajorsAsync" Name="m => m.Name" Detail="m => m.College" @bind-Value="major" />
+                </div>
+            }
+            else if (majorsFailed)
+            {
+                <p class="hint span-2">@L.T("تعذّر تحميل التخصصات. يمكنك المتابعة دون اختيار تخصص.", "The majors could not be loaded. You can go on without choosing one.")</p>
+            }
+
+            <div class="field span-2">
+              <label for="s-name">@L.T("الاسم الكامل", "Full name") <span class="req">*</span></label>
+              <div class="input-box"><Icon Name="user" /><input id="s-name" type="text" dir="auto" autocomplete="name" maxlength="200" required
+                   placeholder="@L.T("أدخل اسمك الكامل", "Enter your full name")" @bind="fullName"
+                   aria-invalid="@(NameMissing ? "true" : null)" aria-describedby="s-name-note"></div>
+              @if (NameMissing)
+              {
+                  <p class="field-problem" id="s-name-note"><Icon Name="circle-alert" />@L.T("أدخل اسمك الكامل.", "Enter your full name.")</p>
+              }
+              else if (WithId)
+              {
+                  <span class="hint" id="s-name-note">@L.T("كما هو مكتوب على بطاقتك", "As written on your ID")</span>
+              }
+            </div>
+            <div class="field">
+              <label for="s-pass">@L.T("كلمة المرور", "Password") <span class="req">*</span></label>
+              <NewPasswordInput @ref="newPassword" Id="s-pass" Placeholder="@L.T("أدخل كلمة المرور", "Enter a password")" @bind-Value="password"
+                                Email="@started!.Email" Name="@fullName" />
+            </div>
+            <div class="field">
+              <label for="s-pass2">@L.T("تأكيد كلمة المرور", "Confirm password") <span class="req">*</span></label>
+              <PasswordInput Id="s-pass2" Icon="lock-keyhole" Placeholder="@L.T("أعد إدخال كلمة المرور", "Enter the password again")" @bind-Value="repeated"
+                             Autocomplete="new-password" Required="true" Invalid="PasswordsDiffer" DescribedBy="s-pass2-note" />
+              @if (PasswordsDiffer)
+              {
+                  <p class="field-problem" id="s-pass2-note"><Icon Name="circle-alert" />@L.T("كلمتا المرور غير متطابقتين.", "The two passwords are not the same.")</p>
+              }
+            </div>
+
+            @if (WithId)
+            {
+                <div class="field span-2">
+                  <label for="s-image">@L.T("صورة البطاقة الجامعية", "Picture of your university ID") <span class="req">*</span></label>
+                  <span class="hint">@L.T("صورة واضحة يظهر فيها اسمك واسم جامعتك. لا يراها إلا مسؤولو المنصة، وتُحذف بعد مدة محدودة من القرار.", "A clear picture that shows your name and your university. Only the platform's admins can see it, and it is deleted a limited time after the decision.")</span>
+                  <div class="upload">
+                    <InputFile @key="picker" id="s-image" accept="@PickedImage.Accept" OnChange="ImagePicked"
+                               aria-invalid="@(ImageProblem is null ? null : "true")" aria-describedby="s-image-note" />
+                    <Icon Name="@(image is null ? "cloud-upload" : "file-check")" />
+                    @if (image is null)
+                    {
+                        <strong>@L.T("اسحب الصورة هنا أو اضغط لاختيارها", "Drop the picture here or press to choose it")</strong>
+                        <span>@L.T("JPEG أو PNG أو WebP، حتى 5 ميغابايت", "JPEG, PNG or WebP, up to 5 MB")</span>
+                    }
+                    else
+                    {
+                        <strong class="upload-name" dir="auto">@image.Name</strong>
+                        <span>@SizeText(image.Size) · @L.T("اضغط لاختيار صورة أخرى", "press to choose another picture")</span>
+                    }
+                  </div>
+                  @if (ImageProblem is { } problem)
+                  {
+                      <p class="field-problem" id="s-image-note"><Icon Name="circle-alert" />@problem</p>
+                  }
+                </div>
+            }
           </div>
-        </div>
-        <div class="field">
-          <label for="c-location">موقع الشركة <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="map-pin" /><input id="c-location" type="text" placeholder="أدخل موقع الشركة"></div>
-        </div>
-        <div class="field">
-          <label for="c-about">معلومات إضافية <span class="optional">(اختياري)</span></label>
-          <div class="input-box textarea-box"><Icon Name="file-text" /><textarea id="c-about" placeholder="اكتب نبذة مختصرة عن شركتك"></textarea></div>
-        </div>
-        <div class="field span-2">
-          <label>التحقق من هوية الشركة <span class="req">*</span></label>
-          <span class="hint">يرجى إرفاق المستندات المطلوبة للتحقق من شركتك</span>
-          <label class="upload">
-            <input type="file" multiple>
-            <Icon Name="cloud-upload" />
-            <strong>اسحب الملفات هنا أو اختر الملفات</strong>
-            <span>(مثل السجل التجاري أو شهادة التأسيس)</span>
-          </label>
-        </div>
-      </div>
-      <p class="review-note"><Icon Name="info" /><span>سيتم رفع طلبك لنتمكن من مراجعته والتحقق من هوية الشركة.</span></p>
-      <button type="submit" class="btn btn-primary btn-block"><Icon Name="send" />إنشاء طلب حساب شركة</button>
-    </form>
 
-    <!-- ============ University form ============ -->
-    <form class="role-form form-university" @onsubmit:preventDefault>
-      <h2 class="form-title"><Icon Name="landmark" />معلومات الجامعة</h2>
-      <div class="form-grid">
-        <div class="field">
-          <label for="u-name">اسم الجامعة <span class="req">*</span></label>
-          <SearchSelect List="universities" Id="u-name" Icon="landmark" Placeholder="ابحث عن اسم الجامعة..." />
-        </div>
-        <div class="field">
-          <label for="u-email">البريد الإلكتروني الرسمي <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="mail" /><input id="u-email" type="email" placeholder="innovation@university.edu.jo" dir="ltr"></div>
-        </div>
-        <div class="field">
-          <label for="u-pass">كلمة المرور <span class="req">*</span></label>
-          <PasswordInput Id="u-pass" Icon="lock" Placeholder="أدخل كلمة المرور" />
-        </div>
-        <div class="field">
-          <label for="u-pass2">تأكيد كلمة المرور <span class="req">*</span></label>
-          <PasswordInput Id="u-pass2" Icon="lock-keyhole" Placeholder="أعد إدخال كلمة المرور" />
-        </div>
-        <div class="field">
-          <label for="u-city">المدينة <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="map-pin" /><input id="u-city" type="text" placeholder="مثال: إربد"></div>
-        </div>
-        <div class="field">
-          <label for="u-phone">رقم الهاتف <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="phone" /><input id="u-phone" type="tel" placeholder="+962 2 XXX XXXX" dir="ltr"></div>
-        </div>
-        <div class="field span-2">
-          <label for="u-contact">اسم المسؤول عن التواصل <span class="req">*</span></label>
-          <div class="input-box"><Icon Name="user-check" /><input id="u-contact" type="text" placeholder="مثال: د. سارة أحمد — مكتب الابتكار"></div>
-        </div>
-        <div class="field span-2">
-          <label>التحقق من هوية الجامعة <span class="req">*</span></label>
-          <span class="hint">يرجى إرفاق كتاب رسمي من الجامعة يفوّض الجهة المسؤولة عن الحساب</span>
-          <label class="upload">
-            <input type="file" multiple>
-            <Icon Name="cloud-upload" />
-            <strong>اسحب الملفات هنا أو اختر الملفات</strong>
-            <span>(PDF أو صور)</span>
-          </label>
-        </div>
-      </div>
-      <p class="review-note"><Icon Name="info" /><span>سيتم رفع طلبك لنتمكن من مراجعته والتحقق من هوية الجامعة.</span></p>
-      <button type="submit" class="btn btn-primary btn-block"><Icon Name="send" />إنشاء طلب حساب جامعة</button>
-    </form>
+          @if (error is not null)
+          {
+              <div class="form-error">
+                <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+                @if (error.Status == 409)
+                {
+                    <p><a href="login">@L.T("سجّل الدخول بهذا البريد", "Sign in with this email")</a> @L.T("لفتح حسابك أو لمعرفة حالة طلبك.", "to open your account or to see where your application stands.")</p>
+                }
+              </div>
+          }
+          <button type="submit" class="btn btn-primary btn-block" disabled="@(working || ApiProblem.Blocks(error, Time))">
+            @if (working)
+            {
+                <Icon Name="loader" class="spin" />@(uploaded is { } percent
+                    ? L.T($"جارٍ رفع الصورة... {percent}%", $"Uploading the picture... {percent}%")
+                    : L.T("جارٍ الإرسال...", "Sending..."))
+            }
+            else if (WithId)
+            {
+                <Icon Name="send" />@L.T("إرسال الطلب", "Send the application")
+            }
+            else
+            {
+                @L.T("إنشاء الحساب", "Create account")
+            }
+          </button>
+          @if (working && WithId)
+          {
+              <p class="hint sending" role="status">@L.T("قد يستغرق الإرسال دقيقة. أبقِ الصفحة مفتوحة.", "This can take a minute. Keep the page open.")</p>
+          }
+        </form>
 
-    <p class="auth-switch">لديك حساب بالفعل؟ <a href="login">تسجيل الدخول</a></p>
+        <LegalNote />
+        <p class="auth-switch">@L.T("لديك حساب بالفعل؟", "Already have an account?") <a href="login">@L.T("تسجيل الدخول", "Sign in")</a></p>
+        <p class="auth-switch auth-note">@L.T("الشركات والجامعات تُضاف من قِبل إدارة المنصة.", "Companies and universities are added by the platform's admins.")</p>
+    }
   </section>
 
   <!-- ================= Side visual ================= -->
   <aside class="auth-side">
-    <span class="side-badge">انضم إلى منصة TalentBridge</span>
-    <h2>ابدأ رحلتك نحو<br>مستقبل أفضل</h2>
-    <p>سواء كنت طالباً أو شركة أو جامعة، يمكنك الانضمام إلى TalentBridge والاستفادة من الفرص والتحديات الحقيقية التي تربط التعليم بسوق العمل.</p>
+    <span class="side-badge">@L.T("انضم إلى منصة TalentBridge", "Join TalentBridge")</span>
+    <h2>@L.T("ابدأ رحلتك نحو", "Start your journey to")<br>@L.T("مستقبل أفضل", "a better future")</h2>
+    <p>@L.T("انضم إلى TalentBridge واعمل مع زملائك على تحديات حقيقية من الشركات والجامعات، تربط دراستك بسوق العمل.", "Join TalentBridge and work with other students on real challenges from companies and universities that connect your studies with work.")</p>
 
-    <div class="side-image"><img src="assets/hero-reference.jpg" alt="طلاب جامعيون يعملون معاً"></div>
+    <div class="side-image"><img src="@(L.IsEnglish ? "assets/hero-reference-en.jpg" : "assets/hero-reference.jpg")" alt="@L.T("طلاب جامعيون يعملون معاً", "University students working together")"></div>
 
     <div class="side-features">
       <div>
         <span class="side-icon blue"><Icon Name="users" /></span>
-        <strong>تعاون</strong>
-        <small>بين الشركات والجامعات والطلاب</small>
+        <strong>@L.T("تعاون", "Collaboration")</strong>
+        <small>@L.T("بين الشركات والجامعات والطلاب", "between companies, universities and students")</small>
       </div>
       <div>
         <span class="side-icon green"><Icon Name="lightbulb" /></span>
-        <strong>ابتكار وحلول</strong>
-        <small>للتحديات الواقعية</small>
+        <strong>@L.T("ابتكار وحلول", "New solutions")</strong>
+        <small>@L.T("للتحديات الواقعية", "to real challenges")</small>
       </div>
       <div>
         <span class="side-icon purple"><Icon Name="briefcase" /></span>
-        <strong>توظيف وتدريب</strong>
-        <small>فرص حقيقية للمستقبل</small>
+        <strong>@L.T("توظيف وتدريب", "Jobs and training")</strong>
+        <small>@L.T("فرص حقيقية للمستقبل", "real chances for the future")</small>
       </div>
     </div>
   </aside>
 </main>
+
+@code {
+
+
+    /// <summary>Loading: whether this tab has started a registration is not known yet.</summary>
+    private enum Stage { Loading, Email, Code, Details }
+
+    /// <summary>What was sent, once the API has it.</summary>
+    private sealed record Done(string Email, bool WithId);
+
+    private enum Refused { None, Size, Type, Unreadable }
+
+    private bool asksForId; // opened at /apply
+    private Stage stage;
+    private StartedRegistration? started; // kept in the browser: the address, its code and the proof
+    private string? code;
+    private bool sentAgain, fromResend;   // a new code is on its way; the error is about asking for one
+    private SearchField<UniversityOption>? universityField;
+    private SearchField<MajorChoice>? majorField;
+    private NewPasswordInput? newPassword;
+    private Picked<UniversityOption>? university; // with no Item: a typed name that is not in the list
+    private Picked<MajorChoice>? major;
+    private IReadOnlyList<MajorChoice> majors = [];
+    private bool majorsFailed;
+    private string? fullName, email, password, repeated;
+    private IBrowserFile? image;
+    private Refused refused; // why the last picture was not taken
+    private int? uploaded;   // how much of the picture is here, in percent, while it is on its way
+    private int picker;      // a new file field after a refused picture, or the same file could not be picked again
+
+    private bool tried, working, toProblem, toImage, toTitle, toCode;
+    private ApiError? error;
+    private Done? done;
+    private ElementReference title;
+
+    private DateTime Now => Time.GetUtcNow().UtcDateTime;
+    private DateTime? ResendAt => fromResend && error?.RetryAt is { } later && later > started!.ResendAt ? later : started!.ResendAt;
+
+    private bool WithId => university is null ? asksForId : university.Item is not { IsPartner: true };
+    private string? Domain => university?.Item is { IsPartner: true } partner ? partner.EmailDomain?.Trim() : null;
+
+    private string Title => done switch
+    {
+        { WithId: true } => L.T("وصل طلبك", "We have your application"),
+        { WithId: false } => L.T("أصبح حسابك جاهزاً", "Your account is ready"),
+        null when stage == Stage.Code => L.T("تأكيد بريدك الإلكتروني", "Confirm your email"),
+        null when WithId => L.T("التقديم بالبطاقة الجامعية", "Apply with your university ID"),
+        null => L.T("إنشاء حساب طالب", "Create a student account"),
+    };
+
+    // What the browser does not check itself
+    private bool NameMissing => tried && string.IsNullOrWhiteSpace(fullName);
+    private bool OtherDomain => Domain is not null && !string.IsNullOrWhiteSpace(email) && !email.Trim().EndsWith("@" + Domain, StringComparison.OrdinalIgnoreCase);
+    private bool PasswordsDiffer => !string.IsNullOrEmpty(repeated) && repeated != password;
+    private string? ImageProblem => refused switch
+    {
+        Refused.Size => L.T("الصورة أكبر من 5 ميغابايت. صغّرها (قصّها أو خفّض جودتها) ثم اخترها من جديد.", "The picture is larger than 5 MB. Make it smaller (crop it or lower its quality), then choose it again."),
+        Refused.Type => L.T("نوع الملف غير مقبول. اختر صورة JPEG أو PNG أو WebP.", "This type of file is not accepted. Choose a JPEG, PNG or WebP picture."),
+        Refused.Unreadable => L.T("تعذّرت قراءة الصورة. اخترها من جديد.", "The picture could not be read. Choose it again."),
+        _ => tried && image is null ? L.T("أرفق صورة بطاقتك الجامعية.", "Attach a picture of your university ID.") : null,
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        universities = new UniversitySearch(Api);
+        // Already signed in: straight to the account's page, as on the sign-in page.
+        if (Session.Account is { } account)
+            Nav.NavigateTo(account.HomePath);
+        asksForId = PageAt(Nav.Uri) == "apply";
+        Nav.LocationChanged += OnAddressChanged;
+
+        started = await Kept.LoadAsync();
+        if (started is not null)
+            (university, email) = (new(started.UniversityName, started.Listed), started.Email);
+        stage = started switch
+        {
+            not null when started.IsConfirmed(Now) => Stage.Details,
+            not null when started.AwaitsCode(Now) => Stage.Code,
+            _ => Stage.Email, // with the address filled in, when there was one
+        };
+        await LoadMajorsAsync();
+    }
+
+    // Blazor does not draw a page again when only the address changes: from /apply to /register, or the same link once more.
+    private void OnAddressChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(() =>
+    {
+        var page = PageAt(e.Location);
+        if (page is not ("register" or "apply"))
+            return; // on the way to another page
+        asksForId = page == "apply";
+        if (done is not null) // the header's link on the result: an empty form
+            (done, university, major, majors, fullName, email, code, tried, stage) = (null, null, null, [], null, null, null, false, Stage.Email);
+        StateHasChanged();
+    });
+
+    private string PageAt(string address) => Nav.ToBaseRelativePath(address).Split('?', '#')[0].Trim('/').ToLowerInvariant();
+
+    protected override void OnDispose() => Nav.LocationChanged -= OnAddressChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (toProblem || toImage)
+        {
+            var field = toImage ? "s-image" : null; // null: the first one with a problem
+            toProblem = toImage = false;
+            await Js.InvokeVoidAsync("tb.focusProblem", field);
+        }
+        if (toTitle)
+        {
+            toTitle = false;
+            await Js.InvokeVoidAsync("tb.showResult", title);
+        }
+        if (toCode)
+        {
+            toCode = false;
+            await Js.InvokeVoidAsync("tb.focusProblem", "s-code");
+        }
+    }
+
+    // ---------- the lists ----------
+
+    private UniversitySearch universities = default!;
+
+    private async Task LoadMajorsAsync()
+    {
+        (major, majors, majorsFailed) = (null, [], false);
+        if (university is not { Item: { } picked })
+            return;
+        var colleges = await Api.GetAsync<List<CollegeOption>>($"api/universities/{picked.Id}/colleges", ApiAuth.None);
+        if (university?.Item != picked)
+            return; // another one was picked in the meantime
+        majorsFailed = !colleges.Succeeded;
+        majors = MajorChoice.Of(colleges.Value);
+    }
+
+    private Task<IReadOnlyList<MajorChoice>?> FindMajorsAsync(string typed, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<MajorChoice>?>(MajorChoice.Find(majors, typed));
+
+    // ---------- the picture ----------
+
+    private void ImagePicked(InputFileChangeEventArgs e)
+    {
+        image = null;
+        refused = Refused.None;
+        if (e.FileCount == 0)
+            return; // the file window was closed without a choice
+        var file = e.GetMultipleFiles(e.FileCount)[0];
+        if (file.Size > PickedImage.MaxBytes)
+            Refuse(Refused.Size);
+        else if (file.ContentType.Length > 0 && !PickedImage.IsAcceptedType(file.ContentType))
+            Refuse(Refused.Type);
+        else
+            image = file;
+    }
+
+    private void Refuse(Refused why)
+    {
+        (image, refused, toImage) = (null, why, true);
+        picker++;
+    }
+
+    private async Task<byte[]?> ReadImageAsync()
+    {
+        try
+        {
+            return await PickedImage.ReadAsync(image!, percent => { uploaded = percent; StateHasChanged(); });
+        }
+        finally
+        {
+            uploaded = null;
+            StateHasChanged(); // the picture is here, but the API may take half a minute to check it
+        }
+    }
+
+    private string SizeText(long bytes) => bytes < 1024 * 1024
+        ? L.T($"{L.Number(Math.Max(1, bytes / 1024))} كيلوبايت", $"{L.Number(Math.Max(1, bytes / 1024))} KB")
+        : L.T($"{bytes / 1024.0 / 1024:0.0} ميغابايت", $"{bytes / 1024.0 / 1024:0.0} MB");
+
+    // ---------- step 1: the email address ----------
+
+    private async Task SendEmailAsync()
+    {
+        if (working)
+            return; // pressed twice before the button was drawn as disabled
+        (error, fromResend) = (null, false);
+        if (university is null || universityField!.Unresolved || OtherDomain)
+        {
+            toProblem = true;
+            return;
+        }
+
+        // Back from a later step without another address: the code that was sent, or the proof, still counts.
+        if (started is not null && string.Equals(started.Email, email!.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            if (started.IsConfirmed(Now))
+            {
+                await KeepAsync(started with { UniversityName = university.Name, Listed = university.Item });
+                Open(Stage.Details);
+                return;
+            }
+            if (started.AwaitsCode(Now) && started.UniversityName == university.Name && started.Listed == university.Item)
+            {
+                Open(Stage.Code);
+                return;
+            }
+        }
+        if (await SendCodeAsync(email!.Trim()))
+            Open(Stage.Code);
+    }
+
+    private async Task SendAgainAsync()
+    {
+        if (working)
+            return;
+        (error, fromResend, sentAgain) = (null, true, false);
+        if (await SendCodeAsync(started!.Email))
+            (code, sentAgain, fromResend, toCode) = (null, true, false, true);
+    }
+
+    private async Task<bool> SendCodeAsync(string address)
+    {
+        working = true;
+        try
+        {
+            var answer = await Api.PostAsync<EmailCodeResponse>("api/auth/email-code",
+                new { email = address, universityId = university!.Item?.Id, language = L.Current }, ApiAuth.None);
+            error = answer.Error;
+            if (answer.Value is not { } sent)
+                return false;
+            await KeepAsync(new StartedRegistration(sent.Email, university.Name, university.Item, sent.AttemptId, sent.ExpiresAt, sent.ResendAt));
+            return true;
+        }
+        finally
+        {
+            working = false;
+        }
+    }
+
+    private async Task ConfirmCodeAsync()
+    {
+        if (working)
+            return;
+        (error, fromResend, sentAgain, working) = (null, false, false, true);
+        try
+        {
+            var answer = await Api.PostAsync<EmailProofResponse>("api/auth/email-code/confirm",
+                new { attemptId = started!.AttemptId, code = code!.Trim() }, ApiAuth.None);
+            error = answer.Error;
+            if (answer.Value is not { } proof)
+            {
+                toCode = true;
+                return;
+            }
+            await KeepAsync(started with { Proof = proof.EmailProof, ProofExpiresAt = proof.ExpiresAt });
+            Open(Stage.Details);
+        }
+        finally
+        {
+            working = false;
+        }
+    }
+
+    private void ChangeEmail()
+    {
+        (university, email) = (new(started!.UniversityName, started.Listed), started.Email);
+        Open(Stage.Email);
+    }
+
+    private void Open(Stage next)
+    {
+        (stage, tried, error, code, sentAgain, fromResend) = (next, false, null, null, false, false);
+        (image, refused) = (null, Refused.None); // the file field is a new one
+        (toCode, toTitle) = (next == Stage.Code, next != Stage.Code);
+    }
+
+    private Task KeepAsync(StartedRegistration registration) => Kept.SaveAsync(started = registration);
+
+    // ---------- step 2: the account or the application ----------
+
+    private async Task SubmitAsync()
+    {
+        if (working)
+            return;
+        tried = true;
+        error = null;
+        if (majorField is { Unresolved: true } && majors.Count > 0 || NameMissing || !newPassword!.Accepts() || PasswordsDiffer || WithId && image is null)
+        {
+            toProblem = true;
+            return;
+        }
+        working = true;
+        try
+        {
+            // Known here already, so a picture is not uploaded for nothing.
+            var refusal = started!.IsConfirmed(Now)
+                ? await (WithId ? ApplyAsync() : RegisterAsync())
+                : new ApiError(403, ApiTitles.EmailProofExpired, null, new Dictionary<string, string[]>(), null, Now);
+            if (refusal is { Status: 403, Title: ApiTitles.EmailProofExpired or ApiTitles.EmailNotConfirmed })
+            {
+                started = null;
+                await Kept.ClearAsync();
+                Open(Stage.Email); // the name and the passwords stay for the second step
+            }
+            error = refusal;
+        }
+        finally
+        {
+            working = false;
+        }
+    }
+
+    // Flow 1: the account opens at once.
+    private async Task<ApiError?> RegisterAsync()
+    {
+        var answer = await Api.PostAsync<RegisteredResponse>("api/auth/register",
+            new { email = started!.Email, password, fullName, organizationId = university!.Item!.Id, emailProof = started.Proof, majorId = major?.Item?.Id }, ApiAuth.None);
+        if (answer.Succeeded)
+            await FinishAsync(answer.Value!.Email, withId: false);
+        return answer.Error;
+    }
+
+    // Flow 9: an Admin decides. The picture is not kept here.
+    private async Task<ApiError?> ApplyAsync()
+    {
+        var bytes = await ReadImageAsync();
+        if (bytes is null || PickedImage.TypeOf(bytes) is not { } type)
+        {
+            Refuse(bytes is null ? Refused.Unreadable : Refused.Type);
+            return null;
+        }
+
+        using var form = new MultipartFormDataContent();
+        form.Add(new StringContent(started!.Email), "Email");
+        form.Add(new StringContent(started.Proof!), "EmailProof");
+        form.Add(new StringContent(password!), "Password");
+        form.Add(new StringContent(fullName!), "FullName");
+        if (university!.Item is { } listed)
+            form.Add(new StringContent(listed.Id.ToString()), "UniversityId");
+        else
+            form.Add(new StringContent(university.Name), "NewUniversityName");
+        if (major?.Item is { } chosen)
+            form.Add(new StringContent(chosen.Id.ToString()), "MajorId");
+        form.Add(new StringContent(L.Current), "Language"); // of the email with the result (D104)
+        var picture = new ByteArrayContent(bytes);
+        picture.Headers.ContentType = new MediaTypeHeaderValue(type);
+        form.Add(picture, "Proof", "id-image"); // not the file's own name: it may say more than the student wants
+
+        var answer = await Api.PostFormAsync<ApplicationReceivedResponse>("api/verifications", form);
+        if (answer.Succeeded)
+            await FinishAsync(answer.Value!.Email, withId: true);
+        return answer.Error;
+    }
+
+    private async Task FinishAsync(string sentEmail, bool withId)
+    {
+        done = new Done(sentEmail, withId);
+        SignIn.NewEmail = sentEmail; // the sign-in page fills it in
+        password = repeated = null;  // never kept longer than needed
+        image = null;
+        started = null;
+        toTitle = true;
+        await Kept.ClearAsync();
+    }
+}

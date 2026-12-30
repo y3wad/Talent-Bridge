@@ -54,6 +54,12 @@ public class OrganizationsController(OrganizationService organizations, ViewerRe
         WithViewer(async v => this.ToActionResult(await organizations.AddRepresentativeAsync(v, id, request, ct),
             r => StatusCode(StatusCodes.Status201Created, r)), ct);
 
+    /// <summary>Rename a representative (D107): Admins, or the university's lead for its college representatives.</summary>
+    [HttpPut("{id:int}/representatives/{representativeId:int}")]
+    [Authorize(Roles = Members)]
+    public Task<IActionResult> RenameRepresentative(int id, int representativeId, RenameRepresentativeRequest request, CancellationToken ct) =>
+        WithViewer(async v => this.ToActionResult(await organizations.RenameRepresentativeAsync(v, id, representativeId, request, ct), Ok), ct);
+
     /// <summary>Admin or the university's lead: move a college representative to another college.</summary>
     [HttpPut("{id:int}/representatives/{representativeId:int}/college")]
     [Authorize(Roles = Members)]

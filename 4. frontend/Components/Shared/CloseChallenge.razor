@@ -1,0 +1,34 @@
+@* Closes an open challenge before its end, or one whose deadline has passed without a winner (UC8, D39, D62, D118). It cannot be
+   opened again. Only for an open challenge: a blocked one that is closed would be shown to other organizations. *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject ApiClient Api
+@inject VisitorClock Clock
+
+<section class="panel">
+  <h2><Icon Name="lock" />@L.T("إغلاق التحدي", "Close the challenge")</h2>
+  <p class="small-note">@(Challenge.IsRunning(Clock.UtcNow)
+      ? L.T("لن تستطيع الفرق تسليم حلول بعد الإغلاق، ولا يُفتح التحدي من جديد. ما سُلّم يُقيَّم كالمعتاد، ويبدأ تقييمه فوراً.", "After that, teams cannot send solutions any more, and the challenge cannot be opened again. Solutions that were sent can be scored at once.")
+      : L.T("انتهت المهلة. أغلقه إن انتهى العمل عليه دون فائز. ويبقى تقييم الحلول واختيار الفائز ممكناً.", "The deadline has passed. Close it when the work on it is over without a winner. Scoring and choosing a winner stay possible."))</p>
+  <ConfirmButton Class="btn btn-outline btn-block" Disabled="working" Question="@L.T("إغلاق التحدي نهائياً؟", "Close it for good?")" Answer="@L.T("إغلاق", "Close")" OnConfirmed="CloseAsync"><Icon Name="lock" />@L.T("إغلاق التحدي", "Close the challenge")</ConfirmButton>
+  <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ChallengeResponse Challenge { get; set; } = default!;
+    [Parameter, EditorRequired] public EventCallback<ChallengeResponse> OnClosed { get; set; }
+
+    private bool working;
+    private ApiError? error;
+
+    private async Task CloseAsync()
+    {
+        if (working)
+            return;
+        working = true;
+        var result = await Api.PostAsync<ChallengeResponse>($"api/challenges/{Challenge.Id}/close");
+        (working, error) = (false, result.Error);
+        if (result.Value is { } closed)
+            await OnClosed.InvokeAsync(closed);
+    }
+}

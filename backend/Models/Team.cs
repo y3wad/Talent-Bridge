@@ -142,6 +142,25 @@ public class Team
     }
 
     /// <summary>
+    /// Somebody's account is deleted (D130): when they lead the team, the member who joined first after them leads it from now
+    /// on. False when nobody else is in the team.
+    /// </summary>
+    public bool HandOverFrom(string studentEmail)
+    {
+        var email = EmailNormalizer.Normalize(studentEmail);
+        var next = _members.Where(m => m.StudentEmail != email).OrderBy(m => m.JoinedAt).ThenBy(m => m.StudentEmail, StringComparer.Ordinal).FirstOrDefault();
+        if (next is null)
+            return false;
+        if (CreatedByEmail == email)
+        {
+            _members.Single(m => m.StudentEmail == email).MemberRole = MemberRole.Member;
+            next.MemberRole = MemberRole.Leader;
+            CreatedByEmail = next.StudentEmail;
+        }
+        return true;
+    }
+
+    /// <summary>
     /// The leader asks to represent a university (D47). The service checks that every member comes from it.
     /// Allowed when there is no request yet or the last one was declined.
     /// </summary>

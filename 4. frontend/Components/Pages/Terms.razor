@@ -1,0 +1,64 @@
+@* The rules of the platform (D126). A draft for legal review: what only a lawyer or the owner can decide is marked. *@
+@page "/terms"
+@attribute [Translated]
+@layout PublicLayout
+@inherits TranslatedComponent
+
+<main class="container legal">
+<LegalPage Title="@L.T("شروط الاستخدام", "Terms of use")">
+  <h2>@L.T("ما هي TalentBridge", "What TalentBridge is")</h2>
+  <p>@L.T("تنشر الشركات والجامعات تحديات، ويحلّها الطلاب في فرق، ويحصلون على ملاحظات مكتوبة، وقد يفوزون بجوائز وتصلهم عروض عمل.", "Companies and universities post challenges. Students solve them in teams, get written feedback, and can win rewards and get job offers.")</p>
+  <p>@L.T("للأسئلة:", "For questions:") <ContactAddress /></p>
+
+  <h2>@L.T("حسابك", "Your account")</h2>
+  <ul>
+    <li>@L.T("يسجّل طلاب الجامعات الشريكة ببريدهم الجامعي. ويقدّم غيرهم طلباً بصورة البطاقة الجامعية، ويقرّر فريقنا فيه. ويضيف فريقنا الشركات والجامعات.", "Students of partner universities register with their university email address. Others apply with a picture of their university ID, and our team decides. Companies and universities are added by our team.")</li>
+    <li>@L.T("سجّل باسمك الحقيقي وببياناتك أنت، وبحساب واحد.", "Register with your real name and your own details, and with one account.")</li>
+    <li>@L.T("احتفظ بكلمة مرورك ورموزك لنفسك. وإن عرفها غيرك فغيّر كلمة المرور فوراً وأخبرنا.", "Keep your password and your codes to yourself. If somebody else knows them, change the password at once and tell us.")</li>
+  </ul>
+
+  <h2>@L.T("التحديات", "Challenges")</h2>
+  <ul>
+    <li>@L.T("لا تنشر الجهة إلا ما يحق لها نشره.", "An organization posts only what it is allowed to share.")</li>
+    <li>@L.T("يُفحص كل تحدٍ آلياً عند نشره. وما لا يجتاز الفحص لا يظهر للطلاب إلا إذا راجعه فريقنا وفتحه.", "Every challenge is checked automatically when it is posted. What does not pass is not shown to students unless our team has reviewed and opened it.")</li>
+  </ul>
+
+  <h2>@L.T("الفرق والحلول", "Teams and solutions")</h2>
+  <ul>
+    <li>@L.T("يتكوّن الفريق لتحدٍ واحد، ولك فريق واحد في كل تحدٍ. ويرسل الفريق حلاً واحداً قبل الموعد النهائي، على شكل رابط إلى عمله. أبقِ الرابط يعمل إلى أن تظهر النتيجة.", "A team is made for one challenge, and you can be in one team for each. A team sends one solution before the deadline, as a link to its work. Keep the link working until the result is there.")</li>
+    <li>@L.T("أرسلوا عملكم أنتم، واذكروا مصدر ما أخذتموه من غيركم.", "Send your own work, and name the source of what comes from others.")</li>
+    <li><OpenPoint>@L.T("لمن حقوق الحل، قبل الفوز وبعده", "who holds the rights in a solution, before and after it wins")</OpenPoint></li>
+  </ul>
+
+  <h2>@L.T("التقييم والفائزون والجوائز", "Reviews, winners and rewards")</h2>
+  <ul>
+    <li>@L.T("تقيّم الجهة التي نشرت التحدي الحلول وتختار الفائز.", "The organization that posted the challenge reviews the solutions and chooses the winner.")</li>
+    <li>@L.T("بعد النتيجة يقرأ الفريق الملاحظات المكتوبة على حلّه، دون الدرجات.", "After the result, a team reads the written feedback on its solution, without the points.")</li>
+    <li>@L.T("الجوائز من الجهة التي وعدت بها. ولا تمر أي أموال عبر الموقع.", "Rewards come from the organization that promised them. No money passes through the site.")</li>
+  </ul>
+
+  <h2>@L.T("عروض العمل", "Job offers")</h2>
+  <p>@L.T("عرض العمل من الشركة. تقبله أو ترفضه مرة واحدة في الموقع، وما بعد ذلك، ومنه العقد، بينك وبين الشركة.", "A job offer comes from the company. You accept or decline it once on the site. Everything after that, the contract included, is between you and the company.")</p>
+
+  <h2>@L.T("ما لا يجوز", "What is not allowed")</h2>
+  <ul>
+    <li>@L.T("بيانات كاذبة، أو التسجيل باسم شخص آخر، أو بطاقة ليست لك.", "False details, registering in somebody else's name, or an ID that is not yours.")</li>
+    <li>@L.T("الإساءة إلى الآخرين، في النصوص أو الصور.", "Insulting others, in words or pictures.")</li>
+    <li>@L.T("صور ليس لك حق استخدامها.", "Pictures that you have no right to use.")</li>
+    <li>@L.T("روابط أو ملفات ضارة.", "Harmful links or files.")</li>
+    <li>@L.T("محاولة دخول حسابات الآخرين، أو تعطيل الموقع.", "Trying to get into other people's accounts, or to disturb the site.")</li>
+  </ul>
+
+  <h2>@L.T("ما قد يفعله فريقنا", "What our team can do")</h2>
+  <p>@L.T("يستطيع فريقنا إيقاف تحدٍ، وحذف صورة أو خلفية، ورفض طلب تسجيل، وتعطيل حساب أو أرشفته. ولا نحذف حساباً نهائياً إلا إن طلب صاحبه. وإن رأيت أننا أخطأنا فراسلنا:", "Our team can block a challenge, remove a photo or a background, refuse an application, and disable or archive an account. We delete an account permanently only when its owner asks for it. If you think that we were wrong, write to us:") <ContactAddress /></p>
+
+  <h2>@L.T("حدود الخدمة", "Limits of the service")</h2>
+  <p>@L.T("قد ينقطع الموقع، وقد يخطئ الفحص الآلي. ونصحّح الخطأ حين نعلم به.", "The site can be interrupted, and an automatic check can be wrong. We correct a mistake when we learn of it.") <OpenPoint>@L.T("حدود المسؤولية", "the limits of liability")</OpenPoint></p>
+
+  <h2>@L.T("إنهاء الاستخدام", "Ending the use")</h2>
+  <p>@L.T("تستطيع التوقف في أي وقت وطلب حذف حسابك:", "You can stop at any time and ask for the deletion of your account:") <a href="privacy#deletion">@L.T("التصحيح والحذف", "Correction and deletion")</a></p>
+
+  <h2>@L.T("القانون والتعديلات", "Law and changes")</h2>
+  <p>@L.T("يدل التاريخ في أعلى الصفحة على آخر تعديل.", "The date at the top of the page shows the last change.") <OpenPoint>@L.T("القانون المطبَّق والمحاكم المختصة، وكيف نخبرك بتعديل مهم", "the law that applies, the courts, and how you hear about an important change")</OpenPoint></p>
+</LegalPage>
+</main>

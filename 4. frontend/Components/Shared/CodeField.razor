@@ -1,0 +1,16 @@
+@* The field for the 6-digit code of an authenticator app. Send Clean(code): apps show it with a space in the middle. *@
+@inherits TranslatedComponent
+
+<div class="field">
+  <label for="@Id">@(Label ?? L.T("الرمز من تطبيق المصادقة", "Code from the authenticator app"))</label>
+  <div class="input-box"><Icon Name="shield-check" /><input id="@Id" @bind:get="Value" @bind:set="v => ValueChanged.InvokeAsync(v)" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required dir="ltr"></div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    public static string Clean(string? code) => string.Concat((code ?? "").Where(c => !char.IsWhiteSpace(c)));
+}

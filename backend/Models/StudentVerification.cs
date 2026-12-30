@@ -53,6 +53,9 @@ public class StudentVerification
 
     /// <summary>Admin's note, for example the reason for a rejection. Shown to the applicant.</summary>
     public string? ReviewNote { get; private set; }
+
+    /// <summary>The website's language when the applicant applied: "ar" or "en". The email with the decision is written in it (D104).</summary>
+    public string Language { get; set; } = "ar";
     public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ReviewedAt { get; private set; }
 

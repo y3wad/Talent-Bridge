@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using backend.Models;
+using backend.Pictures;
 using backend.Support;
 
 namespace backend.Challenges;
@@ -74,7 +75,10 @@ public record ChallengeResponse(
     IReadOnlyList<string> Skills,
     ModerationInfo? Moderation);
 
-public record PagedResponse<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
+public record PagedResponse<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize) : IShowsPhotos
+{
+    void IShowsPhotos.SetPhotos(Func<string, string?> photoOf) => ShownPhotos.Set(Items, photoOf);
+}
 
 /// <summary><see cref="Source"/> is "ai" when the AI service ranked the list, or "fallback" when it was unavailable.</summary>
 public record RecommendationsResponse(string Source, IReadOnlyList<ChallengeResponse> Items);

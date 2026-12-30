@@ -26,6 +26,9 @@ erDiagram
     RefreshTokens |o--o| RefreshTokens : "replaced by"
     Accounts ||--o{ TwoFactorRecoveryCodes : "can recover with"
     Accounts ||--o{ TwoFactorEvents : "two-factor history"
+    Accounts ||--o{ TwoFactorResets : "lost the phone"
+    Accounts ||--o{ Notifications : "is told"
+    Accounts ||--o{ AccountPictures : "is shown with"
     Admins |o--o{ StudentVerifications : reviewed
     Admins |o--o{ Challenges : moderated
     Admins |o--o{ SupportThreads : "assigned to"
@@ -83,9 +86,53 @@ erDiagram
         AccountRole Role
         bool IsActive
         DateTime CreatedAt
+        DateTime LastSignInAt "nullable"
         string TwoFactorSecret "nullable, encrypted"
         DateTime TwoFactorEnabledAt "nullable"
         long TwoFactorLastTimeStep "nullable"
+        DateTime PasswordResetAt "nullable"
+        DateTime TwoFactorSuggestionDismissedAt "nullable"
+        DateTime ArchivedAt "nullable"
+        DateTime DeletedAt "nullable"
+    }
+    EmailConfirmations {
+        Guid Id PK
+        EmailCodePurpose Purpose
+        bool SendsEmail
+        string Email
+        string CodeHash
+        DateTime CreatedAt
+        DateTime ExpiresAt
+        int Tries
+        DateTime ConfirmedAt "nullable"
+        DateTime CancelledAt "nullable"
+    }
+    Notifications {
+        long Id PK
+        string AccountEmail FK
+        NotificationKind Kind
+        string Title
+        string Name "nullable"
+        string TargetId "nullable"
+        DateTime CreatedAt
+        DateTime ReadAt "nullable"
+    }
+    AccountPictures {
+        int Id PK
+        string AccountEmail FK
+        PictureKind Kind
+        string Name
+        DateTime UploadedAt
+    }
+    OutgoingEmails {
+        int Id PK
+        OutgoingEmailKind Kind
+        string Email
+        string Language
+        DateTime CreatedAt
+        int Failures
+        DateTime NextTryAt
+        DateTime SentAt "nullable"
     }
     TwoFactorRecoveryCodes {
         int Id PK
@@ -100,6 +147,15 @@ erDiagram
         TwoFactorEventKind Kind
         string ByAdminEmail "nullable"
         DateTime At
+    }
+    TwoFactorResets {
+        int Id PK
+        string AccountEmail FK
+        DateTime RequestedAt
+        DateTime TakesEffectAt
+        string CancelTokenHash UK
+        DateTime CancelledAt "nullable"
+        DateTime DoneAt "nullable"
     }
     RefreshTokens {
         int Id PK
@@ -337,12 +393,12 @@ erDiagram
 
 ## How the platform works
 
-1. Everyone who logs in has one row in **`Accounts`** (email, password hash, role, active flag). The role is `Student`, `Representative`, `Evaluator` or `Admin`. Each role has a profile row that shares the account's email. **Admins** are TalentBridge staff (site moderators and managers); their profile tells staff members apart. A disabled account (`IsActive = false`) cannot log in, and its existing sessions stop working at once. Logging in returns a short-lived access token and a **refresh token**, which is stored hashed in `RefreshTokens` and replaced on every use. The first Admin is created at startup from configuration; later Admins are added by an Admin.
+1. Everyone who logs in has one row in **`Accounts`** (email, password hash, role, active flag). The role is `Student`, `Representative`, `Evaluator` or `Admin`. Each role has a profile row that shares the account's email. **Admins** are TalentBridge staff (site moderators and managers); their profile tells staff members apart. A disabled account (`IsActive = false`) cannot log in, and its existing sessions stop working at once. An Admin can also archive an account, which hides it too, or delete it permanently when its owner asks for it (D130). Logging in returns a short-lived access token and a **refresh token**, which is stored hashed in `RefreshTokens` and replaced on every use. The first Admin is created at startup from configuration; later Admins are added by an Admin.
 2. **Organizations** are companies or universities. A **partner** university (`IsPartner = true`) has signed a collaboration agreement. Universities have no login of their own: like companies, they act through their **representatives** and **evaluators**. A university is split into **colleges**, each with its list of **majors**. It has one **lead representative** for the whole university; its other representatives each belong to one college (D55).
 3. Only **verified** students get an account. A student registers in one of two ways:
    - **Partner university:** the email must match the university's `EmailDomain`. The account is created straight away.
    - **Non-partner university:** the applicant uploads proof (a student ID). The application is stored in `StudentVerifications`, with no account yet. The AI service may flag the image as suspicious, but an **Admin** always reviews the proof. On approval, the backend creates the account and student profile, and also creates the university with `IsPartner = false` if the applicant typed in a new one, unless the Admin links a listed university instead (D53). The applicant sees the result by logging in with the email and password they applied with. A rejected applicant can apply again; every attempt is kept.
-   After registration the student completes a profile setup walkthrough, including their **skills**.
+   After the first sign-in a student goes through a short setup: the major, when none is chosen yet, and their **skills**, picked from the list (D12, D102). It can be left for later.
 4. A **representative or evaluator** posts a **challenge** for their organization, filling in the challenge template (description, deliverables, evaluation criteria and required skills).
    - A company challenge is either `Public` (straight to students) or `University`, which sends it through one partner university (`TargetUniversityId`).
    - A university can post its own challenges, either `Public` or `University` (for its own students only).
@@ -353,7 +409,8 @@ erDiagram
 8. **Evaluators** of the posting organization score submissions through **evaluations**. They are always the final evaluators, including for company challenges that go through a partner university.
 9. Review starts after the deadline. Each evaluator gives one score from 0 to 100 with two required feedback texts; the team sees only the feedback, after the result. Selecting a winner sets the challenge's `CompletedByTeamId`, grants **at least one reward**, closes the challenge, and marks the other valid submissions `NotSelected`; invalid ones are `Rejected`. `Winner` and `NotSelected` count as participation on students' profiles. A reward always goes to the whole team through its submission, records the evaluator who granted it, and stays with the submission after the challenge is finished.
 10. A company's representatives or evaluators can send **job offers** to one or more students. An offer can be linked to a win (`RewardId`, `SubmissionId`) or sent on its own, for example to a student who did not win. Each recipient accepts or declines separately. Representatives and Admins can withdraw an offer.
-11. Representatives and Admins talk through **support threads**: a real-time direct channel for problems, kept with its messages. A university's thread belongs to one college (that college's representatives and the lead see it) or is university-wide (only the lead sees it); a company's thread is seen by the whole company. Admins see every thread (D55).
+11. Students, representatives and evaluators read on the site what happened: every action that concerns somebody else writes a **notification** for them (D104). An applicant with an ID gets an email when an Admin has decided.
+12. Representatives and Admins talk through **support threads**: a real-time direct channel for problems, kept with its messages. A university's thread belongs to one college (that college's representatives and the lead see it) or is university-wide (only the lead sees it); a company's thread is seen by the whole company. Admins see every thread (D55).
 
 ## Tables
 
@@ -368,15 +425,20 @@ One row for every login. Store the email normalized (trimmed, lowercase).
 | Email | string | text | PK | Login email |
 | PasswordHash | string | text | | Hashed password. Never store plain text |
 | Role | AccountRole | text | | `Student`, `Representative`, `Evaluator` or `Admin` |
-| IsActive | bool | boolean | | `false` disables the account (it cannot log in). Used instead of deleting accounts that have history |
+| IsActive | bool | boolean | | `false` disables the account (it cannot log in). Also `false` while it is archived (`CK_Accounts_ArchivedIsInactive`) |
 | CreatedAt | DateTime | timestamptz | | Account creation time (UTC) |
+| LastSignInAt | DateTime? | timestamptz | | The last sign-in (UTC): the right password, and the code where two-factor authentication is on. A refresh and a changed password do not count. Null when there was none since the column was added on 30 December 2026 (D106) |
 | TwoFactorSecret | string? | text | | The TOTP secret, encrypted with ASP.NET Core Data Protection (D86). Set when setup starts; null when two-factor authentication is off |
 | TwoFactorEnabledAt | DateTime? | timestamptz | | When two-factor authentication was turned on by the first valid code (UTC); null while off or during setup |
 | TwoFactorLastTimeStep | long? | bigint | | The last accepted TOTP time step; a code of this step or an earlier one is refused (replay protection) |
+| PasswordResetAt | DateTime? | timestamptz | | When a new password was last chosen with a code by email (UTC, D103). For 7 days after that, two-factor authentication cannot be reset by email (D108). Null when it never happened since the column was added on 30 December 2026 |
+| TwoFactorSuggestionDismissedAt | DateTime? | timestamptz | | When a representative dismissed the suggestion to turn two-factor authentication on (UTC, D123). Null: it is still shown while two-factor authentication is off |
+| ArchivedAt | DateTime? | timestamptz | | When an Admin archived the account (UTC, D130): nobody can log in with it and no list shows it. Null when it is not archived. Also set on a deleted account (`CK_Accounts_DeletedIsArchived`) |
+| DeletedAt | DateTime? | timestamptz | | When the account was deleted permanently (UTC, D130). Set only when shared work still needs the person's name: then the row and its profile stay with the name, the organization and the role, and `Email` is a random address that ends in `@deleted.invalid`. Otherwise the row itself is gone |
 
 ### RefreshTokens
 
-One row for every refresh token issued at login or refresh. Only a hash of the token is stored. Refreshing revokes the used token and links it to its replacement (rotation). Presenting a token that was already replaced revokes every token of the account, because it may have been stolen. Logging out revokes the token, and disabling an account revokes all of its tokens.
+One row for every refresh token issued at login or refresh. Only a hash of the token is stored. Refreshing revokes the used token and links it to its replacement (rotation). Presenting a token that was already replaced revokes every token of the account, because it may have been stolen; only within 10 seconds of the swap (`Jwt:RefreshReuseGraceSeconds`) does it get the same replacement again (D94). The replacement is computed from the used token with a key only the server has, so its plain value is not stored here either. Logging out revokes the token, and disabling an account revokes all of its tokens. A job deletes tokens that expired more than 30 days ago, at startup and then once a day (D106).
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
@@ -385,8 +447,67 @@ One row for every refresh token issued at login or refresh. Only a hash of the t
 | TokenHash | string | text | Unique | SHA-256 of the token sent to the client, hex encoded |
 | CreatedAt | DateTime | timestamptz | | When it was issued (UTC) |
 | ExpiresAt | DateTime | timestamptz | | When it stops working (UTC). Set from `Jwt:RefreshTokenDays` |
-| RevokedAt | DateTime? | timestamptz | | When it was revoked (UTC): used, logged out, or account disabled |
+| RevokedAt | DateTime? | timestamptz | | When it was revoked (UTC): used, logged out, password changed (D92), 2FA reset, or account disabled. For a used token, the grace window counts from here (D94) |
 | ReplacedByTokenId | int? | integer | FK → RefreshTokens.Id | The token that replaced it on refresh. Set to null if that token is deleted |
+
+### EmailConfirmations
+
+The codes sent to an email address: before a registration or an ID application (D100), for a forgotten password (D103), and to reset two-factor authentication after a lost phone (D108). One row per code. Rows are deleted 24 hours after they were made; until then the limits per address and for the whole site are counted from them. The table has no relationship: most of these addresses have no account.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | Guid | uuid | PK | The attempt's ID, from the secure random generator. Only the browser that asked for the code gets it |
+| Purpose | EmailCodePurpose | varchar(20) | | `Registration` (also for an ID application), `PasswordReset` or `TwoFactorReset`. A code for one never works for another |
+| SendsEmail | bool | boolean | | False when a new password was asked for with an address that has no active account: no email goes out and no code fits the row, but it counts in the limits of the address. Not counted in the site's emails of the day |
+| Email | string | varchar(256) | | The address, trimmed and lowercase. Not a foreign key. Indexed with `CreatedAt` |
+| CodeHash | string | varchar(64) | | HMAC-SHA-256 of the ID and the code, hex encoded. The code itself is never stored |
+| CreatedAt | DateTime | timestamptz | | When it was sent (UTC). Indexed |
+| ExpiresAt | DateTime | timestamptz | | When it stops working (UTC). Set from `EmailCodes:LifetimeMinutes` |
+| Tries | int | integer | | How often a code was tried with it, the right one included |
+| ConfirmedAt | DateTime? | timestamptz | | When the right code came (UTC). A code works once |
+| CancelledAt | DateTime? | timestamptz | | When a newer code for the same address replaced it (UTC). A code for two-factor authentication also ends when somebody gives a valid two-factor code, or when the password is reset |
+
+### Notifications
+
+What an account is told on the site (D104). Each row is written in the same save as the action it is about. The row holds the names as they were then, and the website writes the text from the kind, in the chosen language. Rows are deleted after 90 days (`Notifications:KeepDays`). Admins get none.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | long | bigint | PK | Unique identifier; a higher one is newer. Indexed together with `AccountEmail` |
+| AccountEmail | string | text | FK → Accounts.Email | Who is told. A partial index over the unread rows gives the number on the bell |
+| Kind | NotificationKind | varchar(30) | | What happened |
+| Title | string | text | | The challenge, the position or the major it is about |
+| Name | string? | text | | The person, team, university, college or company it is about |
+| TargetId | string? | varchar(36) | | The ID of the challenge or team whose page it leads to. Plain text, not a foreign key |
+| CreatedAt | DateTime | timestamptz | | When it happened (UTC) |
+| ReadAt | DateTime? | timestamptz | | When it was opened or marked as read (UTC) |
+
+### AccountPictures
+
+The photo and the profile background of an account (D124), at most one row of each kind. The files are not in the database: the backend makes two sizes of each picture and keeps them in a folder of their own (`Pictures:RootPath`), apart from the ID pictures. The upload itself is not kept.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier |
+| AccountEmail | string | text | FK → Accounts.Email | Whose picture it is. Unique together with `Kind` |
+| Kind | PictureKind | varchar(20) | | `Photo` or `Background` |
+| Name | string | varchar(32) | | 32 random hexadecimal digits: the start of the file names. A new one for every upload. Unique |
+| UploadedAt | DateTime | timestamptz | | When it was uploaded (UTC) |
+
+### OutgoingEmails
+
+Emails without a code (D104). They wait here until there is room for them, so that codes always have their share of the day's emails. A sent row stays for 24 hours, because the emails of the last 24 hours are counted from it; a row that could not be sent for 7 days is deleted. The table has no relationship: an applicant has no account.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier; the oldest goes first |
+| Kind | OutgoingEmailKind | varchar(30) | | Which email. `ApplicationDecided` waits here. `TwoFactorReset` was sent at once (D108): its row only counts in the emails of the day |
+| Email | string | varchar(256) | | The address, trimmed and lowercase |
+| Language | string | varchar(2) | | `ar` or `en` |
+| CreatedAt | DateTime | timestamptz | | When it was written (UTC) |
+| Failures | int | integer | | How often it could not be sent |
+| NextTryAt | DateTime | timestamptz | | When it may be tried again (UTC): after 5, 10, 20 minutes and so on, at most 6 hours |
+| SentAt | DateTime? | timestamptz | | When it was sent (UTC), or may have arrived although the mail server's answer was lost. It is not sent twice |
 
 ### TwoFactorRecoveryCodes
 
@@ -402,7 +523,7 @@ One-time recovery codes for two-factor authentication (D86): 10 per account, sho
 
 ### TwoFactorEvents
 
-The record of two-factor changes (D86): turned on, turned off, a recovery code used, a new set of recovery codes, a reset by an Admin, a reset by the server command. Kept for history.
+The record of two-factor changes (D86): turned on, turned off, a recovery code used, a new set of recovery codes, a reset by an Admin, a reset by the server command, and a reset by the owner with an email code: asked for, cancelled, done (D108). Kept for history.
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
@@ -411,6 +532,20 @@ The record of two-factor changes (D86): turned on, turned off, a recovery code u
 | Kind | TwoFactorEventKind | text | | What happened |
 | ByAdminEmail | string? | varchar(256) | | The Admin who reset the account; null for every other kind. Plain text, not a foreign key, so the record outlives the Admin's account |
 | At | DateTime | timestamptz | | When it happened (UTC) |
+
+### TwoFactorResets
+
+A student or an evaluator who lost the phone and the recovery codes asked for two-factor authentication to be turned off (D108). It happens 48 hours later (`TwoFactor:ResetWait`), unless somebody cancels. A partial unique index allows one waiting request per account. Rows are deleted 30 days after they were cancelled or done; `TwoFactorEvents` keeps the history.
+
+| Column | C# type | PostgreSQL type | Key | Description |
+|---|---|---|---|---|
+| Id | int | integer | PK | Unique identifier |
+| AccountEmail | string | text | FK → Accounts.Email | Whose two-factor authentication it is |
+| RequestedAt | DateTime | timestamptz | | When the right code came (UTC) |
+| TakesEffectAt | DateTime | timestamptz | | From when it is turned off (UTC). A job looks once a minute |
+| CancelTokenHash | string | varchar(64) | Unique | SHA-256 of the secret in the email's link, hex encoded. The secret itself is not stored |
+| CancelledAt | DateTime? | timestamptz | | When it was cancelled (UTC): with the link, by a valid code or recovery code, by a new password by email, by an Admin's reset, or because the account is disabled |
+| DoneAt | DateTime? | timestamptz | | When two-factor authentication was turned off (UTC). A row has at most one of the two |
 
 ### Admins
 
@@ -495,11 +630,11 @@ Only verified students have a row. The email is the primary key and also a forei
 | FullName | string | text | | Full name |
 | PhoneNumber | string? | text | | Contact number |
 | MajorId | int? | integer | FK → Majors.Id, nullable | Major from the university's list; its college is the student's college (D55). The student picks it once, at registration or later; an ID-verified student gets the major the Admin confirmed. After that, representatives change it, across colleges by a transfer (D56) |
-| ProfileSetupCompleted | bool | boolean | | `true` once the student finishes the setup walkthrough |
+| ProfileSetupCompleted | bool | boolean | | `true` once the student finishes the setup walkthrough, which needs at least one skill (D12, D102) |
 
 ### StudentVerifications
 
-Every verification attempt, newest last. For the ID proof route this row is the application itself: it holds the applicant's data until an Admin approves it, and no account exists before then. A rejected applicant applies again by adding a new row.
+Every verification attempt, newest last. For the ID proof route this row is the application itself: it holds the applicant's data until an Admin approves it, and no account exists before then. A rejected applicant applies again by adding a new row. An Admin can delete a rejected application permanently: the row and its image are removed, not marked (D132).
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
@@ -521,10 +656,11 @@ Every verification attempt, newest last. For the ID proof route this row is the 
 | ReviewNote | string? | text | | Admin's note, shown to the applicant at login. Required for a rejection (`CK_StudentVerifications_RejectionHasNote`), optional for an approval (D53) |
 | SubmittedAt | DateTime | timestamptz | | When the attempt was made (UTC) |
 | ReviewedAt | DateTime? | timestamptz | | When it was approved or rejected (UTC) |
+| Language | string | varchar(2) | | `ar` or `en`: the language of the page the applicant used, for the email that says there is a decision (D104) |
 
 ### Skills
 
-The list of skills used on student profiles and in challenge requirements. A skill is created the first time a challenge names it; names are matched without regard to case (`c#` is `C#`).
+The list of skills used on student profiles and in challenge requirements. The list starts with common skills of every field (253, `backend/Students/SkillCatalog.cs`); every start of the backend adds those that are missing (D102). Other skills are created the first time a challenge names them; students cannot add any. Names are matched without regard to case (`c#` is `C#`). New skills are added by one request at a time (an advisory lock until the end of the transaction), so two challenges that name the same new skill at the same moment share it (D114).
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
@@ -533,7 +669,7 @@ The list of skills used on student profiles and in challenge requirements. A ski
 
 ### StudentSkills
 
-The skills on a student's profile.
+The skills on a student's profile, at most 20, picked by the student from the list (D102). Nobody else sees them; the text AI gets them for the recommendations.
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|
@@ -795,7 +931,10 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 | JobOfferStatus | `Pending`, `Accepted`, `Declined`, `Withdrawn` |
 | SupportThreadStatus | `Open`, `Closed` |
 | MajorTransferStatus | `Pending`, `Accepted`, `Declined`, `Cancelled` |
-| TwoFactorEventKind | `Enabled`, `Disabled`, `RecoveryCodeUsed`, `RecoveryCodesReplaced`, `ResetByAdmin`, `ResetByServerCommand` |
+| NotificationKind | `TeamInvitation`, `InvitationAccepted`, `InvitationDeclined`, `RepresentationApproved`, `RepresentationDeclined`, `SubmissionWon`, `SubmissionNotSelected`, `SubmissionRejected`, `JobOffer`, `JobOfferWithdrawn`, `MajorChanged`, `MajorChangeDeclined`, `ChallengeOpened`, `ChallengeBlocked`, `JobOfferAccepted`, `JobOfferDeclined`, `RepresentationRequested`, `MajorChangeRequested`, `SolutionsToScore`, `PhotoRemoved`, `BackgroundRemoved` |
+| PictureKind | `Photo`, `Background` |
+| OutgoingEmailKind | `ApplicationDecided`, `TwoFactorReset` |
+| TwoFactorEventKind | `Enabled`, `Disabled`, `RecoveryCodeUsed`, `RecoveryCodesReplaced`, `ResetByAdmin`, `ResetByServerCommand`, `ResetRequested`, `ResetCancelled`, `ResetByOwner` |
 
 ## Relationships
 
@@ -813,6 +952,9 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 | RefreshTokens | RefreshTokens | 0..1 : 0..1 (`ReplacedByTokenId`) | A used token points to the token that replaced it |
 | Accounts | TwoFactorRecoveryCodes | 1 : many (`AccountEmail`) | An account with two-factor authentication has one set of recovery codes |
 | Accounts | TwoFactorEvents | 1 : many (`AccountEmail`) | The account's two-factor history |
+| Accounts | TwoFactorResets | 1 : many (`AccountEmail`) | Resets asked for by email; at most one waits |
+| Accounts | Notifications | 1 : many (`AccountEmail`) | What the account is told on the site |
+| Accounts | AccountPictures | 1 : 0..2 (`AccountEmail`) | A photo and a background |
 | Admins | StudentVerifications | 0..1 : many (`ReviewedByAdminId`) | An Admin reviews many applications |
 | Admins | Challenges | 0..1 : many (`ModeratedByAdminId`) | An Admin can unblock or manually check challenges |
 | Admins | SupportThreads | 0..1 : many (`AssignedAdminId`) | An Admin handles many threads |
@@ -871,15 +1013,23 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 - **Naming:** no naming-convention package is needed. EF Core uses the C# names directly: `DbSet<Student> Students` becomes the `Students` table, and the `FullName` property becomes the `FullName` column. PostgreSQL folds unquoted identifiers to lowercase, so in raw SQL you must quote them (`SELECT "FullName" FROM "Students"`). Queries written through EF Core or LINQ are not affected.
 - **Enums** are stored as text through `HasConversion<string>()` and keep their C# casing in the database.
 - **Passwords** are stored only as hashes (`Accounts.PasswordHash`), never in plain text. An applicant's hash waits in `StudentVerifications.PasswordHash`: it moves to `Accounts` on approval, and a rejected application keeps it only until the retention period ends.
-- **Accounts:** every login has one `Accounts` row keyed by email and one profile row (`Admins`, `Students`, `Representatives` or `Evaluators`) that matches `Accounts.Role`. Accounts that have history are disabled (`IsActive = false`), not deleted.
-- **Sessions:** access tokens are short-lived JWTs (`Jwt:AccessTokenMinutes`, default 15) and are not stored. Refresh tokens live in `RefreshTokens`, stored only as a SHA-256 hash. Every authenticated request checks `Accounts.IsActive`, so disabling an account takes effect at once. The JWT signing key is a secret kept in user secrets or an environment variable.
+- **Accounts:** every login has one `Accounts` row keyed by email and one profile row (`Admins`, `Students`, `Representatives` or `Evaluators`) that matches `Accounts.Role`. An account is disabled (`IsActive = false`), archived (`ArchivedAt`) or deleted permanently (D130).
+- **Archived and deleted accounts (D130):** the migration `ArchivedAccounts` adds `Accounts.ArchivedAt` and `Accounts.DeletedAt` with two checks. An archived account keeps every row. A permanent deletion removes the rows that belong to the person alone: `StudentVerifications`, `AccountPictures`, `Notifications`, `RefreshTokens`, `TwoFactorRecoveryCodes`, `TwoFactorResets`, `TwoFactorEvents`, `EmailConfirmations`, `OutgoingEmails`, `StudentSkills`, `TeamInvitations` to the student and the student's `MajorTransfers`. Then it tries to delete the profile and the account. When `Restrict` stops that, because a submission, a review, a challenge, an answered job offer or a conversation points to them, the rows stay for the name, and the new address reaches every table through `ON UPDATE CASCADE`.
+- **Deleted ID applications (D132):** only a `Rejected` row can be deleted, with the row locked. The image is deleted first, then the row's `EmailConfirmations` of the kind `Registration` that are older than the application, the `OutgoingEmails` about the decision (kept when a later application of the address has a decision of its own) and the row itself. No table points to `StudentVerifications`.
+- **Sessions:** access tokens are short-lived JWTs (`Jwt:AccessTokenMinutes`, default 15) and are not stored. Refresh tokens live in `RefreshTokens`, stored only as a SHA-256 hash. Every authenticated request checks `Accounts.IsActive`, so disabling an account takes effect at once. Everything that starts, renews or ends a session first locks the account's row in `Accounts` (`SELECT … FOR UPDATE`), so these changes run one after another for one account (D94). The JWT signing key is a secret kept in user secrets or an environment variable.
+- **Email confirmation (D100):** `EmailConfirmations` keeps a keyed hash of each code, never the code. The key is derived from `Jwt:SigningKey`, so a database backup alone gives no code away. The proof of a confirmed address is a signed token and is not stored.
+- **Forgotten password (D103):** an address without an active account gets a row too, with `SendsEmail` false and the hash of a random value that is no code. So the limits, the answers and the time they take are the same for every address, and nobody can find out who has an account. The migration `EmailCodePurpose` gives the rows that exist `Registration` and `true`.
+- **Notifications and waiting emails (D104):** the migration `NotificationsAndWaitingEmails` adds both tables and `StudentVerifications.Language` (`ar` for older applications). `Notifications` cascades from `Accounts`. The emails of the last 24 hours are the rows of `EmailConfirmations` that send one, together with those of `OutgoingEmails` that were sent; both are counted under the same lock.
 - **Two-factor authentication (D86):** TOTP secrets are kept in `Accounts`, encrypted with ASP.NET Core Data Protection, whose keys live in a folder outside the database (`DataProtection:KeysPath`). A database backup without that folder cannot decrypt the secrets, so both are backed up together. Recovery codes are stored hashed; the history of changes is in `TwoFactorEvents`.
+- **A lost phone (D108):** the migration `TwoFactorSelfReset` adds `TwoFactorResets` and `Accounts.PasswordResetAt`. `DoneAt` and `CancelledAt` are set with one statement each that only touches a row where both are empty, so a request is either cancelled or done, never both. The request, the use of the code and the count of the second email are saved in one transaction, which commits only after that email was sent.
+- **Two-factor authentication for Admins only (D123):** the migration `TwoFactorSuggestion` adds `Accounts.TwoFactorSuggestionDismissedAt`.
+- **Photos and backgrounds (D124):** the migration `AccountPictures` adds the table, which cascades from `Accounts`. Replacing a picture changes the row's `Name`, then deletes the old files. A job at startup and once a day deletes files older than an hour that no row names. The database and the folder are backed up together.
 - **Primary key types:** `Challenges.Id` and `Teams.Id` are `Guid` (`uuid` in PostgreSQL), generated in the application. `Accounts.Email` and `Students.Email` are email keys, so every reference to a student (`Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `TeamInvitations.StudentEmail`, `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`) is an email.
 - **Email keys:** always trim and lowercase emails before saving, so the key stays consistent across tables. A changed email must propagate from `Accounts` to every referencing table, including through `Students`. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it in the migration SQL for every foreign key that references `Accounts.Email` or `Students.Email` (see "Working with the schema"). `StudentVerifications.Email` is a plain column, kept as it was at application time.
 - **Partner universities:** only a university can be a partner. A partner needs an `EmailDomain`. Students of non-partner universities can use the whole site except `University` challenges.
 - **Student verification:** only verified students have an account. The ID proof route is refused when the email domain matches a partner university's `EmailDomain`, and when the email already has an account or a `Pending` application. The ID image must be a JPEG, PNG or WebP image of at most 5 MB, recognised by its content. Attempts are limited per applicant email (5 per 15 minutes, refused ones included), with a wider per-IP guard (30 per 15 minutes) (configurable). The university is picked from a list that narrows as the applicant types (`GET /api/universities?search=`); when nothing matches, the typed name is kept in `NewUniversityName`. The image check runs on a separate ID verification AI, not the text AI (D53). The AI check only sets `AiSuspicious`, `AiScore` and `AiReasons`. It never approves or rejects. An Admin reviews every proof, can open the image while it is kept, and must give a note when rejecting. On approval the Admin may link a listed (non-partner) university instead of the one chosen or typed, so duplicates are not created; a tool to merge duplicate universities is future work (D53). The applicant sees the result by logging in with the email and password used to apply: login finds no account but a `Pending` or `Rejected` application, and shows its status and `ReviewNote`. A partner registration also writes a `Verified` row with method `EmailDomain`, so the history covers both routes.
 - **Proof files:** ID images are stored on the server's disk, in a private folder outside the web root, behind an `IFileStorage` interface. The database stores only the key in `ProofReference`. The image (and a rejected application's `PasswordHash`) is deleted a set number of days after the decision (`Verification:RetentionDays`, 30 by default) by a job that runs at startup and then daily, and `ProofDeletedAt` records when. Moving to cloud object storage is future work; only the `IFileStorage` implementation changes.
-- **Categories:** the AI classifier assigns one or more categories (at most five, highest scores first) when a challenge is posted or edited. If it is unsure, the poster chooses them, and `Score` stays empty. The poster can also replace the categories at any time, which clears the scores. Recommendations learn which categories a student contributes to from their team submissions, so no extra table is needed.
+- **Categories:** the AI classifier assigns one or more categories when a challenge is posted or edited. The text AI returns at most three (D58); the backend keeps the known ones, at most five, highest scores first; a poster chooses one to five. If it is unsure, the poster chooses them, and `Score` stays empty. The poster can also replace the categories at any time, which clears the scores. Recommendations learn which categories a student contributes to from their team submissions, so no extra table is needed.
 - **Low-effort challenges:** every post and every content edit first runs the template rules in the backend (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections). A rule failure blocks the challenge with `QualityScore = 0` and the rule reasons, even when the AI service is down. Then the AI check runs. A challenge that fails it gets `Status = Blocked`: hidden from students but never deleted. A passing check opens it again. An Admin can also unblock it. If the AI service is unavailable (for example during a mass failure), the new or edited challenge goes to `PendingReview`, hidden from students, and Admins check it by hand: they open it or block it with reasons. Admin decisions are recorded in `ModeratedByAdminId` and `ModeratedAt`. An unchecked version never goes live, except an Admin's own edit: Admins are trusted, so their edit opens the challenge without the checks (or keeps a closed one closed) and is recorded the same way (D62).
 - **Team aggregate:** `Team` is the aggregate root and owns its `TeamMember` rows. Members join and leave only through methods on `Team`, which enforce the rules: no duplicate members or pending invitations, the leader cannot be removed, and the creator is added as leader on creation. A student joins by accepting an invitation (`Team.Invite`, `Team.AcceptInvitation`; D42). Only the leader invites and removes members, which the service checks; a member can leave. A team belongs to one challenge, and members change only while it is `Forming`: they are fixed from submission to result, and the team is closed afterwards (D46). Representation requests also go through `Team` methods (`RequestRepresentation`, `WithdrawRepresentation`, `ApproveRepresentation`, `DeclineRepresentation`; D47). `CreatedByEmail` must always match the member whose `MemberRole` is `Leader`.
 - **Student history:** a student's record of challenges comes from `SubmissionMembers`, written when the team submits (D46), never from the team's current members.
@@ -888,8 +1038,8 @@ These are C# enums in the backend, stored as text with `HasConversion<string>()`
 - **Job offers:** only representatives and evaluators of a company can send one. `RewardId` and `SubmissionId` are either both set (offer attached to a win) or both empty (offer on its own). Representatives of that company and Admins can withdraw an offer, which sets every `Pending` recipient to `Withdrawn`.
 - **Representative console:** representatives manage their organization's evaluators and see its representatives, and its ongoing and evaluated challenges. University representatives also get a read-only list of their students with their activity: the lead sees all of the university's students, a college representative only their college's (D55). Only Admins change or disable student accounts.
 - **Colleges and representatives (D55):** an Admin creates organizations and appoints each university's lead; the lead adds colleges and their representatives, moves representatives between colleges and can disable them. Replacing the lead either moves the old lead into a college or removes them: no lead role, no college and a disabled account, with their history kept (D56). A student's college comes from their major, so it is not stored twice. Students pick their major only once; afterwards a college representative changes it within the college, a move to another college is a transfer the receiving college accepts, and the lead and Admins change it directly. An ID applicant's major is checked by the Admin against the ID image (D56). When a representative's college or lead role changes, or the account is disabled, their live support connections change groups at once.
-- **Cascade rules** should be chosen deliberately in the EF Core configuration. `TeamMembers` and `TeamInvitations` cascade from `Teams`, `SubmissionMembers` from `Submissions`, `StudentSkills` from `Students`, `ChallengeCategories` and `ChallengeSkills` from `Challenges`, `JobOfferRecipients` from `JobOffers`, `SupportMessages` from `SupportThreads`, and `RefreshTokens` and `TwoFactorRecoveryCodes` from `Accounts`. `RefreshTokens.ReplacedByTokenId` is set to null when the token it points to is deleted. Every other relationship uses `Restrict`, so deleting a team or challenge never silently deletes its submissions and evaluations.
-- **Rules enforced by the database:** besides keys and unique indexes (`Admins.Email`, `Representatives.Email`, `Evaluators.Email`, `Skills.Name`, `Categories.Name`), a partial unique index allows one lead per organization (`IX_Representatives_OneLeadPerOrganization`), expression indexes keep college names unique within a university and major names unique within a college ignoring case (`IX_Colleges_UniversityId_LowerName`, `IX_Majors_CollegeId_LowerName`; major names are also unique within the university, which the API checks), and check constraints enforce that a lead has no college (`CK_Representatives_LeadHasNoCollege`), that only a university can be a partner (`CK_Organizations_PartnerIsUniversity`), that a partner has an `EmailDomain` (`CK_Organizations_PartnerHasEmailDomain`), that `TargetUniversityId` is set exactly for `University` challenges (`CK_Challenges_TargetMatchesVisibility`), that a challenge's team size is at least 1 with the maximum not below the minimum (`CK_Challenges_TeamSize`) and its estimated hours are above 0 (`CK_Challenges_EstimatedHours`), and that a job offer has both or neither of `RewardId` and `SubmissionId` (`CK_JobOffers_WinLinkComplete`). A partial unique index (`IX_StudentVerifications_Email_Pending`) allows at most one `Pending` application per email, another (`IX_MajorTransfers_StudentEmail_Pending`) at most one `Pending` transfer per student, and a check constraint (`CK_MajorTransfers_DifferentMajors`) keeps a transfer's two majors different (D56). A major that students, transfers or applications use cannot be deleted.
+- **Cascade rules** should be chosen deliberately in the EF Core configuration. `TeamMembers` and `TeamInvitations` cascade from `Teams`, `SubmissionMembers` from `Submissions`, `StudentSkills` from `Students`, `ChallengeCategories` and `ChallengeSkills` from `Challenges`, `JobOfferRecipients` from `JobOffers`, `SupportMessages` from `SupportThreads`, and `RefreshTokens`, `TwoFactorRecoveryCodes`, `TwoFactorResets`, `Notifications` and `AccountPictures` from `Accounts`. `RefreshTokens.ReplacedByTokenId` is set to null when the token it points to is deleted. Every other relationship uses `Restrict`, so deleting a team or challenge never silently deletes its submissions and evaluations.
+- **Rules enforced by the database:** besides keys and unique indexes (`Admins.Email`, `Representatives.Email`, `Evaluators.Email`, `Skills.Name`, `Categories.Name`), a partial unique index allows one lead per organization (`IX_Representatives_OneLeadPerOrganization`), another one waiting two-factor reset per account (`IX_TwoFactorResets_Waiting`), expression indexes keep college names unique within a university and major names unique within a college ignoring case (`IX_Colleges_UniversityId_LowerName`, `IX_Majors_CollegeId_LowerName`; major names are also unique within the university, which the API checks), and check constraints enforce that a lead has no college (`CK_Representatives_LeadHasNoCollege`), that only a university can be a partner (`CK_Organizations_PartnerIsUniversity`), that a partner has an `EmailDomain` (`CK_Organizations_PartnerHasEmailDomain`), that `TargetUniversityId` is set exactly for `University` challenges (`CK_Challenges_TargetMatchesVisibility`), that a challenge's team size is at least 1 with the maximum not below the minimum (`CK_Challenges_TeamSize`) and its estimated hours are above 0 (`CK_Challenges_EstimatedHours`), that a job offer has both or neither of `RewardId` and `SubmissionId` (`CK_JobOffers_WinLinkComplete`), and that an archived account is not active and a deleted one is archived (`CK_Accounts_ArchivedIsInactive`, `CK_Accounts_DeletedIsArchived`). A partial unique index (`IX_StudentVerifications_Email_Pending`) allows at most one `Pending` application per email, another (`IX_MajorTransfers_StudentEmail_Pending`) at most one `Pending` transfer per student, and a check constraint (`CK_MajorTransfers_DifferentMajors`) keeps a transfer's two majors different (D56). A major that students, transfers or applications use cannot be deleted.
 - **Changing and deleting rewards:** rewards are never deleted by cascade (`Restrict`). Only an `Admin` (TalentBridge site moderators and managers) can change or delete a reward, through an explicit override in the API (D52). A change records the Admin and the time. Deleting a reward that a job offer is attached to keeps the offer and its answers, and clears the offer's `RewardId` and `SubmissionId` together, so it becomes an offer on its own.
 - **Timestamps** use `DateTime` mapped to `timestamptz` and are always stored in UTC (`DateTime.UtcNow`). Npgsql rejects `DateTime` values with `Kind` other than `Utc` for `timestamptz` columns.
 
@@ -910,7 +1060,7 @@ In the migration's `Up()`, recreate these foreign keys with `ON UPDATE CASCADE O
 - To `Accounts.Email`: `Admins.Email`, `Students.Email`, `Representatives.Email`, `Evaluators.Email`, `Challenges.PostedByEmail`, `JobOffers.SentByEmail`, `SupportThreads.OpenedByEmail`, `SupportMessages.SenderEmail`, `RefreshTokens.AccountEmail`, `Teams.RepresentationDecidedByEmail` (added by the `TeamsAndSubmissions` migration), `MajorTransfers.RequestedByEmail` and `MajorTransfers.DecidedByEmail` (added by the `MajorTransfers` migration), `TwoFactorEvents.AccountEmail` (added by the `TwoFactorAuthentication` migration)
 - To `Students.Email`: `Teams.CreatedByEmail`, `TeamMembers.StudentEmail`, `TeamInvitations.StudentEmail` and `SubmissionMembers.StudentEmail` (added by the `TeamsAndSubmissions` migration), `StudentSkills.StudentEmail`, `JobOfferRecipients.StudentEmail`, `SupportThreads.ReportedStudentEmail` (added by the `SupportThreadReports` migration), `MajorTransfers.StudentEmail` (added by the `MajorTransfers` migration)
 
-The exceptions are `StudentSkills.StudentEmail` (a student's skills are deleted with the student) `RefreshTokens.AccountEmail` (added by the `AddRefreshTokens` migration; tokens are deleted with their account) and `TwoFactorRecoveryCodes.AccountEmail` (added by the `TwoFactorAuthentication` migration): use `ON UPDATE CASCADE ON DELETE CASCADE` there.
+The exceptions are `StudentSkills.StudentEmail` (a student's skills are deleted with the student), `RefreshTokens.AccountEmail` (added by the `AddRefreshTokens` migration; tokens are deleted with their account), `TwoFactorRecoveryCodes.AccountEmail` (added by the `TwoFactorAuthentication` migration), `Notifications.AccountEmail` (added by the `NotificationsAndWaitingEmails` migration), `TwoFactorResets.AccountEmail` (added by the `TwoFactorSelfReset` migration) and `AccountPictures.AccountEmail` (added by the `AccountPictures` migration): use `ON UPDATE CASCADE ON DELETE CASCADE` there.
 
 Keep the connection string out of the repository. Use user secrets locally:
 
@@ -929,10 +1079,10 @@ Authentication needs two more secrets, and the first Admin is seeded from three 
   "Jwt": { "SigningKey": "AT_LEAST_32_RANDOM_CHARACTERS" },
   "Seed": {
     "AdminEmail": "admin@example.com",
-    "AdminPassword": "AT_LEAST_8_CHARACTERS",
+    "AdminPassword": "BY_THE_PASSWORD_STANDARD_D129",
     "AdminName": "First Admin"
   }
 }
 ```
 
-The non-secret token settings (`Jwt:Issuer`, `Jwt:Audience`, `Jwt:AccessTokenMinutes`, `Jwt:RefreshTokenDays`) are in `appsettings.json`.
+The non-secret token settings (`Jwt:Issuer`, `Jwt:Audience`, `Jwt:AccessTokenMinutes`, `Jwt:RefreshTokenDays`, `Jwt:RefreshReuseGraceSeconds`) are in `appsettings.json`.

@@ -1,0 +1,12 @@
+@* The picture on top of a challenge, drawn from its main category (Data/CategoryArt.cs). It fills the box around it.
+   Use:  <div class="ch-cover"><ChallengeCover Category="@challenge.Categories.FirstOrDefault()?.Name" /></div> *@
+<div class="cover-art @art.Color" aria-hidden="true"><Icon Name="@art.Icon" /></div>
+
+@code {
+    /// <summary>The category's name as the API sends it. None: a general picture.</summary>
+    [Parameter] public string? Category { get; set; }
+
+    private (string Icon, string Color) art;
+
+    protected override void OnParametersSet() => art = CategoryArt.Of(Category);
+}

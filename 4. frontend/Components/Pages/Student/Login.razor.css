@@ -82,6 +82,10 @@
   transform: rotate(-8deg);
 }
 
+/* English: the wave and the quote on the other side */
+html[dir="ltr"] .login-image::after { left: auto; right: -12%; }
+html[dir="ltr"] .login-quote { left: auto; right: 22px; }
+
 /* =================== Responsive =================== */
 @media (max-width: 1000px) {
   .login-page { grid-template-columns: 1fr; gap: 36px; }
@@ -95,6 +99,8 @@
   .login-card ::deep h1 { font-size: 25px; }
   .login-features { grid-template-columns: repeat(2, 1fr); row-gap: 20px; }
   .login-quote { font-size: 17px; left: 14px; bottom: 10px; }
+  html[dir="ltr"] .login-quote { right: 14px; font-size: 14px; }
+  html[dir="ltr"] .login-image::after { width: 78%; }
 }
 @media (max-width: 360px) {
   .as-card ::deep span { font-size: 13px; padding: 12px 4px; }

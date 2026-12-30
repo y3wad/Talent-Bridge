@@ -1,0 +1,101 @@
+@* The page behind the link in the email about a reset of two-step verification (D108). Only the button cancels it: programs
+   that check emails for viruses open links by themselves. *@
+@page "/keep-two-step"
+@layout PublicLayout
+@attribute [Translated]
+@inherits TranslatedComponent
+@using TalentBridge.Api
+@inject ApiClient Api
+@inject IJSRuntime Js
+@inject TimeProvider Time
+
+<PageTitle>@Title | TalentBridge</PageTitle>
+<main class="container one-card">
+  <section>
+    @if (stage != Stage.Ask)
+    {
+        <span class="done-mark"><Icon Name="@(stage == Stage.Kept ? "shield-check" : "info")" /></span>
+    }
+    <h1 @ref="title" tabindex="-1">@Title</h1>
+    @switch (stage)
+    {
+        case Stage.Ask:
+            <p class="lead">@L.T("طُلب إيقاف التحقق بخطوتين في حسابك. اضغط الزر لإلغاء هذا الطلب، فيبقى حسابك محمياً كما هو.", "Somebody asked to turn off two-step verification for your account. Press the button to cancel that. Your account then stays protected as it is.")</p>
+            <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+            <button type="button" class="btn btn-primary btn-block btn-lg" disabled="@(working || ApiProblem.Blocks(error, Time))" @onclick="KeepAsync"><Icon Name="shield-check" />@L.T("إبقاء التحقق بخطوتين", "Keep two-step verification on")</button>
+            <p class="below">@L.T("إن كنت أنت من طلب ذلك فأغلق هذه الصفحة، ولن يتغيّر شيء.", "If it was you who asked, close this page. Nothing changes.")</p>
+            break;
+
+        case Stage.Kept:
+            <p class="lead">@L.T("أُلغي الطلب.", "The request is cancelled.")</p>
+            <p class="notice"><Icon Name="info" />@L.T("إن لم يكن الطلب منك فهناك من يعرف كلمة مرور حسابك وكلمة مرور بريدك. غيّر كلمة مرور البريد أولاً، ثم اختر كلمة مرور جديدة هنا.", "If it wasn't you who asked, somebody knows the passwords of your account and of your mailbox. Change the mailbox's password first, then choose a new one here.")</p>
+            <a href="forgot-password" class="btn btn-primary btn-block btn-lg">@L.T("اختيار كلمة مرور جديدة", "Choose a new password")</a>
+            <p class="below"><a href="login">@L.T("تسجيل الدخول", "Sign in")</a></p>
+            break;
+
+        case Stage.TooLate:
+            <p class="lead">@L.T("لم يعد الإلغاء ممكناً. إن لم يكن الطلب منك فغيّر كلمة مرور بريدك الآن، ثم اختر كلمة مرور جديدة هنا، وفعّل التحقق بخطوتين من جديد في الإعدادات.", "It can't be cancelled any more. If it wasn't you who asked, change the password of your mailbox now, then choose a new one here, and turn two-step verification on again in the settings.")</p>
+            <a href="forgot-password" class="btn btn-primary btn-block btn-lg">@L.T("اختيار كلمة مرور جديدة", "Choose a new password")</a>
+            <p class="below"><a href="login">@L.T("تسجيل الدخول", "Sign in")</a></p>
+            break;
+
+        default:
+            <p class="lead">@L.T("قد يكون الرابط ناقصاً أو قديماً. افتحه من الرسالة مرة أخرى. وعند تسجيل الدخول ترى هل ينتظر حسابك طلباً كهذا.", "It may be incomplete or old. Open it from the email again. When you sign in, you see whether such a request is waiting for your account.")</p>
+            <a href="login" class="btn btn-primary btn-block btn-lg">@L.T("تسجيل الدخول", "Sign in")</a>
+            break;
+    }
+  </section>
+</main>
+
+@code {
+    private enum Stage { Ask, Kept, TooLate, Unknown }
+
+    /// <summary>The secret from the email. It can do nothing but cancel this one request.</summary>
+    [SupplyParameterFromQuery] public string? Token { get; set; }
+
+    private Stage stage;
+    private bool working, toTitle;
+    private ApiError? error;
+    private ElementReference title;
+
+    private string Title => stage switch
+    {
+        Stage.Kept => L.T("يبقى التحقق بخطوتين مفعّلاً", "Two-step verification stays on"),
+        Stage.TooLate => L.T("توقف التحقق بخطوتين من قبل", "Two-step verification is already off"),
+        Stage.Unknown => L.T("هذا الرابط لا يعمل", "This link doesn't work"),
+        _ => L.T("إبقاء التحقق بخطوتين؟", "Keep two-step verification on?"),
+    };
+
+    protected override void OnInitialized()
+    {
+        if (string.IsNullOrWhiteSpace(Token) || Token.Length > 100)
+            stage = Stage.Unknown;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (toTitle)
+        {
+            toTitle = false;
+            await Js.InvokeVoidAsync("tb.showResult", title);
+        }
+    }
+
+    private async Task KeepAsync()
+    {
+        if (working)
+            return;
+        (working, error) = (true, null);
+        try
+        {
+            var answer = await Api.PostAsync<NoContent>("api/auth/2fa/reset/cancel", new { token = Token }, ApiAuth.None);
+            Stage? next = answer.Error?.Status switch { null => Stage.Kept, 404 => Stage.Unknown, 409 => Stage.TooLate, _ => null };
+            error = next is null ? answer.Error : null;
+            (stage, toTitle) = (next ?? stage, next is not null);
+        }
+        finally
+        {
+            working = false;
+        }
+    }
+}

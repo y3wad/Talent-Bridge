@@ -1,0 +1,144 @@
+@* The applications of students who registered with a picture of their university ID (UC30, UC31, D116): those that wait, oldest
+   first, then the decided ones. A rejected one can be deleted (UC67, D132). The API gives a whole list, so the search and the pages are made here. *@
+@page "/admin/applications"
+@attribute [Translated]
+@layout AdminLayout
+@inherits DataPage
+@using TalentBridge.Api
+@using TalentBridge.Data
+
+<PageTitle>@L.T("طلبات البطاقة الجامعية", "ID applications") | TalentBridge</PageTitle>
+<main class="page">
+  <div class="page-title">
+    <div>
+      <h1><Icon Name="id-card" />@L.T("طلبات البطاقة الجامعية", "ID applications")</h1>
+      <p>@L.T("طلاب جامعات غير شريكة سجّلوا بصورة بطاقتهم. يبدأ حساب الطالب عند قبول طلبه.", "Students of universities that are not partners, who registered with a picture of their ID. An account starts when its application is approved.")</p>
+    </div>
+  </div>
+
+  <nav class="pill-tabs" aria-label="@L.T("حالة الطلب", "Status of the application")">
+    @foreach (var (value, icon, text) in Tabs)
+    {
+        <a href="@AddressOf(value, search, 1)" class="@(tab == value ? "on" : "")" aria-current="@(tab == value ? "page" : null)"><Icon Name="@icon" />@text</a>
+    }
+  </nav>
+
+  <form class="list-search" role="search" @onsubmit="Search">
+    <label for="a-search">@L.T("بحث", "Search")</label>
+    <div class="input-box"><Icon Name="search" /><input id="a-search" type="search" dir="auto" maxlength="200" placeholder="@L.T("اسم أو بريد أو جامعة", "A name, an email or a university")" @bind="typed" @bind:after="Search"></div>
+  </form>
+
+  @if (deleted is not null)
+  {
+      <p class="notice" role="status" tabindex="-1" @ref="notice"><Icon Name="circle-check" /><span>@L.T($"حُذف طلب {deleted} نهائياً.", $"The application of {deleted} is permanently deleted.")</span></p>
+  }
+  @if (all is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else if (Found.Count == 0)
+  {
+      <section class="empty-box">
+        <Icon Name="@(search is not null ? "search-x" : tab == Waiting ? "circle-check" : "inbox")" />
+        <h2>@(search is not null ? L.T("لا نتائج لهذا البحث", "Nothing matches this search")
+            : tab == Waiting ? L.T("لا طلب ينتظر المراجعة", "No application waits for review")
+            : L.T("لا طلبات هنا", "No applications here"))</h2>
+      </section>
+  }
+  else
+  {
+      <p class="found" role="status">@L.Count(Found.Count, Noun.Application)</p>
+      <ul class="row-list">
+        @foreach (var application in Found.Skip((page - 1) * PageSize).Take(PageSize))
+        {
+            <ApplicationRow @key="application.Id" Application="application" OnDeleted="() => Deleted(application)" />
+        }
+      </ul>
+      <Pager Page="page" Pages="LastPage" Address="@(number => AddressOf(tab, search, number))" />
+  }
+</main>
+
+@code {
+    private const string Waiting = "waiting", Approved = "approved", Rejected = "rejected", All = "all"; // as in the address
+    private const int PageSize = 20;
+
+    [SupplyParameterFromQuery(Name = "show")] private string? TabInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "search")] private string? SearchInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private string? PageInAddress { get; set; }
+
+    private string tab = Waiting;
+    private string? search, typed, loadedTab;
+    private int page = 1;
+    private IReadOnlyList<VerificationResponse>? all;
+    private ApiError? error;
+    private string? deleted; // whose application left the list last
+    private bool toNotice;
+    private ElementReference notice;
+
+    private IReadOnlyList<VerificationResponse> Found => search is null ? all! :
+        all!.Where(a => ArabicText.Matches($"{a.FullName} {a.Email} {a.UniversityName}", search)).ToList();
+    private int LastPage => (Found.Count + PageSize - 1) / PageSize;
+
+    private IEnumerable<(string Value, string Icon, string Text)> Tabs =>
+    [
+        (Waiting, "hourglass", L.T("بانتظار المراجعة", "Waiting for review")), (Approved, "circle-check", L.T("مقبولة", "Approved")),
+        (Rejected, "circle-x", L.T("مرفوضة", "Rejected")), (All, "layers", L.T("الكل", "All")),
+    ];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        tab = TabInAddress is Waiting or Approved or Rejected or All ? TabInAddress : Waiting;
+        typed = search = string.IsNullOrWhiteSpace(SearchInAddress) ? null : SearchInAddress.Trim();
+        page = int.TryParse(PageInAddress, out var number) ? Math.Max(1, number) : 1;
+        deleted = null;
+        if (loadedTab != tab)
+            await LoadAsync();
+        if (all is not null)
+            page = Math.Clamp(page, 1, Math.Max(1, LastPage));
+    }
+
+    private async Task LoadAsync()
+    {
+        var wanted = loadedTab = tab;
+        (all, error) = (null, null);
+        var result = await Api.GetAsync<List<VerificationResponse>>(VerificationResponse.ListOf(tab switch
+        {
+            Waiting => VerificationStatus.Pending,
+            Approved => VerificationStatus.Verified,
+            Rejected => VerificationStatus.Rejected,
+            _ => null,
+        }), ct: Leaving);
+        if (wanted == tab)
+            (all, error) = (result.Value, result.Error);
+    }
+
+    // The row and its button are gone, so the focus moves to what is said about it.
+    private void Deleted(VerificationResponse application)
+    {
+        all = all!.Where(a => a.Id != application.Id).ToList();
+        page = Math.Clamp(page, 1, Math.Max(1, LastPage));
+        (deleted, toNotice) = (application.FullName, true);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!toNotice)
+            return;
+        toNotice = false;
+        await notice.FocusAsync();
+    }
+
+    private void Search()
+    {
+        var wanted = string.IsNullOrWhiteSpace(typed) ? null : typed.Trim();
+        if (wanted != search)
+            Nav.NavigateTo(AddressOf(tab, wanted, 1));
+    }
+
+    private static string AddressOf(string tab, string? search, int page) => Query.Of("admin/applications", new()
+    {
+        ["show"] = tab == Waiting ? null : tab,
+        ["search"] = search,
+        ["page"] = page > 1 ? page : null,
+    });
+}

@@ -1,0 +1,97 @@
+# The staging site (D99): everything in docker-compose.yml, behind nginx with HTTPS, on a VM in our own network.
+# deploy/staging/staging.sh runs it and sets the variables used here; see backend/Readme.md, "Staging site".
+name: talentbridge-staging
+
+services:
+  # The only service with public ports: 443 for the site, and 80, which only redirects to it.
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    logging: # as every service in docker-compose.yml; this log has the visitors' IP addresses (D126)
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+    # The containers start one after the other, each when the one before it is ready, because the VM is weak (D127):
+    # db, migrate, backend, frontend, nginx, ai-models, text-ai, id-ai.
+    depends_on:
+      frontend:
+        condition: service_healthy
+    environment:
+      # The image writes it into the template at every start.
+      SITE_HOST: ${SITE_HOST}
+      NGINX_ENVSUBST_FILTER: ^SITE_HOST$$
+    volumes:
+      - ./deploy/staging/nginx:/etc/nginx/templates:ro
+      - ${CERTIFICATE_DIR:?Set CERTIFICATE_DIR to the folder with site.crt and site.key}:/etc/nginx/certificate:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    healthcheck:
+      # Through nginx to the website.
+      test: ["CMD", "curl", "-fsSk", "-o", "/dev/null", "-H", "Host: ${SITE_HOST}", "https://127.0.0.1/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    networks: [talentbridge]
+
+  backend:
+    <<: &names
+      # Docker asks the VM's own name server first, and the second one when that says nothing for 4 seconds. The VM's
+      # network loses packets, so every lookup is also repeated more often than usual (D122). Only these two services
+      # look up names outside; the others only need each other's, which Docker answers itself.
+      dns:
+        - ${NAME_SERVER:-1.1.1.1}
+        - ${SECOND_NAME_SERVER:-9.9.9.9}
+      dns_opt: ["timeout:3", "attempts:5"]
+    environment:
+      # The VM's processor is old and slow: one check of a challenge took 7 to 15 seconds there, more than the usual 10.
+      Ai__TimeoutSeconds: "30"
+      # Staging and the real site share one account at the mail service, which allows 300 emails a day (D100).
+      EmailCodes__DailyTotal: "20"
+      EmailCodes__KeptForCodes: "10"
+      # Emails to the invented students, whose addresses end in .test: seed.py reads their codes there. In memory only.
+      Email__TestFolder: /data/test-emails
+      # Nobody can try out the end of a wait of 48 hours (D108). The backend warns about this at every start.
+      TwoFactor__ResetWait: "00:15:00"
+    tmpfs:
+      - /data/test-emails:uid=1654,gid=1654,mode=0700
+
+  # Downloads the AI models' files when some are missing (D111).
+  ai-models:
+    <<: *names
+    depends_on:
+      nginx:
+        condition: service_healthy
+
+  # Both AI services together get two of the VM's three processors, so the site always has one (D127).
+  text-ai:
+    cpuset: &ai-processors ${AI_PROCESSORS:-0,1}
+
+  id-ai:
+    cpuset: *ai-processors
+    depends_on:
+      text-ai:
+        condition: service_healthy
+    environment:
+      # That processor has no AVX2, so reading the text on one card took over 3 minutes. The rest takes 12 seconds.
+      ID_AI_OCR: "false"
+
+  frontend:
+    # No port of its own, not even on loopback: only nginx reaches it.
+    ports: !reset []
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # A real browser for the check after every update. Started by the script; it exits when it is done.
+  check:
+    build: ./deploy/staging/check
+    image: talentbridge-staging-check:${IMAGE_TAG:-latest}
+    profiles: [check]
+    environment:
+      SITE_URL: https://${SITE_HOST}
+      CHECK_EMAIL: ${CHECK_EMAIL:-}
+      CHECK_PASSWORD: ${CHECK_PASSWORD:-}
+    networks: [talentbridge]

@@ -1,0 +1,210 @@
+@*
+    Text field with a list that narrows while the visitor types (universities, majors). The page finds the names, in the
+    API or in a list it already has. The visitor picks one with the mouse, a touch, or the arrow keys and Enter.
+    Use:  <SearchField TItem="UniversityOption" Id="s-uni" Icon="landmark" Search="FindUniversities" Name="u => u.Name"
+                       @bind-Value="university" />
+    With OtherText the list ends with a line that keeps the typed name although it is not in the list (Item is then null).
+*@
+@typeparam TItem where TItem : class
+@inherits TranslatedComponent
+@inject IJSRuntime Js
+
+<div class="search-select @(open ? "open" : "")">
+    <div class="input-box">
+        <Icon Name="@Icon" />
+        <input id="@Id" type="text" placeholder="@Placeholder" autocomplete="off" dir="auto" maxlength="200" required="@Required"
+               role="combobox" aria-autocomplete="list" aria-expanded="@(open ? "true" : "false")" aria-controls="@ListId"
+               aria-activedescendant="@(open && active >= 0 ? OptionId(active) : null)"
+               aria-invalid="@(Unresolved ? "true" : null)" aria-describedby="@(Unresolved ? Id + "-problem" : null)"
+               @bind="text" @bind:event="oninput" @bind:after="OnTypedAsync"
+               @onfocus="OpenAsync" @onclick="OpenAsync" @onblur="LeaveAsync" @onkeydown="OnKeyAsync" />
+    </div>
+
+    @if (open)
+    {
+        <ul class="search-list" id="@ListId" role="listbox" aria-label="@Placeholder">
+            @if (found is null)
+            {
+                <li class="search-empty">@(failed
+                    ? L.T("تعذّر تحميل القائمة. حاول مرة أخرى.", "The list could not be loaded. Try again.")
+                    : L.T("جارٍ التحميل...", "Loading..."))</li>
+            }
+            else
+            {
+                for (var i = 0; i < found.Count; i++)
+                {
+                    var (item, index) = (found[i], i);
+                    var isPicked = item.Equals(picked?.Item);
+                    <li id="@OptionId(index)" role="option" aria-selected="@(isPicked ? "true" : "false")"
+                        class="@(isPicked ? "selected" : "") @(index == active ? "active" : "")"
+                        @onmousedown="() => PickAsync(item)" @onmousedown:preventDefault>
+                        <Icon Name="@Icon" />
+                        <span><bdi>@Name(item)</bdi>@if ((Detail ?? OtherName)?.Invoke(item) is { } detail) {<small><bdi>@detail</bdi></small>}</span>
+                    </li>
+                }
+                @if (found.Count == 0 && !looking)
+                {
+                    <li class="search-empty">@L.T("لا توجد نتائج", "No results")</li>
+                }
+                @if (found.Count >= Limit)
+                {
+                    <li class="search-empty">@L.T("اكتب المزيد لتضييق القائمة", "Type more to narrow the list")</li>
+                }
+                @if (CanKeep)
+                {
+                    <li id="@OptionId(found.Count)" role="option" aria-selected="false" class="search-other @(active == found.Count ? "active" : "")"
+                        @onmousedown="KeepAsync" @onmousedown:preventDefault>
+                        <Icon Name="circle-plus" /><span>@OtherText!(Typed)</span>
+                    </li>
+                }
+            }
+        </ul>
+    }
+    @if (Unresolved)
+    {
+        <p class="field-problem" id="@(Id + "-problem")"><Icon Name="circle-alert" />@L.T("اختر من القائمة.", "Choose from the list.")</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Icon { get; set; } = "";
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public bool Required { get; set; }
+
+    /// <summary>The names for the typed text (for an empty text, the start of the list), or null when they cannot be loaded. A newer text cancels it.</summary>
+    [Parameter, EditorRequired] public Func<string, CancellationToken, Task<IReadOnlyList<TItem>?>> Search { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<TItem, string> Name { get; set; } = default!;
+
+    /// <summary>A second, smaller line under a name in the list.</summary>
+    [Parameter] public Func<TItem, string?>? Detail { get; set; }
+
+    /// <summary>The same thing's name in the other language: shown as the second line, and accepted when it is typed whole.</summary>
+    [Parameter] public Func<TItem, string?>? OtherName { get; set; }
+
+    /// <summary>The most names <see cref="Search"/> gives: a list this long says that there may be more.</summary>
+    [Parameter] public int Limit { get; set; } = int.MaxValue;
+
+    /// <summary>The line that keeps a name that is not in the list. Without it only a name from the list is accepted.</summary>
+    [Parameter] public Func<string, string>? OtherText { get; set; }
+
+    [Parameter] public Picked<TItem>? Value { get; set; }
+    [Parameter] public EventCallback<Picked<TItem>?> ValueChanged { get; set; }
+
+    private string text = "";              // what is in the field
+    private Picked<TItem>? picked;         // what the page knows
+    private IReadOnlyList<TItem>? found;   // the names of the last answer
+    private bool open, looking, failed;
+    private int active = -1;               // the line marked with the arrow keys
+    private CancellationTokenSource? search;
+
+    /// <summary>Something was typed but nothing is picked. A form with such a field must not be sent.</summary>
+    public bool Unresolved => !open && !looking && picked is null && text.Length > 0;
+
+    private string Typed => ArabicText.OneLine(text);
+    private string ListId => Id + "-list";
+    private string OptionId(int index) => $"{Id}-option-{index}";
+    private bool CanKeep => OtherText is not null && !looking && picked is null && Typed.Length > 0 && Exact is null;
+    private TItem? Exact => found?.FirstOrDefault(item => ArabicText.Same(Name(item), text))
+        ?? found?.FirstOrDefault(item => OtherName?.Invoke(item) is { } other && ArabicText.Same(other, text));
+
+    // The page changed the value itself.
+    protected override void OnParametersSet()
+    {
+        if (Equals(Value, picked))
+            return;
+        picked = Value;
+        text = Value?.Name ?? "";
+    }
+
+    private async Task OpenAsync()
+    {
+        if (open) return;
+        open = true;
+        await FindAsync(picked is null ? text : ""); // with a name picked: the whole list, to pick another one
+    }
+
+    private async Task OnTypedAsync()
+    {
+        open = true;
+        var told = SetAsync(null); // typing drops the earlier choice
+        await FindAsync(text);
+        await told;
+    }
+
+    private async Task FindAsync(string words)
+    {
+        search?.Cancel(); // the answer for an older text must not replace a newer one
+        var current = search = new CancellationTokenSource();
+        looking = true;
+        active = -1;
+        try
+        {
+            var names = await Search(words, current.Token);
+            if (current.IsCancellationRequested)
+                return;
+            (found, failed, looking) = (names, names is null, false);
+            if (words.Length > 0 && Lines > 0)
+                active = 0; // Enter takes the first line
+            await SettleAsync();
+        }
+        catch (OperationCanceledException) when (current.IsCancellationRequested) { }
+    }
+
+    private async Task LeaveAsync()
+    {
+        open = false;
+        await SettleAsync();
+    }
+
+    // Once the field is left: a whole name that was typed counts as picked, and a name that nothing matches is kept.
+    private async Task SettleAsync()
+    {
+        if (open || looking || picked is not null || found is null || Typed.Length == 0)
+            return;
+        if (Exact is { } same)
+            await PickAsync(same);
+        else if (found.Count == 0 && CanKeep)
+            await KeepAsync();
+    }
+
+    private Task PickAsync(TItem item) => CloseWithAsync(new Picked<TItem>(Name(item), item));
+    private Task KeepAsync() => CloseWithAsync(new Picked<TItem>(Typed, null));
+
+    private Task CloseWithAsync(Picked<TItem> value)
+    {
+        text = value.Name;
+        open = false;
+        return SetAsync(value);
+    }
+
+    private Task SetAsync(Picked<TItem>? value)
+    {
+        if (Equals(value, picked))
+            return Task.CompletedTask;
+        picked = value;
+        return ValueChanged.InvokeAsync(value);
+    }
+
+    private int Lines => (found?.Count ?? 0) + (CanKeep ? 1 : 0);
+
+    // The arrow keys move, Enter picks, Escape closes. js/app.js keeps Enter from sending the form while the list is open.
+    private async Task OnKeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+            open = false;
+        else if (!open)
+        {
+            if (e.Key == "ArrowDown") await OpenAsync();
+        }
+        else if (e.Key is "ArrowDown" or "ArrowUp" && Lines > 0)
+        {
+            active = e.Key == "ArrowDown" ? (active + 1) % Lines : active <= 0 ? Lines - 1 : active - 1;
+            await Js.InvokeVoidAsync("tb.show", OptionId(active));
+        }
+        else if (e.Key == "Enter" && active >= 0 && active < Lines)
+            await (active < found!.Count ? PickAsync(found[active]) : KeepAsync());
+    }
+
+    protected override void OnDispose() => search?.Cancel();
+}

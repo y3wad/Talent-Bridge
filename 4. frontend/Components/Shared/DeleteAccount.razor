@@ -1,0 +1,77 @@
+@* Deletes an account for good, because its owner asked for it (D130). It opens below the account's row and says what goes and what
+   stays; the button works only after the account's email was typed. *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject ApiClient Api
+@inject IJSRuntime Js
+
+<form class="decision-form delete-account" aria-label="@L.T($"حذف حساب {Name} نهائياً", $"Delete {Name}'s account permanently")" @onsubmit="DeleteAsync">
+  <div class="notice error">
+    <Icon Name="circle-alert" />
+    <div>
+      <p><strong>@L.T("لا يمكن التراجع عن هذا الحذف.", "This cannot be undone.")</strong> @L.T("احذف الحساب فقط إن طلب صاحبه ذلك.", "Delete an account only when its owner asked for it.")</p>
+      <ul class="reasons">
+        <li>@L.T("يُحذف: بريده وملفه وصورته وخلفيته ومهاراته وإشعاراته وجلسات دخوله وطلب التسجيل بالبطاقة.", "Deleted: the email address, profile, photo, background, skills, notifications, sign-ins and the application with a university ID.")</li>
+        <li>@L.T("يبقى مع الاسم: ما يخص غيره أيضاً، مثل الحلول والتقييمات والتحديات والمحادثات.", "Stays, with the name: what others share, such as solutions, reviews, challenges and conversations.")</li>
+        <li>@L.T("تبقى البيانات في النسخ الاحتياطية 14 يوماً أخرى.", "The backups still hold the data for 14 days.")</li>
+      </ul>
+    </div>
+  </div>
+  <div class="field">
+    <label for="@Id">@L.T("للتأكيد اكتب بريد الحساب:", "To confirm, type the account's email address:") <bdi dir="ltr">@Email</bdi></label>
+    <div class="input-box"><Icon Name="mail" /><input id="@Id" type="text" inputmode="email" dir="ltr" maxlength="256" autocomplete="off" autocapitalize="none" spellcheck="false"
+        aria-invalid="@(Wrong ? "true" : null)" aria-describedby="@(Wrong ? $"{Id}-problem" : null)" @bind="typed"></div>
+    @if (Wrong)
+    {
+        <p class="field-problem" id="@Id-problem"><Icon Name="circle-alert" />@L.T("هذا ليس بريد الحساب.", "This is not the account's email address.")</p>
+    }
+  </div>
+  @if (error is not null)
+  {
+      <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+  }
+  <div class="form-buttons">
+    <button type="submit" class="btn btn-danger" disabled="@working"><Icon Name="trash-2" />@L.T("حذف نهائي", "Delete permanently")</button>
+    <button type="button" class="btn btn-outline" disabled="@working" @onclick="OnCancelled">@L.T("إلغاء", "Cancel")</button>
+  </div>
+</form>
+
+@code {
+    [Parameter, EditorRequired] public string Email { get; set; } = "";
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter, EditorRequired] public EventCallback OnDeleted { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnCancelled { get; set; }
+
+    private string? typed;
+    private bool tried, working, toField = true;
+    private ApiError? error;
+
+    private string Id => $"delete-{Email}"; // more than one can be open
+    private bool Matches => string.Equals(typed?.Trim(), Email, StringComparison.OrdinalIgnoreCase);
+    private bool Wrong => tried && !Matches;
+
+    private async Task DeleteAsync()
+    {
+        if (working)
+            return;
+        (tried, error) = (true, null);
+        if (!Matches)
+        {
+            toField = true;
+            return;
+        }
+        working = true;
+        var result = await Api.DeleteAsync<NoContent>($"api/admin/accounts/{Uri.EscapeDataString(Email)}");
+        (working, error) = (false, result.Error);
+        if (result.Succeeded)
+            await OnDeleted.InvokeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!toField)
+            return;
+        toField = false;
+        await Js.InvokeVoidAsync("tb.focusProblem", Id);
+    }
+}

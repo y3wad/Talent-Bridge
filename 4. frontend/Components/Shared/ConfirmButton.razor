@@ -1,0 +1,64 @@
+@* A button for something that cannot be undone. The first press asks, in the button's place, and only the second one does it.
+   Use:  <ConfirmButton Class="mini-btn" Question="@L.T("مغادرة الفريق؟", "Leave the team?")" Answer="@L.T("مغادرة", "Leave")"
+                        OnConfirmed="LeaveAsync">…</ConfirmButton> *@
+@inherits TranslatedComponent
+
+@if (asking)
+{
+    <span class="confirm-box" role="group" aria-label="@Question">
+        <span>@Question</span>
+        <button type="button" class="confirm-yes @(Good ? "good" : "")" disabled="@working" @onclick="ConfirmAsync">@Answer</button>
+        <button type="button" class="confirm-no" disabled="@working" @onclick="Close" @ref="no">@L.T("إلغاء", "Cancel")</button>
+    </span>
+}
+else
+{
+    <button type="button" class="@Class" disabled="@Disabled" title="@Title" aria-label="@Title" @onclick="Ask" @ref="button">@ChildContent</button>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Question { get; set; } = "";
+    /// <summary>The text of the button that does it.</summary>
+    [Parameter, EditorRequired] public string Answer { get; set; } = "";
+    [Parameter, EditorRequired] public EventCallback OnConfirmed { get; set; }
+    [Parameter] public string? Class { get; set; }
+    /// <summary>It is final but takes nothing away, such as accepting an offer: the button is not red.</summary>
+    [Parameter] public bool Good { get; set; }
+    /// <summary>What the button does, when it shows only an icon.</summary>
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool asking, working, moveFocus;
+    private ElementReference button, no;
+
+    private void Ask() => asking = moveFocus = true;
+
+    private void Close()
+    {
+        asking = false;
+        moveFocus = true;
+    }
+
+    private async Task ConfirmAsync()
+    {
+        working = true;
+        try
+        {
+            await OnConfirmed.InvokeAsync();
+        }
+        finally
+        {
+            asking = working = false;
+        }
+    }
+
+    // The pressed button is gone, so the focus moves with it: to "Cancel", never to the button that does it.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!moveFocus)
+            return;
+        moveFocus = false;
+        await (asking ? no : button).FocusAsync();
+    }
+}

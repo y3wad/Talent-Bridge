@@ -1,143 +1,112 @@
+@* The teams that asked to represent the university (UC56, D47, D66, D117). The lead answers all of them, a college's
+   representatives those of teams whose leader studies in their college. *@
 @page "/university/requests"
+@attribute [Translated]
 @layout UniversityLayout
-@implements IDisposable
-@inject UniversityRequestsState Requests
+@inherits DataPage
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inject AuthSession Session
+@inject UniversityCounts Counts
 
-<PageTitle>طلبات التحديات | TalentBridge</PageTitle>
-
+<PageTitle>@L.T("طلبات الفرق", "Team requests") | TalentBridge</PageTitle>
 <main class="page">
-
-  <!-- ================= Title ================= -->
-  <div class="rq-title">
+  <div class="page-title">
     <div>
-      <h1><Icon Name="inbox" />طلبات التحديات</h1>
-      <p>تحديات أرسلتها الشركات لطلاب جامعة اليرموك. وافق عليها لتظهر لطلابك.</p>
+      <h1><Icon Name="inbox" />@L.T("طلبات الفرق", "Team requests")</h1>
+      <p>@(Session.Account?.IsLead == true
+          ? L.T("فرق من طلاب الجامعة تطلب أن تمثّلها في تحدٍ. ترد عليها أنت أو ممثلو كلية قائد الفريق.", "Teams of your students that ask to represent the university in a challenge. You answer them, or the representatives of the team leader's college do.")
+          : L.T("فرق تطلب أن تمثّل الجامعة في تحدٍ، وقائدها من طلاب كليتك.", "Teams that ask to represent the university in a challenge, led by a student of your college."))</p>
     </div>
   </div>
 
-  <!-- ================= Tabs ================= -->
-  <nav class="rq-tabs">
-    @foreach (var tab in tabs)
+  <nav class="pill-tabs" aria-label="@L.T("حالة الطلب", "Status of the request")">
+    @foreach (var (value, icon, text) in Tabs)
     {
-      <button type="button" class="rq-tab @tab.Key @(filter == tab.Key ? "on" : "")" @onclick="() => filter = tab.Key">
-        <Icon Name="@tab.Icon" />@tab.Name <span>@Requests.All.Count(r => r.Status == tab.Key)</span>
-      </button>
+        <a href="@AddressOf(value, 1)" class="@(tab == value ? "on" : "")" aria-current="@(tab == value ? "page" : null)"><Icon Name="@icon" />@text</a>
     }
   </nav>
 
-  <!-- ================= Requests ================= -->
-  <div class="rq-list">
-    @foreach (var r in Requests.All.Where(r => r.Status == filter))
-    {
-      <article class="rq-card" @key="r.Id">
-        <div class="rq-cover"><img src="@r.Image" alt=""></div>
-
-        <div class="rq-body">
-          <div class="rq-head">
-            <span class="rq-logo" style="color:@r.LogoColor">@r.Logo</span>
-            <div>
-              <h2>@r.Title</h2>
-              <p class="rq-company"><Icon Name="building-2" />@r.Company <span class="dot-sep">·</span> <Icon Name="clock" />وصل @r.Received</p>
-            </div>
-            <span class="lvl @LevelCss(r.Level)">@r.Level</span>
-          </div>
-
-          <p class="rq-summary">@r.Summary</p>
-
-          <ul class="rq-facts">
-            <li><Icon Name="calendar" /><span>المدة</span><b>@r.Dates</b></li>
-            <li><Icon Name="trophy" /><span>الجائزة</span><b>@r.Prize</b></li>
-            <li><Icon Name="book-open" /><span>التخصصات</span>
-              <b class="majors">@foreach (var m in r.Majors) { <i>@m</i> }</b>
-            </li>
-          </ul>
-
-          @switch (r.Status)
-          {
-            case "pending":
-              if (decliningId == r.Id)
-              {
-                <!-- writing the reason before declining -->
-                <div class="decline-box">
-                  <label for="reason-@r.Id">سبب الرفض <span class="optional">(يصل للشركة)</span></label>
-                  <textarea id="reason-@r.Id" placeholder="مثال: موعد التحدي يتعارض مع الامتحانات النهائية" @bind="reason" @bind:event="oninput"></textarea>
-                  <div class="rq-actions">
-                    <button type="button" class="btn btn-outline" @onclick="() => decliningId = null">تراجع</button>
-                    <button type="button" class="btn decline-confirm" @onclick="() => Decline(r)"><Icon Name="x" />تأكيد الرفض</button>
-                  </div>
-                </div>
-              }
-              else
-              {
-                <div class="rq-actions">
-                  <button type="button" class="btn btn-outline" @onclick="() => StartDecline(r)"><Icon Name="x" />رفض</button>
-                  <button type="button" class="btn approve" @onclick="() => Requests.Approve(r)"><Icon Name="check" />موافقة ونشر للطلاب</button>
-                </div>
-              }
-              break;
-
-            case "approved":
-              <div class="rq-result ok">
-                <Icon Name="circle-check-big" />
-                <span>@(r.Participants > 0 ? $"منشور لطلاب الجامعة — {r.Participants} طالباً مشاركاً" : "تمت الموافقة — التحدي ظاهر الآن لطلاب الجامعة")</span>
-              </div>
-              break;
-
-            default:
-              <div class="rq-result no">
-                <Icon Name="circle-x" />
-                <span>مرفوض: @r.DeclineReason</span>
-              </div>
-              break;
-          }
-        </div>
-      </article>
-    }
-
-    @if (!Requests.All.Any(r => r.Status == filter))
-    {
-      <div class="empty">
-        <Icon Name="inbox" />
-        <strong>لا توجد طلبات هنا</strong>
-        <small>@(filter == "pending" ? "راجعت كل الطلبات، أحسنت!" : "ستظهر الطلبات هنا عند وجودها.")</small>
-      </div>
-    }
-  </div>
+  @if (found is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else if (found.Count == 0)
+  {
+      <section class="empty-box">
+        <Icon Name="@(tab == Waiting ? "circle-check" : "inbox")" />
+        <h2>@(tab == Waiting ? L.T("لا طلب ينتظر ردك", "No request waits for your answer") : L.T("لا توجد طلبات هنا", "No requests here"))</h2>
+        @if (tab == Waiting)
+        {
+            <p>@L.T("يرسل قائد الفريق الطلب من صفحة فريقه، إذا كان جميع أعضائه من طلاب الجامعة.", "A team leader sends one from the team's page, when all of its members are students of the university.")</p>
+        }
+      </section>
+  }
+  else
+  {
+      <p class="found" role="status">@L.Count(found.Count, Noun.Request)</p>
+      <ul>
+        @foreach (var request in found.Skip((page - 1) * PageSize).Take(PageSize))
+        {
+            <TeamRequest @key="request.TeamId" Request="request" OnAnswered="Counts.LoadAsync" />
+        }
+      </ul>
+      <Pager Page="page" Pages="LastPage" Address="@(number => AddressOf(tab, number))" />
+  }
 </main>
 
 @code {
-    private readonly (string Key, string Name, string Icon)[] tabs =
-    {
-        ("pending", "بانتظار الموافقة", "hourglass"),
-        ("approved", "موافق عليها", "circle-check"),
-        ("declined", "مرفوضة", "circle-x"),
-    };
+    private const string Waiting = "waiting", Approved = "approved", Declined = "declined", Unanswered = "unanswered"; // as in the address
+    private const int PageSize = 10;
 
-    private string filter = "pending";
-    private int? decliningId;   // the request whose decline reason is being written
-    private string reason = "";
+    [SupplyParameterFromQuery(Name = "show")] private string? TabInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private string? PageInAddress { get; set; }
 
-    private void StartDecline(UniversityRequestsState.Request r)
+    private string tab = Waiting;
+    private string? loadedTab;
+    private int page = 1;
+    private IReadOnlyList<RepresentationRequestResponse>? found;
+    private ApiError? error;
+
+    private int LastPage => (found!.Count + PageSize - 1) / PageSize;
+
+    private IEnumerable<(string Value, string Icon, string Text)> Tabs =>
+    [
+        (Waiting, "hourglass", L.T("تنتظر الرد", "Waiting")), (Approved, "circle-check", L.T("تمت الموافقة عليها", "Approved")),
+        (Declined, "circle-x", L.T("مرفوضة", "Declined")), (Unanswered, "clock", L.T("انتهت دون رد", "Ended without an answer")),
+    ];
+
+    protected override async Task OnParametersSetAsync()
     {
-        decliningId = r.Id;
-        reason = "";
+        tab = TabInAddress is Waiting or Approved or Declined or Unanswered ? TabInAddress : Waiting;
+        page = int.TryParse(PageInAddress, out var number) ? Math.Max(1, number) : 1;
+        if (loadedTab != tab)
+            await LoadAsync();
+        if (found is not null)
+            page = Math.Clamp(page, 1, Math.Max(1, LastPage));
     }
 
-    private void Decline(UniversityRequestsState.Request r)
+    // A team that finished while nobody answered stays "Pending" in the API: it has its own tab, because no answer is possible any more.
+    private async Task LoadAsync()
     {
-        Requests.Decline(r, reason);
-        decliningId = null;
+        var wanted = loadedTab = tab;
+        (found, error) = (null, null);
+        var result = await Api.GetAsync<List<RepresentationRequestResponse>>(Query.Of(RepresentationRequestResponse.List, new()
+        {
+            ["status"] = tab switch
+            {
+                Approved => nameof(RepresentationStatus.Approved),
+                Declined => nameof(RepresentationStatus.Declined),
+                _ => null, // the pending ones
+            },
+        }), ct: Leaving);
+        if (wanted == tab)
+            (found, error) = (result.Value?.Where(r => tab is Approved or Declined || r.Waits == (tab == Waiting)).ToList(), result.Error);
     }
 
-    private static string LevelCss(string level) => level switch
+    private static string AddressOf(string tab, int page) => Query.Of("university/requests", new()
     {
-        "سهل" => "green",
-        "صعب" => "red",
-        _ => "orange"
-    };
-
-    // redraw when a request changes (here or on the dashboard)
-    protected override void OnInitialized() => Requests.Changed += Redraw;
-    private void Redraw() => InvokeAsync(StateHasChanged);
-    public void Dispose() => Requests.Changed -= Redraw;
+        ["show"] = tab == Waiting ? null : tab,
+        ["page"] = page > 1 ? page : null,
+    });
 }

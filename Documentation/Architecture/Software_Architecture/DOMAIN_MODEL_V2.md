@@ -137,6 +137,63 @@ classDiagram
         Cancelled
     }
 
+    class NotificationKind {
+        <<enumeration>>
+        TeamInvitation
+        InvitationAccepted
+        InvitationDeclined
+        RepresentationApproved
+        RepresentationDeclined
+        SubmissionWon
+        SubmissionNotSelected
+        SubmissionRejected
+        JobOffer
+        JobOfferWithdrawn
+        MajorChanged
+        MajorChangeDeclined
+        ChallengeOpened
+        ChallengeBlocked
+        JobOfferAccepted
+        JobOfferDeclined
+        RepresentationRequested
+        MajorChangeRequested
+        SolutionsToScore
+        PhotoRemoved
+        BackgroundRemoved
+    }
+
+    class PictureKind {
+        <<enumeration>>
+        Photo
+        Background
+    }
+
+    class OutgoingEmailKind {
+        <<enumeration>>
+        ApplicationDecided
+        TwoFactorReset
+    }
+
+    class EmailCodePurpose {
+        <<enumeration>>
+        Registration
+        PasswordReset
+        TwoFactorReset
+    }
+
+    class TwoFactorEventKind {
+        <<enumeration>>
+        Enabled
+        Disabled
+        RecoveryCodeUsed
+        RecoveryCodesReplaced
+        ResetByAdmin
+        ResetByServerCommand
+        ResetRequested
+        ResetCancelled
+        ResetByOwner
+    }
+
     %% ==================== ENTITIES ====================
     class Account {
         +string Email  PK
@@ -144,6 +201,15 @@ classDiagram
         +AccountRole Role
         +bool IsActive
         +DateTime CreatedAt
+        +DateTime? LastSignInAt
+        +string? TwoFactorSecret
+        +DateTime? TwoFactorEnabledAt
+        +long? TwoFactorLastTimeStep
+        +DateTime? PasswordResetAt
+        +DateTime? TwoFactorSuggestionDismissedAt
+        +DateTime? ArchivedAt
+        +DateTime? DeletedAt
+        +bool TwoFactorEnabled
         --
         +Admin? Admin
         +Student? Student
@@ -165,6 +231,85 @@ classDiagram
         --
         +IsActive(DateTime now) bool
         +Revoke(RefreshToken? replacement) void
+    }
+
+    class EmailConfirmation {
+        +Guid Id
+        +EmailCodePurpose Purpose
+        +bool SendsEmail
+        +string Email
+        +string CodeHash
+        +DateTime CreatedAt
+        +DateTime ExpiresAt
+        +int Tries
+        +DateTime? ConfirmedAt
+        +DateTime? CancelledAt
+    }
+
+    class AccountPicture {
+        +int Id
+        +string AccountEmail
+        +PictureKind Kind
+        +string Name
+        +DateTime UploadedAt
+        --
+        +Account Account
+    }
+
+    class Notification {
+        +long Id
+        +string AccountEmail
+        +NotificationKind Kind
+        +string Title
+        +string? Name
+        +string? TargetId
+        +DateTime CreatedAt
+        +DateTime? ReadAt
+        --
+        +Account Account
+    }
+
+    class OutgoingEmail {
+        +int Id
+        +OutgoingEmailKind Kind
+        +string Email
+        +string Language
+        +DateTime CreatedAt
+        +int Failures
+        +DateTime NextTryAt
+        +DateTime? SentAt
+    }
+
+    class TwoFactorRecoveryCode {
+        +int Id
+        +string AccountEmail
+        +string CodeHash
+        +DateTime CreatedAt
+        +DateTime? UsedAt
+        --
+        +Account Account
+    }
+
+    class TwoFactorEvent {
+        +int Id
+        +string AccountEmail
+        +TwoFactorEventKind Kind
+        +string? ByAdminEmail
+        +DateTime At
+        --
+        +Account Account
+    }
+
+    class TwoFactorReset {
+        +int Id
+        +string AccountEmail
+        +DateTime RequestedAt
+        +DateTime TakesEffectAt
+        +string CancelTokenHash
+        +DateTime? CancelledAt
+        +DateTime? DoneAt
+        --
+        +Account Account
     }
 
     class Admin {
@@ -310,6 +455,7 @@ classDiagram
         +string? ReviewNote
         +DateTime SubmittedAt
         +DateTime? ReviewedAt
+        +string Language
         --
         +Organization? University
         +Major? Major
@@ -375,6 +521,7 @@ classDiagram
         +Organization PostedByOrganization
         +Account PostedBy
         +Organization? TargetUniversity
+        +College? College
         +Team? CompletedByTeam
         +Admin? ModeratedBy
         +ICollection~ChallengeCategory~ Categories
@@ -433,11 +580,13 @@ classDiagram
         +ICollection~Challenge~ CompletedChallenges
         --
         +Team(string name, string leaderEmail, Guid challengeId)
+        +HasMember(string studentEmail) bool
         +AddMember(string studentEmail) void
         +Invite(string studentEmail) TeamInvitation
         +AcceptInvitation(TeamInvitation invitation) void
         +CancelPendingInvitations() void
         +RemoveMember(string studentEmail) void
+        +HandOverFrom(string studentEmail) bool
         +RequestRepresentation(int universityId) void
         +WithdrawRepresentation() void
         +ApproveRepresentation(string representativeEmail) void
@@ -618,6 +767,11 @@ classDiagram
     Account "1" o-- "0..*" SupportMessage : wrote
     Account "1" *-- "0..*" RefreshToken : sessions
     RefreshToken "0..1" o-- "0..1" RefreshToken : replacedBy
+    Account "1" *-- "0..*" TwoFactorRecoveryCode : "recovery codes"
+    Account "1" o-- "0..*" TwoFactorEvent : "2FA history"
+    Account "1" *-- "0..*" TwoFactorReset : "lost the phone"
+    Account "1" *-- "0..*" Notification : "is told"
+    Account "1" *-- "0..2" AccountPicture : "is shown with"
 
     Admin "0..1" o-- "0..*" StudentVerification : reviewed
     Admin "0..1" o-- "0..*" Challenge : moderated
@@ -637,6 +791,8 @@ classDiagram
     Major "0..1" o-- "0..*" StudentVerification : "applied with"
     Category "0..1" o-- "0..*" Major : "recommended as"
     College "0..1" o-- "0..*" SupportThread : "scope of"
+    College "0..1" o-- "0..*" Evaluator : "belongs to"
+    College "0..1" o-- "0..*" Challenge : "posted for"
     Organization "1" *-- "0..*" Evaluator : has
     Organization "1" o-- "0..*" Student : enrolls
     Organization "0..1" o-- "0..*" StudentVerification : applied to
@@ -693,6 +849,7 @@ classDiagram
     JobOfferRecipient ..> JobOfferStatus
     SupportThread ..> SupportThreadStatus
     MajorTransfer ..> MajorTransferStatus
+    TwoFactorEvent ..> TwoFactorEventKind
 ```
 
 ---
@@ -701,8 +858,15 @@ classDiagram
 
 | Entity | Table | Primary Key | Description |
 | :--- | :--- | :--- | :--- |
-| `Account` | `Accounts` | `Email` (string) | One login for every user: email, password hash, `AccountRole` and `IsActive`. |
-| `RefreshToken` | `RefreshTokens` | `Id` (int) | One signed-in session's refresh token, stored only as a SHA-256 hash. Replaced on every refresh and revoked on logout or when the account is disabled. |
+| `Account` | `Accounts` | `Email` (string) | One login for every user: email, password hash, `AccountRole`, `IsActive`, and with two-factor authentication the encrypted secret, when it was turned on and the last accepted time step (D86). `PasswordResetAt` is the last new password chosen with a code by email (D103, D108). `ArchivedAt` and `DeletedAt` say that an Admin archived it or deleted it permanently (D130). |
+| `RefreshToken` | `RefreshTokens` | `Id` (int) | One signed-in session's refresh token, stored only as a SHA-256 hash. Replaced on every refresh and revoked on logout, when the password is changed (D92), or when the account is disabled or its two-factor authentication is reset. Deleted 30 days after it expired (D106). |
+| `EmailConfirmation` | `EmailConfirmations` | `Id` (Guid) | One code sent to an address, stored only as a keyed hash: before a registration or an ID application (D100), for a forgotten password (D103), or for a lost phone (D108). Works once, for its own purpose and with its own attempt, for 15 minutes and 5 tries; deleted after 24 hours. `SendsEmail` is false for an address without an active account: the row only counts in the limits. No relationship: most of these addresses have no account. |
+| `TwoFactorRecoveryCode` | `TwoFactorRecoveryCodes` | `Id` (int) | One of an account's 10 one-time recovery codes, stored only as a SHA-256 hash; `UsedAt` marks a used one (D86). |
+| `TwoFactorEvent` | `TwoFactorEvents` | `Id` (int) | The history of an account's two-factor authentication: turned on or off, a recovery code used, codes replaced, reset by an Admin or by the server command (D86), and a reset by the owner: asked for, cancelled, done (D108). |
+| `TwoFactorReset` | `TwoFactorResets` | `Id` (int) | A student's or evaluator's request to turn two-factor authentication off after losing the phone and the recovery codes, with the time when it takes effect and the hash of the secret that cancels it (D108). At most one waits per account; deleted 30 days after it ended. |
+| `Notification` | `Notifications` | `Id` (long) | One line in an account's list of notifications, with the names it needs and the ID of the page it leads to (D104). The website writes the text. Deleted after 90 days. |
+| `AccountPicture` | `AccountPictures` | `Id` (int) | The photo or the background of an account (D124). Holds only the random name of its files, which are in a folder of their own. |
+| `OutgoingEmail` | `OutgoingEmails` | `Id` (int) | An email without a code, which waits until the day's emails have room for it (D104), or one that was sent at once and only counts (D108). |
 | `Admin` | `Admins` | `Id` (int) | Profile of a TalentBridge staff member (site moderator or manager), with name and job title. |
 | `Organization` | `Organizations` | `Id` (int) | A company or a university (`OrganizationType`). `IsPartner` marks a university that signed a collaboration agreement. |
 | `Representative` | `Representatives` | `Id` (int) | Maintains an organization's presence and relations, manages its evaluators, posts challenges, and sends job offers for companies. Logs in through `Account`. A university has one lead (`IsLead`); its other representatives each belong to one `College` (D55). |
@@ -712,8 +876,8 @@ classDiagram
 | `Evaluator` | `Evaluators` | `Id` (int) | Posts challenges, scores submissions, selects winners, grants rewards and (for companies) sends job offers. Logs in through `Account`. |
 | `Student` | `Students` | `Email` (string) | A verified university student. Shares its key with `Account`, so it is stored trimmed and lowercase. |
 | `StudentVerification` | `StudentVerifications` | `Id` (int) | One verification attempt. For the ID proof route it is the application, holding the applicant's data until an Admin decides. |
-| `Skill` | `Skills` | `Id` (int) | A skill used on student profiles and in challenge requirements. |
-| `StudentSkill` | `StudentSkills` | `(StudentEmail, SkillId)` | Links a student to a skill. |
+| `Skill` | `Skills` | `Id` (int) | A skill used on student profiles and in challenge requirements. The list starts with common skills of every field; challenges add to it, students do not (D102). |
+| `StudentSkill` | `StudentSkills` | `(StudentEmail, SkillId)` | Links a student to a skill, at most 20 per student. Only the student sees them (D102). |
 | `Category` | `Categories` | `Id` (int) | A category (major) that challenges are classified into. |
 | `Challenge` | `Challenges` | `Id` (Guid) | A real-world problem posted by a company or university (`Public` or `University`), following the challenge template. Can be `Blocked` by the low-effort check. `CompletedByTeamId` stays null until a winner is selected. |
 | `ChallengeCategory` | `ChallengeCategories` | `(ChallengeId, CategoryId)` | One category of a challenge, with the classifier's score. A challenge can have several. |
@@ -742,7 +906,7 @@ Several entities have more than one relationship with the same type, so explicit
 - `Team.Challenge` $\leftrightarrow$ `Challenge.Teams` (`ChallengeId`, required, `DeleteBehavior.Restrict`, D46)
 - `Submission.Members` $\leftrightarrow$ `SubmissionMember.Submission` (`SubmissionId`, `DeleteBehavior.Cascade`, D46)
 - `Account` is referenced by `Challenge.PostedBy`, `JobOffer.SentBy`, `SupportThread.OpenedBy`, `SupportMessage.Sender` and `Team.RepresentationDecidedBy`, besides the four profiles.
-- `Admin` is referenced by `StudentVerification.ReviewedBy`, `Challenge.ModeratedBy` and `SupportThread.AssignedAdmin`.
+- `Admin` is referenced by `StudentVerification.ReviewedBy`, `Challenge.ModeratedBy`, `Reward.UpdatedBy` and `SupportThread.AssignedAdmin`.
 
 ### 2. Primary Keys
 - `Account` uses `Email` as its key: `HasKey(a => a.Email)`.
@@ -761,6 +925,7 @@ modelBuilder.Entity<TeamMember>()
 - A team is formed for one challenge (D46): the constructor takes the `ChallengeId`, which never changes, and adds the creator as the `Leader`, so a team always has at least one member. Each `TeamMember` copies the `ChallengeId`; the composite foreign key (`TeamId`, `ChallengeId`) → `Team (Id, ChallengeId)` keeps it right, and a unique index keeps a student in one team per challenge.
 - A student joins only by accepting an invitation (D42): `Invite` creates a `Pending` `TeamInvitation` (it rejects members and students who already have a pending invitation), and `AcceptInvitation` closes it and calls `AddMember`. The invited student can `Decline()`; the leader can `Cancel()`.
 - `AddMember` rejects duplicates, and `RemoveMember` rejects removing the leader.
+- `HandOverFrom(email)` makes the member who joined first the leader when `email` leads the team, and says whether anybody else is in it. Used only when an account is deleted permanently (D130).
 - Only the leader invites, cancels invitations, renames the team and removes members. `TeamService` checks that the caller's email equals `CreatedByEmail`. Any other member can leave.
 - The team's stage (`TeamStage`, computed by `TeamService.StageOf` from its submission and challenge, not stored) decides what can change (D46): `Forming` (no submission, challenge still taking submissions) allows inviting, accepting, removing, leaving and renaming; `Submitted` (result not given) fixes the members; `Finished` (`Winner`, `NotSelected` or `Rejected`) and `Missed` (the challenge stopped taking submissions first) close the team. `TeamService` refuses changes outside `Forming` with 409.
 - When a student joins, `TeamService` also checks the challenge's university rule, the team's representation and the maximum team size (pending invitations count when inviting).
@@ -782,23 +947,23 @@ modelBuilder.Entity<TeamMember>()
 - If the AI service is unavailable (for example during a mass failure), `MarkPendingReview()` hides the new or edited challenge in `PendingReview`. Admins then check it by hand: `OpenByAdmin(adminId)` opens it, and `BlockByAdmin(adminId, reasons)` blocks it.
 - Every Admin decision records `ModeratedByAdminId` and `ModeratedAt`.
 - `EditByAdmin(adminId)` is called after an Admin edits the challenge (D62). No checks run: a challenge that is not closed or archived becomes `Open`, a closed or archived one keeps its status, and the Admin is recorded.
-- `Close()` closes the challenge to new submissions. The posting organization or an Admin can close it. A closed or archived challenge cannot be edited or checked again by the organization; only Admins can still edit it (D62).
+- `Close()` closes the challenge to new submissions. The posting organization or an Admin can close it, only while it is `Open`: a blocked challenge, or one that waits for a review, throws and the API answers 409 (D118), because every representative and evaluator can read a closed public one (D36). A closed or archived challenge cannot be edited or checked again by the organization; only Admins can still edit it (D62).
 
 ### 6. Submission Status
 `Submission` changes status only through its methods: `StartReview()` (`Submitted` → `UnderReview`), `MarkEvaluated()` (→ `Evaluated`), `MarkWinner()` (`Evaluated` → `Winner`), `MarkNotSelected()` (`Evaluated` → `NotSelected`: valid, did not win) and `Reject(feedback)` (before the result → `Rejected`: invalid, with optional `RejectionFeedback`; D49). `Submission.Decided` (`Winner`, `NotSelected`, `Rejected`) is the result, and `Submission.Participation` (`Winner`, `NotSelected`) counts on profiles. `UpdateSolution(url)` replaces the link only while the status is `Submitted`; the service also checks that the challenge is still open (D43). `UpdateRejectionFeedback(feedback)` adds or changes the feedback of a rejected submission afterwards. Each method refuses a transition that is not allowed.
 
 ### 7. Student Verification
-`StudentVerification.VerifiedByEmailDomain(email, fullName, organizationId)` creates the `Verified` history row for a partner registration. `ApplyWithProof(...)` creates a `Pending` ID proof application with either a listed university or a typed name, never both; `RecordAiCheck` stores the AI flag (D53). The application may name a major of the listed university (`majorId`, never with a typed name); the Admin checks it against the ID image and may correct it at approval, and the final major is kept on the row and given to the student (D56). `Approve(adminId, organizationId, note)` and `Reject(adminId, note)` work only on a `Pending` attempt. They set `Status`, `ReviewedByAdminId`, `ReviewNote` and `ReviewedAt`; a rejection needs a note, an approval may have one, and `organizationId` is the university the Admin linked or the one created from the typed name (D53). `Approve` clears `PasswordHash` after the service moves it to the new `Account`. A rejected attempt keeps it, so the applicant can log in to see the result, until the retention job calls `MarkProofDeleted`, which sets `ProofDeletedAt` and clears the hash once the image is deleted. The service creates the `Account`, `Student` and (if needed) the `Organization` in the same transaction as `Approve`, with the application row locked.
+`StudentVerification.VerifiedByEmailDomain(email, fullName, organizationId)` creates the `Verified` history row for a partner registration. `ApplyWithProof(...)` creates a `Pending` ID proof application with either a listed university or a typed name, never both; `RecordAiCheck` stores the AI flag (D53). The application may name a major of the listed university (`majorId`, never with a typed name); the Admin checks it against the ID image and may correct it at approval, and the final major is kept on the row and given to the student (D56). `Approve(adminId, organizationId, note)` and `Reject(adminId, note)` work only on a `Pending` attempt. They set `Status`, `ReviewedByAdminId`, `ReviewNote` and `ReviewedAt`; a rejection needs a note, an approval may have one, and `organizationId` is the university the Admin linked or the one created from the typed name (D53). `Approve` clears `PasswordHash` after the service moves it to the new `Account`. A rejected attempt keeps it, so the applicant can log in to see the result, until the retention job calls `MarkProofDeleted`, which sets `ProofDeletedAt` and clears the hash once the image is deleted. The service creates the `Account`, `Student` and (if needed) the `Organization` in the same transaction as `Approve`, with the application row locked. An Admin can delete a `Rejected` attempt permanently, with its image and the emails that belong to it; a `Pending` or `Verified` one cannot be deleted this way (D132).
 
 ### 8. Enum-to-String Conversions
-All C# enums (`AccountRole`, `OrganizationType`, `VerificationMethod`, `VerificationStatus`, `ChallengeVisibility`, `ChallengeStatus`, `ChallengeDifficulty`, `MemberRole`, `TeamInvitationStatus`, `RepresentationStatus`, `SubmissionStatus`, `RewardType`, `JobOfferStatus`, `SupportThreadStatus`, `MajorTransferStatus`) are persisted as strings in PostgreSQL using `.HasConversion<string>()`. The database holds the member name exactly as written in C# (for example `Leader`), which keeps raw records human-readable.
+All C# enums (`AccountRole`, `OrganizationType`, `VerificationMethod`, `VerificationStatus`, `ChallengeVisibility`, `ChallengeStatus`, `ChallengeDifficulty`, `MemberRole`, `TeamInvitationStatus`, `RepresentationStatus`, `SubmissionStatus`, `RewardType`, `JobOfferStatus`, `SupportThreadStatus`, `MajorTransferStatus`, `TwoFactorEventKind`, `EmailCodePurpose`, `NotificationKind`, `OutgoingEmailKind`, `PictureKind`) are persisted as strings in PostgreSQL using `.HasConversion<string>()`. The database holds the member name exactly as written in C# (for example `Leader`), which keeps raw records human-readable.
 
 ### 9. Email Keys and Cascading Updates
 Because `Account.Email` and `Student.Email` are keys and foreign keys in several tables, normalize emails (trim, lowercase) before saving. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it to the migration SQL for the foreign keys that reference `Accounts.Email` or `Students.Email`. The full list is in `DATABASE_V2.md`.
 
 ### 10. Delete Behavior (Composition vs. Aggregation)
-- **Cascade Delete (`*--`):** Dependent child entities that have no standalone lifecycle: `TeamMember` and `TeamInvitation` with their `Team`, `SubmissionMember` with its `Submission`, `StudentSkill` with its `Student`, `ChallengeCategory` and `ChallengeSkill` with their `Challenge`, `JobOfferRecipient` with its `JobOffer`, `SupportMessage` with its `SupportThread`, and `RefreshToken` with its `Account`. `RefreshToken.ReplacedByToken` is set to null when the replacing token is deleted.
-- **Restrict / SetNull (`o--`):** Historical and audit-sensitive records, such as `Submission`, `Evaluation`, `StudentVerification`, `JobOffer` and `SupportThread`, use `DeleteBehavior.Restrict` so deleting a `Team`, `Student`, `Evaluator` or `Admin` does not erase historical data. Accounts with history are disabled (`IsActive = false`) instead of deleted. `Challenge.CompletedByTeam` also uses `Restrict`, so a team that won a challenge cannot be deleted without resolving that link first.
+- **Cascade Delete (`*--`):** Dependent child entities that have no standalone lifecycle: `TeamMember` and `TeamInvitation` with their `Team`, `SubmissionMember` with its `Submission`, `StudentSkill` with its `Student`, `ChallengeCategory` and `ChallengeSkill` with their `Challenge`, `JobOfferRecipient` with its `JobOffer`, `SupportMessage` with its `SupportThread`, and `RefreshToken`, `TwoFactorRecoveryCode`, `TwoFactorReset`, `Notification` and `AccountPicture` with their `Account`. `RefreshToken.ReplacedByToken` is set to null when the replacing token is deleted.
+- **Restrict / SetNull (`o--`):** Historical and audit-sensitive records, such as `Submission`, `Evaluation`, `StudentVerification`, `JobOffer`, `SupportThread` and `TwoFactorEvent`, use `DeleteBehavior.Restrict` so deleting a `Team`, `Student`, `Evaluator` or `Admin` does not erase historical data. A permanently deleted account with such records keeps its row and its profile, for the name (D130). `Challenge.CompletedByTeam` also uses `Restrict`, so a team that won a challenge cannot be deleted without resolving that link first.
 - **Rewards:** `Reward` uses `Restrict` and is never deleted by cascade. Rewards stay with their submission after the challenge is finished. Only an `Admin` (TalentBridge site moderators and managers) can change or delete a reward, through an explicit override in the API (D52): `UpdateByAdmin` applies the same rules as granting and records the Admin and the time; any reward can be deleted, including a winner's last one, and an offer attached to a deleted reward is kept as an offer on its own. The constructor checks the description and the amount rule (`Reward.AmountError`).
 
 ### 11. Business Rules Checked in Services
@@ -806,18 +971,40 @@ Because `Account.Email` and `Student.Email` are keys and foreign keys in several
 - A student registers through `EmailDomain` only for a partner university, and through `StudentIdProof` only when the email domain matches no partner university and the email has no account or `Pending` application.
 - Only students of the target partner university can see a `University` challenge.
 - A team is formed for one challenge and a student is in at most one team per challenge (D46). The team submits once, to its own challenge, only while it is `Open` and before the deadline. Every member must be eligible (for a `University` challenge, all members are students of the target university), and the team size must fit the challenge's optional limits (D43, D44). Members are fixed from submission to result and recorded with the submission (D46).
-- Only a representative of a university approves a team's request to represent it (D47).
-- Only the posting organization's evaluators can evaluate its challenges, reject submissions, select the winner and grant rewards.
+- Only a university's lead, or a representative of the college of the team leader's major, sees and decides a team's request to represent the university (D47, D66).
+- Only the posting organization's evaluators can evaluate its challenges, reject submissions, select the winner and grant rewards; at a university, only those of the challenge's college (D64).
 - Evaluation steps start after the deadline or once the challenge is closed; each evaluator writes one evaluation (score 0 to 100, "what worked well", "what to improve") per submission; teams see only the feedback, after the result (D48).
 - Selecting a winner requires at least one reward and every other submission evaluated or rejected; the evaluated ones become `NotSelected` and the challenge is closed (D49).
 - Only representatives and evaluators of a company can send job offers. `RewardId` and `SubmissionId` are either both set or both empty; an offer attached to a win goes only to students recorded in that submission, and the company chooses which of them: one, several or the whole team (D51).
 - Representatives of the company and Admins can withdraw a job offer.
-- Partner university representatives can read, but not change, their verified students. Only Admins change or disable student accounts.
+- A university's representatives can read their students, whether the university is a partner or not (the lead all of them, a college representative their college's, D55), but not change them, apart from their major (D56). Only Admins disable student accounts.
 - Support threads (D54, D55): every Admin reads and replies in every thread. A company's representatives see its threads. A university's thread belongs to a college (its representatives and the lead see it) or is university-wide (only the lead); a thread about a student belongs to the student's college. College representatives can make their thread university-wide; the lead and Admins move threads between colleges. Only Admins assign, close and reopen; a closed thread takes no messages. A reported student must be a student of the thread representative's university, and of their college for a college representative. Messages are stored before they are pushed through the hub, and the hub re-checks `IsActive` on every call.
-- Colleges (D55): an Admin appoints a university's one lead representative; the lead adds colleges and college representatives; Admins, the lead and a college's representatives manage its majors. A student's college follows from their major. The lead sees all of the university's students; a college representative sees their college's.
+- Colleges (D55): an Admin appoints a university's one lead representative; the lead (or an Admin) adds colleges and college representatives; Admins, the lead and a college's representatives manage its majors. A student's college follows from their major. The lead sees all of the university's students; a college representative sees their college's.
 - Majors and transfers (D56): a student picks their own major only once, and a student verified by ID card never picks it (the Admin checked it at review; otherwise the lead or an Admin sets it). After that, a college representative changes it within their college, and a move to another college is a `MajorTransfer` that the receiving college's representatives, the lead or an Admin accept or decline; the requesting college, the lead or an Admin can cancel it. The lead and Admins change majors directly, which cancels a pending transfer. A transfer whose student has since changed major is not accepted: it is closed quietly as cancelled ("no longer needed"). Replacing a lead either moves the old lead to a college or removes them, which disables their account and keeps their history.
-- A disabled account (`IsActive = false`) cannot log in, and every authenticated request checks `IsActive`, so its access tokens stop working at once. Disabling also revokes its refresh tokens. An Admin cannot disable their own account.
-- The first Admin is created at startup from configuration when no Admin exists. Later Admins (staff profiles) are created by an Admin.
+- A disabled account (`IsActive = false`) cannot log in, and every authenticated request checks `IsActive`, so its access tokens stop working at once. Disabling also revokes its refresh tokens. An Admin cannot disable their own account or the last Admin who can sign in.
+- **Archive and delete (D130):** only Admins do it, never to their own account, to the last Admin who can sign in, or to a university's lead (`AccountArchiveService`).
+  - **Archived** (`ArchivedAt`): nobody signs in with it, and it is in no list, count or search except the Admins' list of archived accounts. It cannot be invited, get a job offer, be moved to another college, appointed, enabled or have its two-factor authentication reset. Everything stays, shared work still shows the name, and a restored account is active again. The picture of a university ID is still deleted 30 days after the decision.
+  - **Deleted permanently**, when its owner asks for it: what belongs to the person alone is removed at once. Shared work (submitted solutions, reviews, challenges, answered job offers, conversations) keeps the name. The email address is replaced everywhere and can be registered again. It cannot be undone.
+  - **Teams** of a deleted student: one that has not submitted loses the student and is deleted when nobody else is in it; one that has submitted keeps the student's name. Until the result is given, the member who joined first leads it.
+  - A job offer the student has not answered becomes `Withdrawn`. An Admin's open support conversations wait for another Admin.
+- **Deleting an ID application (D132):** only Admins, and only a rejected one (`VerificationService.DeleteRejectedAsync`). Nothing of it stays, the image included, and it cannot be undone. Other applications of the same address stay. The person may apply again.
+- Only Admins see the list of all accounts, with search and filters (D106). `Account.LastSignInAt` is set when a sign-in is complete, so after the code where two-factor authentication is on; a refresh or a changed password does not set it.
+- The first Admin is created at startup from configuration when no Admin exists. Later Admins (staff profiles) are created by an Admin. Any Admin changes the name and job title of any Admin (D107).
+- Representatives are renamed by those who may add them: Admins, and a university's lead for its college representatives, not for the lead (D107).
+- Numbers on the home pages (D105): `StatisticsService` counts in the database when asked, with the same scope rules as the lists, and stores nothing. An answer is kept in memory for one minute per account; all Admins share one. A submission waits for a score when nobody has scored it and the review window is open (D48). A week starts on Sunday, in UTC.
+
+- **Who is told (D104):** a student: an invitation, the answers to their own, the decision about representing the university (every member), the result of a submission (the members recorded in it), a job offer or its withdrawal, a change of major. Whoever posted a challenge: an Admin opened or blocked it; when that account is disabled, the representatives who manage it. Whoever sent a job offer: each answer. The representatives who decide: a team's request, a transfer of a student. The challenge's evaluators: it takes no more solutions and some wait for a score. Everybody but Admins: an Admin removed their photo or background (D124). Nobody is told about their own action, and disabled accounts are left out. A notification is added to the same save as its action (`Notifier`).
+- **Photos (D124):** an answer that shows a person carries a ticket for their photo, so whoever may not see the person cannot open it either. `ShownPhotos` adds the tickets to every answer in one place, and leaves out students' photos when the reader is an evaluator. The members of a solution never have one. `PictureConverter` accepts JPEG, PNG and WebP by content, up to 5 MB, 10,000 pixels on a side and 40 million in all, and draws new images from them.
+- **Emails within the day's limit (D104):** codes and other emails count together (`EmailsOfTheDay`), except those a test site keeps in its folder (D122). Codes may use the whole total; an `OutgoingEmail` goes out only while fewer than the total minus `EmailCodes:KeptForCodes` were sent in the last 24 hours. It is sent at most once.
 
 ### 12. Sessions and Refresh Tokens
-Login returns a short-lived access token (JWT with the email and role, not stored) and a refresh token. Only the refresh token's SHA-256 hash is saved in `RefreshToken.TokenHash`. A refresh calls `Revoke(replacement)` on the used token and issues a new pair (rotation). If a token that was already replaced is presented again, the service revokes every active token of the account, because the token may have been stolen. Passwords are hashed with ASP.NET Core Identity's `PasswordHasher` (PBKDF2, salted), for accounts and for pending applications alike.
+Login returns a short-lived access token (JWT with the email and role, not stored) and a refresh token. Only the refresh token's SHA-256 hash is saved in `RefreshToken.TokenHash`. A refresh calls `Revoke(replacement)` on the used token and issues a new pair (rotation). If a token that was already replaced is presented again, the service revokes every active token of the account, because the token may have been stolen; the grace window below is the one exception. Passwords are hashed with ASP.NET Core Identity's `PasswordHasher` (PBKDF2, salted), for accounts and for pending applications alike.
+
+- **Grace window (D94):** a token presented again less than 10 seconds after its swap (`Jwt:RefreshReuseGraceSeconds`, 0 to 60) gets the same successor and a new access token, as long as that successor is active. This keeps several tabs signed in when they renew together. The successor is computed from the used token (HMAC with a key derived from the signing key), so it can be given again although only its hash is stored. The window counts from `RevokedAt` and is never extended.
+- **One change at a time (D94):** sign-in, refresh, logout, password change, disabling and a two-factor reset hold the account's row (`AccountLock`) while they read and change its sessions. A sign-in is refused when the password changed since it was checked.
+- **Changing the password (D92):** needs the current password, and a code when two-factor authentication is on. It stores the new hash, revokes every refresh token of the account and issues one new pair, in one save. Anything wrong changes nothing.
+- **A forgotten password (D103):** a code by email, then a new password, for every role. The answer and the time it takes are the same whether or not the address has an active account; without one no email is sent. The right code stores the new hash and revokes every refresh token of the account, in one save, and signs nobody in. Two-factor authentication stays on.
+- **A student's skills (D102):** picked from the list, at most 20, replaced as a whole while the student's row is held. A student can pick the starting skills and those of challenges that are or were open. A skill that only a blocked or waiting challenge names is not offered. One the student already has may stay. `Student.ProfileSetupCompleted` is set by finishing the setup, which needs one skill. Representatives, evaluators and Admins get no student's skills from any endpoint.
+- **Two-factor authentication (D86, D87):** the roles in `TwoFactor:RequiredRoles` (only Admin, D123) must use it; the others may. It is suggested to a representative until it is on or `Account.TwoFactorSuggestionDismissedAt` is set. `Account.TwoFactorSecret` holds the TOTP secret, encrypted with Data Protection, from the moment setup starts; `TwoFactorEnabledAt` is set only when the first code is confirmed. A code is accepted only when its time step is later than `TwoFactorLastTimeStep`, checked and stored in one statement, so a code works once. The 10 recovery codes are stored as hashes and work once each. Between the password and the code the user holds only a short-lived two-factor or setup token, which nothing else accepts and which stops working when the password changes (D94). A code or recovery code is used up even if the sign-in is then refused. Until a required role has set it up, its access tokens are refused and its refresh tokens end.
+- **Resets:** an Admin resets another account's two-factor authentication, never their own; `reset-2fa` on the server does it for a locked-out last Admin. Both clear the secret and the codes, revoke the account's refresh tokens and write a `TwoFactorEvent`.
+- **A lost phone (D108):** a student or an evaluator, never an Admin or a representative, can ask for the same with the password and a code by email. It takes effect 48 hours later (`TwoFactor:ResetWait`). A second email with the time and a link to cancel goes out first; if it cannot be sent, nothing is saved. Until then the request ends with the button behind the link, a valid code or recovery code, a new password by email, an Admin's reset, or a disabled account. For 7 days after a new password by email (`Account.PasswordResetAt`) it cannot be asked for, so the mailbox alone does not open an account with two-factor authentication.

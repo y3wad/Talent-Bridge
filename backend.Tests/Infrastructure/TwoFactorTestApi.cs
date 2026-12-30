@@ -23,8 +23,8 @@ public sealed class ManualClock(DateTimeOffset start) : TimeProvider
 public record TwoFactorAccount(string Email, string Password, string Secret, IReadOnlyList<string> RecoveryCodes, string AccessToken, string RefreshToken);
 
 /// <summary>
-/// An API with two-factor authentication required for Admins and Representatives (the default, D86), on the test
-/// database, with a manual clock, optional extra settings and captured logs.
+/// An API with two-factor authentication required for Admins and, unless a test sets the default (D123), for
+/// Representatives, on the test database, with a manual clock, optional extra settings and captured logs.
 /// </summary>
 public sealed class TwoFactorTestApi : IAsyncDisposable
 {

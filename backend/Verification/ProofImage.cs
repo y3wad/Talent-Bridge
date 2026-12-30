@@ -1,3 +1,5 @@
+using SkiaSharp;
+
 namespace backend.Verification;
 
 /// <summary>Recognises the accepted ID image formats by their first bytes (D53), not by the file name.</summary>
@@ -19,6 +21,18 @@ public static class ProofImage
         if (data.Length >= 12 && data[..4].SequenceEqual("RIFF"u8) && data[8..12].SequenceEqual("WEBP"u8))
             return WebP;
         return null;
+    }
+
+    /// <summary>
+    /// Whether the image unpacks to more than 70 million pixels, read from its header without unpacking it. A file of a few
+    /// kilobytes can claim gigabytes, which the ID verification service would then need as memory (D125). The largest pictures
+    /// of common phones have 64 million.
+    /// </summary>
+    public static bool HasTooManyPixels(byte[] data)
+    {
+        using var copy = SKData.CreateCopy(data);
+        using var codec = SKCodec.Create(copy);
+        return codec is not null && (long)codec.Info.Width * codec.Info.Height > VerificationLimits.MaxProofPixels;
     }
 
     /// <summary>The content type for a stored key, from its extension.</summary>

@@ -18,7 +18,7 @@ public static class TooLargeRequests
             var problem = new ProblemDetails
             {
                 Status = StatusCodes.Status413PayloadTooLarge,
-                Title = "The upload is too large. An ID image must be at most 5 MB: make it smaller and upload it again.",
+                Title = "The upload is too large. A picture must be at most 5 MB. Make it smaller and upload it again.",
             };
             return new ObjectResult(problem) { StatusCode = StatusCodes.Status413PayloadTooLarge };
         };

@@ -1,148 +1,260 @@
+@* Every account, with search, filters and what an Admin may do with it (UC39, UC52, UC65, UC66, D30, D86, D106, D130), and in its own tab the Admins
+   (D118). The filters are in the page's address, so Back, a reload and a shared link open the same list. *@
 @page "/admin/users"
+@attribute [Translated]
 @layout AdminLayout
+@inherits DataPage
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inject AuthSession Session
 
-<PageTitle>المستخدمون | TalentBridge</PageTitle>
-
+<PageTitle>@L.T("الحسابات", "Accounts") | TalentBridge</PageTitle>
 <main class="page">
 
-  <!-- ================= Title ================= -->
-  <div class="us-title">
+  <div class="page-title">
     <div>
-      <h1><Icon Name="users" />المستخدمون</h1>
-      <p>كل الحسابات على المنصة: طلاب، شركات، وجامعات.</p>
-    </div>
-    <a href="#" @onclick:preventDefault class="btn btn-outline"><Icon Name="download" />تصدير</a>
-  </div>
-
-  <!-- ================= Type cards (they also filter the table) ================= -->
-  <section class="us-types">
-    @foreach (var t in types)
-    {
-      <button type="button" class="ut @t.Key @(type == t.Key ? "on" : "")" @onclick="() => type = t.Key">
-        <span class="ut-icon"><Icon Name="@t.Icon" /></span>
-        <span><strong>@t.Total</strong><small>@t.Name</small></span>
-      </button>
-    }
-  </section>
-
-  <!-- ================= Search + status ================= -->
-  <div class="us-tools">
-    <div class="input-box search">
-      <Icon Name="search" />
-      <input type="search" placeholder="ابحث بالاسم أو البريد..." @bind="search" @bind:event="oninput">
-    </div>
-    <div class="input-box">
-      <Icon Name="filter" />
-      <select @bind="status" aria-label="الحالة">
-        <option value="all">كل الحالات</option>
-        <option value="active">نشط</option>
-        <option value="suspended">موقوف</option>
-      </select>
+      <h1><Icon Name="users" />@L.T("الحسابات", "Accounts")</h1>
+      <p>@L.T("كل من له حساب في المنصة. أوقف حساباً أو فعّله، أو ألغِ التحقق بخطوتين لمن فقد هاتفه، أو أرشِف حساباً، أو احذفه إن طلب صاحبه ذلك.", "Everybody with an account. Disable or enable one, reset two-factor for somebody who lost their phone, archive an account, or delete it when its owner asks for it.")</p>
     </div>
   </div>
 
-  <!-- ================= Table ================= -->
-  <section class="us-card">
-    <div class="table-wrap">
-      <table class="us-table">
-        <thead>
-          <tr><th>المستخدم</th><th>النوع</th><th>تاريخ الانضمام</th><th>آخر نشاط</th><th>الحالة</th><th></th></tr>
-        </thead>
-        <tbody>
-          @foreach (var u in Shown)
-          {
-            <tr class="@(u.Suspended ? "off" : "")" @key="u.Email">
-              <td>
-                <div class="who">
-                  <span class="av @u.Type">@u.Initial</span>
-                  <div><strong>@u.Name</strong><small dir="ltr">@u.Email</small></div>
-                </div>
-              </td>
-              <td><span class="type @u.Type">@TypeName(u.Type)</span></td>
-              <td>@u.Joined</td>
-              <td>@u.LastSeen</td>
-              <td><span class="state @(u.Suspended ? "off" : "on")">@(u.Suspended ? "موقوف" : "نشط")</span></td>
-              <td class="actions">
-                @if (confirmEmail == u.Email)
-                {
-                  <!-- asking before suspending -->
-                  <span class="confirm">
-                    إيقاف الحساب؟
-                    <button type="button" class="yes" @onclick="() => { u.Suspended = true; confirmEmail = null; }">نعم</button>
-                    <button type="button" class="no" @onclick="() => confirmEmail = null">لا</button>
-                  </span>
-                }
-                else if (u.Suspended)
-                {
-                  <button type="button" class="act on" @onclick="() => u.Suspended = false"><Icon Name="rotate-ccw" />إعادة تفعيل</button>
-                }
-                else
-                {
-                  <button type="button" class="act off" @onclick="() => confirmEmail = u.Email"><Icon Name="ban" />إيقاف</button>
-                }
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-      @if (!Shown.Any())
+  <nav class="pill-tabs" aria-label="@L.T("ما يُعرض", "What to show")">
+    <a href="admin/users" class="@(admins ? "" : "on")" aria-current="@(admins ? null : "page")"><Icon Name="users" />@L.T("كل الحسابات", "All accounts")</a>
+    <a href="admin/users?show=@AdminsTab" class="@(admins ? "on" : "")" aria-current="@(admins ? "page" : null)"><Icon Name="shield-check" />@L.T("فريق الإدارة", "The Admins")</a>
+  </nav>
+
+  @if (admins)
+  {
+      <AdminsCard />
+  }
+  else
+  {
+      <div class="list-filters in-pairs">
+        <form class="list-search" role="search" @onsubmit="Search">
+          <label for="u-search">@L.T("بحث", "Search")</label>
+          <div class="input-box"><Icon Name="search" /><input id="u-search" type="search" dir="auto" maxlength="200" placeholder="@L.T("اسم أو بريد", "A name or an email")" @bind="typed" @bind:after="Search"></div>
+        </form>
+        <div class="list-search">
+          <label for="u-role">@L.T("النوع", "Type")</label>
+          <div class="input-box"><Icon Name="user" />
+            <select id="u-role" value="@(shown.Role ?? "")" @onchange="e => Open(shown with { Role = Clean(e.Value), Page = 1 })">
+              <option value="">@L.T("كل الأنواع", "All types")</option>
+              @foreach (var (role, _, many) in RoleNames)
+              {
+                  <option value="@role">@many</option>
+              }
+            </select>
+          </div>
+        </div>
+        <div class="list-search">
+          <label for="u-organization">@L.T("الجهة", "Organization")</label>
+          <SearchField TItem="OrganizationSummaryResponse" Id="u-organization" Icon="landmark" Placeholder="@L.T("كل الجهات", "All organizations")"
+                       Search="organizations.FindAsync" Limit="OrganizationSearch.Limit" Name="o => o.Name" Detail="o => L.Label(o.Type)"
+                       Value="organization" ValueChanged="PickOrganization" />
+        </div>
+        <div class="list-search">
+          <label for="u-state">@L.T("الحالة", "State")</label>
+          <div class="input-box"><Icon Name="ban" />
+            <select id="u-state" value="@(shown.State ?? "")" @onchange="e => Open(shown with { State = Clean(e.Value), Page = 1 })">
+              <option value="">@L.T("الكل ما عدا المؤرشفة", "All except archived")</option>
+              <option value="@Active">@L.T("المفعّلة", "Enabled")</option>
+              <option value="@Disabled">@L.T("الموقوفة", "Disabled")</option>
+              <option value="@Archived">@L.T("المؤرشفة", "Archived")</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      @if (moved is { } done)
       {
-        <p class="none"><Icon Name="search-x" />لا يوجد مستخدمون مطابقون</p>
+          <p class="notice" role="status" tabindex="-1" @ref="notice"><Icon Name="circle-check" /><span>@Told(done.Name, done.Step)
+            @if (done.Step == AccountStep.Archived)
+            {
+                <a href="@AddressOf(shown with { State = Archived, Page = 1 })">@L.T("الحسابات المؤرشفة", "Archived accounts")</a>
+            }
+          </span></p>
       }
-    </div>
-    <p class="table-foot">عرض @Shown.Count() من @users.Count مستخدماً في هذه القائمة</p>
-  </section>
+      @if (found is null)
+      {
+          <Loading Error="error" OnRetry="LoadAsync" />
+      }
+      else if (found.Items.Count == 0)
+      {
+          <section class="empty-box">
+            <Icon Name="search-x" />
+            <h2>@L.T("لا حسابات بهذه الشروط", "No accounts match these filters")</h2>
+            <a href="admin/users" class="btn btn-outline">@L.T("إزالة الشروط", "Clear the filters")</a>
+          </section>
+      }
+      else
+      {
+          <p class="found" role="status">@L.Count(found.Total, Noun.Account)</p>
+          <section class="panel">
+            <p class="small-note">@(shown.State == Archived
+                ? L.T("لا يستطيع أصحاب هذه الحسابات الدخول، ولا تظهر في أي قائمة أخرى. يبقى كل ما فيها إلى أن تستعيدها أو تحذفها، ما عدا صور البطاقات الجامعية: تُحذف بعد 30 يوماً من القرار.", "Nobody can sign in with these accounts, and no other list shows them. Everything in them stays until you restore or delete them, except pictures of university IDs: those are deleted 30 days after the decision.")
+                : L.T("الإيقاف يمنع الدخول فقط. والأرشفة تخفي الحساب من القوائم أيضاً. قبل إلغاء التحقق بخطوتين أو الحذف تأكد من هوية من يطلب ذلك. ولممثل جهة، اسأل ممثلها الرئيسي.", "Disabling only stops the sign-in; archiving also hides the account from the lists. Before you reset two-factor or delete an account, make sure who is asking. For a representative, ask the organization's lead."))</p>
+            <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+            <ul class="people">
+              @foreach (var account in found.Items)
+              {
+                  var own = string.Equals(account.Email, Session.Account?.Email, StringComparison.OrdinalIgnoreCase);
+                  var role = RoleNames.FirstOrDefault(r => r.Role == account.Role).One ?? account.Role;
+                  <AccountRow @key="account.Email" Account="account" Own="own" OnChanged="ReadAsync" OnMoved="step => MovedAsync(account.Name, step)">
+                    <Facts>
+                      <span><Icon Name="user" />@role</span>
+                      @if (account.Organization is { } place)
+                      {
+                          <span><Icon Name="landmark" /><a href="@($"admin/organizations/{place.Id}")"><bdi>@place.Name</bdi></a></span>
+                      }
+                      <span><Icon Name="calendar" />@L.T($"أُنشئ في {Day(account.CreatedAt)}", $"Created {Day(account.CreatedAt)}")</span>
+                      @if (account.ArchivedAt is { } archived)
+                      {
+                          <span><Icon Name="archive" />@L.T($"أُرشف في {Day(archived)}", $"Archived {Day(archived)}")</span>
+                      }
+                      <span><Icon Name="clock" />@(account.LastSignInAt is { } last ? L.T($"آخر دخول: {When(last)}", $"Last sign-in: {When(last)}") : L.T("لا دخول مسجّل", "No sign-in on record"))</span>
+                      <span><Icon Name="@(account.TwoFactorEnabled ? "shield-check" : "shield")" />@(account.TwoFactorEnabled ? L.T("التحقق بخطوتين مفعّل", "Two-factor on") : L.T("بلا تحقق بخطوتين", "Two-factor off"))</span>
+                    </Facts>
+                  </AccountRow>
+              }
+            </ul>
+          </section>
+          <Pager Page="found.Page" Pages="(found.Total + found.PageSize - 1) / found.PageSize" Address="@(page => AddressOf(shown with { Page = page }))" />
+      }
+  }
 </main>
 
 @code {
-    // One account on the platform (a class so "suspend" can change it). Design data.
-    private class User
+    private const string AdminsTab = "admins", Active = "active", Disabled = "disabled", Archived = "archived"; // as in the address
+
+    /// <summary>What the list shows, as it is in the page's address.</summary>
+    private sealed record Filter(string? Search, string? Role, int? Organization, string? State, int Page);
+
+    [SupplyParameterFromQuery(Name = "show")] private string? TabInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "search")] private string? SearchInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "role")] private string? RoleInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "organization")] private string? OrganizationInAddress { get; set; } // text: anything can be typed there
+    [SupplyParameterFromQuery(Name = "state")] private string? StateInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private string? PageInAddress { get; set; }
+
+    private Filter shown = new(null, null, null, null, 1);
+    private Filter? asked; // on its way to the address
+    private bool loaded, admins, toNotice;
+    private (string Name, AccountStep Step)? moved; // the account that left the list last
+    private ElementReference notice;
+    private string? typed; // what is in the search field
+    private Picked<OrganizationSummaryResponse>? organization;
+    private OrganizationSearch organizations = default!;
+    private PagedResponse<AccountSummaryResponse>? found;
+    private ApiError? error;
+
+    private (string Role, string One, string Many)[] RoleNames =>
+    [
+        (Roles.Student, L.T("طالب", "Student"), L.T("الطلاب", "Students")),
+        (Roles.Representative, L.T("ممثل جهة", "Representative"), L.T("ممثلو الجهات", "Representatives")),
+        (Roles.Evaluator, L.T("مقيّم", "Evaluator"), L.T("المقيّمون", "Evaluators")),
+        (Roles.Admin, L.T("مسؤول المنصة", "Platform admin"), L.T("مسؤولو المنصة", "Platform admins")),
+    ];
+
+    private string Told(string name, AccountStep step) => step switch
     {
-        public string Name { get; init; } = "";
-        public string Email { get; init; } = "";
-        public string Type { get; init; } = "student";  // "student", "company", "university"
-        public string Joined { get; init; } = "";
-        public string LastSeen { get; init; } = "";
-        public bool Suspended { get; set; }
-        public string Initial => Name.Replace("د.", "").Replace("شركة", "").Replace("جامعة", "").Trim()[..1];
+        AccountStep.Archived => L.T($"أُرشف حساب {name}، وانتهت جلسات دخوله.", $"The account of {name} is archived and signed out everywhere."),
+        AccountStep.Restored => L.T($"استُعيد حساب {name}، ويستطيع صاحبه الدخول بكلمة مروره السابقة.", $"The account of {name} is restored. Its owner can sign in with the same password as before."),
+        _ => L.T($"حُذف حساب {name} نهائياً.", $"The account of {name} is permanently deleted."),
+    };
+
+    protected override void OnInitialized() => organizations = new OrganizationSearch(Api);
+
+    // Every change goes through the address: the list is loaded when the address changed, and only then.
+    protected override async Task OnParametersSetAsync()
+    {
+        admins = TabInAddress == AdminsTab;
+        if (admins)
+            return;
+        var wanted = new Filter(Clean(SearchInAddress), RoleNames.FirstOrDefault(r => r.Role.Equals(RoleInAddress, StringComparison.OrdinalIgnoreCase)).Role,
+            int.TryParse(OrganizationInAddress, out var id) ? id : null, StateInAddress is Active or Disabled or Archived ? StateInAddress : null,
+            int.TryParse(PageInAddress, out var page) ? Math.Max(1, page) : 1);
+        if (loaded && wanted == shown)
+            return;
+        (loaded, shown, asked, typed, moved) = (true, wanted, null, wanted.Search, null);
+        await Task.WhenAll(LoadAsync(), NameOrganizationAsync());
     }
 
-    private readonly List<User> users = new()
+    private Task LoadAsync()
     {
-        new() { Name = "اسيد حويطات", Email = "osaid@example.com", Type = "student", Joined = "مارس 2025", LastSeen = "منذ ساعة" },
-        new() { Name = "مالك قشوع", Email = "malek.q@example.com", Type = "student", Joined = "مارس 2025", LastSeen = "منذ 3 ساعات" },
-        new() { Name = "عمر الخوالدة", Email = "omar.k@example.com", Type = "student", Joined = "أبريل 2025", LastSeen = "أمس" },
-        new() { Name = "لينا يوسف", Email = "lina.y@example.com", Type = "student", Joined = "فبراير 2026", LastSeen = "منذ يومين" },
-        new() { Name = "سما الخطيب", Email = "sama.k@example.com", Type = "student", Joined = "يونيو 2026", LastSeen = "اليوم" },
-        new() { Name = "حساب مكرر 2041", Email = "spam2041@example.com", Type = "student", Joined = "نوفمبر 2026", LastSeen = "منذ أسبوع", Suspended = true },
-        new() { Name = "شركة أفق للاتصالات", Email = "innovation@ofuq-telecom.jo", Type = "company", Joined = "يناير 2026", LastSeen = "منذ ساعتين" },
-        new() { Name = "مستشفى الرعاية التخصصي", Email = "it@care-hospital.jo", Type = "company", Joined = "فبراير 2026", LastSeen = "أمس" },
-        new() { Name = "سلطة المياه الوطنية", Email = "innovation@water-authority.jo", Type = "company", Joined = "ديسمبر 2025", LastSeen = "منذ 3 أيام" },
-        new() { Name = "مجموعة طاقة المستقبل", Email = "labs@future-energy.jo", Type = "company", Joined = "مارس 2026", LastSeen = "منذ 4 أيام" },
-        new() { Name = "شركة تعلّم الرقمية", Email = "team@taallam.jo", Type = "company", Joined = "مايو 2026", LastSeen = "منذ أسبوع" },
-        new() { Name = "جامعة اليرموك", Email = "innovation@yu.edu.jo", Type = "university", Joined = "سبتمبر 2025", LastSeen = "منذ 5 ساعات" },
-        new() { Name = "الجامعة الأردنية", Email = "innovation@ju.edu.jo", Type = "university", Joined = "سبتمبر 2025", LastSeen = "أمس" },
-        new() { Name = "جامعة العلوم والتكنولوجيا الأردنية", Email = "innovation@just.edu.jo", Type = "university", Joined = "أكتوبر 2025", LastSeen = "منذ يومين" },
-    };
+        (found, error) = (null, null);
+        return ReadAsync();
+    }
 
-    // the type cards on top: key, name, icon, total on the whole platform
-    private readonly (string Key, string Name, string Icon, string Total)[] types =
+    // After a change to an account the list stays as it is until the answer is there.
+    private async Task ReadAsync()
     {
-        ("all", "كل المستخدمين", "users", "3,304"),
-        ("student", "طلاب", "graduation-cap", "3,240"),
-        ("company", "شركات", "building-2", "46"),
-        ("university", "جامعات وكليات", "landmark", "18"),
-    };
+        var wanted = shown;
+        var result = await Api.GetAsync<PagedResponse<AccountSummaryResponse>>(Query.Of("api/admin/accounts", new()
+        {
+            ["search"] = wanted.Search,
+            ["role"] = wanted.Role,
+            ["organizationId"] = wanted.Organization,
+            ["active"] = wanted.State switch { Active => "true", Disabled => "false", _ => null },
+            ["archived"] = wanted.State == Archived ? "true" : null,
+            ["page"] = wanted.Page,
+        }), ct: Leaving);
+        if (wanted == shown) // else: the answer for an earlier filter
+            (found, error) = (result.Value ?? found, result.Error);
+        StateHasChanged(); // the organization's name may take longer
+    }
 
-    private string type = "all";
-    private string status = "all";
-    private string search = "";
-    private string? confirmEmail;   // the user we ask "إيقاف الحساب؟" about
+    // The row and its buttons are gone, so the focus moves to what is said about it.
+    private Task MovedAsync(string name, AccountStep step)
+    {
+        (moved, toNotice) = ((name, step), true);
+        return ReadAsync();
+    }
 
-    private IEnumerable<User> Shown => users
-        .Where(u => type == "all" || u.Type == type)
-        .Where(u => status == "all" || (status == "suspended") == u.Suspended)
-        .Where(u => string.IsNullOrWhiteSpace(search) || u.Name.Contains(search.Trim()) || u.Email.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase));
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!toNotice)
+            return;
+        toNotice = false;
+        await notice.FocusAsync();
+    }
 
-    private static string TypeName(string t) => t switch { "company" => "شركة", "university" => "جامعة", _ => "طالب" };
+    // The address has only the organization's number.
+    private async Task NameOrganizationAsync()
+    {
+        if (shown.Organization == organization?.Item?.Id)
+            return;
+        organization = null;
+        if (shown.Organization is not { } id)
+            return;
+        var answer = (await Api.GetAsync<OrganizationDetailResponse>($"api/organizations/{id}", ct: Leaving)).Value?.Organization;
+        if (shown.Organization == id && answer is not null)
+            organization = new(answer.Name, answer);
+    }
+
+    private void PickOrganization(Picked<OrganizationSummaryResponse>? picked)
+    {
+        organization = picked;
+        Open(shown with { Organization = picked?.Item?.Id, Page = 1 });
+    }
+
+    private void Search() => Open(shown with { Search = Clean(typed), Page = 1 });
+
+    private void Open(Filter filter)
+    {
+        if (filter == (asked ?? shown))
+            return; // Enter in the search field changes it and sends the form
+        asked = filter;
+        Nav.NavigateTo(AddressOf(filter));
+    }
+
+    private static string AddressOf(Filter filter) => Query.Of("admin/users", new()
+    {
+        ["search"] = filter.Search,
+        ["role"] = filter.Role?.ToLowerInvariant(),
+        ["organization"] = filter.Organization,
+        ["state"] = filter.State,
+        ["page"] = filter.Page > 1 ? filter.Page : null,
+    });
+
+    private static string? Clean(object? text) => text?.ToString() is { } value && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
 }

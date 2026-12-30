@@ -1,0 +1,140 @@
+@* On every role's profile page: upload, replace and remove the own photo and background (D124). A representative's page is about the
+   organization, so there the card also shows how both look, with the name.
+   Use:  <MyPictures />  or  <MyPictures WithCard="true" /> *@
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inherits TranslatedComponent
+@inject AuthSession Session
+@inject OwnPictures Own
+@inject TimeProvider Time
+@inject IJSRuntime Js
+
+<section class="panel my-pictures" id="pictures" @ref="panel" aria-labelledby="pictures-title">
+  <h2 id="pictures-title"><Icon Name="camera" />@(WithCard ? L.T("حسابك وصورتك", "You and your photo") : L.T("صورتك وخلفيتك", "Your photo and background"))</h2>
+  @if (WithCard && Session.Account is { } account)
+  {
+      <div class="my-card">
+        <div class="my-cover"><Background Ticket="@Own.Now.Background" /></div>
+        <span class="tile round @Initial.Color(account.Email)" aria-hidden="true"><Photo Ticket="@Own.Now.Photo" Name="@account.Name" Large="true" /></span>
+        <strong><bdi>@account.Name</bdi></strong>
+        <small>@account.RoleLabel(L)</small>
+      </div>
+  }
+  @foreach (var kind in Enum.GetValues<PictureKind>())
+  {
+      var has = Own.Now.Of(kind) is not null;
+      <div class="my-picture" role="group" aria-labelledby="@($"picture-{kind}")">
+        <strong id="@($"picture-{kind}")">@NameOf(kind)</strong>
+        <div class="form-buttons">
+          <label class="mini-btn file-btn @(busy is null ? "" : "off")">
+            <Icon Name="@(has ? "rotate-ccw" : "cloud-upload")" />
+            @if (busy == kind)
+            {
+                <span role="status">@(uploaded is { } percent ? L.T($"جارٍ الرفع... {percent}%", $"Uploading... {percent}%") : L.T("جارٍ الحفظ...", "Saving..."))</span>
+            }
+            else
+            {
+                <span>@(has ? L.T("استبدالها", "Replace it") : L.T("اختيار صورة", "Choose a picture"))</span>
+            }
+            <InputFile @key="picker" id="@($"file-{kind}")" accept="@PickedImage.Accept" disabled="@(busy is not null)" OnChange="e => PickedAsync(kind, e)"
+                       aria-label="@(has ? L.T($"استبدال {NameOf(kind)}", $"Replace: {NameOf(kind)}") : L.T($"اختيار {NameOf(kind)}", $"Choose: {NameOf(kind)}"))" />
+          </label>
+          @if (has)
+          {
+              <ConfirmButton Class="mini-btn danger" Disabled="@(busy is not null)" Question="@L.T("حذف الصورة؟", "Remove this picture?")" Answer="@L.T("حذف", "Remove")"
+                             OnConfirmed="() => RemoveAsync(kind)"><Icon Name="x" />@L.T("حذف", "Remove")</ConfirmButton>
+          }
+        </div>
+      </div>
+  }
+  @if (Problem is { } problem)
+  {
+      <p class="field-problem" role="alert"><Icon Name="circle-alert" />@problem</p>
+  }
+  <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+  <p class="small-note">@L.T("JPEG أو PNG أو WebP، حتى 5 ميغابايت. نأخذ الجزء الأوسط من الصورة، ولا نحفظ الملف نفسه ولا مكان التقاطها.", "JPEG, PNG or WebP, up to 5 MB. The middle of the picture is used. We keep neither the file itself nor the place where it was taken.")</p>
+  <p class="small-note">@L.T("يرى صورتك من يرى اسمك على المنصة، ولا تظهر مع حلولك. أما الخلفية فلا يراها غيرك إلا مسؤولو المنصة.", "Your photo is seen by those who already see your name here, but not with your solutions. The background is seen only by you and the platform's admins.")</p>
+</section>
+
+@code {
+    [Parameter] public bool WithCard { get; set; }
+
+    private enum Refused { None, Size, Type, Unreadable }
+
+    private ElementReference panel;
+    private PictureKind? busy;
+    private int? uploaded; // percent, while the file comes from the browser
+    private int picker; // a new file field after each file, so that the same one can be chosen again
+    private Refused refused;
+    private ApiError? error;
+
+    private string? Problem => refused switch
+    {
+        Refused.Size => L.T("الصورة أكبر من 5 ميغابايت. اختر صورة أصغر.", "The picture is larger than 5 MB. Choose a smaller one."),
+        Refused.Type => L.T("اختر صورة من نوع JPEG أو PNG أو WebP.", "Choose a JPEG, PNG or WebP picture."),
+        Refused.Unreadable => L.T("تعذرت قراءة الملف. اختره من جديد.", "The file could not be read. Choose it again."),
+        _ => null,
+    };
+
+    private string NameOf(PictureKind kind) => kind == PictureKind.Photo ? L.T("الصورة الشخصية", "Photo") : L.T("خلفية الملف", "Background");
+
+    protected override Task OnInitializedAsync()
+    {
+        Own.Changed += Redraw;
+        return Own.LoadAsync();
+    }
+
+    // A notification leads here (D124)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await Js.InvokeVoidAsync("tb.showPart", panel);
+    }
+
+    private async Task PickedAsync(PictureKind kind, InputFileChangeEventArgs e)
+    {
+        if (e.FileCount == 0 || busy is not null)
+            return; // the file window was closed without a choice
+        (refused, error) = (Refused.None, null);
+        var file = e.GetMultipleFiles(e.FileCount)[0];
+        if (file.Size > PickedImage.MaxBytes)
+            refused = Refused.Size;
+        else if (file.ContentType.Length > 0 && !PickedImage.IsAcceptedType(file.ContentType))
+            refused = Refused.Type;
+        else if (!ApiProblem.Blocks(error, Time))
+            await UploadAsync(kind, file);
+        picker++;
+    }
+
+    private async Task UploadAsync(PictureKind kind, IBrowserFile file)
+    {
+        (busy, uploaded) = (kind, 0);
+        try
+        {
+            var bytes = await PickedImage.ReadAsync(file, percent => { uploaded = percent; StateHasChanged(); });
+            uploaded = null;
+            StateHasChanged();
+            if (bytes is null)
+                refused = Refused.Unreadable;
+            else if (PickedImage.TypeOf(bytes) is not { } type)
+                refused = Refused.Type;
+            else
+                error = await Own.UploadAsync(kind, bytes, type);
+        }
+        finally
+        {
+            (busy, uploaded) = (null, null);
+        }
+    }
+
+    private async Task RemoveAsync(PictureKind kind)
+    {
+        (busy, refused, error) = (kind, Refused.None, null);
+        error = await Own.RemoveAsync(kind);
+        busy = null;
+    }
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
+
+    protected override void OnDispose() => Own.Changed -= Redraw;
+}

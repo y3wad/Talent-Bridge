@@ -1,0 +1,184 @@
+@* The support conversations that the account may see (UC43, D23, D54, D55, D120): a company's, a college's, a whole
+   university's, or all of them for an Admin. New ones and new messages appear by themselves. The pages: /company/support,
+   /university/support and /admin/support. The tab, the search and the page are in the address. *@
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inherits DataPage
+@inject AuthSession Session
+@inject ISupportLive Live
+
+<PageTitle>@L.T("الدعم", "Support") | TalentBridge</PageTitle>
+<div class="page-title">
+  <div>
+    <h1><Icon Name="message-circle" />@L.T("الدعم", "Support")</h1>
+    <p>@Explained</p>
+  </div>
+  <a href="@($"{Address}/new")" class="btn btn-primary"><Icon Name="circle-plus" />@L.T("محادثة جديدة", "New conversation")</a>
+</div>
+
+@if (MovedInAddress is not null)
+{
+    <p class="notice" role="status"><Icon Name="circle-check" /><span>@L.T("المحادثة الآن للجامعة كلها. يتابعها ممثل الجامعة الرئيسي مع فريق TalentBridge.", "The conversation now belongs to the whole university. The university's lead goes on with it.")</span></p>
+}
+<SupportLost OnRefresh="ReadAsync" />
+
+<nav class="pill-tabs" aria-label="@L.T("المحادثات المعروضة", "Which conversations are shown")">
+  @foreach (var (value, icon, text) in Tabs)
+  {
+      <a href="@AddressOf(value, search, 1)" class="@(tab == value ? "on" : "")" aria-current="@(tab == value ? "page" : null)"><Icon Name="@icon" />@text</a>
+  }
+</nav>
+<form class="list-search" role="search" @onsubmit="Go">
+  <label for="st-search">@L.T("بحث", "Search")</label>
+  <div class="input-box"><Icon Name="search" /><input id="st-search" type="search" dir="auto" maxlength="200" placeholder="@(ForAdmin ? L.T("موضوع أو جهة أو شخص", "A subject, an organization or a person") : L.T("موضوع أو اسم", "A subject or a name"))" @bind="typed" @bind:after="Go"></div>
+</form>
+
+@if (threads is null)
+{
+    <Loading Error="error" OnRetry="ReadAsync" />
+}
+else if (Found.Count == 0)
+{
+    <section class="empty-box">
+      <Icon Name="@(search is not null ? "search-x" : tab == Waiting ? "circle-check" : "message-circle")" />
+      <h2>@(search is not null ? L.T("لا نتائج لهذا البحث", "Nothing matches this search")
+          : threads.Count == 0 ? L.T("لا محادثات بعد", "No conversations yet")
+          : tab == Waiting ? L.T("استُلمت كل المحادثات", "Every conversation has been taken")
+          : L.T("لا محادثات هنا", "No conversations here"))</h2>
+      @if (threads.Count == 0 && !ForAdmin)
+      {
+          <p>@L.T("لديك سؤال أو مشكلة؟ ابدأ محادثة، ويرد عليك فريق TalentBridge هنا.", "Do you have a question or a problem? Start a conversation, and the TalentBridge team answers you here.")</p>
+      }
+    </section>
+}
+else
+{
+    <p class="found" role="status">@L.Count(Found.Count, Noun.Conversation)</p>
+    <ul class="row-list">
+      @foreach (var thread in Found.Skip((Shown - 1) * PageSize).Take(PageSize))
+      {
+          <SupportRow @key="thread.Id" Thread="thread" Address="@Address" ForAdmin="ForAdmin" />
+      }
+    </ul>
+    <Pager Page="Shown" Pages="LastPage" Address="@(number => AddressOf(tab, search, number))" />
+}
+
+@code {
+    private const string Open = "open", Waiting = "waiting", Closed = "closed"; // as in the address
+    private const int PageSize = 10;
+
+    /// <summary>The address of the page with this list. A conversation opens at the same address, with its number after it.</summary>
+    [Parameter, EditorRequired] public string Address { get; set; } = "";
+    [Parameter] public bool ForAdmin { get; set; }
+    /// <summary>How many conversations wait for an Admin, whenever the list is read or changes.</summary>
+    [Parameter] public Action<int>? OnWaiting { get; set; }
+
+    [SupplyParameterFromQuery(Name = "show")] private string? TabInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "search")] private string? SearchInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private string? PageInAddress { get; set; }
+    /// <summary>The representative of a college just gave one to the whole university, and does not see it any more.</summary>
+    [SupplyParameterFromQuery(Name = "moved")] private string? MovedInAddress { get; set; }
+
+    private string tab = Open;
+    private string? search, typed;
+    private int page = 1;
+    private List<ThreadSummaryResponse>? threads; // the newest message first
+    private ApiError? error;
+    private bool reading, again;
+
+    private List<ThreadSummaryResponse> Found => threads!.Where(IsShown).ToList();
+    private int LastPage => Math.Max(1, (Found.Count + PageSize - 1) / PageSize);
+    private int Shown => Math.Clamp(page, 1, LastPage);
+
+    private string Explained => ForAdmin
+        ? L.T("محادثات الشركات والجامعات مع فريق TalentBridge. يقرأ كل مسؤول ويرد فيها كلها.", "The conversations of companies and universities with the TalentBridge team. Every Admin reads and answers in all of them.")
+        : Session.Account switch
+        {
+            { AtUniversity: true, IsLead: true } => L.T("محادثات الجامعة وكلياتها مع فريق TalentBridge.", "The conversations of the university and its colleges with the TalentBridge team."),
+            { AtUniversity: true } => L.T("محادثات كليتك مع فريق TalentBridge. يراها ممثلو الكلية وممثل الجامعة الرئيسي.", "Your college's conversations with the TalentBridge team. Its representatives and the university's lead see them."),
+            _ => L.T("محادثات شركتكم مع فريق TalentBridge. يراها كل ممثلي الشركة.", "Your company's conversations with the TalentBridge team. All of its representatives see them."),
+        };
+
+    private IEnumerable<(string Value, string Icon, string Text)> Tabs => new[]
+    {
+        (Open, "message-circle", L.T("المفتوحة", "Open")), (Waiting, "hourglass", L.T("لم يستلمها أحد", "Nobody took them")), (Closed, "lock", L.T("المغلقة", "Closed")),
+    }.Where(t => ForAdmin || t.Item1 != Waiting);
+
+    private bool IsShown(ThreadSummaryResponse t) =>
+        (tab switch { Closed => !t.IsOpen, Waiting => t.WaitsForAdmin, _ => t.IsOpen })
+        && (search is null || ArabicText.Matches(string.Join(' ', t.Subject, ForAdmin ? t.Organization.Name : "", t.Representative.Name, t.Representative.Email,
+            t.College?.Name, t.AssignedAdmin?.Name, t.ReportedStudent?.FullName, t.ReportedStudent?.Email), search));
+
+    protected override void OnParametersSet()
+    {
+        tab = TabInAddress == Closed || TabInAddress == Waiting && ForAdmin ? TabInAddress : Open;
+        typed = search = string.IsNullOrWhiteSpace(SearchInAddress) ? null : SearchInAddress.Trim();
+        page = int.TryParse(PageInAddress, out var number) ? number : 1;
+    }
+
+    protected override Task OnInitializedAsync()
+    {
+        Live.ThreadChanged += OnThreadChanged;
+        Live.Missed += OnMissed;
+        Live.Open();
+        return ReadAsync();
+    }
+
+    /// <summary>Reads the list. What is shown stays until the answer is there.</summary>
+    private async Task ReadAsync()
+    {
+        if (reading)
+        {
+            again = true;
+            return;
+        }
+        reading = true;
+        do
+        {
+            again = false;
+            var result = await Api.GetAsync<List<ThreadSummaryResponse>>(ThreadSummaryResponse.List, ct: Leaving);
+            (threads, error) = (result.Value ?? threads, result.Error);
+        } while (again);
+        reading = false;
+        TellWaiting();
+    }
+
+    private void OnMissed() => InvokeAsync(async () => { await ReadAsync(); StateHasChanged(); });
+
+    // One that is not in the list, or that has moved, may be a college's that this account does not see: the API knows.
+    private void OnThreadChanged(ThreadSummaryResponse changed) => InvokeAsync(async () =>
+    {
+        var place = threads?.FindIndex(t => t.Id == changed.Id) ?? -1;
+        if (reading || place < 0 || threads![place].College?.Id != changed.College?.Id)
+            await ReadAsync();
+        else
+        {
+            threads[place] = changed;
+            threads = threads.OrderByDescending(t => t.LastMessageAt).ThenByDescending(t => t.Id).ToList();
+            TellWaiting();
+        }
+        StateHasChanged();
+    });
+
+    private void TellWaiting()
+    {
+        if (threads is not null)
+            OnWaiting?.Invoke(threads.Count(t => t.WaitsForAdmin));
+    }
+
+    private void Go() => Nav.NavigateTo(AddressOf(tab, typed?.Trim(), 1));
+
+    private string AddressOf(string tab, string? search, int page) => Query.Of(Address, new()
+    {
+        ["show"] = tab == Open ? null : tab,
+        ["search"] = search,
+        ["page"] = page > 1 ? page : null,
+    });
+
+    protected override void OnDispose()
+    {
+        Live.ThreadChanged -= OnThreadChanged;
+        Live.Missed -= OnMissed;
+        base.OnDispose();
+    }
+}

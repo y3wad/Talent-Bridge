@@ -1,0 +1,33 @@
+@*
+    The box shown when the connection to this server is lost (D95). Blazor finds it by its id and sets the class of the
+    state; js/app.js opens and closes it and handles its buttons.
+    There is no C# without the connection, so both languages are here and common.css shows the one of the page.
+*@
+<dialog id="components-reconnect-modal" class="reconnect" data-nosnippet>
+    <Icon Name="loader" Class="spin reconnect-working" />
+    <p class="reconnect-lost" role="status">
+        <span lang="ar">انقطع الاتصال بالخادم. نحاول الاتصال من جديد...</span>
+        <span lang="en">The connection to the server was lost. Reconnecting...</span>
+    </p>
+    <p class="reconnect-again">
+        <span lang="ar">ثوانٍ حتى المحاولة التالية:</span>
+        <span lang="en">Seconds until the next try:</span>
+        <b id="components-seconds-to-next-attempt"></b>
+    </p>
+    <p class="reconnect-failed">
+        <span lang="ar">تعذّر الاتصال. تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى.</span>
+        <span lang="en">We could not reconnect. Check your internet connection, then try again.</span>
+    </p>
+    <p class="reconnect-paused">
+        <span lang="ar">توقفت الصفحة مؤقتاً.</span>
+        <span lang="en">The page is paused.</span>
+    </p>
+    <button type="button" class="btn btn-primary reconnect-failed" data-reconnect="retry">
+        <span lang="ar">حاول مرة أخرى</span>
+        <span lang="en">Try again</span>
+    </button>
+    <button type="button" class="btn btn-primary reconnect-paused" data-reconnect="resume">
+        <span lang="ar">متابعة</span>
+        <span lang="en">Continue</span>
+    </button>
+</dialog>

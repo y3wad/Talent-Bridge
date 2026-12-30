@@ -1,0 +1,13 @@
+@* The address for questions and for asking that data be deleted (D126, the setting Contact:Email). *@
+@inherits TranslatedComponent
+@using Microsoft.Extensions.Options
+@inject IOptions<ContactOptions> Contact
+
+@if (Contact.Value.Email is { Length: > 0 } email)
+{
+    <a href="@($"mailto:{email}")" dir="ltr">@email</a>
+}
+else
+{
+    <OpenPoint>@L.T("عنوان التواصل", "the contact address")</OpenPoint>
+}

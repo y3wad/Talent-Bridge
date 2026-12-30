@@ -1,0 +1,13 @@
+@page "/evaluator/solutions/{Id:int}"
+@attribute [Translated]
+@layout EvaluatorLayout
+@inject TalentBridge.Auth.AuthSession Session
+
+<main class="page">
+  <SolutionDetails Id="Id" Address="evaluator/challenges" SolutionsAddress="evaluator/solutions"
+                   OfferAddress="@(Session.Account?.AtCompany == true ? "evaluator/new-offer" : null)" />
+</main>
+
+@code {
+    [Parameter] public int Id { get; set; }
+}

@@ -1,0 +1,28 @@
+@* Deletes a rejected ID application for good, with its picture (D132). The first press asks. *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject ApiClient Api
+
+<ConfirmButton Class="@Class" Disabled="working" Question="@L.T("حذف الطلب نهائياً مع صورة البطاقة وكل ما فيه؟ لا يمكن التراجع عن ذلك.", "Delete this application permanently, with the picture and everything in it? This cannot be undone.")"
+               Answer="@L.T("حذف نهائي", "Delete permanently")" OnConfirmed="DeleteAsync"><Icon Name="trash-2" />@L.T("حذف الطلب", "Delete application")</ConfirmButton>
+<ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+
+@code {
+    [Parameter, EditorRequired] public int Id { get; set; }
+    [Parameter, EditorRequired] public string Class { get; set; } = "";
+    [Parameter, EditorRequired] public EventCallback OnDeleted { get; set; }
+
+    private bool working;
+    private ApiError? error;
+
+    private async Task DeleteAsync()
+    {
+        (working, error) = (true, null);
+        var result = await Api.DeleteAsync<NoContent>($"api/verifications/{Id}");
+        working = false;
+        if (result.Succeeded || result.Error?.Status == 404) // another Admin deleted it first
+            await OnDeleted.InvokeAsync();
+        else
+            error = result.Error;
+    }
+}

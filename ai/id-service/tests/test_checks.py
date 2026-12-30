@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from PIL import Image
 
 from app.checks.barcode import Barcode, check_barcodes
@@ -93,6 +94,40 @@ def test_university_missing_is_only_soft():
 
 def test_university_found():
     assert check_university("Yarmouk University", [box("YARMOUK UNIVERSITY"), box("STUDENT")]) == []
+
+
+BOTH_LANGUAGES = "الجامعة الأردنية - University of Jordan"
+
+
+@pytest.mark.parametrize("card", [
+    ["الجامعة الأردنية", "بطاقة طالب"],                          # an Arabic card
+    ["الجامعة الأردنية", "بطاقة طالب", "Student ID", "Valid"],   # with a little English on it
+    ["THE UNIVERSITY OF JORDAN", "Student card"],
+    ["الجامعة الاردنيه The University of Jordan"],               # both in one line
+])
+def test_university_with_its_name_in_both_languages_is_found_in_either(card):
+    assert check_university(BOTH_LANGUAGES, [box(text) for text in card]) == []
+
+
+@pytest.mark.parametrize("card", [
+    ["جامعة اليرموك", "بطاقة طالب"],
+    ["YARMOUK UNIVERSITY", "Student card"],
+    ["جامعة اليرموك", "Yarmouk University"],
+])
+def test_another_university_is_noticed_in_either_language(card):
+    findings = check_university(BOTH_LANGUAGES, [box(text) for text in card])
+    assert len(findings) == 1 and not findings[0].hard
+
+
+def test_the_word_university_with_the_article_does_not_count_as_a_match():
+    findings = check_university("الجامعة الأردنية", [box("جامعة اليرموك"), box("بطاقة طالب")])
+    assert len(findings) == 1 and not findings[0].hard
+    assert check_university("الجامعة الهاشمية", [box("الجامعة الأردنية")]) != []
+    assert check_university("الجامعة الأردنية", [box("الجامعه الاردنيه")]) == []
+
+
+def test_university_in_another_script_than_the_card_is_not_compared():
+    assert check_university("University of Jordan", [box("الجامعة الأردنية"), box("بطاقة طالب")]) == []
 
 
 # ---------- barcodes ----------

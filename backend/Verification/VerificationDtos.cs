@@ -13,7 +13,11 @@ public class ApplyRequest
     [Required, EmailAddress, MaxLength(256)]
     public string Email { get; set; } = string.Empty;
 
-    [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)]
+    /// <summary>The proof that this email address was confirmed, from <c>POST /api/auth/email-code/confirm</c> (D100).</summary>
+    [Required, MaxLength(EmailProofRules.MaxLength)]
+    public string EmailProof { get; set; } = string.Empty;
+
+    [Required, NewPassword, MaxLength(PasswordRules.MaxLength)]
     public string Password { get; set; } = string.Empty;
 
     [Required, MaxLength(200)]
@@ -31,6 +35,10 @@ public class ApplyRequest
     /// </summary>
     [Range(1, int.MaxValue)]
     public int? MajorId { get; set; }
+
+    /// <summary>The language of the email that says there is a decision: "ar" or "en" (D104).</summary>
+    [Required, AllowedValues("ar", "en")]
+    public string Language { get; set; } = "ar";
 
     /// <summary>A photo or scan of the student ID: JPEG, PNG or WebP, at most 5 MB (D53).</summary>
     [Required]
@@ -87,6 +95,9 @@ public static class VerificationLimits
 {
     /// <summary>Largest ID image, in bytes (5 MB).</summary>
     public const long MaxProofBytes = 5 * 1024 * 1024;
+
+    /// <summary>Most pixels of an ID image, width times height (D125).</summary>
+    public const long MaxProofPixels = 70_000_000;
 
     /// <summary>
     /// Largest request the server reads in full (25 MB, D57). It is well above <see cref="MaxProofBytes"/> on purpose:

@@ -2,9 +2,11 @@ using backend.Ai;
 using backend.Auth;
 using backend.Challenges;
 using backend.Data;
+using backend.Email;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -22,13 +24,17 @@ namespace backend.Tests.Infrastructure;
 public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string AdminEmail = "admin@talentbridge.test";
-    public const string AdminPassword = "Admin-Test-Passw0rd!";
+    public const string AdminPassword = "Seeded-Passw0rd-1!";
+    public const string SigningKey = "talentbridge-tests-signing-key-0123456789-abcdefghij";
     /// <summary>The one browser origin the test API allows (D69).</summary>
     public const string ClientOrigin = "https://app.talentbridge.test";
 
     public FakeTextAi TextAi { get; } = new();
     public FakeIdAi IdAi { get; } = new();
+    public FakeEmailSender Emails { get; } = new();
     public string FilesRoot { get; } = Path.Combine(Path.GetTempPath(), "talentbridge-tests", Guid.NewGuid().ToString("N"));
+    /// <summary>The profile pictures (D124).</summary>
+    public string PicturesRoot => FilesRoot + "-pictures";
     /// <summary>The Data Protection keys of this test API (D86), next to its files and deleted with them.</summary>
     public string KeysRoot => FilesRoot + "-keys";
 
@@ -45,7 +51,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public new async Task DisposeAsync()
     {
         await base.DisposeAsync();
-        foreach (var folder in new[] { FilesRoot, KeysRoot })
+        foreach (var folder in new[] { FilesRoot, PicturesRoot, KeysRoot })
             try { Directory.Delete(folder, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
@@ -53,11 +59,12 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", TestDatabase.ConnectionString);
-        builder.UseSetting("Jwt:SigningKey", "talentbridge-tests-signing-key-0123456789-abcdefghij");
+        builder.UseSetting("Jwt:SigningKey", SigningKey);
         builder.UseSetting("Seed:AdminEmail", AdminEmail);
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("Seed:AdminName", "Test Admin");
         builder.UseSetting("FileStorage:RootPath", FilesRoot);
+        builder.UseSetting("Pictures:RootPath", PicturesRoot);
         builder.UseSetting("DataProtection:KeysPath", KeysRoot);
         // The helpers sign Admins and Representatives in many times a second, which replay protection would refuse;
         // the two-factor tests turn the requirement back on in their own API (D86).
@@ -66,10 +73,13 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Cors:AllowedOrigins:0", ClientOrigin);
         // The helpers sign in many times per test; the limit tests lower these (D70).
         foreach (var limit in new[] { "LoginPerIp", "LoginFailuresPerEmailAndIp", "LoginFailuresPerEmail", "RegisterPerIp", "RegisterPerEmail", "RefreshPerIp",
-                     "TwoFactorFailuresPerAccount", "TwoFactorAttemptsPerIp", "HealthPerIp" })
+                     "TwoFactorFailuresPerAccount", "TwoFactorAttemptsPerIp", "PasswordPerIp", "HealthPerIp" })
             builder.UseSetting($"RateLimits:{limit}", "100000");
         builder.UseSetting("Ai:BaseUrl", "");
         builder.UseSetting("Ai:IndexSyncStartupDelay", "1.00:00:00");
+        // The jobs of D104 would run in the middle of other tests; their own tests call them.
+        builder.UseSetting("Notifications:CheckInterval", "1.00:00:00");
+        builder.UseSetting("Email:WaitingInterval", "1.00:00:00");
         builder.UseSetting("IdVerificationAi:BaseUrl", "");
         builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
 
@@ -79,6 +89,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IAiService>(TextAi);
             services.RemoveAll<IIdVerificationAi>();
             services.AddSingleton<IIdVerificationAi>(IdAi);
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Emails);
             services.AddTransient<IStartupFilter, TestClientAddress>();
         });
     }
@@ -95,8 +107,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Empties every table, seeds the Admin and the categories again, and resets the AI fakes.</summary>
     public async Task ResetAsync()
     {
+        ForgetKept();
         TextAi.Reset();
         IdAi.Reset();
+        Emails.Reset();
         await using (var connection = new NpgsqlConnection(TestDatabase.ConnectionString))
         {
             await connection.OpenAsync();
@@ -121,6 +135,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await AdminSeeder.SeedAsync(Services, config, NullLogger.Instance);
         await CategorySeeder.SeedAsync(Services, NullLogger.Instance);
     }
+
+    /// <summary>Empties the server's memory of answers that it keeps for a while (D105).</summary>
+    public void ForgetKept() => ((MemoryCache)Services.GetRequiredService<IMemoryCache>()).Clear();
 
     private static string? _emptyTablesSql;
 

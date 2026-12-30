@@ -12,7 +12,7 @@ public class AuthTests(ApiFactory api) : ApiTest(api)
     {
         var (uni, domain) = await CreatePartnerUniversity();
         var email = $"Layla.Haddad@{domain.ToUpperInvariant()}";
-        var answer = await Post("/api/auth/register", new { email, password = Password, fullName = "  Layla   Haddad ", organizationId = uni });
+        var answer = await Post("/api/auth/register", new { email, emailProof = ProofOf(email), password = Password, fullName = "  Layla   Haddad ", organizationId = uni });
         Expect(answer, 201);
         Assert.Equal(email.ToLowerInvariant(), answer["email"].GetString());
 
@@ -37,23 +37,23 @@ public class AuthTests(ApiFactory api) : ApiTest(api)
         var nonPartner = await CreateOrganization("University", isPartner: false);
         var company = await CreateCompany();
 
-        Expect(await Post("/api/auth/register", new { email = "a@gmail.com", password = Password, fullName = "A", organizationId = uni }), 400, "university email");
-        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", password = Password, fullName = "A", organizationId = nonPartner }), 400, "not a partner");
-        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", password = Password, fullName = "A", organizationId = company }), 400, "University not found");
-        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", password = Password, fullName = "A", organizationId = 999999 }), 400, "University not found");
-        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", password = Password, fullName = "A", organizationId = uni, majorId = 999999 }), 400, "Major not found");
+        Expect(await Post("/api/auth/register", new { email = "a@elsewhere.test", emailProof = ProofOf("a@elsewhere.test"), password = Password, fullName = "A", organizationId = uni }), 400, "university email");
+        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", emailProof = ProofOf($"a@{domain}"), password = Password, fullName = "A", organizationId = nonPartner }), 400, "not a partner");
+        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", emailProof = ProofOf($"a@{domain}"), password = Password, fullName = "A", organizationId = company }), 400, "University not found");
+        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", emailProof = ProofOf($"a@{domain}"), password = Password, fullName = "A", organizationId = 999999 }), 400, "University not found");
+        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", emailProof = ProofOf($"a@{domain}"), password = Password, fullName = "A", organizationId = uni, majorId = 999999 }), 400, "Major not found");
 
-        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", password = Password, fullName = "A", organizationId = uni }), 201);
-        Expect(await Post("/api/auth/register", new { email = $"A@{domain}", password = Password, fullName = "A", organizationId = uni }), 409, "already registered");
+        Expect(await Post("/api/auth/register", new { email = $"a@{domain}", emailProof = ProofOf($"a@{domain}"), password = Password, fullName = "A", organizationId = uni }), 201);
+        Expect(await Post("/api/auth/register", new { email = $"A@{domain}", emailProof = ProofOf($"A@{domain}"), password = Password, fullName = "A", organizationId = uni }), 409, "already registered");
     }
 
     [Fact]
     public async Task Registration_validates_the_body()
     {
         var (uni, domain) = await CreatePartnerUniversity();
-        Expect(await Post("/api/auth/register", new { email = "not-an-email", password = Password, fullName = "A", organizationId = uni }), 400);
-        Expect(await Post("/api/auth/register", new { email = $"b@{domain}", password = "short", fullName = "A", organizationId = uni }), 400);
-        Expect(await Post("/api/auth/register", new { email = $"b@{domain}", password = Password, fullName = "", organizationId = uni }), 400);
+        Expect(await Post("/api/auth/register", new { email = "not-an-email", emailProof = ProofOf("not-an-email"), password = Password, fullName = "A", organizationId = uni }), 400);
+        Expect(await Post("/api/auth/register", new { email = $"b@{domain}", emailProof = ProofOf($"b@{domain}"), password = "short", fullName = "A", organizationId = uni }), 400);
+        Expect(await Post("/api/auth/register", new { email = $"b@{domain}", emailProof = ProofOf($"b@{domain}"), password = Password, fullName = "", organizationId = uni }), 400);
     }
 
     // ---------- login (flow 2) ----------
@@ -105,7 +105,8 @@ public class AuthTests(ApiFactory api) : ApiTest(api)
         var rotated = await Post("/api/auth/refresh", new { refreshToken = first.RefreshToken });
         Expect(rotated, 200);
 
-        // The rotated token is used again: it may have been stolen, so every session of the account ends.
+        // The rotated token is used again after the grace window (D94): it may have been stolen, so every session ends.
+        await MoveSwapBack(first.RefreshToken, TimeSpan.FromSeconds(10));
         Expect(await Post("/api/auth/refresh", new { refreshToken = first.RefreshToken }), 401);
         Expect(await Post("/api/auth/refresh", new { refreshToken = rotated["refreshToken"].GetString() }), 401);
         Expect(await Post("/api/auth/refresh", new { refreshToken = second.RefreshToken }), 401);
@@ -136,6 +137,30 @@ public class AuthTests(ApiFactory api) : ApiTest(api)
         var list = await Get("/api/admin/staff", staff);
         Expect(list, 200);
         Assert.Equal(2, list.Json.GetArrayLength());
+    }
+
+    [Fact]
+    public async Task An_Admin_changes_the_name_and_job_title_of_any_Admin()
+    {
+        var admin = await Admin();
+        var id = (await Post("/api/admin/staff", new { email = "support@talentbridge.test", password = Password, name = "Sara", jobTitle = "Support" }, admin))["id"].GetInt32();
+        var other = await Login("support@talentbridge.test", Password);
+        var own = (await Get("/api/admin/staff", admin)).Json.EnumerateArray().Single(a => a.GetProperty("email").GetString() == ApiFactory.AdminEmail).GetProperty("id").GetInt32();
+
+        var changed = await Put($"/api/admin/staff/{id}", new { name = "  Sara   Ahmad ", jobTitle = " Support  lead " }, admin);
+        Expect(changed, 200);
+        Assert.Equal(("Sara Ahmad", "Support lead", "support@talentbridge.test"), (changed["name"].GetString(), changed["jobTitle"].GetString(), changed["email"].GetString()));
+        Assert.Equal("Sara Ahmad", (await Get("/api/auth/me", other))["name"].GetString());
+        Expect(await Put($"/api/admin/staff/{own}", new { name = "First Admin", jobTitle = "Owner" }, admin), 200); // the own ones too
+        Assert.Equal("First Admin", (await Get("/api/auth/me", admin))["name"].GetString());
+
+        Expect(await Put($"/api/admin/staff/{id}", new { name = "   ", jobTitle = "Support" }, admin), 400);
+        Expect(await Put($"/api/admin/staff/{id}", new { name = "Sara" }, admin), 400);
+        Expect(await Put($"/api/admin/staff/{id}", new { name = "Sara", jobTitle = new string('x', 101) }, admin), 400);
+        Expect(await Put("/api/admin/staff/99999", new { name = "Sara", jobTitle = "Support" }, admin), 404, "Admin not found.");
+        var (uni, domain) = await CreatePartnerUniversity();
+        Expect(await Put($"/api/admin/staff/{id}", new { name = "Sara", jobTitle = "Support" }, await RegisterStudent(uni, domain)), 403);
+        Assert.Equal("Sara Ahmad", (await Get("/api/auth/me", other))["name"].GetString()); // nothing of that was kept
     }
 
     [Fact]

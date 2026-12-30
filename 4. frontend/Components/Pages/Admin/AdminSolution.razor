@@ -1,0 +1,11 @@
+@* A team's solution as an Admin sees it, with the rewards, which an Admin can change or remove (D52, D118). *@
+@page "/admin/solutions/{Id:int}"
+@attribute [Translated]
+@layout AdminLayout
+@inherits TranslatedComponent
+
+<main class="page"><SolutionDetails Id="Id" Address="admin/challenges" ForAdmin="true" /></main>
+
+@code {
+    [Parameter] public int Id { get; set; }
+}

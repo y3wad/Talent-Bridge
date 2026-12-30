@@ -1,0 +1,229 @@
+@* Two-step verification of the signed-in account (D86, D87, UC49): turn it on with an authenticator app, make new recovery codes,
+   and turn it off unless the role needs it. *@
+@inherits TranslatedComponent
+@using TalentBridge.Api
+@using TalentBridge.Auth
+@inject ApiClient Api
+@inject AuthSession Session
+@inject TimeProvider Time
+
+<SettingsCard Id="two-step" Icon="shield-check" Title="@L.T("التحقق بخطوتين", "Two-step verification")" Hint="@L.T("رمز من تطبيق على هاتفك، بعد كلمة المرور", "A code from an app on your phone, after the password")">
+  <div class="two-step">
+    @switch (step)
+    {
+        case Step.Status when Status.Enabled:
+            <p><span class="stage green"><Icon Name="check" />@L.T("مفعّل", "On")</span></p>
+            <p class="@(Status.RecoveryCodesLeft <= Few ? "notice warn" : "small-note")">
+              @if (Status.RecoveryCodesLeft <= Few)
+              {
+                  <Icon Name="shield-alert" />
+              }
+              <span>@(Status.RecoveryCodesLeft == 0
+                  ? L.T("لم يبقَ لديك أي رمز استرداد. أنشئ رموزاً جديدة، فبدونها لا تستطيع الدخول إذا فقدت هاتفك.", "You have no recovery codes left. Make new ones: without them you can't sign in if you lose your phone.")
+                  : L.T($"بقي لديك {L.Count(Status.RecoveryCodesLeft, Noun.RecoveryCode)}. تدخل بها إذا فقدت هاتفك.", $"You have {L.Count(Status.RecoveryCodesLeft, Noun.RecoveryCode)} left. They let you sign in if you lose your phone."))</span>
+            </p>
+            <p class="small-note">@NewPhone</p>
+            <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+            <div class="form-buttons">
+              <button type="button" class="btn btn-outline" @onclick="() => Go(Step.NewCodes)"><Icon Name="key-round" />@L.T("رموز استرداد جديدة", "New recovery codes")</button>
+              @if (!Status.Required)
+              {
+                  <button type="button" class="btn btn-outline" @onclick="() => Go(Step.TurnOff)">@L.T("إيقاف التحقق بخطوتين", "Turn it off")</button>
+              }
+            </div>
+            break;
+
+        case Step.Status:
+            <p><span class="stage gray">@L.T("غير مفعّل", "Off")</span></p>
+            <p class="small-note">@L.T("إذا عرف أحد كلمة مرورك، فلن يدخل إلى حسابك بدون الرمز الذي على هاتفك.", "If somebody learns your password, they still can't get into your account without the code on your phone.")</p>
+            <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+            <div class="form-buttons">
+              <button type="button" class="btn btn-primary" @onclick="() => Go(Step.Password)"><Icon Name="shield-check" />@L.T("تفعيل التحقق بخطوتين", "Turn it on")</button>
+            </div>
+            break;
+
+        case Step.Password:
+            <h3 tabindex="-1" @ref="title">@L.T("أكّد أولاً أنك صاحب الحساب", "First confirm that it is you")</h3>
+            <form class="security-form" @onsubmit="BeginAsync">
+              <div class="field">
+                <label for="t-password">@L.T("كلمة المرور", "Password")</label>
+                <PasswordInput Id="t-password" @bind-Value="password" Required="true" />
+              </div>
+              @Send(L.T("متابعة", "Continue"))
+            </form>
+            break;
+
+        case Step.Scan:
+            <h3 tabindex="-1" @ref="title">@L.T("امسح الرمز بتطبيق مصادقة", "Scan this with an authenticator app")</h3>
+            <p class="small-note">@L.T("مثل Google Authenticator أو Microsoft Authenticator. ثم أدخل الرمز المكوّن من 6 أرقام الذي يظهر فيه.", "Such as Google Authenticator or Microsoft Authenticator. Then enter the 6-digit code it shows.")</p>
+            <div class="qr-box">
+              <img src="data:image/png;base64,@setup!.QrCodePng" alt="@L.T("رمز QR لتطبيق المصادقة", "QR code for the authenticator app")" width="200" height="200" />
+              <p class="hint">@L.T("أو أدخل هذا المفتاح يدوياً:", "Or type this key yourself:")</p>
+              <code class="manual-key" dir="ltr">@setup.ManualKey</code>
+            </div>
+            <form class="security-form" @onsubmit="ConfirmAsync">
+              <CodeField Id="t-first" @bind-Value="code" />
+              @Send(L.T("تفعيل", "Turn it on"))
+            </form>
+            break;
+
+        case Step.Codes:
+            <h3 tabindex="-1" @ref="title">@(turnedOn ? L.T("التحقق بخطوتين مفعّل الآن. احفظ رموز الاسترداد", "Two-step verification is on. Save your recovery codes") : L.T("رموز الاسترداد الجديدة", "Your new recovery codes"))</h3>
+            <p class="small-note">
+              @L.T("احفظ هذه الرموز في مكان آمن. كل رمز يُستخدم مرة واحدة إذا فقدت الوصول إلى تطبيق المصادقة. لن تظهر مرة أخرى.", "Keep these codes in a safe place. Each one works once if you lose access to your authenticator app. They will not be shown again.")
+              @(turnedOn ? null : " " + L.T("لم تعد الرموز القديمة صالحة.", "The old ones no longer work."))
+            </p>
+            <RecoveryCodeList Codes="codes" @bind-Saved="saved" />
+            <button type="button" class="btn btn-primary" disabled="@(!saved)" @onclick="Finish">@L.T("تم", "Done")</button>
+            break;
+
+        case Step.NewCodes:
+            <h3 tabindex="-1" @ref="title">@L.T("رموز استرداد جديدة", "New recovery codes")</h3>
+            <p class="small-note">@L.T("تحصل على 10 رموز جديدة، ولا تعود رموزك القديمة صالحة.", "You get 10 new codes, and the old ones stop working.")</p>
+            <form class="security-form" @onsubmit="RenewCodesAsync">
+              <CodeField Id="t-renew" @bind-Value="code" />
+              @Send(L.T("إنشاء الرموز", "Make the codes"))
+            </form>
+            break;
+
+        case Step.TurnOff:
+            <h3 tabindex="-1" @ref="title">@L.T("إيقاف التحقق بخطوتين", "Turn off two-step verification")</h3>
+            <p class="small-note">@L.T("ستكفي كلمة المرور وحدها للدخول إلى حسابك، وتُحذف رموز الاسترداد.", "Your password alone will be enough to sign in, and the recovery codes are deleted.")</p>
+            <form class="security-form" @onsubmit="TurnOffAsync">
+              <div class="field">
+                <label for="t-off-password">@L.T("كلمة المرور", "Password")</label>
+                <PasswordInput Id="t-off-password" @bind-Value="password" Required="true" />
+              </div>
+              <CodeField Id="t-off-code" @bind-Value="code" />
+              @Send(L.T("إيقاف", "Turn it off"))
+            </form>
+            break;
+    }
+  </div>
+</SettingsCard>
+
+@code {
+    private enum Step { Status, Password, Scan, Codes, NewCodes, TurnOff }
+
+    /// <summary>With so few recovery codes left the page asks for new ones.</summary>
+    private const int Few = 3;
+
+    [Parameter, EditorRequired] public TwoFactorStatusResponse Status { get; set; } = default!;
+    /// <summary>It was turned on or off, or has other recovery codes: read the status again.</summary>
+    [Parameter, EditorRequired] public EventCallback OnChanged { get; set; }
+
+    private Step step;
+    private string? password, code;
+    private TwoFactorSetupResponse? setup;
+    private IReadOnlyList<string> codes = [];
+    private bool turnedOn, saved, working, moveFocus;
+    private ApiError? error;
+    private ElementReference title;
+
+    private bool Busy => working || ApiProblem.Blocks(error, Time);
+
+    // An account whose role needs it cannot turn it off, so somebody else has to reset it for a new phone (D86).
+    private string NewPhone => Session.Account switch
+    {
+        _ when !Status.Required => L.T("عند تغيير الهاتف: أوقفه وأنت ما زلت تملك القديم، ثم فعّله من جديد.", "New phone? Turn it off while you still have the old one, then on again.") + " " + (Session.Account is { IsStudent: true } or { IsEvaluator: true }
+            ? L.T("وإذا فقدت الهاتف ورموز الاسترداد، تساعدك صفحة تسجيل الدخول برمز إلى بريدك.", "If you lost the phone and the recovery codes, the sign-in page helps you with a code to your email.")
+            : L.T("وإذا فقدت الهاتف ورموز الاسترداد، يعيد ضبطه أحد مسؤولي المنصة.", "If you lost the phone and the recovery codes, an Admin of the platform resets it.")),
+        { IsAdmin: true } => L.T("يتطلبه حسابك، فلا يمكن إيقافه. عند تغيير الهاتف اطلب من مسؤول آخر إعادة ضبطه، ثم فعّله على الهاتف الجديد عند الدخول.", "Your account needs it, so it can't be turned off. For a new phone, ask another Admin to reset it; you then set it up again when you sign in."),
+        _ => L.T("يتطلبه حسابك، فلا يمكن إيقافه. عند تغيير الهاتف اكتب إلى فريق المنصة من صفحة الدعم ليعيد ضبطه، ثم فعّله على الهاتف الجديد عند الدخول.", "Your account needs it, so it can't be turned off. For a new phone, write to the platform's team on the Support page to have it reset; you then set it up again when you sign in."),
+    };
+
+    // The end of each form: what went wrong, the button that sends it, and the way back.
+    private RenderFragment Send(string text) => @<text>
+        <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+        <div class="form-buttons">
+          <button type="submit" class="btn btn-primary" disabled="@Busy">@text</button>
+          <button type="button" class="btn btn-outline" disabled="@working" @onclick="() => Go(Step.Status)">@L.T("إلغاء", "Cancel")</button>
+        </div>
+    </text>;
+
+    private void Go(Step next)
+    {
+        step = next;
+        password = code = null;
+        error = null;
+        moveFocus = next != Step.Status;
+        if (next is not (Step.Scan or Step.Codes))
+            (setup, codes, saved) = (null, [], false); // never kept longer than needed
+    }
+
+    private Task BeginAsync() => RunAsync(async () =>
+    {
+        var result = await Api.PostAsync<TwoFactorSetupResponse>("api/auth/2fa/setup", new { password });
+        if (result.Value is { } started)
+        {
+            Go(Step.Scan);
+            setup = started;
+        }
+        return result.Error is { Status: 400 } wrong ? wrong with { Title = ApiTitles.WrongPassword } : result.Error;
+    });
+
+    private Task ConfirmAsync() => RunAsync(async () =>
+    {
+        var result = await Api.PostAsync<TwoFactorEnabledResponse>("api/auth/2fa/confirm", new { code = CodeField.Clean(code) });
+        if (result.Value is { } on)
+            await ShowCodesAsync(on.RecoveryCodes, first: true);
+        return result.Error;
+    });
+
+    private Task RenewCodesAsync() => RunAsync(async () =>
+    {
+        var result = await Api.PostAsync<RecoveryCodesResponse>("api/auth/2fa/recovery-codes", new { code = CodeField.Clean(code) });
+        if (result.Value is { } renewed)
+            await ShowCodesAsync(renewed.RecoveryCodes, first: false);
+        return result.Error;
+    });
+
+    private Task TurnOffAsync() => RunAsync(async () =>
+    {
+        var result = await Api.PostAsync<NoContent>("api/auth/2fa/disable", new { password, code = CodeField.Clean(code) });
+        if (result.Succeeded)
+        {
+            Go(Step.Status);
+            await OnChanged.InvokeAsync();
+        }
+        return result.Error;
+    });
+
+    private async Task ShowCodesAsync(IReadOnlyList<string> made, bool first)
+    {
+        Go(Step.Codes);
+        (codes, turnedOn) = (made, first);
+        await OnChanged.InvokeAsync();
+    }
+
+    private void Finish() => Go(Step.Status);
+
+    private async Task RunAsync(Func<Task<ApiError?>> action)
+    {
+        (working, error) = (true, null);
+        try
+        {
+            var problem = await action();
+            code = null; // a code works once
+            if (problem is { Status: 409 })
+            {
+                // Turned on or off in another tab in the meantime: show how it is now.
+                Go(Step.Status);
+                await OnChanged.InvokeAsync();
+            }
+            error = problem;
+        }
+        finally
+        {
+            working = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!moveFocus)
+            return;
+        moveFocus = false;
+        await title.FocusAsync();
+    }
+}

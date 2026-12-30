@@ -1,0 +1,11 @@
+@page "/company/solutions/{Id:int}"
+@attribute [Translated]
+@layout CompanyLayout
+
+<main class="page">
+  <SolutionDetails Id="Id" Address="company/challenges" OfferAddress="company/new-offer" />
+</main>
+
+@code {
+    [Parameter] public int Id { get; set; }
+}

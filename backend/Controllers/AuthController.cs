@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using backend.Auth;
+using backend.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -8,10 +9,36 @@ namespace backend.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(AuthService auth, AuthAttemptLimiter limits) : ControllerBase
+public class AuthController(AuthService auth, AuthAttemptLimiter limits, PasswordChangeService passwordChange, TwoFactorAttemptLimiter twoFactorLimits,
+    EmailCodeService emailCodes, PasswordResetService passwordReset) : ControllerBase
 {
     /// <summary>
-    /// Registers a student of a partner university (flow 1). Others apply with an ID proof (flow 9).
+    /// Sends a 6-digit code to the email address a student wants to register or apply with (D100), in Arabic or
+    /// English, and returns the attempt that the code belongs to. Refuses what registration would refuse: another
+    /// domain than the partner university's, a partner's domain without that university, a registered address, or one
+    /// with an application waiting. A new code cancels the last one. Limited per email, per address and for the whole site.
+    /// </summary>
+    [HttpPost("email-code")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimitPolicies.EmailCode)]
+    [ProducesResponseType<EmailCodeResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SendEmailCode(EmailCodeRequest request, CancellationToken ct) =>
+        this.ToActionResult(await emailCodes.SendAsync(request, AuthRateLimitPolicies.ClientAddress(HttpContext), ct), Ok);
+
+    /// <summary>
+    /// Swaps the code for a proof that the address was confirmed, valid for one hour, which registration and the ID
+    /// application ask for (D100). The code works once, for 15 minutes, with its own attempt, and allows 5 wrong tries.
+    /// </summary>
+    [HttpPost("email-code/confirm")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimitPolicies.EmailCodeConfirm)]
+    [ProducesResponseType<EmailProofResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ConfirmEmailCode(ConfirmEmailCodeRequest request, CancellationToken ct) =>
+        this.ToActionResult(await emailCodes.ConfirmAsync(request.AttemptId!.Value, request.Code, ct), Ok);
+
+    /// <summary>
+    /// Registers a student of a partner university (flow 1), with the proof that their university email was confirmed
+    /// (D100). Others apply with an ID proof (flow 9).
     /// Limited per address and per email (D70).
     /// </summary>
     [HttpPost("register")]
@@ -25,11 +52,13 @@ public class AuthController(AuthService auth, AuthAttemptLimiter limits) : Contr
         return outcome switch
         {
             AuthOutcome.Success => StatusCode(StatusCodes.Status201Created, new { email = request.Email.Trim().ToLowerInvariant() }),
-            AuthOutcome.UniversityNotFound => Problem(statusCode: 400, title: "University not found."),
+            AuthOutcome.UniversityNotFound => Problem(statusCode: 400, title: RegistrationProblems.UniversityNotFound),
             AuthOutcome.MajorNotFound => Problem(statusCode: 400, title: "Major not found at this university."),
             AuthOutcome.NotPartnerUniversity => Problem(statusCode: 400, title: "This university is not a partner. Apply with student ID verification instead."),
-            AuthOutcome.EmailDomainMismatch => Problem(statusCode: 400, title: "Use your university email address."),
-            AuthOutcome.EmailTaken => Problem(statusCode: 409, title: "This email is already registered."),
+            AuthOutcome.EmailDomainMismatch => Problem(statusCode: 400, title: RegistrationProblems.UniversityEmailNeeded),
+            AuthOutcome.EmailTaken => Problem(statusCode: 409, title: RegistrationProblems.EmailTaken),
+            AuthOutcome.EmailNotConfirmed => Problem(statusCode: 403, title: RegistrationProblems.EmailNotConfirmed),
+            AuthOutcome.EmailProofExpired => Problem(statusCode: 403, title: RegistrationProblems.EmailProofExpired),
             _ => Problem(statusCode: 500)
         };
     }
@@ -59,7 +88,11 @@ public class AuthController(AuthService auth, AuthAttemptLimiter limits) : Contr
         return ToResponse(result);
     }
 
-    /// <summary>Swaps a refresh token for a new pair; the old one stops working (flow 12). Limited per address (D70).</summary>
+    /// <summary>
+    /// Swaps a refresh token for a new pair; the old one stops working (flow 12). Sent again within a few seconds of
+    /// the swap (two tabs, a repeated request), the old token gets the same new refresh token with a new access token;
+    /// later it ends every session of the account (D94). Limited per address (D70).
+    /// </summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
     [EnableRateLimiting(AuthRateLimitPolicies.Refresh)]
@@ -75,7 +108,76 @@ public class AuthController(AuthService auth, AuthAttemptLimiter limits) : Contr
         return NoContent();
     }
 
-    /// <summary>The logged-in account and its profile summary.</summary>
+    /// <summary>
+    /// Changes the password (D92): the current one, a new one, and a code from the authenticator app when two-factor
+    /// authentication is on. Every refresh token of the account is revoked; the answer is a new token pair for the
+    /// caller. A wrong password or code is 400, not 401, so a client does not take it for an ended session. Limited per
+    /// address; failures are limited per account, together with the two-factor codes.
+    /// </summary>
+    [HttpPost("password")]
+    [Authorize]
+    [EnableRateLimiting(AuthRateLimitPolicies.Password)]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken ct)
+    {
+        var email = User.FindFirstValue(AuthClaims.Email)!;
+        if (twoFactorLimits.AccountBlocked(email) is { } wait)
+            return TooMany("Too many wrong passwords or codes for this account. ", wait);
+        var result = await passwordChange.ChangeAsync(email, request, ct);
+        switch (result.Outcome)
+        {
+            case PasswordChangeOutcome.Success:
+                twoFactorLimits.Succeeded(email);
+                return Ok(result.Tokens);
+            case PasswordChangeOutcome.SamePassword:
+                return Problem(statusCode: 400, title: "The new password must be different from the current one.");
+            case PasswordChangeOutcome.PersonalPassword:
+                return Problem(statusCode: 400, title: NewPassword.Personal);
+            case PasswordChangeOutcome.CodeMissing:
+                return Problem(statusCode: 400, title: "Enter the code from your authenticator app.");
+            case PasswordChangeOutcome.InvalidPassword:
+                twoFactorLimits.Failed(email);
+                return Problem(statusCode: 400, title: "The current password is not correct.");
+            case PasswordChangeOutcome.InvalidPasswordOrCode:
+                twoFactorLimits.Failed(email);
+                return Problem(statusCode: 400, title: "The current password or the code is not valid.");
+            default:
+                return Problem(statusCode: 403, title: "This account is disabled.");
+        }
+    }
+
+    /// <summary>
+    /// Sends a 6-digit code for a forgotten password (D103), in Arabic or English, and returns the attempt that it belongs
+    /// to. The answer is the same and takes the same time when the address has no active account; no email goes out then.
+    /// Limited per email, per address and for the whole site, together with the codes of registration.
+    /// </summary>
+    [HttpPost("password-reset")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimitPolicies.PasswordReset)]
+    [ProducesResponseType<EmailCodeResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SendPasswordCode(PasswordResetRequest request, CancellationToken ct) =>
+        this.ToActionResult(await passwordReset.SendAsync(request, AuthRateLimitPolicies.ClientAddress(HttpContext), ct), Ok);
+
+    /// <summary>
+    /// Sets a new password with the code from the email (D103). The code works once, for 15 minutes, with its own attempt,
+    /// and allows 5 wrong tries. Every session of the account ends; two-factor authentication stays on, so the next
+    /// sign-in still asks for its code.
+    /// </summary>
+    [HttpPost("password-reset/confirm")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimitPolicies.PasswordResetConfirm)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ConfirmPasswordReset(ConfirmPasswordResetRequest request, CancellationToken ct) =>
+        this.ToActionResult(await passwordReset.ConfirmAsync(request, ct), email =>
+        {
+            // Whoever forgot the password has often used up the wrong tries: the new one works at once.
+            limits.LoginSucceeded(email, AuthRateLimitPolicies.ClientAddress(HttpContext)?.ToString() ?? "unknown");
+            return NoContent();
+        });
+
+    /// <summary>
+    /// The logged-in account and its profile summary. A student also gets the major, its college, and whether they may
+    /// still choose the major themselves (`mayChooseMajor`); for everyone else these are null.
+    /// </summary>
     [HttpGet("me")]
     [Authorize]
     public async Task<IActionResult> Me(CancellationToken ct)

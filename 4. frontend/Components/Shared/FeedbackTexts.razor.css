@@ -1,0 +1,6 @@
+/* =========================================================
+   TalentBridge — FeedbackTexts.razor.css (isolated: only for this component)
+   ========================================================= */
+h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14.5px; color: var(--navy); }
+h3 ::deep svg { color: var(--green-ink); }
+p + h3 { margin-top: 12px; }

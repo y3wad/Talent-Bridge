@@ -88,12 +88,13 @@ def check_name(full_name: str | None, boxes: Sequence[TextBox]) -> list[Finding]
 def check_university(university_name: str | None, boxes: Sequence[TextBox]) -> list[Finding]:
     if not university_name or not university_name.strip() or not boxes:
         return []
-    wanted = [t for t in tokens(university_name) if t not in _UNIVERSITY_STOPWORDS]
+    # A name may be in both languages ("الجامعة الأردنية - University of Jordan"): each word is compared when the card
+    # has text in its script, and one that is found is enough.
+    card_tokens = [t for b in boxes for t in tokens(b.text)]
+    readable = {script_of(t) for t in card_tokens}
+    wanted = [t for t in tokens(university_name)
+              if _strip_article(t) not in _UNIVERSITY_STOPWORDS and script_of(t) in readable]
     if not wanted:
-        return []
-    uni_script = script_of(university_name)
-    card_tokens = [t for b in boxes if script_of(b.text) == uni_script for t in tokens(b.text)]
-    if not card_tokens:
         return []
     if match_fraction(wanted, card_tokens) == 0:
         return [soft("The university's name was not found on the card.")]

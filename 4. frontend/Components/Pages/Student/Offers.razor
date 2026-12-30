@@ -1,0 +1,74 @@
+@* The job offers that companies sent to the student (UC25, D51): those that wait first. *@
+@page "/offers"
+@attribute [Translated]
+@inherits DataPage
+@using TalentBridge.Api
+
+<PageTitle>@L.T("عروض العمل", "Job offers") | TalentBridge</PageTitle>
+<main class="page">
+  <div class="page-title">
+    <div>
+      <h1><Icon Name="briefcase" />@L.T("عروض العمل", "Job offers")</h1>
+      <p>@L.T("عروض وصلتك من شركات أعجبها عملك.", "Offers from companies that like your work.")</p>
+    </div>
+  </div>
+
+  @if (offers is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else if (offers.Count == 0)
+  {
+      <section class="empty-box">
+        <Icon Name="briefcase" />
+        <h2>@L.T("لا عروض بعد", "No offers yet")</h2>
+        <p>@L.T("تستطيع الشركات أن ترسل إليك عرضاً بعد أن ترى حلولك.", "Companies can send you an offer after they have seen your solutions.")</p>
+        <a href="challenges" class="btn btn-primary"><Icon Name="target" />@L.T("تصفّح التحديات", "Find a challenge")</a>
+      </section>
+  }
+  else
+  {
+      @if (offers.Any(o => o.Waits))
+      {
+          <section class="panel">
+            <h2><Icon Name="hourglass" />@L.T("تنتظر ردك", "Waiting for your answer")</h2>
+            @foreach (var offer in offers.Where(o => o.Waits))
+            {
+                <ReceivedOffer @key="offer.Id" Offer="offer" OnAnswered="AnsweredAsync" />
+            }
+          </section>
+      }
+      @if (offers.Any(o => !o.Waits))
+      {
+          <section class="panel">
+            <h2><Icon Name="circle-check" />@L.T("انتهت", "Answered or withdrawn")</h2>
+            @foreach (var offer in offers.Where(o => !o.Waits))
+            {
+                <ReceivedOffer @key="offer.Id" Offer="offer" OnAnswered="AnsweredAsync" />
+            }
+          </section>
+      }
+  }
+</main>
+
+@code {
+    private List<ReceivedJobOfferResponse>? offers; // the newest first
+    private ApiError? error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        var result = await Api.GetAsync<List<ReceivedJobOfferResponse>>(ReceivedJobOfferResponse.List, ct: Leaving);
+        (offers, error) = (result.Value ?? offers, result.Error);
+    }
+
+    private async Task AnsweredAsync(ReceivedJobOfferResponse? answered)
+    {
+        if (answered is null)
+            await LoadAsync(); // refused: the company has withdrawn it in the meantime
+        else
+            offers = offers!.Select(o => o.Id == answered.Id ? answered : o).ToList();
+    }
+}

@@ -1,0 +1,35 @@
+@* What the automatic check noticed on the picture of an ID (D59, D116). It only gives hints: a person decides. *@
+@using TalentBridge.Api
+@using TalentBridge.Data
+@inherits TranslatedComponent
+
+<section class="panel">
+  <h2><Icon Name="shield-check" />@L.T("نتيجة الفحص", "Result of the check")</h2>
+  @if (Check is null)
+  {
+      <p class="small-note">@L.T("لم يعمل الفحص التلقائي لهذا الطلب. دقّق في الصورة بنفسك.", "The automatic check did not work for this application. Look at the picture closely yourself.")</p>
+  }
+  else
+  {
+      <p><span class="stage @(Check.Suspicious ? "red" : "green")">@(Check.Suspicious ? L.T("يحتاج إلى تدقيق", "Suspicious") : L.T("لا شيء مريب", "Nothing suspicious"))</span></p>
+      @if (Check.Score is { } score)
+      {
+          <p class="score"><strong>@L.Number((int)Math.Round(score * 100))%</strong> <span>@L.T("احتمال أن تكون الصورة مولَّدة أو معدَّلة", "Likelihood that the picture is generated or edited")</span></p>
+      }
+      @if (Check.Reasons.Count > 0)
+      {
+          <h3>@L.T("الملاحظات", "What it noticed")</h3>
+          <ul class="reasons">
+            @foreach (var reason in Check.Reasons)
+            {
+                <li><Icon Name="@(Check.Suspicious ? "circle-alert" : "info")" /><bdi>@IdCheckReasons.Of(reason, L.IsEnglish)</bdi></li>
+            }
+          </ul>
+      }
+      <p class="small-note">@L.T("الفحص يعطي ملاحظات فقط، وقد يخطئ. القرار لك.", "The check only gives hints, and it can be wrong. You decide.")</p>
+  }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public AiCheckResponse? Check { get; set; }
+}
