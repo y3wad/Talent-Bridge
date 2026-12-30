@@ -268,6 +268,7 @@ public class ClosedAccountTests(ApiFactory api) : ApiTest(api)
         Expect(offer, 201);
 
         // Their own things.
+        var otherFiles = Directory.GetFiles(Api.PicturesRoot).Order().ToArray(); // other tests leave some in the folder
         await UploadPicture(gone, "Photo");
         await UploadPicture(gone, "Background");
         await using (var db = Api.CreateDb())
@@ -283,7 +284,7 @@ public class ClosedAccountTests(ApiFactory api) : ApiTest(api)
             await db.SaveChangesAsync();
         }
         Assert.True((await PlacesWith(gone.Email)).Count >= 14, string.Join(", ", await PlacesWith(gone.Email)));
-        Assert.NotEmpty(Directory.GetFiles(Api.PicturesRoot));
+        Assert.Equal(otherFiles.Length + 4, Directory.GetFiles(Api.PicturesRoot).Length); // two sizes of each
 
         Expect(await DeleteAccount(gone.Email), 204);
 
@@ -291,7 +292,7 @@ public class ClosedAccountTests(ApiFactory api) : ApiTest(api)
         Assert.Empty(await PlacesWith(gone.Email));
         Assert.Empty(await PlacesWith("0790000000"));
         Assert.Equal(["Students.FullName"], (await PlacesWith("Hala Nasser")).Except(["Notifications.Name"])); // what others were told
-        Assert.Empty(Directory.GetFiles(Api.PicturesRoot));
+        Assert.Equal(otherFiles, Directory.GetFiles(Api.PicturesRoot).Order());
         Expect(await Get($"/api/verifications/{application}/proof", admin), 404);
         await using (var db = Api.CreateDb())
         {
