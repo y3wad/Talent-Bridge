@@ -52,9 +52,16 @@ public static class FrontendStartup
         if (options.MaxTabSessions < 1)
             throw new InvalidOperationException(
                 "Sessions:MaxTabSessions must be 1 or more. Set the Sessions__MaxTabSessions environment variable.");
+        if (options.EndAfterClosing < TimeSpan.FromSeconds(10))
+            throw new InvalidOperationException(
+                "Sessions:EndAfterClosing must be 10 seconds or more, or loading a page again signs people out. Set the Sessions__EndAfterClosing environment variable, for example 00:01:00.");
+        if (options.EndWhenUnused < options.EndAfterClosing)
+            throw new InvalidOperationException(
+                "Sessions:EndWhenUnused must not be shorter than Sessions:EndAfterClosing. Set the Sessions__EndWhenUnused environment variable, for example 08:00:00.");
         return services
             .Configure<TabSessionOptions>(configuration.GetSection(TabSessionOptions.SectionName))
-            .AddSingleton<TabSessions>();
+            .AddSingleton<TabSessions>()
+            .AddHostedService<ClosedTabs>();
     }
 
     /// <summary>

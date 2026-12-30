@@ -58,12 +58,17 @@ window.tb = {
   },
 
   // ---- another tab signed in with "Remember me" or renewed that session: the page checks whether it is still this
-  // tab's account (Components/Shared/SessionGate.razor) ----
-  watchSession: function (page) {
+  // tab's account (Components/Shared/SessionGate.razor). And a page that closes tells the server, with the key it got from there:
+  // without "Remember me" the sign-in then ends a minute later, unless the page was only loaded again (Auth/ClosedTabs.cs). A
+  // tab that sleeps or loses its connection says nothing, so it stays signed in ----
+  watchSession: function (page, key) {
     window.addEventListener("storage", function (e) {
       // without a connection the page finds out at its next renewal
       if (e.key === "tb-session" && e.newValue) page.invokeMethodAsync("OnRememberedChanged").catch(function () {});
     });
+    window.addEventListener("pagehide", function () { navigator.sendBeacon("tab-closed", key); });
+    // "Back" from another site can show the page as it was, but its connection has ended
+    window.addEventListener("pageshow", function (e) { if (e.persisted) location.reload(); });
   },
 
   // ---- copy text (the recovery codes). False: the browser did not let us ----

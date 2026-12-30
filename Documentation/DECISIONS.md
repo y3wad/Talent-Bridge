@@ -100,14 +100,14 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D87 | Starting 2FA setup with a normal access token requires the password | 17 Dec 2026 | Accepted |
 | D88 | The frontend stays Blazor Server for the first release; it forwards each user's address to the API | 26 Dec 2026 | Accepted |
 | D89 | The frontend moves to .NET 10 | 26 Dec 2026 | Accepted |
-| D90 | Frontend sessions: refresh token in protected browser storage, access token in memory; persistent Data Protection keys | 26 Dec 2026 | Accepted; changed by D97 |
+| D90 | Frontend sessions: refresh token in protected browser storage, access token in memory; persistent Data Protection keys | 26 Dec 2026 | Accepted; changed by D97 and D109 |
 | D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted; changed by D95, D98 and D110 |
 | D92 | Change-password endpoint | 26 Dec 2026 | Accepted |
 | D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted; changed by D96, and on 29 Dec 2026: every feature before the release |
 | D94 | A short grace window for a refresh token that was just swapped | 26 Dec 2026 | Accepted; its known limitation solved by D97 |
 | D95 | The whole site in Arabic and English, with a switch in every header | 28 Dec 2026 | Accepted |
 | D96 | No page with sample data or only one language in the release | 28 Dec 2026 | Accepted; changed on 29 Dec 2026: pages are finished, not taken out |
-| D97 | Duplicated tabs share one session on the frontend's server | 28 Dec 2026 | Accepted |
+| D97 | Duplicated tabs share one session on the frontend's server | 28 Dec 2026 | Accepted; changed by D109 |
 | D98 | Student registration: one form, the chosen university decides the way | 28 Dec 2026 | Accepted |
 | D99 | The website as a container, and a staging site on the test VM | 29 Dec 2026 | Accepted |
 | D100 | A code confirms the email address before a registration or an ID application | 29 Dec 2026 | Accepted; extended by D103 |
@@ -119,7 +119,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D106 | A searchable list of all accounts for Admins | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D107 | Changing Admin profiles and representatives' names | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D108 | Two-factor self-reset for students and evaluators | 29 Dec 2026 | Accepted 30 Dec 2026; built |
-| D109 | A closed tab stays signed out when it is reopened | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D109 | A closed tab stays signed out when it is reopened | 29 Dec 2026 | Accepted, built 30 Dec 2026 |
 | D110 | The API's error titles in Arabic | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D111 | AI models stored on the server | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D112 | Swagger: a summary and an example everywhere | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
@@ -1181,6 +1181,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** the frontend, `backend/Readme.md` (Backups, deployment checklist), the frontend README.
 - **Details (as built, 26 Dec 2026):** `Auth/AuthSession.cs` (tokens, account, one refresh at a time), `Auth/SessionStore.cs` (`ProtectedLocalStorage` or `ProtectedSessionStorage`, key `tb-session`; a value under other keys is removed), `Components/Shared/SessionGate.razor` (signs back in after a reload, sends an ended session to `/login?expired=1&returnUrl=…`). The access token is renewed when it has under 30 seconds left, and once more after a 401; a refused refresh token (400, 401, 403) ends the session, while a 429, a server error or an unreachable API keep it. Before renewing, the browser's copy of the refresh token wins if another tab swapped it already, because sending a swapped token would trigger the backend's reuse protection and end every session of the account; two tabs renewing in the same instant, or a duplicated tab without "Remember me", could still trigger it. The first case is solved by D94, the duplicated tab by D97. The keys: `DataProtection:KeysPath` with application name `TalentBridge.Frontend`, required and checked writable outside Development (tested: the startup stops without it and without `Api:BaseUrl`); added to the backups table.
 - **Changed by D97 (28 Dec 2026):** without "Remember me", the session storage also holds a random session ID and the token's expiry, and the frontend's server keeps the newest token pair of each such session in memory, for the tabs duplicated from it. The sign-in still ends with the tab. "Remember me" is unchanged. A tab reads its own session storage before the local storage, so a session that another tab remembers no longer replaces its own.
+- **Changed by D109 (30 Dec 2026):** without "Remember me", the session storage also holds when it was saved. The sign-in ends a minute after its last tab was closed, or after 8 hours without a connected tab. "Remember me" is unchanged.
 - **Two remembered accounts (found on 28 Dec 2026, confirmed with a test, fixed on 29 Dec 2026):** with "Remember me", when somebody signed in to another account in a second tab, the first tab kept showing its own account, but from its next renewal on (at most 15 minutes later) its calls were made as the other account. `AuthSession.CurrentRefreshTokenAsync` took the browser's newer token without checking whose it was.
   - **Decision (the user, 29 Dec 2026):** the tab switches to the new account, says so, and opens that account's home page. An action started in the old account is never sent as the new one: it is cancelled, and the user is told.
   - **As built:** a tab's connection belongs to one account. The remembered session now holds the account's email. When the browser remembers another account's session, the old tab's connection gets no tokens any more (`AuthSession.IsReplaced`), so a page that makes several calls cannot send the later ones as the new account either. `SessionGate.razor` then loads the page again, as the new account.
@@ -1298,6 +1299,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Known limitation:** a tab that slept through a renewal and then a restart of the frontend must sign in again, and this ends the account's other sessions.
 - **Known limitation, found while testing:** closing the tab ends the sign-in for every new tab, but "Reopen closed tab" (Ctrl+Shift+T, tried in Edge) brings the tab back with its session storage, and it is signed in again. This comes from keeping the session in the browser's session storage (D90). On a shared computer the user has to sign out or close the browser.
 - **Changed by the user on 29 December 2026:** the reopened tab gets a design of its own, sent to the user before anything is built (CHANGE_PLAN, part 7). Until then it stays a known limitation.
+- **Changed by D109 (30 Dec 2026):** solved. The server now also knows which pages were closed, and ends the session a minute after the last one. The first known limitation is smaller: a tab that slept for more than 8 hours before the restart must sign in again too, but the account's other sessions go on.
 - **Source:** the user, 28 Dec 2026.
 - **Changes:** D90 (what is stored, and where the newest pair is), D94 (its known limitation).
 - **Affects:** the frontend, its README, CHANGE_PLAN, PROJECT_PLAN. No change in `backend/`.
@@ -1763,12 +1765,26 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Tests:** 15 new ones in `backend.Tests` (`TwoFactorResetTests`) and 23 for the pages (`LostPhoneTests`); the other new frontend tests are the general ones, which take in every new page, endpoint and record. In Edge against the real backend: 26 checks as a student, an evaluator and a representative, in both languages, dark mode and phone width.
 
 ### D109. A closed tab stays signed out when it is reopened
-- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026, built on 30 Dec 2026.
 - **The problem (D97):** without "Remember me", closing the tab should end the sign-in, but "Reopen closed tab" brings it back.
 - **Proposal:** when a tab closes, the browser tells the site's server. If no tab of that session is back within 60 seconds, the server ends the session, as if the user had signed out. Reloading takes a second or two, so it is not affected.
 - **What stays signed in on purpose:** a sleeping laptop, a lost connection, or a tab the browser put to sleep. Nothing was closed there.
 - **What it cannot catch:** a browser that crashes or is ended by force says nothing. For that case, such a session also ends after 8 hours without use.
 - **How:** the frontend only; no change in `backend/`.
+- **Changes:** D90 (what is stored, and when it ends), D97 (its known limitation).
+- **Affects:** the frontend, its README, CHANGE_PLAN, PROJECT_PLAN.
+- **Details (as built, 30 Dec 2026):**
+  - **The page's last message:** each page load gets a random key. When the page goes away (`pagehide` in `js/app.js`), it sends the key to `POST /tab-closed` with `navigator.sendBeacon`, which the browser delivers even while the tab closes. The server takes it only with the cookie of the same browser (D97), and always answers 204. A page that is loaded again says the same, and is back with a new key a moment later. The message may arrive before or after the end of the page's connection.
+  - **The end:** a worker on the server (`Auth/ClosedTabs.cs`) looks every 5 seconds. The session first ends on this server, then its refresh token is revoked at the API. While the API cannot be reached it is asked again, and the tab stays signed out meanwhile. A renewal that is on its way is finished first.
+  - **Duplicated tabs:** the session goes on until the last of them is closed.
+  - **"Without use"** means that no tab is connected. An open tab counts as used, also when nobody touches it. Blazor keeps a lost connection for 3 minutes before it gives it up; the 8 hours start then.
+  - **After a restart of the server** its list is empty, so the stored session also says when it was saved, which is at every renewal. One saved more than 8 hours ago is not used any more. A tab that was closed in the seconds of the restart itself is not noticed; the 8 hours apply to it.
+  - **Going to another site in the same tab** looks the same as closing it. "Back" within a minute goes on; later it opens the sign-in page.
+  - **Phones** do not always say that a tab was closed, for example when the browser is swiped away. The 8 hours apply then.
+  - **Signing in again in the same tab** without signing out first ends the earlier session too, a minute later.
+  - **Settings:** `Sessions:EndAfterClosing` (1 minute, at least 10 seconds) and `Sessions:EndWhenUnused` (8 hours). The startup stops when one is too short.
+  - Neither the keys nor the tokens are logged, only how many sign-ins ended.
+  - **Tests:** 24 new ones (`ClosedTabTests`, `StartupTests`), and 18 checks in Edge against the real backend: closed, opened again in time and too late, loaded again, duplicated, away on another site, crashed, and with "Remember me".
 
 ### D110. The API's error titles in Arabic
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026, built on 30 Dec 2026.

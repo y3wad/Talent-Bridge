@@ -32,7 +32,8 @@ builder.Services.AddScoped<ISessionStore, BrowserSessionStore>();
 builder.Services.AddScoped<AuthSession>();
 builder.Services.AddScoped<SignInService>();
 builder.Services.AddScoped(typeof(ITabStore<>), typeof(BrowserTabStore<>)); // what waits for an email code (D100, D103)
-// ... and one list for the whole server, by which duplicated tabs share a sign-in without "Remember me" (D97)
+// ... and one list for the whole server, by which duplicated tabs share a sign-in without "Remember me" (D97), and which
+// ends it when they are closed (D109)
 builder.Services.AddTabSessionsFromConfiguration(builder.Configuration);
 
 // ---- Data Protection keys (D90): they encrypt the stored sessions and protect the interactive connections.
@@ -86,6 +87,9 @@ app.UseAntiforgery();
 
 // For the container's health check: this server is up. The API's own /health tells about the database and the AI (D77).
 app.MapHealthChecks("/health");
+
+// A page that closes says so (D109). It has no form, so there is no antiforgery token: the page's own random key counts.
+app.MapPost(ClosedTabs.Path, ClosedTabs.ReceiveAsync).DisableAntiforgery();
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

@@ -1,10 +1,13 @@
 using System.Net;
+using System.Text;
+using frontend.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using TalentBridge.Auth;
 
 namespace frontend.Tests;
 
@@ -115,6 +118,52 @@ public sealed class StartupTests : IDisposable
         Assert.Contains("; samesite=lax", cookie);
     }
 
+    /// <summary>The page's last message, and the worker that ends the sign-in, with everything as Program.cs sets it up (D109).</summary>
+    [Fact]
+    public async Task A_page_that_closes_can_say_so_and_the_server_then_signs_the_tab_out()
+    {
+        var time = new ManualTime(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero));
+        var api = new FakeApi().On("api/auth/logout", _ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var started = Start();
+        using var site = started.WithWebHostBuilder(builder => builder.ConfigureServices(services => services
+            .AddSingleton<TimeProvider>(time)
+            .ConfigureHttpClientDefaults(http => http.ConfigurePrimaryHttpMessageHandler(() => api))));
+        var browser = BrowserKey.NewKey();
+        var tab = new OpenTab(BrowserKey.NewKey());
+        var expires = time.Now.UtcDateTime.AddDays(1);
+        site.Services.GetRequiredService<TabSessions>().Start(tab, browser, new TokenPair("access", expires, "the-refresh-token", expires, null));
+
+        var answer = await site.Server.SendAsync(context =>
+        {
+            context.Connection.RemoteIpAddress = IPAddress.Parse(Proxy);
+            context.Request.Method = "POST";
+            context.Request.Path = "/tab-closed";
+            context.Request.Host = new HostString(Site);
+            context.Request.Headers["X-Forwarded-Proto"] = "https";
+            context.Request.Headers.Cookie = $"tb-browser={browser}";
+            context.Request.ContentType = "text/plain;charset=UTF-8"; // as navigator.sendBeacon sends it
+            context.Request.Body = new MemoryStream(Encoding.ASCII.GetBytes(tab.PageKey));
+        });
+        Assert.Equal((204, ""), (answer.Response.StatusCode, await TextAsync(answer)));
+
+        time.Advance(TimeSpan.FromSeconds(50));
+        await Task.Delay(200);
+        Assert.Empty(api.Seen);
+        for (var i = 0; i < 100 && api.Seen.Count == 0; i++) // the worker looks every 5 seconds
+        {
+            time.Advance(TimeSpan.FromSeconds(5));
+            await Task.Delay(50);
+        }
+        Assert.Contains("the-refresh-token", Assert.Single(api.Seen).Body);
+    }
+
+    private sealed class OpenTab(string pageKey) : IOpenTab
+    {
+        public string PageKey => pageKey;
+        public void TokensChanged() { }
+        public void Ended(TabSession session) { }
+    }
+
     [Theory]
     [InlineData("/no-such-page")]
     [InlineData("/company/no-such-page")]
@@ -168,6 +217,8 @@ public sealed class StartupTests : IDisposable
     [InlineData("DataProtection:KeysPath", null, "DataProtection__KeysPath")]
     [InlineData("Hsts:MaxAgeDays", "0", "Hsts__MaxAgeDays")]
     [InlineData("Sessions:MaxTabSessions", "0", "Sessions__MaxTabSessions")]
+    [InlineData("Sessions:EndAfterClosing", "00:00:05", "Sessions__EndAfterClosing")]
+    [InlineData("Sessions:EndWhenUnused", "00:00:30", "Sessions__EndWhenUnused")]
     [InlineData("ForwardedHeaders:KnownNetworks:0", "10.9.8.0", "KnownNetworks")]
     public void A_wrong_setting_stops_the_startup_and_is_named(string name, string? value, string named)
     {

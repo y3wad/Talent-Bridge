@@ -516,6 +516,7 @@ public class TabSessionTests
 
     private sealed class NoTab : IOpenTab
     {
+        public string PageKey => "none";
         public void TokensChanged() { }
         public void Ended(TabSession session) { }
     }

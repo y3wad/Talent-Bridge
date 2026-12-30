@@ -131,6 +131,24 @@ public sealed class ApiClient(
     }
 
     /// <summary>
+    /// Revokes the refresh token of a session that no tab has open any more (Auth/ClosedTabs.cs). False: the API could not
+    /// do it now. This server asks on its own, so there is no user's address to pass on; the API does not limit sign-outs.
+    /// </summary>
+    internal async Task<bool> RevokeAsync(string refreshToken, CancellationToken ct)
+    {
+        try
+        {
+            using var message = await CallAsync(
+                Build(HttpMethod.Post, "api/auth/logout", () => JsonContent.Create(new { refreshToken }, options: Json), null, forUser: false), null, ct);
+            return message.StatusCode is < HttpStatusCode.InternalServerError and not HttpStatusCode.TooManyRequests;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Changes the password (D92). The API then ends every session of the account and answers with a new pair for this
     /// one, so no tab may renew in the meantime; afterwards the tabs that share the session get the new pair.
     /// </summary>
@@ -266,7 +284,7 @@ public sealed class ApiClient(
         return RefreshResult.Unavailable;
     }
 
-    private HttpRequestMessage Build(HttpMethod method, string path, Func<HttpContent>? content, string? bearerToken)
+    private HttpRequestMessage Build(HttpMethod method, string path, Func<HttpContent>? content, string? bearerToken, bool forUser = true)
     {
         var request = new HttpRequestMessage(method, path.TrimStart('/')) { Content = content?.Invoke() };
         if (!string.IsNullOrWhiteSpace(options.Value.Host))
@@ -276,7 +294,7 @@ public sealed class ApiClient(
         request.Headers.Remove("X-Forwarded-For");
         if (clientAddress.Value is { } address)
             request.Headers.TryAddWithoutValidation("X-Forwarded-For", address);
-        else
+        else if (forUser)
             logger.LogWarning("No client address for this connection: the API will count this call under the frontend server's address.");
 
         if (bearerToken is not null)

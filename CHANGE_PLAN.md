@@ -187,7 +187,7 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 7.6 Changing Admin profiles and representatives' names (D107) | **Done** 30 Dec 2026 (D107) |
 | 7.7 AI models stored on the server (D111) | **Done** 30 Dec 2026 (D111) |
 | 7.8 Two-factor self-reset (D108) | **Done** 30 Dec 2026 (D108) |
-| 7.9 A closed tab stays signed out (D109) | Not started |
+| 7.9 A closed tab stays signed out (D109) | **Done** 30 Dec 2026 (D109) |
 | 7.10 Swagger summaries and examples (D112) | Not started |
 | Last: the VM updated, and one test list per role | Not started |
 
@@ -253,7 +253,7 @@ Tests: no account or application without a valid proof, or with a proof for anot
 
 - **Two remembered accounts:** fix it before the core loop. The tab switches to the new account, says so and opens its home page. An action started in the old account is cancelled, never sent as the new one, and the user is told.
 - **University names in both languages:** yes, no database change.
-- **Reopened tab:** a design in part 7 (it was "after the release"). Until then it stays in D97 as a known limitation.
+- **Reopened tab:** a design in part 7 (it was "after the release"). Until then it stays in D97 as a known limitation. **Done** on 30 Dec 2026 (D109).
 - **Optional major, and not signing in after registration:** both fine.
 - **An ID applicant's major:** D56 is right, the lead or an Admin sets it. Correct D67.
 - **Staff email domain:** not enforced in this release. Say so in D8.
@@ -337,6 +337,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
    - **Changing Admin profiles and representatives' names (D107), done 30 Dec 2026** (step 29).
    - **AI models stored on the server (D111), done 30 Dec 2026** (step 30).
    - **Two-factor self-reset (D108), done 30 Dec 2026** (step 31).
+   - **A closed tab stays signed out (D109), done 30 Dec 2026** (step 32).
    - Next: part 7 of the current work order.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
@@ -386,6 +387,8 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 30. **AI models stored on the server (D111), done 30 Dec 2026** (the AI services, Docker and the staging script; nothing in `backend/` or the website). A new step, `ai-models`, downloads the 12 files of the models (1.5 GB) in fixed versions, only what is missing, and compares each with its checksum. The AI services download nothing: they check their files before they start, and have no internet access any more. On the staging VM the step runs before the site is stopped. Checked: 15 new tests, both services' tests with the real models and without a network, and the workflow *AI images*, which now downloads the models, starts both services and damages two files on purpose.
 
 31. **Two-factor self-reset (D108), done 30 Dec 2026** (backend and frontend). A student or an evaluator who lost the phone and the recovery codes asks on `/lost-phone`, after the password, for a code by email. Two-step verification is turned off 48 hours later. A second email has the time and a link; the page behind it, `/keep-two-step`, cancels with a button, and opening the link alone changes nothing. A valid code cancels it too. New: three endpoints under `/api/auth/2fa/reset`, the table `TwoFactorResets` and `Accounts.PasswordResetAt` (migration `TwoFactorSelfReset`), two settings. On the staging site the wait is 15 minutes, and `staging mailbox <address>` shows the newest email to an invented person. Checked: all backend tests (337, 15 new) and frontend tests (1550, 35 new), and 26 checks in Edge against the real backend.
+
+32. **A closed tab stays signed out (D109), done 30 Dec 2026** (frontend only). Without "Remember me", a page tells the site's server when it closes. If no tab of that sign-in is back within a minute, the server ends it and revokes its token, so "Reopen closed tab" opens the sign-in page. Loading the page again, a copy of the tab, a sleeping laptop and a lost connection are not affected. A browser that crashed says nothing; such a sign-in ends after 8 hours without use. Two new settings, `Sessions__EndAfterClosing` and `Sessions__EndWhenUnused`. Checked: all frontend tests (1574, 24 new), and 18 checks in Edge against the real backend.
 
 ## Documentation audit (26 Dec 2026)
 

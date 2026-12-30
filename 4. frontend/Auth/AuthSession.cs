@@ -23,6 +23,9 @@ public sealed class AuthSession(ISessionStore store, TimeProvider time, TabSessi
     private TokenPair? remembered;  // with "Remember me": this connection's own copy
     private TabSession? shared;     // without it: the session of this tab and its duplicates
 
+    /// <summary>The page in the browser gets it (SessionGate.razor) and gives it back when it closes (D109). Never logged.</summary>
+    public string PageKey { get; } = BrowserKey.NewKey();
+
     public AccountInfo? Account { get; private set; }
     public bool IsSignedIn => Account is not null && Tokens is not null;
 
@@ -232,8 +235,13 @@ public sealed class AuthSession(ISessionStore store, TimeProvider time, TabSessi
             await ForgetAsync(expired: true, alsoRemembered: false);
     });
 
-    /// <summary>The tab was closed or reloaded.</summary>
-    public void Dispose() => LeaveShared();
+    /// <summary>The connection ended: the tab was closed or reloaded, or it slept too long.</summary>
+    public void Dispose()
+    {
+        if (shared is not null)
+            tabSessions.Disconnect(this, shared);
+        shared = null;
+    }
 
     private async Task OnTabAsync(Func<Task> work)
     {
@@ -306,7 +314,7 @@ public sealed class AuthSession(ISessionStore store, TimeProvider time, TabSessi
 
     private StoredSession ToStore(TokenPair tokens) => shared is null
         ? new StoredSession(tokens.RefreshToken, Remember: true, Email: tokens.Email)
-        : new StoredSession(tokens.RefreshToken, Remember: false, shared.Id, tokens.RefreshTokenExpiresAt);
+        : new StoredSession(tokens.RefreshToken, Remember: false, shared.Id, tokens.RefreshTokenExpiresAt, SavedAt: time.GetUtcNow().UtcDateTime);
 }
 
 /// <summary>

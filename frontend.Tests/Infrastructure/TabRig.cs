@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
@@ -116,9 +117,24 @@ public sealed class StrictBackend
 /// <summary>One run of the frontend's server: its list of shared sessions, and everything it logged.</summary>
 public sealed class FrontendServer(StrictBackend backend, int maxTabSessions = 100)
 {
+    private ClosedTabs? closedTabs;
+
     public StrictBackend Backend { get; } = backend;
     public TabSessions Sessions { get; } = new(Options.Create(new TabSessionOptions { MaxTabSessions = maxTabSessions }), backend.Time);
     public RecordingLogs Logs { get; } = new();
+
+    /// <summary>Time passes, and the server looks for closed tabs (D109).</summary>
+    public async Task PassAsync(TimeSpan time)
+    {
+        Backend.Time.Advance(time);
+        await (closedTabs ??= new ClosedTabs(Sessions, new ServiceCollection().AddScoped(_ => OwnClient()).BuildServiceProvider()
+            .GetRequiredService<IServiceScopeFactory>(), Backend.Time, Logs.For<ClosedTabs>())).EndUnusedAsync();
+    }
+
+    /// <summary>The API client that the server uses on its own, without a tab.</summary>
+    private ApiClient OwnClient() => new(new HttpClient(Backend.Api, disposeHandler: false) { BaseAddress = new Uri("http://127.0.0.1:8080/") },
+        new AuthSession(new MemorySessionStore(), Backend.Time, Sessions, new BrowserKey(), Logs.For<AuthSession>()), new ClientAddress(),
+        Options.Create(new ApiOptions()), Backend.Time, Logs.For<ApiClient>());
 }
 
 /// <summary>A browser: its cookie.</summary>
@@ -182,11 +198,29 @@ public sealed class Tab
     /// <summary>"Duplicate tab": the browser copies the session storage and opens the same page.</summary>
     public Task<Tab> DuplicateAsync(Browser? inBrowser = null) => OpenAsync(Server, inBrowser ?? Browser, Storage.Copy());
 
-    /// <summary>The connection ends: the tab was closed, or slept too long. Its storage stays as it was.</summary>
+    /// <summary>The connection ends without a word: the tab sleeps, or the browser crashed. Its storage stays as it was.</summary>
     public Tab Sleep() { Session.Dispose(); return this; }
 
-    /// <summary>The page loads again in the same tab, perhaps after a restart of the server.</summary>
-    public Task<Tab> ReloadAsync(FrontendServer? server = null) { Session.Dispose(); return OpenAsync(server ?? Server, Browser, Storage); }
+    /// <summary>The tab is closed: its page says so (D109), and its connection ends. Either can come first.</summary>
+    public Tab Close(bool disconnectedFirst = false)
+    {
+        if (disconnectedFirst)
+            Session.Dispose();
+        Server.Sessions.Close(Session.PageKey, Browser.Cookie);
+        Session.Dispose();
+        return this;
+    }
+
+    /// <summary>The page loads again in the same tab, perhaps after a restart of the server. For the page it is like closing.</summary>
+    public Task<Tab> ReloadAsync(FrontendServer? server = null)
+    {
+        (server ?? Server).Sessions.Close(Session.PageKey, Browser.Cookie);
+        Session.Dispose();
+        return OpenAsync(server ?? Server, Browser, Storage);
+    }
+
+    /// <summary>"Reopen closed tab" (Ctrl+Shift+T): the browser brings the tab back with its session storage.</summary>
+    public Task<Tab> ReopenAsync(FrontendServer? server = null) => OpenAsync(server ?? Server, Browser, Storage);
 
     /// <summary>A call from a page, as the account that the tab is signed in with.</summary>
     public async Task<string?> WhoAmIAsync() => (await Api.GetAsync<MeResponse>("api/auth/me")).Value?.Email;

@@ -24,6 +24,8 @@ Set them as environment variables (a double underscore for each `:`):
 | `Api__UploadTimeoutSeconds` | No (90) | How long a call with a file may take. Keep it longer than the API's wait for the check of an ID (`IdVerificationAi__TimeoutSeconds`, 30), or a slow check looks like a failed application (D98). |
 | `DataProtection__KeysPath` | Outside Development | A private, persistent folder for this server's Data Protection keys (D90). The startup stops when it is missing or not writable. See "Sessions". |
 | `Sessions__MaxTabSessions` | No (10000) | How many sign-ins without "Remember me" this server keeps in memory at most (D97). An entry is about 1 to 2 KB. When it is full, the oldest one with no open tab is dropped first. |
+| `Sessions__EndAfterClosing` | No (00:01:00) | How long after its last tab was closed a sign-in without "Remember me" ends (D109). At least 10 seconds: a page that is loaded again must be back by then. |
+| `Sessions__EndWhenUnused` | No (08:00:00) | How long such a sign-in lasts when no tab is connected and none said that it closed: a sleeping computer, a lost connection, a browser that crashed (D109). |
 | `ForwardedHeaders__KnownProxies__0`, `ForwardedHeaders__KnownNetworks__0`, `ForwardedHeaders__ForwardLimit` | Behind a reverse proxy | The proxy in front of **this** server, as for the backend (D71). Only its `X-Forwarded-For` is believed. |
 | `AllowedHosts` | Outside Development | The frontend's public host name. |
 | `Hsts__MaxAgeDays` | No (365) | How long browsers keep to HTTPS after a visit (D74). 7 for a first deployment, 365 once HTTPS has been stable for a few weeks. |
@@ -51,20 +53,23 @@ The backend limits sign-in, registration, ID applications, two-factor codes and 
 
 **Check after deploying:** sign in with a wrong password from two different networks (for example a phone without Wi-Fi and a computer). Each gets its own 429 after the limit; if the second is blocked by the first's attempts, the backend does not trust this server yet.
 
-## Sessions (D90, D97)
+## Sessions (D90, D97, D109)
 
 - After sign-in the **access token** stays in this server's memory for that tab's connection and is renewed shortly before it runs out (15 minutes).
-- The **refresh token** is also kept in the browser, encrypted with this server's Data Protection keys: with "Remember me" in local storage (kept until it expires, 14 days), otherwise in session storage (it ends with the tab). A page reload reads it back and signs in again.
+- The **refresh token** is also kept in the browser, encrypted with this server's Data Protection keys: with "Remember me" in local storage (kept until it expires, 14 days), otherwise in session storage (it ends with the tab, see "Closed tabs"). A page reload reads it back and signs in again.
 - When the API refuses the refresh token (expired, revoked, account disabled), the session ends and the user is sent to sign in, then back to the same page.
 - **The Data Protection keys must persist and be backed up.** They encrypt the stored sessions and protect the interactive connections. Lost keys sign everyone out (stored sessions can no longer be read) but lose no data. Keep `DataProtection__KeysPath` on a persistent volume, readable only by this server's account, and include it in the nightly backup (`backend/Readme.md`, "Backups").
 - **Tabs with "Remember me"** share one refresh token through the browser's local storage. Before renewing, a tab reads the browser's copy and uses the newer one if another tab renewed it already. Tabs that renew at the same moment (for example when the browser restarts and reopens them) all send the same token, and the backend gives them the same new one within 10 seconds (D94).
   - When **another account** signs in with "Remember me" in a second tab, the first tab goes over to it (D90): the page is loaded again on that account's home page, with a notice that names both accounts. What the old account had started is cancelled, never sent as the new one, and the notice says so. The browser tells the tab at once; a tab that missed it finds out when it renews its token. Tabs without "Remember me" keep their own account.
 - **Duplicated tabs without "Remember me"** share one session on this server (D97). "Duplicate tab" copies the session storage, which holds a random session ID next to the refresh token. By that ID `Auth/TabSessions.cs` keeps the newest tokens in memory: the tabs renew once, every open tab gets the new tokens, and a tab that slept or reloaded takes them from there. Signing out in one of them ends all of them. Signing in again in one of them starts a session of its own.
   - The entry belongs to the browser that signed in, by the cookie `tb-browser` (random, HttpOnly, SameSite=Lax, ends with the browser). Outside Development it is `Secure`, so the site must be opened over HTTPS. A copy in a browser with another cookie never gets newer tokens.
-  - **Known limitation:** a tab that slept through a renewal, followed by a restart of this server, must sign in again, and this ends the account's other sessions.
-  - Closing the tab ends the sign-in for new tabs, but the browser's "Reopen closed tab" (Ctrl+Shift+T) restores the tab with its storage, and with it the sign-in. On a shared computer, sign out or close the browser.
+  - **Known limitation:** a tab that slept through a renewal, followed by a restart of this server, must sign in again, and this ends the account's other sessions. (Not when it slept for more than 8 hours: then only this tab signs in again.)
   - The list is in this server's memory. With more than one frontend server, a browser must always reach the same one (Blazor Server needs that anyway).
-- Tokens, session IDs and the cookie are never logged.
+- **Closed tabs without "Remember me"** stay signed out (D109). The browser's "Reopen closed tab" (Ctrl+Shift+T) brings a tab back with its session storage, so this server ends the session itself:
+  - Each page load gets a random key. When the page goes away, `js/app.js` sends it to `POST /tab-closed`. If no tab of that session is back within a minute, `Auth/ClosedTabs.cs` ends the session here and revokes its token at the API. Loading the page again takes a second or two, so nobody notices.
+  - A tab that sleeps or loses its connection says nothing and stays signed in, for up to 8 hours. The same goes for a browser that crashes, and for phones that end the browser without a word.
+  - Opening another site in the same tab counts as closing it: "Back" works for a minute.
+- Tokens, session IDs, page keys and the cookie are never logged.
 
 ## Errors (D91)
 
