@@ -9,7 +9,9 @@ import sys
 from playwright.sync_api import Error, expect, sync_playwright
 
 SITE = os.environ["SITE_URL"]
-WAIT = 45_000  # milliseconds for each step: the website may have started just now
+# Milliseconds for each step. The website may have started just now, and other machines on the same host can take the VM's
+# processor for a while: the first live connection took 100 seconds once. A slow minute must not undo a good update.
+WAIT = 120_000
 
 
 def check(page):

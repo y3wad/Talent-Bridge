@@ -1369,6 +1369,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
     - The update ended by force in the middle of the start: every other command refused, and `rollback` put the old version back.
     - A restore with a wrong key: it stopped before anything was stopped or deleted.
 - **Extended by D108 (30 Dec 2026):** `staging mailbox <address>` prints the newest email to an invented person, and a reset of two-factor authentication by email takes 15 minutes there instead of 48 hours.
+- **Changed on 30 Dec 2026:** the browser check waits up to 2 minutes for each step, not 45 seconds. The VM shares its processor with others. In a slow moment the first page needed 100 seconds for its live connection, and a good update was undone.
 
 ### D100. A code confirms the email address before a registration or an ID application
 - **Decision (the user's):** nobody gets an account or sends an ID application without proving that the email address is theirs.
