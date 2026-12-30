@@ -22,7 +22,7 @@ services:
       timeout: 5s
       retries: 10
     networks: [talentbridge]
-    # No published port: only the containers on this network reach the database.
+    # No published port: only the containers on this network reach the database. The AI services are not on it.
 
   # The migrations bundle (D76): runs once before every backend start and exits; a failure stops the backend from starting.
   migrate:
@@ -86,7 +86,7 @@ services:
       timeout: 10s
       start_period: 30s
       retries: 3
-    networks: [talentbridge]
+    networks: [talentbridge, ai]
 
   # The website (Blazor Server, D88, D99). It calls the backend inside this network; browsers reach it only through the
   # reverse proxy. Its health check is in the image.
@@ -111,24 +111,47 @@ services:
       - "127.0.0.1:${FRONTEND_PORT:-8081}:8080"
     networks: [talentbridge]
 
+  # The AI models (D111): runs before the AI services and exits. It downloads the files that are missing from their volumes
+  # and compares every file with ai/models/models.json. Before an update, while the old version still runs:
+  #   docker compose --profile ai run --rm ai-models
+  ai-models:
+    build: ./ai/models
+    image: talentbridge-ai-models:${AI_IMAGE_TAG:-latest}
+    profiles: [ai, text-ai, id-ai]
+    volumes:
+      - text-ai-cache:/cache/text-ai
+      - id-ai-cache:/cache/id-ai
+    restart: "no"
+    networks: [talentbridge]
+
   text-ai:
-    build: ./ai/text-service
+    build: &ai-build
+      context: ./ai/text-service
+      # The list of model files and the script that checks them, shared by both services.
+      additional_contexts:
+        models: ./ai/models
     image: talentbridge-text-ai:${AI_IMAGE_TAG:-latest}
     profiles: [ai, text-ai]
+    depends_on: &ai-models-first
+      ai-models:
+        condition: service_completed_successfully
     restart: unless-stopped
     volumes:
       - text-ai-cache:/cache
       - text-ai-data:/data
-    networks: [talentbridge]
+    networks: [ai]
 
   id-ai:
-    build: ./ai/id-service
+    build:
+      <<: *ai-build
+      context: ./ai/id-service
     image: talentbridge-id-ai:${AI_IMAGE_TAG:-latest}
     profiles: [ai, id-ai]
+    depends_on: *ai-models-first
     restart: unless-stopped
     volumes:
       - id-ai-cache:/cache
-    networks: [talentbridge]
+    networks: [ai]
 
 networks:
   talentbridge:
@@ -136,6 +159,10 @@ networks:
       config:
         # Pinned, so the backend's ForwardedHeaders:KnownNetworks names exactly this network (D78).
         - subnet: ${DOCKER_SUBNET:-172.30.0.0/24}
+  # Only the backend and the AI services. No way to the internet: the AI services get ID pictures and need nothing from
+  # there (D111).
+  ai:
+    internal: true
 
 volumes:
   db-data:

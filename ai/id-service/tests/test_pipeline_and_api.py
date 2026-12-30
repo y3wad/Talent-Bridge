@@ -98,9 +98,10 @@ def test_health(client):
 @pytest.mark.model
 @pytest.mark.skipif(os.environ.get("ID_AI_MODEL_TESTS") != "1", reason="set ID_AI_MODEL_TESTS=1 to load the real model")
 def test_real_detector_loads_and_scores():
+    from app.config import MODEL_REVISION
     from app.detector import CommForDetector
 
-    detector = CommForDetector("cpu")
+    detector = CommForDetector("cpu", MODEL_REVISION)
     crops = make_crops(card_image(), []).crops
     probabilities = detector.predict([c.image for c in crops])
     assert len(probabilities) == len(crops) and all(0.0 <= p <= 1.0 for p in probabilities)

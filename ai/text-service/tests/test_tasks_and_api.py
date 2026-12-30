@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
+from app.config import MODEL_REVISION, Settings
 from app.schemas import RecommendRequest
 from app.tasks import DEFAULT_DESCRIPTIONS, TextAi, filler_reasons
 from tests.conftest import challenge
@@ -38,10 +39,22 @@ def test_after_the_start_a_challenge_does_not_wait_for_the_categories(ai, monkey
 
 def test_the_service_prepares_the_categories_before_it_answers(settings, monkeypatch):
     prepared = []
-    monkeypatch.setattr(main, "E5Embedder", lambda name, device: None)
+    monkeypatch.setattr(main, "E5Embedder", lambda name, device, revision: None)
     monkeypatch.setattr(TextAi, "prepare", lambda self: prepared.append(self))
 
     assert prepared == [main.build(settings)]
+
+
+def test_the_model_has_a_fixed_version_unless_another_one_is_set(monkeypatch):
+    for name in ("TEXT_AI_MODEL", "TEXT_AI_MODEL_REVISION"):
+        monkeypatch.delenv(name, raising=False)
+    assert Settings.from_env().model_revision == MODEL_REVISION
+
+    monkeypatch.setenv("TEXT_AI_MODEL", "example/another-model")
+    assert Settings.from_env().model_revision is None
+
+    monkeypatch.setenv("TEXT_AI_MODEL_REVISION", "v2")
+    assert Settings.from_env().model_revision == "v2"
 
 
 def test_classify_stores_the_vector_and_categories(ai):
@@ -227,7 +240,7 @@ def test_real_model_classifies_english_and_arabic():
     from app.tasks import TextAi
 
     settings = Settings(database=Path(":memory:"))
-    real = TextAi(E5Embedder(settings.model_name), VectorStore(":memory:"), settings)
+    real = TextAi(E5Embedder(settings.model_name, revision=settings.model_revision), VectorStore(":memory:"), settings)
     english = real.classify(challenge(
         title="Medication reminder and drug interaction checker",
         description="Design a tool that warns pharmacists about dangerous drug interactions and dosage errors, using a "

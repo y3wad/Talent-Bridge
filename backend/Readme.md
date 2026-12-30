@@ -221,7 +221,8 @@ set -a; . /etc/talentbridge/backend.env; set +a   # the file from "Production se
 | `migrate` | `backend/Dockerfile`, target `migrate` | The migrations bundle (D76). Runs before every backend start, prints its target database, applies pending migrations and exits. If it fails, the backend does not start. |
 | `backend` | `backend/Dockerfile`, target `runtime` | The API as the non-root `app` user on port 8080, published on `127.0.0.1:8080` only. ID images on the `id-files` volume, Data Protection keys on `dataprotection-keys`. |
 | `frontend` | `4. frontend/Dockerfile` | The website (D99) as the non-root `app` user on port 8080, published on `127.0.0.1:8081` only. It calls the backend inside the Compose network. Its Data Protection keys are on `frontend-keys`. |
-| `text-ai`, `id-ai` | `ai/text-service/Dockerfile`, `ai/id-service/Dockerfile` | The AI services, only with a profile (below). Models download on the first start into a cache volume. About 2 GB of memory each, and a processor with AVX2 for the ID AI (without it, reading a card's text takes minutes). |
+| `ai-models` | `ai/models/Dockerfile` | The AI models (D111), with the same profiles. Runs before the AI services: downloads what is missing from their volumes, compares every file with its checksum and exits. If it fails, the AI services do not start. |
+| `text-ai`, `id-ai` | `ai/text-service/Dockerfile`, `ai/id-service/Dockerfile` | The AI services, only with a profile (below). They are on a network without internet access, which only the backend shares. About 2 GB of memory each, and a processor with AVX2 for the ID AI (without it, reading a card's text takes minutes). |
 
 ```bash
 cp .env.example .env        # fill it in; chmod 600 .env
@@ -232,13 +233,14 @@ docker compose ps           # backend and frontend should become "healthy"
 - **Settings:** `.env` (git-ignored) holds the secrets and the host names; `.env.example` lists every variable. The compose file turns them into the backend's environment variables from "Production settings". Values must not contain `;` or `$`.
 - **AI services:** `docker compose --profile ai up -d` starts both; `--profile text-ai` or `--profile id-ai` starts one (on a machine with little memory, run one at a time). Then set `TEXT_AI_URL=http://text-ai:8765` and/or `ID_AI_URL=http://id-ai:8766` in `.env` and run `docker compose up -d backend` so the backend uses them. Without them the backend works as described in "What you need".
 - **Health check:** the backend container runs `curl -f -H "Host: $API_HOST" http://127.0.0.1:8080/health` every 30 seconds. It sends the public host name because `AllowedHosts` refuses any other (D74), and calls from `127.0.0.1`, which has its own rate-limit counter (see Health). Only an unreachable database (503) marks it unhealthy; missing AI services do not. The website's container checks its own `/health`, which only says that this server is up.
-- **AI services' first start:** they download their models (about 1.1 GB and 0.4 GB) into their cache volumes, which can take minutes. If a download stalls, the ID AI stops after 60 seconds without progress and Docker restarts it; a few restarts on a poor connection are normal. Later starts use the cache.
+- **AI models (D111):** 1.5 GB, downloaded once into the volumes `text-ai-cache` and `id-ai-cache`. Every `up` with an AI profile runs the step `ai-models` first, which downloads nothing when the files are there. Run it alone before the first start, or before an update while the old version still runs: `docker compose --profile ai run --rm ai-models`. If the connection is lost, run it again; it goes on where it stopped. When a file is missing or was changed, the AI service does not start and `docker compose logs text-ai id-ai` says which one.
+- **A newer model:** change its version, sizes and checksums in `ai/models/models.json` and `MODEL_REVISION` in the service's `app/config.py`, then build and start as for an update. The old files stay in the volume.
 - **First start:** fill in `SEED_ADMIN_*`, start, sign in as that Admin, then empty them in `.env` and run `docker compose up -d backend`.
-- **Updates:** `git pull`, then `docker compose up -d --build`. `migrate` runs first; if it fails, `up` stops before the new backend starts, and the error is in `docker compose logs migrate`.
+- **Updates:** `git pull`, then `docker compose up -d --build` (with `--profile ai` if the AI services run here, and after the step for the AI models above). `migrate` runs first; if it fails, `up` stops before the new backend starts, and the error is in `docker compose logs migrate`.
 - **Break-glass 2FA reset:** `docker compose exec backend dotnet backend.dll reset-2fa <email>` (see Two-factor authentication).
 - **Volumes:** `db-data`, `id-files`, `dataprotection-keys` and `frontend-keys` hold everything that must be backed up (see Backups). `docker compose down` keeps them; `docker compose down -v` deletes them.
 - **Expected warnings at startup:** "No XML encryptor configured" (the Data Protection keys are stored unencrypted in `/data/keys`, a folder only the `app` user can read: keep the volume and its backups private, because the keys decrypt every two-factor secret) and, once, "Failed to determine the https port for redirect" (TLS ends at the reverse proxy). On the very first start, "No Admin account exists" unless `SEED_ADMIN_*` is set.
-- **Network:** the Compose network's subnet is pinned (`DOCKER_SUBNET`, default `172.30.0.0/24`) and is the backend's `ForwardedHeaders:KnownNetworks`. See "Reverse proxy".
+- **Network:** the Compose network's subnet is pinned (`DOCKER_SUBNET`, default `172.30.0.0/24`) and is the backend's `ForwardedHeaders:KnownNetworks`. See "Reverse proxy". The second network, `ai`, has no way to the internet; only the backend and the AI services are on it.
 
 ## Staging site
 
@@ -275,7 +277,7 @@ ssh tb-staging talentbridge-staging/staging update <commit>
 | `rollback` | Only after an update was interrupted (a lost connection, a restart of the VM): puts the old version and its database back. |
 | `compose …` | `docker compose` for this site, for example `compose ps` or `compose logs --tail 50 backend`. |
 
-**An update** builds the images one after the other while the site keeps running, and the AI images only when `ai/` changed. Then it stops the site, backs it up, runs the migrations, starts the new version and runs `check`. If anything fails, it shows what the containers say and puts the old version back, with the database, files and keys of that backup, so nothing that was entered is lost. It refuses a version that does not contain the installed one, because the database may not fit it. Everyone may have to sign in again after an update that was put back.
+**An update** builds the images one after the other while the site keeps running, and the AI images only when `ai/` changed. It also downloads the AI models' files that are missing, which are usually none (D111). Then it stops the site, backs it up, runs the migrations, starts the new version and runs `check`. If anything fails, it shows what the containers say and puts the old version back, with the database, files and keys of that backup, so nothing that was entered is lost. It refuses a version that does not contain the installed one, because the database may not fit it. Everyone may have to sign in again after an update that was put back.
 
 **Emails (D100):** the invented students have addresses ending in `.test`. Their emails are not sent: the backend keeps them in memory (`Email:TestFolder`), where the test data script reads the codes. Every other address gets a real email, at most 20 in 24 hours, because the real site uses the same account at the mail service.
 
@@ -288,7 +290,7 @@ curl -fsSLO https://raw.githubusercontent.com/y3wad/Talent-Bridge/<commit>/deplo
 bash staging.sh init <commit> <address of the VM>
 ```
 
-It makes the settings, all the secrets, the certificate and the backup key on the VM, in `~/talentbridge-staging`. The first start takes a while, because the AI services download their models. The certificate is valid for 825 days.
+It makes the settings, all the secrets, the certificate and the backup key on the VM, in `~/talentbridge-staging`. It takes a while, because it also downloads the AI models (1.5 GB). If the connection is lost, run it again; it goes on where it stopped. The certificate is valid for 825 days.
 
 ## Reverse proxy
 
@@ -555,7 +557,7 @@ GitHub Actions runs on every push and pull request, on any branch (D80):
 - **`ci.yml`**, job *Frontend*: builds the Blazor app and runs `frontend.Tests` (the API client: the user's address on every request, tokens, refresh, errors), with the totals as for the backend.
 - **`ci.yml`**, job *Backend images*: checks that `docker-compose.yml` and `docker-compose.staging.yml` parse (with dummy values) and the scripts in `deploy/` (ShellCheck, Python syntax), then builds the `runtime` and `migrate` images without pushing them.
 - **`ci.yml`**, job *Frontend image*: builds the website's image and starts it once in Production mode behind the staging site's nginx, without a backend: both containers must become healthy, and `/health`, the sign-in page and Blazor's script must arrive over HTTPS (D99).
-- **`.github/workflows/ai-images.yml`**: builds the two AI images, only when something under `ai/` changes, because they are large.
+- **`.github/workflows/ai-images.yml`**: builds the AI images, downloads the models and starts both AI services, which must not reach the internet and must refuse damaged files (D111). Only when something under `ai/` or `docker-compose.yml` changes, because all of this is large.
 
 When a job fails, the run's page shows the names of the failed tests or the containers' last messages; the full logs need a signed-in GitHub account.
 

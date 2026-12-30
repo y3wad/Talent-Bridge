@@ -41,7 +41,7 @@ python -m venv .venv
 .venv/Scripts/python -m uvicorn app.main:app --port 8766
 ```
 
-On its first start the service downloads the detector weights (about 90 MB, from Hugging Face) and the EasyOCR English and Arabic models.
+On its first start outside Docker the service downloads the detector weights (about 90 MB, from Hugging Face, in the fixed version that `app/config.py` names) and the EasyOCR English and Arabic models.
 
 To point the backend at the service, set `IdVerificationAi:BaseUrl` to `http://localhost:8766`. The backend waits up to 30 s for an answer. If the service is unavailable, the application is still accepted and the Admin reviews it without an AI result.
 
@@ -51,7 +51,7 @@ To point the backend at the service, set `IdVerificationAi:BaseUrl` to `http://l
 |---|---|---|
 | `ID_AI_THRESHOLD` | 0.5 | Crop score that marks the image suspicious |
 | `ID_AI_DEVICE` | cpu | Torch device |
-| `ID_AI_MODEL_REVISION` | latest | Pinned Hugging Face revision of the detector |
+| `ID_AI_MODEL_REVISION` | the fixed version | Hugging Face version of the detector (outside Docker; in Docker it is the one in `ai/models/models.json`) |
 | `ID_AI_OCR` | true | Turn OCR (and the checks that need it) on or off |
 | `ID_AI_OCR_MAX_SIDE` | 1024 | OCR runs on a copy no larger than this |
 | `ID_AI_MAX_IMAGE_BYTES` | 25 MB | Largest upload accepted |
@@ -69,4 +69,4 @@ ID_AI_MODEL_TESTS=1 .venv/Scripts/python -m pytest     # also loads the real mod
 
 ## Docker
 
-The `Dockerfile` here builds a CPU-only image (Python 3.12 slim, non-root user) that serves on port 8766. The detector and EasyOCR model cache (`/cache`) is a volume; images are read in memory and never written to disk. The first start downloads the models, so the container's health check allows up to 10 minutes before it counts. From the repository root it runs as the `id-ai` service of `docker-compose.yml`, only with the `ai` or `id-ai` profile (`docker compose --profile id-ai up -d id-ai`); the backend reaches it at `http://id-ai:8766` (see `backend/Readme.md`, "Docker"). It has no published port.
+The `Dockerfile` here builds a CPU-only image (Python 3.12 slim, non-root user) that serves on port 8766. The detector and EasyOCR model cache (`/cache`) is a volume; images are read in memory and never written to disk. The step `ai-models` puts the model files into that volume beforehand (`ai/models`, D111). The container downloads nothing and has no internet access: before it starts it compares the files with their checksums, and stops with the reason when one is missing or was changed. Comparing and loading them takes minutes on an old processor, so the health check allows up to 10 minutes before it counts. From the repository root it runs as the `id-ai` service of `docker-compose.yml`, only with the `ai` or `id-ai` profile (`docker compose --profile id-ai up -d id-ai`); the backend reaches it at `http://id-ai:8766` (see `backend/Readme.md`, "Docker"). It has no published port.

@@ -62,7 +62,7 @@ python -m venv .venv
 .venv/Scripts/python -m uvicorn app.main:app --port 8765
 ```
 
-On its first start the service downloads the model, about 1.1 GB. At every start it computes the vectors of the usual categories before it answers `/health`, so that the first challenge does not wait for them (22 s on the staging VM's old processor).
+On its first start outside Docker the service downloads the model, about 1.1 GB, in the fixed version that `app/config.py` names. At every start it computes the vectors of the usual categories before it answers `/health`, so that the first challenge does not wait for them (22 s on the staging VM's old processor).
 
 To point the backend at the service, set `Ai:BaseUrl` to `http://localhost:8765`. If the service is unavailable, the backend goes on with its deterministic rules only (D38).
 
@@ -70,7 +70,8 @@ To point the backend at the service, set `Ai:BaseUrl` to `http://localhost:8765`
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `TEXT_AI_MODEL` | intfloat/multilingual-e5-base | Embedding model |
+| `TEXT_AI_MODEL` | intfloat/multilingual-e5-base | Embedding model (outside Docker; in Docker it is the one in `ai/models/models.json`) |
+| `TEXT_AI_MODEL_REVISION` | the fixed version; for another model its latest | Hugging Face version of the model |
 | `TEXT_AI_DEVICE` | cpu | Torch device |
 | `TEXT_AI_DB` | data/vectors.db | SQLite vector store |
 | `TEXT_AI_UNCLEAR_Z` | 2.0 | Best category's z-score below this is unclear |
@@ -109,4 +110,4 @@ TEXT_AI_MODEL_TESTS=1 .venv/Scripts/python -m pytest     # also loads the real m
 
 ## Docker
 
-The `Dockerfile` here builds a CPU-only image (Python 3.12 slim, non-root user) that serves on port 8765. The model cache (`/cache`) and the challenge vectors (`/data`, `TEXT_AI_DB`) are volumes. The first start downloads the models, so the container's health check allows up to 10 minutes before it counts. From the repository root it runs as the `text-ai` service of `docker-compose.yml`, only with the `ai` or `text-ai` profile (`docker compose --profile text-ai up -d text-ai`); the backend reaches it at `http://text-ai:8765` (see `backend/Readme.md`, "Docker"). It has no published port.
+The `Dockerfile` here builds a CPU-only image (Python 3.12 slim, non-root user) that serves on port 8765. The model cache (`/cache`) and the challenge vectors (`/data`, `TEXT_AI_DB`) are volumes. The step `ai-models` puts the model files into that volume beforehand (`ai/models`, D111). The container downloads nothing and has no internet access: before it starts it compares the files with their checksums, and stops with the reason when one is missing or was changed. Comparing and loading them takes minutes on an old processor, so the health check allows up to 10 minutes before it counts. From the repository root it runs as the `text-ai` service of `docker-compose.yml`, only with the `ai` or `text-ai` profile (`docker compose --profile text-ai up -d text-ai`); the backend reaches it at `http://text-ai:8765` (see `backend/Readme.md`, "Docker"). It has no published port.

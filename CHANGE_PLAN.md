@@ -52,7 +52,7 @@ This file hands off the decisions made in a planning chat on 15 Dec 2026, update
   12. **CI (D80):** GitHub Actions runs `backend.Tests` against a PostgreSQL service on every push and builds the images (changes D61). The frontend was left out at first: its build job (added 26 Dec 2026, D89) had to wait until item 13 removed the duplicate files in `4. frontend/Components/Pages/Company/` (a second copy of `App.razor`, `Routes.razor`, `_Imports.razor`, `Shared/`, `Student/` and `University/`, uploaded on 17 Dec 2026, which stops the build). Done 24 Dec 2026: `ci.yml` (all backend tests against `postgres:18`, the compose file checked, the backend images built) and `ai-images.yml` (the AI images when `ai/` changes), actions pinned to commit SHAs, Dependabot weekly; first runs green, 181 of 181 tests passed. See D80 details.
   13. **Build output (D81):** the committed `4. frontend/bin` and `obj` files untracked; `.gitignore` already covers `bin/` and `obj/`. Untracked 24 Dec 2026 (66 files). Also removed, 26 Dec 2026, after the user approved: the duplicate copy of the app in `4. frontend/Components/Pages/Company/` (46 identical files and a stray `bin/`, listed in D81); the frontend build job is in CI. Still to do: tell the frontend's author.
   14. **Later, low priority (after item 13): faster test setup.** Each test reuses one Admin session instead of signing the Admin in again for every helper call (about 0.5 s each, measured for D84). The password hashing cost is never lowered for tests: they must run the same hashing as production. |
-  15. **Later (after item 13): AI models without internet at startup (D78).** Download the text AI model and the ID AI's detector and EasyOCR models at image build time, or with a one-off warm-up command into the cache volume, pinned to fixed revisions and checked against recorded checksums, so the services start without internet access and never depend on a download at first start. Found on the staging VM, where unreliable DNS and stalled connections took the ID AI three restarts to come up.
+  15. **AI models without internet at startup (D78): done 30 Dec 2026 (D111).** The plan was: to download the text AI model and the ID AI's detector and EasyOCR models at image build time, or with a one-off warm-up command into the cache volume, pinned to fixed revisions and checked against recorded checksums, so the services start without internet access and never depend on a download at first start. Found on the staging VM, where unreliable DNS and stalled connections took the ID AI three restarts to come up.
 
 ## Step 0: apply the Step 1 patch (already written)
 
@@ -185,7 +185,7 @@ The user's list, complete, so that nothing is lost. It replaces the user's earli
 | 7.4 Notifications, and the email with the ID result (D104) | **Done** 30 Dec 2026 (D104) |
 | 7.5 The Admin's list of all accounts (D106) | **Done** 30 Dec 2026 (D106) |
 | 7.6 Changing Admin profiles and representatives' names (D107) | **Done** 30 Dec 2026 (D107) |
-| 7.7 AI models stored on the server (D111) | Not started |
+| 7.7 AI models stored on the server (D111) | **Done** 30 Dec 2026 (D111) |
 | 7.8 Two-factor self-reset (D108) | Not started |
 | 7.9 A closed tab stays signed out (D109) | Not started |
 | 7.10 Swagger summaries and examples (D112) | Not started |
@@ -335,6 +335,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
    - **Notifications, and the email about an ID application (D104), done 30 Dec 2026** (step 27).
    - **The Admin's list of all accounts (D106), done 30 Dec 2026** (step 28).
    - **Changing Admin profiles and representatives' names (D107), done 30 Dec 2026** (step 29).
+   - **AI models stored on the server (D111), done 30 Dec 2026** (step 30).
    - Next: part 7 of the current work order.
 5. **Change password (D92), done 26 Dec 2026** as in this approved design (details as built in D92). Its page comes with Settings in step 4:
    - `POST /api/auth/password`, with a normal access token only (the two-factor and setup tokens are refused). Body: `currentPassword`, `newPassword`, and `code` (a code from the authenticator app) when two-factor authentication is on.
@@ -381,6 +382,8 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 
 29. **Changing Admin profiles and representatives' names (D107), done 30 Dec 2026** (backend and frontend). An Admin changes the name and job title of any Admin, the own ones included. Admins rename any representative, and a university's lead the college representatives. New: `PUT /api/admin/staff/{id}` and `PUT /api/organizations/{id}/representatives/{representativeId}`; no migration. Checked: all backend tests (322, 2 new) and frontend tests (1515, 5 new), and 10 checks in Edge against the real backend.
 
+30. **AI models stored on the server (D111), done 30 Dec 2026** (the AI services, Docker and the staging script; nothing in `backend/` or the website). A new step, `ai-models`, downloads the 12 files of the models (1.5 GB) in fixed versions, only what is missing, and compares each with its checksum. The AI services download nothing: they check their files before they start, and have no internet access any more. On the staging VM the step runs before the site is stopped. Checked: 15 new tests, both services' tests with the real models and without a network, and the workflow *AI images*, which now downloads the models, starts both services and damages two files on purpose.
+
 ## Documentation audit (26 Dec 2026)
 
 The backend code was compared with every document in `CLAUDE.md`, and the gaps were fixed: as-built lines and statuses in the decision log, two-factor authentication in the domain model, function and use case documents, an endpoint index in `SEQUENCE_DIAGRAMS.md`, all settings in `backend/Readme.md`, and the frontend plan in `PROJECT_PLAN.md`. Five sequence diagrams (3, 9, 10, 12, 14) did not show at all because of a semicolon in their text; every diagram now parses. The tables, columns and constraints of `DATABASE_V2.md` already matched. Open, for the user:
@@ -412,7 +415,7 @@ Once the frontend work is done, update `Documentation/TalentBridge Backend Chapt
 | 7.1 | Two-factor endpoints, password change, forgotten password, Admin reset, the email code; `emailProof` in the registration and the ID application; the major, its college and `mayChooseMajor` in `GET /api/auth/me`; a student's profile, skills and setup, and `firstSignIn` in the answer to a sign-in; `Language` in the ID application, and the email when there is a decision | D86, D87, D92, D100, D101, D102, D104 |
 | 7.3 | Only an open challenge can be closed; the list of skills starts with common ones of every field | D118, D102 |
 | 9.1, 9.2, Appendix A | Error format, 429 with `Retry-After`; the new endpoints: `/api/auth/2fa` (6), `/api/auth/password`, `/api/admin/accounts/{email}/2fa/reset`, `/health`, `/api/auth/email-code` and `/confirm`, `/api/auth/password-reset` and `/confirm`, `/api/statistics` (numbers for each role's home page, kept for one minute), `/api/students/me/profile`, `/skills`, `/skill-suggestions` and `/setup/finish`, `/api/notifications` (4), `GET /api/admin/accounts`, `PUT /api/admin/staff/{id}`, `PUT /api/organizations/{id}/representatives/{representativeId}` | D72, D77, D86, D92, D100, D102, D104, D105, D106, D107 |
-| New section after 9 | Deployment: Docker Compose with the website's container, the staging site, reverse proxy, health, migrations bundle, backups and restore, deployment checklist, sending emails (server, login, DNS records), what to do when the signing key leaks | D71, D74–D79, D85, D88, D94, D99, D100 |
+| New section after 9 | Deployment: Docker Compose with the website's container, the step that downloads the AI models, the staging site, reverse proxy, health, migrations bundle, backups and restore, deployment checklist, sending emails (server, login, DNS records), what to do when the signing key leaks | D71, D74–D79, D85, D88, D94, D99, D100 |
 | 10 (Table 14) | The suites and totals (89 then), the faster test setup, CI | D61, D80, D83, D84 |
 | 11 (Table 15) | Step 6 (completion pass) and the frontend phase | CHANGE_PLAN |
 | 12 (Table 16) | Built since: forgot password, in-app notifications, two-factor self-reset, AI models without internet at startup. Still open: the installable PWA | D27, D86, D88, D93 |
@@ -427,4 +430,5 @@ Once the frontend work is done, update `Documentation/TalentBridge Backend Chapt
 | 5.1 | The template rules run in the backend and are stricter | D37, D41 |
 | 5.2, 5.3 | The calibrated thresholds; copies are blocked only within the same organization (the same college at a university), other matches become an Admin note; a low-effort challenge is blocked, not only warned about | D16, D58, D60, D65 |
 | 8 | Vectors are kept by the service in SQLite and re-synced by the backend, not saved in the main database; `/index/missing` and `/index` | D58 |
+| 8 or the new section below | The models are 12 files in fixed versions with checksums; a step downloads them before the services start, and the services have no internet access | D111 |
 | New section | The ID verification AI is a separate service; it needs a processor with AVX2 to read the text on a card; a university's name may be in both languages | D53, D59, D99, D116 |

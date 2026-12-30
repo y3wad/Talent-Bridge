@@ -20,11 +20,11 @@ class Embedder(Protocol):
 
 
 class E5Embedder:
-    def __init__(self, model_name: str, device: str = "cpu") -> None:
+    def __init__(self, model_name: str, device: str = "cpu", revision: str | None = None) -> None:
         from sentence_transformers import SentenceTransformer
 
         self.name = model_name
-        self._model = SentenceTransformer(model_name, device=device)
+        self._model = SentenceTransformer(model_name, device=device, revision=revision)
         self._lock = threading.Lock()
 
     def embed(self, texts: Sequence[str], kind: str) -> np.ndarray:

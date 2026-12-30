@@ -30,7 +30,7 @@ class VerifyIdResponse(BaseModel):
 
 
 def build_analyzer(settings: Settings) -> Analyzer:
-    logger.info("Loading the detector and OCR models (first run downloads them).")
+    logger.info("Loading the detector, version %s, and the text recognition (on: %s).", settings.model_revision, settings.ocr_enabled)
     detector = CommForDetector(settings.device, settings.model_revision)
     reader = EasyOcrReader(settings.ocr_max_side) if settings.ocr_enabled else None
     return Analyzer(detector, reader, settings)

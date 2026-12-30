@@ -117,7 +117,7 @@ build() {
   local service services=(migrate backend frontend check) free
   free=$(df --output=avail -BG "$home" | tail -1 | tr -dc 0-9)
   if (( free < 6 )); then echo "Only $free GB of disk space are free; 6 are needed." >&2; return 1; fi
-  for service in text-ai id-ai; do
+  for service in ai-models text-ai id-ai; do
     docker image inspect "talentbridge-$service:$AI_IMAGE_TAG" > /dev/null 2>&1 || services+=("$service")
   done
   for service in "${services[@]}"; do
@@ -133,7 +133,13 @@ build_image() {
   return 1
 }
 
-# migrate runs first and must succeed. Services that this version doesn't have are removed; their volumes stay.
+# Downloads the AI models' files that are missing, while the installed version still runs (D111). Usually there are none.
+models() {
+  say "AI models"
+  retry docker compose run --rm -T --no-deps --pull never ai-models
+}
+
+# migrate and ai-models run first and must succeed. Services that this version doesn't have are removed; their volumes stay.
 start() {
   say "Starting ${version:0:12}"
   timeout --foreground 15m docker compose up -d --no-build --pull never --remove-orphans
@@ -149,8 +155,8 @@ clean() {
   while read -r image; do
     docker image rm "$image" > /dev/null || true
   done < <(docker image ls --format '{{.Repository}}:{{.Tag}}' \
-    | grep -E '^talentbridge-(migrate|backend|frontend|staging-check|text-ai|id-ai):[0-9a-f]{12}$' \
-    | grep -vE "^talentbridge-(text-ai|id-ai):($ai)$|^talentbridge-(migrate|backend|frontend|staging-check):($versions)$")
+    | grep -E '^talentbridge-(migrate|backend|frontend|staging-check|ai-models|text-ai|id-ai):[0-9a-f]{12}$' \
+    | grep -vE "^talentbridge-(ai-models|text-ai|id-ai):($ai)$|^talentbridge-(migrate|backend|frontend|staging-check):($versions)$")
   docker builder prune --force --max-used-space 12gb > /dev/null || true
 }
 
@@ -232,7 +238,7 @@ real_email() {
 show_problem() {
   say "What the containers say"
   docker compose ps -a --format 'table {{.Service}}\t{{.Status}}' >&2 || true
-  docker compose logs --no-color --tail 25 migrate backend frontend nginx >&2 || true
+  docker compose logs --no-color --tail 25 migrate ai-models text-ai id-ai backend frontend nginx >&2 || true
 }
 
 # ---------- Commands ----------
@@ -296,11 +302,11 @@ END
 first_version() {
   use "$1"
   build || fail "The images could not be built. Run init again."
+  models || fail "The AI models could not be downloaded. Run init again: it goes on where it stopped."
   # From these settings the backend makes the script's Admin while there is no Admin. They are deleted right after.
   python3 "$files/deploy/staging/seed.py" first-start --notes "$home/test-data.json" > "$home/first-start.env"
   use "$1"
-  # The AI services download their models at the first start.
-  if ! start || ! wait_for_api 45 || ! seed; then
+  if ! start || ! wait_for_api 15 || ! seed; then
     show_problem
     fail "The first start failed. Run init again when the cause is fixed."
   fi
@@ -334,6 +340,10 @@ next_version() {
   if ! build; then
     rm -rf "$files"
     fail "The images could not be built. Nothing was changed: ${old:0:12} is still running."
+  fi
+  if ! models; then
+    rm -rf "$files"
+    fail "The AI models could not be downloaded. Nothing was changed: ${old:0:12} is still running."
   fi
 
   use "$old"

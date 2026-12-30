@@ -3,9 +3,9 @@
 OCR runs on a reduced copy of the image so one card takes a few seconds on a CPU; boxes are scaled back to the
 original image's pixels.
 
-EasyOCR downloads its models on the first start with no network timeout, so one stalled connection would hang the
-startup for good. Loading runs under a socket timeout instead: a stalled download fails, the service exits, and
-Docker's restart policy starts a fresh attempt (D78).
+In Docker the models are already there (D111). Outside it EasyOCR downloads them on the first start, with no network
+timeout, so one stalled connection would hang the startup for good. Loading runs under a socket timeout instead: a
+stalled download fails and the service exits (D78).
 
 EasyOCR's compressed ("quantized") model is several times faster, but it needs a processor with AVX2. On an older one
 the first image ends the whole process with an illegal instruction, so the full model is loaded there (D99).

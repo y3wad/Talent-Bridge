@@ -88,9 +88,9 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D75 | Production configuration through environment variables | 17 Dec 2026 | Accepted |
 | D76 | Migrations run as a deploy step from a migrations bundle | 17 Dec 2026 | Accepted |
 | D77 | Health endpoint | 17 Dec 2026 | Accepted |
-| D78 | Docker images and a Compose file | 17 Dec 2026 | Accepted; extended by D99 |
+| D78 | Docker images and a Compose file | 17 Dec 2026 | Accepted; extended by D99, changed by D111 |
 | D79 | Backups of the database and the ID files | 17 Dec 2026 | Accepted; extended by D99 |
-| D80 | Continuous integration on GitHub Actions | 17 Dec 2026 | Accepted; extended by D99 |
+| D80 | Continuous integration on GitHub Actions | 17 Dec 2026 | Accepted; extended by D99 and D111 |
 | D81 | Build output out of git | 17 Dec 2026 | Accepted |
 | D82 | Login limits count failures per email and address; bounded in-memory counters | 17 Dec 2026 | Accepted |
 | D83 | Faster tests: shared instances per limit configuration, slow limit tests marked, a fast local run | 17 Dec 2026 | Accepted; changed by D84 |
@@ -121,7 +121,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D108 | Two-factor self-reset for students and evaluators | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D109 | A closed tab stays signed out when it is reopened | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D110 | The API's error titles in Arabic | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
-| D111 | AI models stored on the server | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D111 | AI models stored on the server | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D112 | Swagger: a summary and an example everywhere | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D113 | Pages for challenge checks, organizations, their people, and accounts | 29 Dec 2026 | Accepted |
 | D114 | Pages to post a challenge and follow it, and the same new skill twice | 29 Dec 2026 | Accepted |
@@ -789,7 +789,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Why:** a single downscaled pass over the whole card loses the pixel detail where generated faces and edited text show, and a global real-or-fake classifier is confused when only the birth date was changed or a real card is photographed from a screen. The crops keep detail; the deterministic checks catch partial edits and replays the model cannot. Hard findings flag the image even with a low model score, because an Admin should look at it.
 - **Source:** Step 5, before API tests. The user specified the design: commfor-model-384 as a multi-crop ensemble (face at native 384, a text patch over the name, birth date and number at 1:1, the full card resized) paired with MRZ check digits, PDF417 and QR cross-checks, EXIF and C2PA inspection and a moire and glare check. The user then chose: EasyOCR with the applicant's data sent; score is the highest crop plus hard flags.
 - **Affects:** D9, D53 (contract additions, timeout), sequence 9, FUNCTION_DIAGRAM modules 8 and 9, CHANGE_PLAN. No database change.
-- **Details (as built):** `ai/id-service` with 38 tests of its own; `Ai/IdVerificationAi.cs` in the backend. The model download at startup has a 60-second socket timeout since the Docker test (D78).
+- **Details (as built):** `ai/id-service` with 38 tests of its own; `Ai/IdVerificationAi.cs` in the backend. The model download at startup has a 60-second socket timeout since the Docker test (D78). In Docker the service downloads nothing since D111.
 
 ### D60. Copy check: only the same organization's open challenges block; matches across organizations are an Admin note
 - **Decision:**
@@ -1025,6 +1025,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - Found and fixed in the test: building the bundle in Docker failed because the design-time factory threw without a connection string (D76 details); every `migrate` run logged a missing GSSAPI library; the staging network drops DNS lookups and stalls connections now and then, and EasyOCR's first-start model download has no timeout, so one stall hung the ID AI's startup for good. The ID AI now loads its models under a 60-second socket timeout: a stall fails the startup, the container exits and the restart policy tries again (on the VM it took three restarts, then came up healthy).
   - `backend/Readme.md` has "Docker" (services, commands, settings, health check, first start, updates, break-glass, volumes, expected warnings) and "Reverse proxy" (the nginx settings, the three set-ups, why the published port stays on `127.0.0.1`, Cloudflare ranges).
 - **Extended by D99 (29 Dec 2026):** the website is a service of its own (`frontend`) with its own image, a health check and the volume `frontend-keys`. `IMAGE_TAG` and `AI_IMAGE_TAG` name the images, `latest` by default.
+- **Changed by D111 (30 Dec 2026):** the step `ai-models` puts the models into the volumes before the AI services start. These download nothing, and are on a network without internet access.
 
 ### D79. Backups of the database and the ID files
 - **Decision:** documented, not automated in code: a nightly `pg_dump` in custom format of the database, kept for 14 days and stored away from the database server, with a restore procedure (`pg_restore` into an empty database) to be tried at least once before release; the ID file volume is backed up on the same schedule. Backups are encrypted, and no backup is kept longer than the 30-day ID retention (D53), so deleted ID images and password hashes do not live on in old backups.
@@ -1057,6 +1058,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - First runs on branch `ci`, 24 Dec 2026, all green on the first try: *Backend tests* 3 min 5 s (tests 2 min 34 s), *Backend images* 2 min 2 s, *Build text-service* 2 min 6 s, *Build id-service* 2 min 18 s. With the totals step: 181 tests, 181 passed, 0 failed, 0 not run (the same 181 as the full local run). Job logs and artifacts need a signed-in GitHub account even on a public repository; the totals annotation and the job results are public through the API.
 - **Extended by D99 (29 Dec 2026):** a job *Frontend image* builds the website's image and starts it behind nginx; *Backend images* also checks `docker-compose.staging.yml` and the scripts in `deploy/`.
 - **Extended (29 Dec 2026):** a failed run shows its reason on its public page, because the logs need a sign-in: the names of the failed tests, or what the containers said. The nginx image is downloaded in up to three tries. The occasion: the first run with D101 failed twice and showed only that something had failed. One test read the backend's source files and took the first record with a name that two parts of the backend use (`CategoryRef`); the files come in another order on Linux. The same commit passed the steps of *Frontend image* on the staging VM, so that job most likely failed while downloading nginx.
+- **Extended by D111 (30 Dec 2026):** `ai-images.yml` has one job, which builds the three AI images, downloads the models, and starts both services without internet access. It also runs when `docker-compose.yml` changes.
 
 ### D81. Build output out of git
 - **Decision:** `bin/` and `obj/` folders are never committed; `.gitignore` already ignores them (`[Bb]in/`, `[Oo]bj/`). The 62 build files committed under `4. frontend/bin` and `4. frontend/obj` are removed from git with `git rm --cached` (they stay on disk); nothing else in the frontend changes, and the frontend's author is told so that their next pull is clean.
@@ -1763,11 +1765,21 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Titles without content** ("Not Found", "One or more validation errors occurred.", the general title of a 500) are not shown under the message by status, in either language.
 
 ### D111. AI models stored on the server
-- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026, built on 30 Dec 2026.
 - **The problem:** both AI services download their models at the first start (1.1 GB and 0.4 GB). On the staging VM this needed several tries.
 - **Proposal:** a step of its own, `ai-models` in `docker-compose.yml`, that runs before the AI services, like the database migrations. It downloads fixed versions of the models into the volumes, only what is missing, and compares every file with a checksum in the repository. It can be run long before the site is stopped for an update.
 - After that the AI services run without internet access. They stop with a clear message if a file is missing or was changed.
 - **Not chosen:** the models inside the images. Each image would grow by that size, and every change of the code would store and send them again.
+- **Details (as built, 30 Dec 2026):**
+  - **The list:** `ai/models/models.json` names 12 files (1.5 GB) with their version, address, size and SHA-256 checksum: 9 of the text AI, the ID AI's detector, and the two that EasyOCR needs for English and Arabic. The versions are the ones that were in use before. `MODEL_REVISION` in each service's `config.py` names the same version; a test fails when they differ.
+  - **The step:** `ai/models/models.py fetch`, Python alone, in an image of its own. A lost connection goes on where it stopped, up to 10 tries for each file and 60 seconds without progress. A file gets its name only when it is complete and its checksum is right.
+  - **The volumes are the same as before,** with the folders that the libraries themselves use. So a server that had downloaded the models downloads nothing again.
+  - **Before each start** a service compares its own files with the list (`models.py check`). If one is missing or was changed, it does not start, names the file and says which command repairs it. Docker tries again until then.
+  - **No internet access at all:** both AI services are only on a second network, `ai`, which has no way out and which only the backend shares. So an ID picture cannot leave the ID AI, and neither of them reaches the database.
+  - **Staging:** `init` and `update` run the step after the images are built and before the site is stopped. If it fails, the installed version simply goes on running.
+  - **Outside Docker** nothing changes for a developer: the libraries download the same fixed version at the first start. Another version or model can be set there (`TEXT_AI_MODEL`, `TEXT_AI_MODEL_REVISION`, `ID_AI_MODEL_REVISION`).
+  - **Tests:** 15 for the step (`ai/models/tests`), against a small server that loses connections and sends wrong files. Both services' own tests, with the real models, passed with only the 12 files and no network. `ai-images.yml` now also downloads the models, starts both services, checks that they cannot reach the internet, and damages two files to see that the services refuse to start and the step repairs them.
+- **Changes:** D78 (the models at the first start), D80 (`ai-images.yml`), D99 (the staging script).
 
 ### D112. Swagger: a summary and an example everywhere
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
