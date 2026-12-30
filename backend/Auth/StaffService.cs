@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using backend.Challenges;
 using backend.Data;
 using backend.Models;
 using backend.Support;
 using Microsoft.EntityFrameworkCore;
+using OrganizationRef = backend.Support.OrganizationRef; // with its type
 
 namespace backend.Auth;
 
@@ -16,11 +18,79 @@ public record StaffResponse(int Id, string Email, string Name, string JobTitle, 
 
 public record AccountStatusResponse(string Email, string Role, bool IsActive);
 
+/// <summary>One account in the Admin's list (D106). <c>Organization</c> is null for an Admin; <c>LastSignInAt</c> is null when no sign-in is known.</summary>
+public record AccountSummaryResponse(
+    string Email,
+    string Role,
+    string Name,
+    OrganizationRef? Organization,
+    bool IsActive,
+    bool TwoFactorEnabled,
+    DateTime CreatedAt,
+    DateTime? LastSignInAt);
+
+/// <summary>The filters of the list of all accounts. <c>Active</c>: true or false for one kind only, left out for both.</summary>
+public record AccountListQuery(
+    [MaxLength(256)] string? Search = null,
+    AccountRole? Role = null,
+    int? OrganizationId = null,
+    bool? Active = null,
+    int Page = 1,
+    int PageSize = AccountListQuery.MaxPageSize)
+{
+    public const int MaxPageSize = 50;
+}
+
 public enum AccountChange { Success, NotFound, Conflict, SelfChange }
 
-/// <summary>Admin tools: staff profiles (UC40) and disabling or enabling any account (UC39).</summary>
+/// <summary>Admin tools: staff profiles (UC40), the list of all accounts (D106) and disabling or enabling any of them (UC39).</summary>
 public class StaffService(AppDbContext db, PasswordService passwords, AuthService auth, SupportService support)
 {
+    /// <summary>Every account, the newest first (D106). The search looks in names and email addresses.</summary>
+    public async Task<PagedResponse<AccountSummaryResponse>> ListAccountsAsync(AccountListQuery query, CancellationToken ct)
+    {
+        var accounts = db.Accounts.AsNoTracking();
+        if (query.Role is { } role)
+            accounts = accounts.Where(a => a.Role == role);
+        if (query.Active is { } active)
+            accounts = accounts.Where(a => a.IsActive == active);
+        if (query.OrganizationId is { } organization)
+            accounts = accounts.Where(a => a.Student!.OrganizationId == organization
+                || a.Representative!.OrganizationId == organization || a.Evaluator!.OrganizationId == organization);
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var pattern = "%" + query.Search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            accounts = accounts.Where(a => EF.Functions.ILike(a.Email, pattern, "\\")
+                || EF.Functions.ILike(a.Student!.FullName, pattern, "\\") || EF.Functions.ILike(a.Representative!.Name, pattern, "\\")
+                || EF.Functions.ILike(a.Evaluator!.Name, pattern, "\\") || EF.Functions.ILike(a.Admin!.Name, pattern, "\\"));
+        }
+
+        var (page, pageSize) = (Math.Clamp(query.Page, 1, 100_000), Math.Clamp(query.PageSize, 1, AccountListQuery.MaxPageSize));
+        var items = await accounts
+            .OrderByDescending(a => a.CreatedAt).ThenBy(a => a.Email)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(a => new
+            {
+                a.Email,
+                a.Role,
+                Name = a.Student!.FullName ?? a.Representative!.Name ?? a.Evaluator!.Name ?? a.Admin!.Name,
+                Organization = a.Student != null ? a.Student.University
+                    : a.Representative != null ? a.Representative.Organization
+                    : a.Evaluator != null ? a.Evaluator.Organization : null,
+                a.IsActive,
+                a.TwoFactorEnabledAt,
+                a.CreatedAt,
+                a.LastSignInAt
+            })
+            .ToListAsync(ct);
+        return new PagedResponse<AccountSummaryResponse>(
+            items.Select(a => new AccountSummaryResponse(
+                a.Email, a.Role.ToString(), a.Name ?? a.Email,
+                a.Organization is { } o ? new OrganizationRef(o.Id, o.Name, o.Type) : null,
+                a.IsActive, a.TwoFactorEnabledAt is not null, a.CreatedAt, a.LastSignInAt)).ToList(),
+            await accounts.CountAsync(ct), page, pageSize);
+    }
+
     public async Task<List<StaffResponse>> ListStaffAsync(CancellationToken ct) =>
         await db.Admins.AsNoTracking()
             .OrderBy(a => a.Name)

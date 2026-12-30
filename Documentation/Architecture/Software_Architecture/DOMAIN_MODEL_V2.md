@@ -188,6 +188,7 @@ classDiagram
         +AccountRole Role
         +bool IsActive
         +DateTime CreatedAt
+        +DateTime? LastSignInAt
         +string? TwoFactorSecret
         +DateTime? TwoFactorEnabledAt
         +long? TwoFactorLastTimeStep
@@ -816,7 +817,7 @@ classDiagram
 | Entity | Table | Primary Key | Description |
 | :--- | :--- | :--- | :--- |
 | `Account` | `Accounts` | `Email` (string) | One login for every user: email, password hash, `AccountRole`, `IsActive`, and with two-factor authentication the encrypted secret, when it was turned on and the last accepted time step (D86). |
-| `RefreshToken` | `RefreshTokens` | `Id` (int) | One signed-in session's refresh token, stored only as a SHA-256 hash. Replaced on every refresh and revoked on logout, when the password is changed (D92), or when the account is disabled or its two-factor authentication is reset. |
+| `RefreshToken` | `RefreshTokens` | `Id` (int) | One signed-in session's refresh token, stored only as a SHA-256 hash. Replaced on every refresh and revoked on logout, when the password is changed (D92), or when the account is disabled or its two-factor authentication is reset. Deleted 30 days after it expired (D106). |
 | `EmailConfirmation` | `EmailConfirmations` | `Id` (Guid) | One code sent to an address, stored only as a keyed hash: before a registration or an ID application (D100), or for a forgotten password (D103). Works once, for its own purpose and with its own attempt, for 15 minutes and 5 tries; deleted after 24 hours. `SendsEmail` is false for an address without an active account: the row only counts in the limits. No relationship: most of these addresses have no account. |
 | `TwoFactorRecoveryCode` | `TwoFactorRecoveryCodes` | `Id` (int) | One of an account's 10 one-time recovery codes, stored only as a SHA-256 hash; `UsedAt` marks a used one (D86). |
 | `TwoFactorEvent` | `TwoFactorEvents` | `Id` (int) | The history of an account's two-factor authentication: turned on or off, a recovery code used, codes replaced, reset by an Admin or by the server command (D86). |
@@ -936,6 +937,7 @@ Because `Account.Email` and `Student.Email` are keys and foreign keys in several
 - Colleges (D55): an Admin appoints a university's one lead representative; the lead (or an Admin) adds colleges and college representatives; Admins, the lead and a college's representatives manage its majors. A student's college follows from their major. The lead sees all of the university's students; a college representative sees their college's.
 - Majors and transfers (D56): a student picks their own major only once, and a student verified by ID card never picks it (the Admin checked it at review; otherwise the lead or an Admin sets it). After that, a college representative changes it within their college, and a move to another college is a `MajorTransfer` that the receiving college's representatives, the lead or an Admin accept or decline; the requesting college, the lead or an Admin can cancel it. The lead and Admins change majors directly, which cancels a pending transfer. A transfer whose student has since changed major is not accepted: it is closed quietly as cancelled ("no longer needed"). Replacing a lead either moves the old lead to a college or removes them, which disables their account and keeps their history.
 - A disabled account (`IsActive = false`) cannot log in, and every authenticated request checks `IsActive`, so its access tokens stop working at once. Disabling also revokes its refresh tokens. An Admin cannot disable their own account.
+- Only Admins see the list of all accounts, with search and filters (D106). `Account.LastSignInAt` is set when a sign-in is complete, so after the code where two-factor authentication is on; a refresh or a changed password does not set it.
 - The first Admin is created at startup from configuration when no Admin exists. Later Admins (staff profiles) are created by an Admin.
 - Numbers on the home pages (D105): `StatisticsService` counts in the database when asked, with the same scope rules as the lists, and stores nothing. An answer is kept in memory for one minute per account; all Admins share one. A submission waits for a score when nobody has scored it and the review window is open (D48). A week starts on Sunday, in UTC.
 

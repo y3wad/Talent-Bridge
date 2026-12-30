@@ -109,10 +109,18 @@ public class TwoFactorTests(ApiFactory api) : ApiTest(api)
         await using var api = new TwoFactorTestApi(Api);
         var admin = await api.SetUpRequired(ApiFactory.AdminEmail, ApiFactory.AdminPassword);
         api.NextStep();
+        async Task<DateTime?> LastSignIn()
+        {
+            await using var db = Api.CreateDb();
+            return (await db.Accounts.AsNoTracking().SingleAsync(a => a.Email == admin.Email)).LastSignInAt;
+        }
+        var before = await LastSignIn();
+        Assert.NotNull(before); // confirming the setup signed the Admin in
 
         var login = await api.Login(admin.Email, admin.Password);
         Expect(login, 200);
         Assert.Equal("Required", login["twoFactor"].GetString());
+        Assert.Equal(before, await LastSignIn()); // the password alone is no sign-in (D106)
         Assert.False(login.Json.TryGetProperty("accessToken", out _));
         Assert.InRange(login["expiresAt"].GetDateTime(), DateTime.UtcNow.AddMinutes(4), DateTime.UtcNow.AddMinutes(6));
         var pending = login["twoFactorToken"].GetString()!;
@@ -124,6 +132,7 @@ public class TwoFactorTests(ApiFactory api) : ApiTest(api)
         var code = api.Code(admin.Secret);
         var verified = await api.Call(POST, "/api/auth/2fa/verify", new { code }, pending);
         Expect(verified, 200);
+        Assert.True(await LastSignIn() > before);
         Expect(await api.Call(GET, "/api/auth/me", token: verified["accessToken"].GetString()), 200);
 
         // Replay: the same code, and a code of the step before, are refused; the next step's code works.

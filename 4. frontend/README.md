@@ -118,6 +118,7 @@ The student's pages are the example (`Components/Pages/Student`).
 
 - The styles of these pages are in `wwwroot/css/common.css`, "Lists and boxes": `.page-title`, `.panel`, `.pill-tabs`, `.row-card`, `.review-head`, `.facts`, `.account-form`.
 - `<RepresentativesCard>` and `<EvaluatorsCard>` show and change the people of an organization, for an Admin, a company or a university. `<NewAccountForm>` adds one, and `<AddedAccount>` shows the first password once.
+- `<PersonRow>` is one account with its buttons, on those cards and in the list of all accounts at `/admin/users` (D106). There it also gets `Facts`: role, organization, dates and two-factor.
 - `<ChallengeText>` shows what a challenge says, for every role.
 - `Data/ReviewReasons.cs` has the Arabic of the automatic check's reasons. When a rule in the backend or a note in `ai/text-service` changes, `ReviewReasonsTests` fails until its Arabic is there.
 

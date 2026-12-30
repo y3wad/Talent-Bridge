@@ -39,6 +39,15 @@ public sealed record OrganizationDetailResponse(
 
 public sealed record AccountStatusResponse(string Email, string Role, bool IsActive);
 
+/// <summary>One of all accounts, for an Admin (D106). An Admin's belongs to no organization.</summary>
+public sealed record AccountSummaryResponse(
+    string Email, string Role, string Name, OrganizationRef? Organization,
+    bool IsActive, bool TwoFactorEnabled, DateTime CreatedAt, DateTime? LastSignInAt) : IOrganizationPerson
+{
+    int IOrganizationPerson.Id => 0; // changed by its email
+    CollegeRef? IOrganizationPerson.College => null;
+}
+
 /// <summary>An Admin of TalentBridge (backend/Auth/StaffService.cs).</summary>
 public sealed record StaffResponse(int Id, string Email, string Name, string JobTitle, bool IsActive, DateTime CreatedAt) : IOrganizationPerson
 {

@@ -928,6 +928,7 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect, .both) [lang="en"], html[lang=
 .transfer > .small-note + .review-note { margin-top: 6px; }
 .list-filters { display: flex; flex-wrap: wrap; gap: 0 24px; }
 .list-filters .list-search { flex: 1 1 300px; }
+.list-filters.in-pairs .list-search { flex-basis: 340px; }
 .done-so-far { flex: 0 1 210px; font-size: 13px; color: var(--text-light); }
 .missing, .person-who small.missing { font-weight: 600; color: var(--orange-ink); }
 .person-below .notice { margin-bottom: 0; }
@@ -990,15 +991,6 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect, .both) [lang="en"], html[lang=
 .pair input { flex: 1 1 80px; text-align: center; }
 .pair .field-problem { flex-basis: 100%; }
 .form-end > * + * { margin-top: 14px; }
-
-/* disabling, enabling and resetting any account (Pages/Admin/AdminUsers.razor) */
-.account-tool { max-width: 860px; }
-.account-tool > .field { max-width: 460px; margin-bottom: 20px; }
-.account-actions { margin-bottom: 14px; }
-.account-actions li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; padding: 16px 0; border-top: 1px solid var(--border); }
-.account-actions li > div { flex: 1 1 300px; min-width: 0; }
-.account-actions h2 { margin-bottom: 2px; font-size: 15.5px; }
-.account-actions p { font-size: 14px; color: var(--text-light); }
 
 /* support conversations (D120) */
 .support-head .review-head { align-items: flex-start; }

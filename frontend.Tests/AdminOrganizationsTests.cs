@@ -226,46 +226,4 @@ public class AdminOrganizationsTests
 
         page.WaitForAssertion(() => Assert.Equal("Dana F. Haddad", rig.Sent(path, "name")));
     }
-
-    // ---------- any account ----------
-
-    [Fact]
-    public void An_account_is_disabled_enabled_and_reset_by_its_email()
-    {
-        using var rig = new AdminRig();
-        const string account = "api/admin/accounts/sara%2Bx%40uni.example";
-        rig.Answer($"{account}/disable", new AccountStatusResponse("sara+x@uni.example", "Student", false))
-            .Answer($"{account}/enable", new AccountStatusResponse("sara+x@uni.example", "Student", true))
-            .On($"{account}/2fa/reset", _ => new HttpResponseMessage(HttpStatusCode.NoContent));
-        var page = rig.Open<AdminUsers>();
-        Assert.All(page.FindAll(".account-actions button"), b => Assert.True(b.HasAttribute("disabled"))); // no email yet
-
-        page.Find("#u-email").Change(" sara+x@uni.example ");
-        page.Button("Disable").Click();
-        Assert.Empty(rig.Calls($"{account}/disable"));
-        page.Find(".confirm-yes").Click();
-        page.WaitForAssertion(() => Assert.Contains("sara+x@uni.example: the account is disabled.", page.Text(".notice")));
-
-        page.Button("Enable").Click();
-        page.WaitForAssertion(() => Assert.Contains("the account is enabled.", page.Text(".notice")));
-
-        page.Button("Reset").Click();
-        page.Find(".confirm-yes").Click();
-        page.WaitForAssertion(() => Assert.Contains("two-factor is reset", page.Text(".notice")));
-    }
-
-    [Fact]
-    public void The_own_account_is_left_alone_and_an_unknown_one_is_said_so()
-    {
-        using var rig = new AdminRig(LanguageState.Arabic);
-        var page = rig.Refuse("api/admin/accounts/nobody%40uni.example/enable", HttpStatusCode.NotFound, "Account not found.").Open<AdminUsers>();
-
-        page.Find("#u-email").Change(Samples.Admin.ToUpperInvariant());
-        Assert.Contains("هذا حسابك أنت", page.Text());
-        Assert.All(page.FindAll(".account-actions button"), b => Assert.True(b.HasAttribute("disabled")));
-
-        page.Find("#u-email").Change("nobody@uni.example");
-        page.Button("تفعيل").Click();
-        page.WaitForAssertion(() => Assert.Contains("لا يوجد حساب بهذا البريد.", page.Text(".api-problem")));
-    }
 }

@@ -315,7 +315,7 @@ flowchart LR
 | UC36 | Start review | Evaluator | Move a submission from `Submitted` to `UnderReview`. | `Submission` |
 | UC37 | Change or delete reward | Admin | Change a reward's type, description or amount, or delete it, through an explicit override. A change records the Admin; an offer attached to a deleted reward is kept on its own. | `Reward` |
 | UC38 | Withdraw job offer | Representative, Admin | Withdraw an offer. Every recipient who has not answered becomes `Withdrawn`. | `JobOffer`, `JobOfferRecipient` |
-| UC39 | Disable or enable account | Admin | Disable an account so it cannot log in, or enable it again. Used instead of deleting accounts with history. | `Account` |
+| UC39 | Disable or enable account | Admin | Find an account in the list of all accounts, by name, email, role, organization or state (D106), and disable it so it cannot log in, or enable it again. Used instead of deleting accounts with history. | `Account` |
 | UC40 | Manage admin staff | Admin | Add TalentBridge staff accounts with their profile (name, job title) and list them. There is no endpoint to edit a profile (open question, audit of 26 Dec 2026). | `Admin`, `Account` |
 | UC41 | Reject submission | Evaluator | Reject an invalid submission (off-topic, broken, against the rules), with optional feedback for the team. | `Submission` |
 | UC42 | View university students | Representative (university), Admin | See a read-only list of the university's students with their major, college and activity. The lead sees the whole university, a college representative only their college (D55). | `Student`, `Major`, `College`, `TeamMember`, `SubmissionMember`, `Reward`, `JobOfferRecipient` |

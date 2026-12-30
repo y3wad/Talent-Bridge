@@ -30,7 +30,7 @@ public partial class ApiShapesTests
         typeof(ChallengeSummary), typeof(SubmissionMemberResponse), typeof(TeamSummary), typeof(RewardResponse), typeof(SubmissionResponse),
         typeof(FeedbackItem), typeof(TeamFeedbackResponse), typeof(MeResponse), typeof(MajorRef), typeof(StudentMajorResponse),
         typeof(ModerationInfo), typeof(OrganizationSummaryResponse), typeof(RepresentativeResponse), typeof(EvaluatorResponse),
-        typeof(CollegeSummaryResponse), typeof(OrganizationDetailResponse), typeof(AccountStatusResponse), typeof(StaffResponse), typeof(AiIndexSyncReport),
+        typeof(CollegeSummaryResponse), typeof(OrganizationDetailResponse), typeof(AccountStatusResponse), typeof(AccountSummaryResponse), typeof(StaffResponse), typeof(AiIndexSyncReport),
         typeof(ReviewSummary), typeof(EvaluatorRef), typeof(EvaluationResponse), typeof(WinnerResponse),
         typeof(UniversityRef), typeof(AdminRef), typeof(AiCheckResponse), typeof(MajorChoice), typeof(VerificationResponse), typeof(AttemptSummary), typeof(VerificationDetailResponse),
         typeof(RepresentationRequestResponse), typeof(UniversityStudentResponse), typeof(StudentRef), typeof(MajorInCollege), typeof(MajorTransferResponse),

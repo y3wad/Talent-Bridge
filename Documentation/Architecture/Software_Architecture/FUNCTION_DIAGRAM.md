@@ -34,7 +34,7 @@ flowchart TB
         F13["Profile setup after a student's first sign-in"]
         F14["Student profile: pick skills from the list, with suggestions"]
         F15["Role-based authorization (Student, Representative, Evaluator, Admin)"]
-        F16["Disable or re-enable an account (Admin; takes effect at once)"]
+        F16["Find any account by name, email, role or organization, and disable or re-enable it (Admin; takes effect at once)"]
         F17["Add and list admin staff profiles (Admin; first Admin seeded from configuration)"]
         F18["Two-factor authentication: set up with a QR code, sign in with a code or a recovery code, new recovery codes, turn off (required for Admins and Representatives)"]
         F19["Reset a user's two-factor authentication (Admin); server command for a locked-out last Admin"]

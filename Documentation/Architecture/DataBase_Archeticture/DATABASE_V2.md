@@ -84,6 +84,7 @@ erDiagram
         AccountRole Role
         bool IsActive
         DateTime CreatedAt
+        DateTime LastSignInAt "nullable"
         string TwoFactorSecret "nullable, encrypted"
         DateTime TwoFactorEnabledAt "nullable"
         long TwoFactorLastTimeStep "nullable"
@@ -404,13 +405,14 @@ One row for every login. Store the email normalized (trimmed, lowercase).
 | Role | AccountRole | text | | `Student`, `Representative`, `Evaluator` or `Admin` |
 | IsActive | bool | boolean | | `false` disables the account (it cannot log in). Used instead of deleting accounts that have history |
 | CreatedAt | DateTime | timestamptz | | Account creation time (UTC) |
+| LastSignInAt | DateTime? | timestamptz | | The last sign-in (UTC): the right password, and the code where two-factor authentication is on. A refresh and a changed password do not count. Null when there was none since the column was added on 30 December 2026 (D106) |
 | TwoFactorSecret | string? | text | | The TOTP secret, encrypted with ASP.NET Core Data Protection (D86). Set when setup starts; null when two-factor authentication is off |
 | TwoFactorEnabledAt | DateTime? | timestamptz | | When two-factor authentication was turned on by the first valid code (UTC); null while off or during setup |
 | TwoFactorLastTimeStep | long? | bigint | | The last accepted TOTP time step; a code of this step or an earlier one is refused (replay protection) |
 
 ### RefreshTokens
 
-One row for every refresh token issued at login or refresh. Only a hash of the token is stored. Refreshing revokes the used token and links it to its replacement (rotation). Presenting a token that was already replaced revokes every token of the account, because it may have been stolen; only within 10 seconds of the swap (`Jwt:RefreshReuseGraceSeconds`) does it get the same replacement again (D94). The replacement is computed from the used token with a key only the server has, so its plain value is not stored here either. Logging out revokes the token, and disabling an account revokes all of its tokens.
+One row for every refresh token issued at login or refresh. Only a hash of the token is stored. Refreshing revokes the used token and links it to its replacement (rotation). Presenting a token that was already replaced revokes every token of the account, because it may have been stolen; only within 10 seconds of the swap (`Jwt:RefreshReuseGraceSeconds`) does it get the same replacement again (D94). The replacement is computed from the used token with a key only the server has, so its plain value is not stored here either. Logging out revokes the token, and disabling an account revokes all of its tokens. A job deletes tokens that expired more than 30 days ago, at startup and then once a day (D106).
 
 | Column | C# type | PostgreSQL type | Key | Description |
 |---|---|---|---|---|

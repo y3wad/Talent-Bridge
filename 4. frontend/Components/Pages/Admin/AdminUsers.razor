@@ -1,4 +1,5 @@
-@* Any account by its email: disable or enable it, or reset its two-factor sign-in (UC39, UC52, D30, D86, D113). And the Admins (D118). *@
+@* Every account, with search, filters and what an Admin may do with it (UC39, UC52, D30, D86, D106), and in its own tab the Admins
+   (D118). The filters are in the page's address, so Back, a reload and a shared link open the same list. *@
 @page "/admin/users"
 @attribute [Translated]
 @layout AdminLayout
@@ -13,77 +14,206 @@
   <div class="page-title">
     <div>
       <h1><Icon Name="users" />@L.T("الحسابات", "Accounts")</h1>
-      <p>@L.T("أوقف حساباً أو فعّله، أو ألغِ التحقق بخطوتين لمن فقد هاتفه.", "Disable or enable an account, or reset two-factor for somebody who lost their phone.")</p>
+      <p>@L.T("كل من له حساب في المنصة. أوقف حساباً أو فعّله، أو ألغِ التحقق بخطوتين لمن فقد هاتفه.", "Everybody with an account. Disable or enable one, or reset two-factor for somebody who lost their phone.")</p>
     </div>
   </div>
 
-  <section class="panel account-tool">
-    <div class="field">
-      <label for="u-email">@L.T("البريد الإلكتروني للحساب", "Email of the account")</label>
-      <div class="input-box"><Icon Name="mail" /><input id="u-email" type="email" dir="ltr" maxlength="256" autocomplete="off" spellcheck="false" placeholder="name@example.edu.jo" @bind="email" @bind:after="() => (done, error) = (null, null)"></div>
-    </div>
+  <nav class="pill-tabs" aria-label="@L.T("ما يُعرض", "What to show")">
+    <a href="admin/users" class="@(admins ? "" : "on")" aria-current="@(admins ? null : "page")"><Icon Name="users" />@L.T("كل الحسابات", "All accounts")</a>
+    <a href="admin/users?show=@AdminsTab" class="@(admins ? "on" : "")" aria-current="@(admins ? "page" : null)"><Icon Name="shield-check" />@L.T("فريق الإدارة", "The Admins")</a>
+  </nav>
 
-    @if (IsOwn)
-    {
-        <p class="small-note">@L.T("هذا حسابك أنت، ولا يغيّره من هنا إلا مشرف آخر.", "This is your own account: only another Admin can change it here.")</p>
-    }
+  @if (admins)
+  {
+      <AdminsCard />
+  }
+  else
+  {
+      <div class="list-filters in-pairs">
+        <form class="list-search" role="search" @onsubmit="Search">
+          <label for="u-search">@L.T("بحث", "Search")</label>
+          <div class="input-box"><Icon Name="search" /><input id="u-search" type="search" dir="auto" maxlength="200" placeholder="@L.T("اسم أو بريد", "A name or an email")" @bind="typed" @bind:after="Search"></div>
+        </form>
+        <div class="list-search">
+          <label for="u-role">@L.T("النوع", "Type")</label>
+          <div class="input-box"><Icon Name="user" />
+            <select id="u-role" value="@(shown.Role ?? "")" @onchange="e => Open(shown with { Role = Clean(e.Value), Page = 1 })">
+              <option value="">@L.T("كل الأنواع", "All types")</option>
+              @foreach (var (role, _, many) in RoleNames)
+              {
+                  <option value="@role">@many</option>
+              }
+            </select>
+          </div>
+        </div>
+        <div class="list-search">
+          <label for="u-organization">@L.T("الجهة", "Organization")</label>
+          <SearchField TItem="OrganizationSummaryResponse" Id="u-organization" Icon="landmark" Placeholder="@L.T("كل الجهات", "All organizations")"
+                       Search="organizations.FindAsync" Limit="OrganizationSearch.Limit" Name="o => o.Name" Detail="o => L.Label(o.Type)"
+                       Value="organization" ValueChanged="PickOrganization" />
+        </div>
+        <div class="list-search">
+          <label for="u-state">@L.T("الحالة", "State")</label>
+          <div class="input-box"><Icon Name="ban" />
+            <select id="u-state" value="@(shown.State ?? "")" @onchange="e => Open(shown with { State = Clean(e.Value), Page = 1 })">
+              <option value="">@L.T("الكل", "All")</option>
+              <option value="@Active">@L.T("المفعّلة", "Enabled")</option>
+              <option value="@Disabled">@L.T("الموقوفة", "Disabled")</option>
+            </select>
+          </div>
+        </div>
+      </div>
 
-    <ul class="account-actions">
-      <li>
-        <div><h2>@L.T("إيقاف الحساب", "Disable")</h2><p>@L.T("يخرج صاحبه من كل أجهزته فوراً ولا يستطيع الدخول. لا يُحذف شيء.", "The owner is signed out everywhere at once and cannot sign in. Nothing is deleted.")</p></div>
-        <ConfirmButton Class="btn btn-outline" Disabled="Blocked" Question="@L.T("إيقاف هذا الحساب؟", "Disable this account?")" Answer="@L.T("إيقاف", "Disable")" OnConfirmed="() => SetActiveAsync(false)"><Icon Name="ban" />@L.T("إيقاف", "Disable")</ConfirmButton>
-      </li>
-      <li>
-        <div><h2>@L.T("تفعيل الحساب", "Enable")</h2><p>@L.T("يستطيع صاحبه الدخول من جديد بكلمة مروره نفسها.", "The owner can sign in again with the same password.")</p></div>
-        <button type="button" class="btn btn-outline" disabled="@Blocked" @onclick="() => SetActiveAsync(true)"><Icon Name="circle-check" />@L.T("تفعيل", "Enable")</button>
-      </li>
-      <li>
-        <div><h2>@L.T("إلغاء التحقق بخطوتين", "Reset two-factor")</h2><p>@L.T("تأكد أولاً من هوية من يطلب ذلك. ولممثل جهة، اسأل ممثلها الرئيسي. تنتهي جلسات الحساب كلها.", "First make sure who is asking. For a representative, ask the organization's lead. All sessions of the account end.")</p></div>
-        <ConfirmButton Class="btn btn-outline" Disabled="Blocked" Question="@L.T("إلغاء التحقق بخطوتين لهذا الحساب؟", "Reset two-factor for this account?")" Answer="@L.T("إلغاء التحقق", "Reset")" OnConfirmed="ResetTwoFactorAsync"><Icon Name="shield-alert" />@L.T("إلغاء التحقق", "Reset")</ConfirmButton>
-      </li>
-    </ul>
-
-    <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
-    @if (done is not null)
-    {
-        <p class="notice" role="status"><Icon Name="circle-check" /><span><bdi>@done.Value.Email</bdi>: @done.Value.Text</span></p>
-    }
-  </section>
-
-  <AdminsCard />
+      @if (found is null)
+      {
+          <Loading Error="error" OnRetry="LoadAsync" />
+      }
+      else if (found.Items.Count == 0)
+      {
+          <section class="empty-box">
+            <Icon Name="search-x" />
+            <h2>@L.T("لا حسابات بهذه الشروط", "No accounts match these filters")</h2>
+            <a href="admin/users" class="btn btn-outline">@L.T("إزالة الشروط", "Clear the filters")</a>
+          </section>
+      }
+      else
+      {
+          <p class="found" role="status">@L.Count(found.Total, Noun.Account)</p>
+          <section class="panel">
+            <p class="small-note">@L.T("قبل إلغاء التحقق بخطوتين تأكد من هوية من يطلب ذلك. ولممثل جهة، اسأل ممثلها الرئيسي.", "Before you reset two-factor, make sure who is asking. For a representative, ask the organization's lead.")</p>
+            <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+            <ul class="people">
+              @foreach (var account in found.Items)
+              {
+                  var own = string.Equals(account.Email, Session.Account?.Email, StringComparison.OrdinalIgnoreCase);
+                  var role = RoleNames.FirstOrDefault(r => r.Role == account.Role).One ?? account.Role;
+                  <PersonRow @key="account.Email" Person="account" Mark="@(own ? L.T("أنت", "You") : null)" CanManage="!own" ByAdmin="account.TwoFactorEnabled" OnChanged="ReadAsync">
+                    <Facts>
+                      <span><Icon Name="user" />@role</span>
+                      @if (account.Organization is { } place)
+                      {
+                          <span><Icon Name="landmark" /><a href="@($"admin/organizations/{place.Id}")"><bdi>@place.Name</bdi></a></span>
+                      }
+                      <span><Icon Name="calendar" />@L.T($"أُنشئ في {Day(account.CreatedAt)}", $"Created {Day(account.CreatedAt)}")</span>
+                      <span><Icon Name="clock" />@(account.LastSignInAt is { } last ? L.T($"آخر دخول: {When(last)}", $"Last sign-in: {When(last)}") : L.T("لا دخول مسجّل", "No sign-in on record"))</span>
+                      <span><Icon Name="@(account.TwoFactorEnabled ? "shield-check" : "shield")" />@(account.TwoFactorEnabled ? L.T("التحقق بخطوتين مفعّل", "Two-factor on") : L.T("بلا تحقق بخطوتين", "Two-factor off"))</span>
+                    </Facts>
+                  </PersonRow>
+              }
+            </ul>
+          </section>
+          <Pager Page="found.Page" Pages="(found.Total + found.PageSize - 1) / found.PageSize" Address="@(page => AddressOf(shown with { Page = page }))" />
+      }
+  }
 </main>
 
 @code {
-    private string? email;
-    private bool working;
+    private const string AdminsTab = "admins", Active = "active", Disabled = "disabled"; // as in the address
+
+    /// <summary>What the list shows, as it is in the page's address.</summary>
+    private sealed record Filter(string? Search, string? Role, int? Organization, string? State, int Page);
+
+    [SupplyParameterFromQuery(Name = "show")] private string? TabInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "search")] private string? SearchInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "role")] private string? RoleInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "organization")] private string? OrganizationInAddress { get; set; } // text: anything can be typed there
+    [SupplyParameterFromQuery(Name = "state")] private string? StateInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private string? PageInAddress { get; set; }
+
+    private Filter shown = new(null, null, null, null, 1);
+    private Filter? asked; // on its way to the address
+    private bool loaded, admins;
+    private string? typed; // what is in the search field
+    private Picked<OrganizationSummaryResponse>? organization;
+    private OrganizationSearch organizations = default!;
+    private PagedResponse<AccountSummaryResponse>? found;
     private ApiError? error;
-    private (string Email, string Text)? done;
 
-    private string? Wanted => string.IsNullOrWhiteSpace(email) ? null : email.Trim();
-    private bool IsOwn => string.Equals(Wanted, Session.Account?.Email, StringComparison.OrdinalIgnoreCase);
-    private bool Blocked => working || Wanted is null || IsOwn;
-    private string Path => $"api/admin/accounts/{Uri.EscapeDataString(Wanted!)}";
+    private (string Role, string One, string Many)[] RoleNames =>
+    [
+        (Roles.Student, L.T("طالب", "Student"), L.T("الطلاب", "Students")),
+        (Roles.Representative, L.T("ممثل جهة", "Representative"), L.T("ممثلو الجهات", "Representatives")),
+        (Roles.Evaluator, L.T("مقيّم", "Evaluator"), L.T("المقيّمون", "Evaluators")),
+        (Roles.Admin, L.T("مسؤول المنصة", "Platform admin"), L.T("مسؤولو المنصة", "Platform admins")),
+    ];
 
-    private async Task SetActiveAsync(bool active)
+    protected override void OnInitialized() => organizations = new OrganizationSearch(Api);
+
+    // Every change goes through the address: the list is loaded when the address changed, and only then.
+    protected override async Task OnParametersSetAsync()
     {
-        if (Blocked)
+        admins = TabInAddress == AdminsTab;
+        if (admins)
             return;
-        working = true;
-        var result = await Api.PostAsync<AccountStatusResponse>($"{Path}/{(active ? "enable" : "disable")}");
-        (working, error, done) = (false, result.Error, null);
-        if (result.Value is { } account)
-            done = (account.Email, account.IsActive ? L.T("الحساب مفعّل.", "the account is enabled.") : L.T("الحساب موقوف.", "the account is disabled."));
+        var wanted = new Filter(Clean(SearchInAddress), RoleNames.FirstOrDefault(r => r.Role.Equals(RoleInAddress, StringComparison.OrdinalIgnoreCase)).Role,
+            int.TryParse(OrganizationInAddress, out var id) ? id : null, StateInAddress is Active or Disabled ? StateInAddress : null,
+            int.TryParse(PageInAddress, out var page) ? Math.Max(1, page) : 1);
+        if (loaded && wanted == shown)
+            return;
+        (loaded, shown, asked, typed) = (true, wanted, null, wanted.Search);
+        await Task.WhenAll(LoadAsync(), NameOrganizationAsync());
     }
 
-    private async Task ResetTwoFactorAsync()
+    private Task LoadAsync()
     {
-        if (Blocked)
-            return;
-        var account = Wanted!;
-        working = true;
-        var result = await Api.PostAsync<NoContent>($"{Path}/2fa/reset");
-        (working, error, done) = (false, result.Error, null);
-        if (result.Succeeded)
-            done = (account, L.T("أُلغي التحقق بخطوتين. يفعّله صاحبه من جديد عند دخوله.", "two-factor is reset. Its owner sets it up again at the next sign-in."));
+        (found, error) = (null, null);
+        return ReadAsync();
     }
+
+    // After a change to an account the list stays as it is until the answer is there.
+    private async Task ReadAsync()
+    {
+        var wanted = shown;
+        var result = await Api.GetAsync<PagedResponse<AccountSummaryResponse>>(Query.Of("api/admin/accounts", new()
+        {
+            ["search"] = wanted.Search,
+            ["role"] = wanted.Role,
+            ["organizationId"] = wanted.Organization,
+            ["active"] = wanted.State switch { Active => "true", Disabled => "false", _ => null },
+            ["page"] = wanted.Page,
+        }), ct: Leaving);
+        if (wanted == shown) // else: the answer for an earlier filter
+            (found, error) = (result.Value ?? found, result.Error);
+        StateHasChanged(); // the organization's name may take longer
+    }
+
+    // The address has only the organization's number.
+    private async Task NameOrganizationAsync()
+    {
+        if (shown.Organization == organization?.Item?.Id)
+            return;
+        organization = null;
+        if (shown.Organization is not { } id)
+            return;
+        var answer = (await Api.GetAsync<OrganizationDetailResponse>($"api/organizations/{id}", ct: Leaving)).Value?.Organization;
+        if (shown.Organization == id && answer is not null)
+            organization = new(answer.Name, answer);
+    }
+
+    private void PickOrganization(Picked<OrganizationSummaryResponse>? picked)
+    {
+        organization = picked;
+        Open(shown with { Organization = picked?.Item?.Id, Page = 1 });
+    }
+
+    private void Search() => Open(shown with { Search = Clean(typed), Page = 1 });
+
+    private void Open(Filter filter)
+    {
+        if (filter == (asked ?? shown))
+            return; // Enter in the search field changes it and sends the form
+        asked = filter;
+        Nav.NavigateTo(AddressOf(filter));
+    }
+
+    private static string AddressOf(Filter filter) => Query.Of("admin/users", new()
+    {
+        ["search"] = filter.Search,
+        ["role"] = filter.Role?.ToLowerInvariant(),
+        ["organization"] = filter.Organization,
+        ["state"] = filter.State,
+        ["page"] = filter.Page > 1 ? filter.Page : null,
+    });
+
+    private static string? Clean(object? text) => text?.ToString() is { } value && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
 }

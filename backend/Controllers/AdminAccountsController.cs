@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace backend.Controllers;
 
-/// <summary>Admin-only account tools: staff profiles (UC40) and disabling or enabling accounts (UC39).</summary>
+/// <summary>Admin-only account tools: staff profiles (UC40), the list of all accounts, and disabling or enabling them (UC39).</summary>
 [ApiController]
 [Route("api/admin")]
 [Authorize(Roles = Roles.Admin)]
@@ -22,6 +22,14 @@ public class AdminAccountsController(StaffService staff, TwoFactorService twoFac
             ? StatusCode(StatusCodes.Status201Created, created)
             : Problem(statusCode: 409, title: "This email is already registered.");
     }
+
+    /// <summary>
+    /// Every account, the newest first (D106). <c>search</c> looks in names and email addresses; <c>role</c>,
+    /// <c>organizationId</c> and <c>active</c> narrow the list. At most 50 on a page.
+    /// </summary>
+    [HttpGet("accounts")]
+    public async Task<IActionResult> ListAccounts([FromQuery] AccountListQuery query, CancellationToken ct) =>
+        Ok(await staff.ListAccountsAsync(query, ct));
 
     [HttpPost("accounts/{email}/disable")]
     public Task<IActionResult> Disable(string email, CancellationToken ct) => SetActive(email, false, ct);

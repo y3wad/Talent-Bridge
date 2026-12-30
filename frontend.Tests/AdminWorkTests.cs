@@ -351,7 +351,7 @@ public class AdminWorkTests
     public void The_admins_are_listed_and_one_is_disabled_by_the_email()
     {
         using var rig = new AdminRig();
-        var page = rig.Answer(Staff, Admins(rig)).Open<AdminUsers>();
+        var page = rig.Answer(Staff, Admins(rig)).OpenAt<AdminUsers>("admin/users?show=admins");
         page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".person").Count));
         var (own, other) = (page.FindAll(".person")[0], page.FindAll(".person")[1]);
         Assert.All(["Huda Salem", "Platform", "You"], text => Assert.Contains(text, own.TextContent));
@@ -370,7 +370,7 @@ public class AdminWorkTests
     public void An_admin_is_added_with_a_job_title_and_the_first_password_is_shown_once()
     {
         using var rig = new AdminRig();
-        var page = rig.Answer(Staff, Admins(rig)).Open<AdminUsers>();
+        var page = rig.Answer(Staff, Admins(rig)).OpenAt<AdminUsers>("admin/users?show=admins");
         page.WaitForAssertion(() => Assert.True(page.HasButton("Add an Admin")));
 
         page.Button("Add an Admin").Click();
@@ -478,7 +478,7 @@ public class AdminWorkTests
         fields.WaitForAssertion(() => Assert.True(fields.Has(".notice")));
         texts.AddRange(PageRig.Texts(fields.Markup).Where(t => t != "Marketing"));
 
-        var admins = rig.Open<AdminUsers>();
+        var admins = rig.OpenAt<AdminUsers>("admin/users?show=admins");
         admins.WaitForAssertion(() => Assert.True(admins.Has(".person")));
         admins.Find(".panel-head button").Click();
         var password = admins.Find("#new-admin-password").GetAttribute("value");

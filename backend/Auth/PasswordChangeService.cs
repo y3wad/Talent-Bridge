@@ -55,7 +55,7 @@ public class PasswordChangeService(
 
         locked.Account.PasswordHash = newHash;
         await auth.RevokeAllAsync(locked, ct);
-        var tokens = await auth.SignInAsync(locked, ct); // one save: the hash, the revocations and the new token
+        var tokens = await auth.StartSessionAsync(locked, ct); // one save: the hash, the revocations and the new token
         logger.LogInformation("Password changed for account {AccountRef}; its other sessions were ended.", AuthAttemptLimiter.AccountRef(account.Email));
         return new(PasswordChangeOutcome.Success, tokens);
     }

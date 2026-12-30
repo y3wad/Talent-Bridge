@@ -154,19 +154,27 @@ public class AuthService(AppDbContext db, PasswordService passwords, TokenServic
     public bool IsStillThePassword(Account account, string checkedHash, string password) =>
         account.PasswordHash == checkedHash || passwords.Verify(account.PasswordHash, password, out _);
 
-    /// <summary>
-    /// Issues a new token pair for an account that has passed every check, saves it with the caller's other changes,
-    /// and commits. Asks for the lock so that no session starts without it (D94).
-    /// </summary>
+    /// <summary>Signs in an account that has passed every check: notes the time (D106) and starts its session.</summary>
     public async Task<TokenResponse> SignInAsync(AccountLock locked, CancellationToken ct)
     {
+        // Accounts older than the column have no time yet, but their tokens show that they were here before.
         var email = locked.Account.Email;
-        var first = !await db.RefreshTokens.AnyAsync(t => t.AccountEmail == email, ct);
-        var (refreshToken, entity) = tokens.CreateRefreshToken(email);
+        var first = locked.Account.LastSignInAt is null && !await db.RefreshTokens.AnyAsync(t => t.AccountEmail == email, ct);
+        locked.Account.LastSignInAt = DateTime.UtcNow;
+        return await StartSessionAsync(locked, ct) with { FirstSignIn = first };
+    }
+
+    /// <summary>
+    /// Issues a new token pair, saves it with the caller's other changes, and commits. Asks for the lock so that no
+    /// session starts without it (D94).
+    /// </summary>
+    public async Task<TokenResponse> StartSessionAsync(AccountLock locked, CancellationToken ct)
+    {
+        var (refreshToken, entity) = tokens.CreateRefreshToken(locked.Account.Email);
         db.RefreshTokens.Add(entity);
         await db.SaveChangesAsync(ct);
         await locked.CommitAsync(ct);
-        return Pair(locked.Account, refreshToken, entity) with { FirstSignIn = first };
+        return Pair(locked.Account, refreshToken, entity);
     }
 
     /// <summary>

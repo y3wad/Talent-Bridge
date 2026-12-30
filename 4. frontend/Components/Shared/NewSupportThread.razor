@@ -30,7 +30,7 @@
       <div class="field">
         <label for="n-organization">@L.T("الشركة أو الجامعة", "Company or university") <span class="req">*</span></label>
         <SearchField @ref="organizations" TItem="OrganizationSummaryResponse" Id="n-organization" Icon="landmark" Required="true" Placeholder="@L.T("ابحث بالاسم...", "Search by name...")"
-                     Search="FindAsync" Name="o => o.Name" Detail="o => L.Label(o.Type)" Limit="MostNames" Value="organization" ValueChanged="ChooseAsync" />
+                     Search="names.FindAsync" Name="o => o.Name" Detail="o => L.Label(o.Type)" Limit="OrganizationSearch.Limit" Value="organization" ValueChanged="ChooseAsync" />
       </div>
       <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
       @if (details is not null)
@@ -108,7 +108,7 @@
 @code {
     public const string StudentKey = "student", OrganizationKey = "organization", RepresentativeKey = "representative"; // as in the address
     private const string Everyone = "all";
-    private const int MostNames = 30;
+    private OrganizationSearch names = default!; // of the organizations, for an Admin
 
     /// <summary>The page with the list. The new conversation opens at the same address, with its number after it.</summary>
     [Parameter, EditorRequired] public string Address { get; set; } = "";
@@ -140,6 +140,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        names = new OrganizationSearch(Api);
         student = StudentInAddress;
         if (!ForAdmin && Session.Account is { AtUniversity: true, IsLead: true, OrganizationId: { } university })
             colleges = (await Api.GetAsync<List<CollegeRef>>($"api/universities/{university}/colleges", ApiAuth.None, Leaving)).Value ?? colleges;
@@ -149,13 +150,6 @@
             if (details is not null)
                 (organization, representative) = (new(details.Organization.Name, details.Organization), RepresentativeInAddress?.ToString() ?? representative);
         }
-    }
-
-    private async Task<IReadOnlyList<OrganizationSummaryResponse>?> FindAsync(string typed, CancellationToken ct)
-    {
-        if (typed.Length > 0)
-            await Task.Delay(250, ct); // the next letter may be on its way
-        return (await Api.GetAsync<List<OrganizationSummaryResponse>>(Query.Of("api/organizations", new() { ["search"] = typed.Trim() }), ct: ct)).Value?.Take(MostNames).ToList();
     }
 
     private async Task ChooseAsync(Picked<OrganizationSummaryResponse>? picked)

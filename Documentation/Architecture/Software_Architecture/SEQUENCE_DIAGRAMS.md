@@ -116,7 +116,7 @@ sequenceDiagram
     else Credentials are valid
         SV->>SV: Create access token with Email and Role
         SV->>SV: Create refresh token, keep only its hash
-        SV->>DB: Add RefreshToken and SaveChanges
+        SV->>DB: Set LastSignInAt (D106), add RefreshToken and SaveChanges
         SV-->>A: Access token and refresh token
         A-->>C: 200 OK with both tokens
     end
@@ -1123,7 +1123,11 @@ sequenceDiagram
         A-->>C: 200 OK with new access and refresh tokens
     end
 
-    Note over AD,A: Admin disables an account
+    Note over AD,A: Admin finds an account and disables it (D106)
+    AD->>A: GET /api/admin/accounts?search=&role=&organizationId=&active=&page=
+    A->>ST: List accounts, the newest first, 50 on a page
+    ST->>DB: Load Accounts with their profile's name and organization
+    A-->>AD: 200 OK with one page and the total
     AD->>A: POST /api/admin/accounts/{email}/disable
     A->>ST: SetActive(email, false)
     alt Admin's own account
@@ -1717,6 +1721,7 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `POST /api/auth/2fa/disable` | Any signed-in user | 14 | Turn it off (roles that may) |
 | `GET /api/admin/staff` | Admin | 12 | List the Admins |
 | `POST /api/admin/staff` | Admin | 12 | Add an Admin |
+| `GET /api/admin/accounts` | Admin | 12 | Every account, with search, filters and pages |
 | `POST /api/admin/accounts/{email}/disable` | Admin | 12 | Disable an account and end its sessions |
 | `POST /api/admin/accounts/{email}/enable` | Admin | 12 | Enable it again |
 | `POST /api/admin/accounts/{email}/2fa/reset` | Admin | 14 | Reset another account's two-factor authentication |

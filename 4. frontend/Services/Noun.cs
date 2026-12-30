@@ -11,6 +11,7 @@ public sealed record Noun(string One, string Two, string Few, string Many, strin
     public static readonly Noun Hour = new("ساعة واحدة", "ساعتان", "ساعات", "ساعة", "ساعة", "hour", "hours");
     public static readonly Noun Minute = new("دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة", "دقيقة", "minute", "minutes");
     public static readonly Noun Member = new("عضو واحد", "عضوان", "أعضاء", "عضواً", "عضو", "member", "members");
+    public static readonly Noun Account = new("حساب واحد", "حسابان", "حسابات", "حساباً", "حساب", "account", "accounts");
     public static readonly Noun Student = new("طالب واحد", "طالبان", "طلاب", "طالباً", "طالب", "student", "students");
     public static readonly Noun Representative = new("ممثل واحد", "ممثلان", "ممثلين", "ممثلاً", "ممثل", "representative", "representatives");
     public static readonly Noun Evaluator = new("مقيّم واحد", "مقيّمان", "مقيّمين", "مقيّماً", "مقيّم", "evaluator", "evaluators");

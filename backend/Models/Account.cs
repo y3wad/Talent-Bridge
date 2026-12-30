@@ -23,6 +23,9 @@ public class Account
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>The last sign-in with password, and code where needed; a refresh does not count (D106). Null: never, or not since the column exists.</summary>
+    public DateTime? LastSignInAt { get; set; }
+
     /// <summary>The TOTP secret, encrypted with Data Protection (D86). Set when setup starts; null when 2FA is off.</summary>
     public string? TwoFactorSecret { get; set; }
 

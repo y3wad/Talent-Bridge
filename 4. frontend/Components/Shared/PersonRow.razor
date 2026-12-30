@@ -1,5 +1,6 @@
 @* A representative, an evaluator or an Admin, with what may be done with the account: disable or enable it, and for an Admin the reset
-   of the two-factor sign-in (D86). RepresentativesCard, EvaluatorsCard and AdminsCard add their own buttons and what opens below. *@
+   of the two-factor sign-in (D86). RepresentativesCard, EvaluatorsCard and AdminsCard add their own buttons and what opens below;
+   the list of all accounts (AdminUsers) adds more facts. *@
 @using TalentBridge.Api
 @inherits TranslatedComponent
 @inject ApiClient Api
@@ -12,6 +13,10 @@
     @if (Job is not null)
     {
         <small dir="auto">@Job</small>
+    }
+    @if (Facts is not null)
+    {
+        <p class="row-facts">@Facts</p>
     }
   </div>
   <div class="person-marks">
@@ -71,6 +76,8 @@
     [Parameter] public string? Mark { get; set; }
     [Parameter] public bool CanManage { get; set; }
     [Parameter] public bool ByAdmin { get; set; }
+    /// <summary>More about the account, under the email.</summary>
+    [Parameter] public RenderFragment? Facts { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
     [Parameter] public RenderFragment? Below { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
@@ -95,6 +102,8 @@
         working = true;
         var result = await Api.PostAsync<NoContent>($"{Account}/2fa/reset");
         (working, error, wasReset) = (false, result.Error, result.Succeeded);
+        if (result.Succeeded)
+            await OnChanged.InvokeAsync();
     }
 
     /// <summary>The part that all these answers share.</summary>

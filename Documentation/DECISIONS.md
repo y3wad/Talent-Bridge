@@ -116,7 +116,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D103 | Forgot password | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D105 | Statistics on the dashboards | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
-| D106 | A searchable list of all accounts for Admins | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
+| D106 | A searchable list of all accounts for Admins | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D107 | Changing Admin profiles and representatives' names | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D108 | Two-factor self-reset for students and evaluators | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
 | D109 | A closed tab stays signed out when it is reopened | 29 Dec 2026 | Accepted 30 Dec 2026; not built yet |
@@ -1410,7 +1410,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Decision:**
   - `/admin/challenges` shows the challenges that wait for a person, because the automatic check did not work, and the blocked ones. `/admin/challenges/{id}` opens or blocks one by hand, with a reason, or unblocks it.
   - `/admin/organizations` lists and adds companies and universities. `/admin/organizations/{id}` adds representatives and evaluators, moves a college's representative, renames an evaluator, and disables, enables or resets the two-factor authentication of each of them.
-  - `/admin/users` ("Accounts") does the last three for any account by its email, students included.
+  - `/admin/users` ("Accounts") does the last three for any account by its email, students included. (Since D106 on each row of a list, without typing an email address.)
   - The Admin's menu shows how many challenges wait. The search field at the top searches the organizations.
   - `/company/people` and `/university/people` show representatives the people of their own organization. A company's representatives manage all of its evaluators. A college's representatives manage those of their college, and the lead those of a college without an active representative (D64), and the colleges' representatives (D55).
 - **Why:** companies and universities can only be added by an Admin, and a challenge that could not be checked stays invisible until a person decides (D16).
@@ -1421,7 +1421,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **The reasons** of the automatic check are shown in the language of the page (`Data/ReviewReasons.cs`). A test compares them with the backend's rules and the text AI's notes. What an Admin wrote is shown as written.
   - **A university** can be a partner only with an email domain, as in the backend. The page says that a test email must have reached a real address there first (D100).
   - **The own account** cannot be disabled or reset on the Accounts page.
-  - **No list of all accounts:** the API has none. It is one of the designs that wait for approval (D106).
+  - **No list of all accounts:** the API has none. It is one of the designs that wait for approval (D106). (Built on 30 December 2026.)
   - The representatives' pages offer only what the API allows, and the design's page for supervisors is gone: evaluators do that work (D93).
   - Changing an organization, naming a new lead and changing a challenge's text come with part 6.
   - **Tests:** 97 new ones in `frontend.Tests`. In Edge against the real backend: 20 steps from an empty queue to a disabled student, both languages, three widths and dark mode; and 8 steps on the representatives' pages, as a company's representative, a university's lead and a college's representative.
@@ -1703,10 +1703,19 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - Tests: `StatisticsTests` in `backend.Tests` (5), `HomeNumbersTests` in `frontend.Tests`.
 
 ### D106. A searchable list of all accounts for Admins
-- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
+- **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026, built on 30 Dec 2026.
 - **What an Admin gets:** a list of every account with name, email, role, organization, active or disabled, two-factor on or off, created, and last sign-in. Search by name or email; filters for role, organization and disabled ones. Disabling, enabling and the 2FA reset (part 3b) are on each row, so nobody has to type an email address any more.
 - **How:** `GET /api/admin/accounts` with search, filters and pages of 50. One new column, `Accounts.LastSignInAt`, set at sign-in; it is empty for older accounts until they sign in again.
 - **Found on the way:** refresh tokens are never deleted, so that table only grows. A daily job deletes those that expired more than 30 days ago. They have no use after they expire.
+- **Details (as built, 30 Dec 2026):**
+  - `GET /api/admin/accounts` takes `search`, `role`, `organizationId`, `active` and `page`, all optional. The newest account comes first.
+  - **What counts as a sign-in:** the right password, and the code where two-factor authentication is on. Not a refresh, not the password alone, and not a changed password, although that starts a new session.
+  - **The first sign-in (D102)** is now known from the new column. An account older than the column counts as new only when it has no session in the database either.
+  - **On the page,** the search, the filters and the page number are in the address, so Back, a reload and a shared link open the same list. "Reset two-factor" is offered only where it is on. The own account has no buttons, as before.
+  - **The Admins** (D118) have their own tab on the same page, with their job titles and the form that adds one. They are in the list of all accounts too.
+  - **Old refresh tokens:** `RefreshTokenCleanup` runs at startup and then once a day.
+  - Migration `LastSignIn`: one column, empty for the accounts that exist.
+  - **Tests:** `AccountListTests` in `backend.Tests` (8), `AdminAccountsTests` in `frontend.Tests` (20). In Edge against the real backend: 21 checks, from the menu to a disabled student and a representative whose two-factor authentication was reset, in both languages, three widths and dark mode.
 
 ### D107. Changing Admin profiles and representatives' names
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. Not built yet.
