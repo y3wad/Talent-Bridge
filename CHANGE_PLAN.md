@@ -164,8 +164,8 @@ The user's order of 31 Dec 2026 (D135). Branch `university-collaboration`, from 
 | Step | Status |
 |---|---|
 | 1. The backend with its tests, the V2 documents and Swagger | **Done** 31 Dec 2026 |
-| 2. The company's and the students' pages | Next |
-| 3. The university's and the Admins' pages, the privacy policy | Open |
+| 2. The company's and the students' pages | **Done** 31 Dec 2026 |
+| 3. The university's and the Admins' pages, the privacy policy | Next |
 | 4. Test data (one waiting request, one accepted collaboration), a check of everything in the browser, the Backend Chapter | Open |
 
 - The Backend Chapter is edited once, at the end of step 4. It then also gets the updates for D133 and D134 that wait in the list below. PyTorch stays for later.
@@ -501,6 +501,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 
 45. **A company's challenge together with a university (D135),** on the branch `university-collaboration`.
     - **The backend, done 31 Dec 2026:** the table `Collaborations`, three new states of a challenge, five endpoints, seven kinds of notifications, two numbers for the home pages, the migration `UniversityCollaborations`. The website only got what it needs to keep working with it: the new values, and Arabic and English for the new messages.
+    - **The company's and the students' pages, done 31 Dec 2026:** the form with what happens at the university, the state and the reason on the challenge's page, withdrawing, two new tabs, the home page, and both names wherever students see such a challenge.
 
 ## Documentation audit (26 Dec 2026)
 

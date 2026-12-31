@@ -159,6 +159,7 @@ The student's pages are the example (`Components/Pages/Student`).
 - `<TextList>` is a list of single lines (objectives, deliverables, criteria). `<SkillPicker>` finds skills by their Arabic or English name and adds new ones; with `OnlyListed`, for students, it adds none.
 - `<RewardList>`, `<SolutionMembers>` and `<FeedbackTexts>` show the parts of a result, for students too.
 - `Api.SendCheckedAsync` is for calls that wait for the AI: it has the longer time limit of an upload.
+- **A company's challenge together with a university (D135):** `ChallengeResponse.OtherUniversity` is the university that a company's challenge is for, `Partner` the one that has accepted. `<ChallengeUniversity>` writes the first as "for students of" and the second as "in collaboration with". `<WithdrawChallenge>` gives up a challenge that never opened; an open one is closed with `<CloseChallenge>`.
 - **Evaluators (D115)** get the same parts with one more parameter: `Evaluates` on `<PostedChallenge>`, `SolutionsAddress` on `<SolutionDetails>`. The latter then shows `<ScoreSolution>`, `<RejectSolution>` and `<ChooseWinner>`. After an action it reads the solution again in place, so that what is typed elsewhere on the page stays.
 
 ### The Admin's review of ID applications (D116)

@@ -18,7 +18,6 @@ public partial class EndpointCoverageTests
         ["GET api/challenges/{}/collaboration"] = "its page comes in the next steps of D135",
         ["POST api/challenges/{}/collaboration/accept"] = "its page comes in the next steps of D135",
         ["POST api/challenges/{}/collaboration/decline"] = "its page comes in the next steps of D135",
-        ["POST api/challenges/{}/withdraw"] = "its page comes in the next steps of D135",
     };
 
     private static readonly SiteCalls Site = new(Sources("4. frontend", "*.cs").Concat(Sources("4. frontend", "*.razor")).ToDictionary());

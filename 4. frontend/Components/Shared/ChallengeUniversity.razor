@@ -1,0 +1,13 @@
+@* The university of a company's challenge, in a line of facts: with the company once it has accepted, otherwise only as the one whose
+   students the challenge is for (D135). Nothing for a challenge for all students, or for a university's own. *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+
+@if (Challenge.OtherUniversity is { } university)
+{
+    <span><Icon Name="@(Challenge.Partner is null ? "graduation-cap" : "handshake")" />@(Challenge.Partner is null ? L.T("لطلاب", "For students of") : L.T("بالتعاون مع", "In collaboration with")) <bdi>@university.Name</bdi></span>
+}
+
+@code {
+    [Parameter, EditorRequired] public ChallengeResponse Challenge { get; set; } = default!;
+}

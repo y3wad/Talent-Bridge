@@ -160,6 +160,23 @@ public class ChallengePagesTests
             "2 to 4 members", "40 hours", "Intermediate", "10 days", "24 December 2026", "5 January 2027, 1:00 pm"], part => Assert.Contains(part, text));
     }
 
+    /// <summary>Both names stand on the card and on the page once the university has accepted. An older one for one university is no collaboration (D135).</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_collaboration_shows_the_company_and_the_university(bool accepted)
+    {
+        using var rig = Rig(challenge: s => s.Together(CollaborationStatus.Accepted) with { Moderation = null, HasTeams = null, Collaboration = accepted ? s.Together(CollaborationStatus.Accepted).Collaboration : null });
+        var list = rig.Open<Challenges>();
+        list.WaitForAssertion(() => Assert.Contains("Example Company", list.Text(".ch-org")));
+        Assert.Equal(accepted ? "In collaboration with Example University" : "", list.Text(".ch-org small"));
+
+        var page = rig.Open<ChallengeDetails>(Samples.ChallengeId);
+        page.WaitForAssertion(() => Assert.Contains("Example Company", page.Text(".cd-org")));
+        Assert.Equal(accepted ? "Example Company in collaboration with Example University" : "Example Company", page.Text(".cd-org"));
+        Assert.Contains("Example University", page.Text(".cd-tags")); // the students that it is for
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.NotFound, "This challenge is not available")]
     [InlineData(HttpStatusCode.InternalServerError, "Something went wrong on the server")]

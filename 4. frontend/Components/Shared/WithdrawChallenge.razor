@@ -1,0 +1,33 @@
+@* Gives up a company's challenge that waits for a university or that it declined (UC71, D135). It cannot be undone. An open challenge is
+   closed instead (CloseChallenge). *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject ApiClient Api
+
+<section class="panel">
+  <h2><Icon Name="circle-x" />@L.T("سحب التحدي", "Withdraw the challenge")</h2>
+  <p class="small-note">@(Challenge.Status == ChallengeStatus.PendingUniversity
+      ? L.T("لا يُفتح التحدي بعد سحبه، ولا يمكن التراجع عن ذلك. ونخبر الجامعة بأنك سحبت الطلب.", "Once withdrawn, the challenge does not open, and this cannot be undone. We tell the university that you withdrew the request.")
+      : L.T("لا يُفتح التحدي بعد سحبه، ولا يمكن التراجع عن ذلك. يمكنك نشر تحدٍ جديد بالنص نفسه أو بعد تعديله.", "Once withdrawn, the challenge does not open, and this cannot be undone. You can post a new challenge with the same text or a corrected one."))</p>
+  <ConfirmButton Class="btn btn-outline btn-block" Disabled="working" Question="@L.T("سحب التحدي نهائياً؟", "Withdraw the challenge permanently?")" Answer="@L.T("سحب", "Withdraw")" OnConfirmed="WithdrawAsync"><Icon Name="circle-x" />@L.T("سحب التحدي", "Withdraw the challenge")</ConfirmButton>
+  <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ChallengeResponse Challenge { get; set; } = default!;
+    [Parameter, EditorRequired] public EventCallback<ChallengeResponse> OnWithdrawn { get; set; }
+
+    private bool working;
+    private ApiError? error;
+
+    private async Task WithdrawAsync()
+    {
+        if (working)
+            return;
+        working = true;
+        var result = await Api.PostAsync<ChallengeResponse>($"api/challenges/{Challenge.Id}/withdraw");
+        (working, error) = (false, result.Error);
+        if (result.Value is { } withdrawn)
+            await OnWithdrawn.InvokeAsync(withdrawn);
+    }
+}

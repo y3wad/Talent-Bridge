@@ -200,7 +200,7 @@
             <h2 class="side-h"><Icon Name="folder-kanban" />@L.T("التحدي", "The challenge")</h2>
             <div class="cur-project">
               <div class="cp-img"><ChallengeCover Category="@challenge?.Categories.FirstOrDefault()?.Name" /></div>
-              <div><strong><a href="@($"challenges/{team.Challenge.Id}")"><bdi>@team.Challenge.Title</bdi></a></strong>@if (challenge is not null) {<small><bdi>@challenge.PostedByOrganization.Name</bdi></small>}</div>
+              <div><strong><a href="@($"challenges/{team.Challenge.Id}")"><bdi>@team.Challenge.Title</bdi></a></strong>@if (challenge is not null) {<small><bdi>@challenge.PostedByOrganization.Name</bdi>@if (challenge.Partner is { } partner) {@(L.T(" بالتعاون مع ", " in collaboration with "))<bdi>@partner.Name</bdi>}</small>}</div>
             </div>
             <div class="cp-row"><span>@L.T("آخر موعد", "Deadline")</span><b>@When(team.Challenge.Deadline)</b></div>
             @if (Forming)

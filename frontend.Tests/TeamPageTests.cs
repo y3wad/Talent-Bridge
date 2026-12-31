@@ -44,6 +44,15 @@ public class TeamPageTests
     }
 
     [Fact]
+    public void A_collaboration_names_the_university_too()
+    {
+        using var rig = Rig();
+        rig.Answer($"api/challenges/{Samples.ChallengeId}", rig.Sample.Together(CollaborationStatus.Accepted));
+
+        Assert.Contains("Example Company in collaboration with Example University", Open(rig, Samples.TeamId).Text(".cur-project small"));
+    }
+
+    [Fact]
     public void Without_an_id_the_newest_team_that_still_works_is_shown()
     {
         using var rig = Rig();

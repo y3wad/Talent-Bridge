@@ -74,7 +74,8 @@
 .ch-body h2 { font-size: 15.5px; color: var(--navy); line-height: 1.5; overflow-wrap: anywhere; }
 .ch-body h2 a:hover { color: var(--primary); }
 .ch-org { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-light); }
-.ch-org .tile { width: 30px; height: 30px; border-radius: 9px; font-size: 13px; }
+.ch-org small { display: block; font-size: 12.5px; }
+.ch-org .tile { flex: none; width: 30px; height: 30px; border-radius: 9px; font-size: 13px; }
 .ch-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12.5px; color: var(--text-light); }
 .ch-meta > span:not(.stage) { display: inline-flex; align-items: center; gap: 5px; }
 .ch-meta > span:not(.stage) ::deep svg { width: 14px; height: 14px; color: var(--muted); }

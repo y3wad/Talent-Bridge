@@ -114,7 +114,7 @@
                   <span class="reco-img"><ChallengeCover Category="@challenge.Categories.FirstOrDefault()?.Name" /></span>
                   <span class="reco-info">
                     <strong><bdi>@challenge.Title</bdi></strong>
-                    <small><bdi>@challenge.PostedByOrganization.Name</bdi>@if (challenge.Difficulty is { } difficulty) {<text> · @L.Label(difficulty)</text>} · @TimeLeft(challenge.Deadline)</small>
+                    <small><bdi>@challenge.PostedByOrganization.Name</bdi>@if (challenge.Partner is { } partner) {@(L.T(" بالتعاون مع ", " in collaboration with "))<bdi>@partner.Name</bdi>}@if (challenge.Difficulty is { } difficulty) {<text> · @L.Label(difficulty)</text>} · @TimeLeft(challenge.Deadline)</small>
                   </span>
                   <Icon Name="chevron-left" />
                 </a>

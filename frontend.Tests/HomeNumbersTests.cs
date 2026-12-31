@@ -207,6 +207,23 @@ public class HomeNumbersTests
     }
 
     [Fact]
+    public void What_the_company_has_to_act_on_is_listed_before_what_only_waits()
+    {
+        using var rig = new CompanyRig();
+        var s = rig.Sample;
+        Challenges(rig, s.Waiting with { Title = "Not checked" }, s.Together(CollaborationStatus.Pending) with { Title = "Asked" }, s.Blocked with { Title = "Vague" }, s.Together(CollaborationStatus.Declined) with { Title = "Declined" });
+        var page = OpenHome(rig);
+
+        var hidden = page.FindAll(".panel").First(p => p.TextContent.Contains("Challenges that students can't see"));
+        Assert.Equal(["Declined", "Vague", "Asked", "Not checked"], hidden.QuerySelectorAll("h3").Select(h => Shown.Words(h.TextContent)));
+        Assert.Contains("The university declined it.", hidden.TextContent);
+        Assert.Contains("It opens to the university's students once the university accepts it.", hidden.TextContent);
+
+        Challenges(rig, s.Together(CollaborationStatus.Pending) with { Deadline = Samples.Now.AddDays(-1) });
+        Assert.Contains("The deadline passed before the university answered.", OpenHome(rig).Text());
+    }
+
+    [Fact]
     public void Offers_and_solutions_that_wait_are_listed()
     {
         using var rig = new CompanyRig();

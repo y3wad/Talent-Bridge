@@ -107,10 +107,12 @@ public class StudentHomeTests
     public void The_suggestions_say_where_they_come_from(string source, string title)
     {
         using var rig = Rig();
-        rig.Answer(Recommended, new RecommendationsResponse(source, [rig.Sample.Challenge]));
+        rig.Answer(Recommended, new RecommendationsResponse(source, [rig.Sample.Challenge, rig.Sample.Together(CollaborationStatus.Accepted) with { Id = Guid.NewGuid() }]));
         var page = rig.Open<Dashboard>();
 
-        page.WaitForAssertion(() => Assert.True(page.Has(".reco")));
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".reco").Count));
+        Assert.Equal(["Example Company · Intermediate · 10 days left", "Example Company in collaboration with Example University · Intermediate · 10 days left"],
+            page.FindAll(".reco-info small").Select(s => Shown.Words(s.TextContent))); // both names of a collaboration (D135)
         Assert.Contains(title, page.Text(".box-head"));
         Assert.Equal($"challenges/{Samples.ChallengeId}", page.Find(".reco").GetAttribute("href"));
     }

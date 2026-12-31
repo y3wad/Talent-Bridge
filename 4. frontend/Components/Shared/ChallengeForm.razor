@@ -23,6 +23,18 @@
              placeholder="@L.T("مثال: تقليل وقت انتظار العملاء في الفروع", "Example: shorter waiting times in our branches")" @bind="title"></div>
       </div>
 
+      @if (AudienceFixed)
+      {
+          <div class="field wide">
+            <span class="field-name">@L.T("لمن هذا التحدي؟", "Who is it for?")</span>
+            <p class="row-facts"><span>@if (forUniversity) {<Icon Name="landmark" /><bdi>@Asked?.Name</bdi>} else {<Icon Name="globe" />@L.T("طلاب كل الجامعات", "Students of every university")}</span></p>
+            <p class="hint">@(Existing!.IsOver
+                ? L.T("انتهى هذا التحدي، فلم يعد تغيير ذلك ممكناً.", "This challenge has ended, so this can no longer be changed.")
+                : L.T("تشكّل فريق لهذا التحدي، فلم يعد تغيير ذلك ممكناً.", "A team has formed for this challenge, so this can no longer be changed."))</p>
+          </div>
+      }
+      else
+      {
       <fieldset class="choices wide">
         <legend>@L.T("لمن هذا التحدي؟", "Who is it for?") <span class="req">*</span></legend>
         <label class="@(forUniversity ? "" : "on")"><input type="radio" name="c-audience" value="public" checked="@(!forUniversity)" @onchange="() => forUniversity = false"><Icon Name="globe" />@L.T("طلاب كل الجامعات", "Students of every university")</label>
@@ -31,14 +43,31 @@
             <label class="@(forUniversity ? "on" : "")"><input type="radio" name="c-audience" value="university" checked="@forUniversity" @onchange="() => forUniversity = true"><Icon Name="landmark" />@(ByAdmin && AtUniversity ? L.T("طلاب الجامعة نفسها فقط", "Only students of that university") : AtUniversity ? L.T("طلاب جامعتنا فقط", "Only students of our university") : L.T("طلاب جامعة واحدة", "Students of one university"))</label>
         }
       </fieldset>
+      }
 
-      @if (forUniversity && !AtUniversity)
+      @if (forUniversity && !AtUniversity && !AudienceFixed)
       {
           <div class="field wide">
             <label for="c-university">@L.T("الجامعة الشريكة", "The partner university") <span class="req">*</span></label>
             <SearchField @ref="universityField" TItem="UniversityOption" Id="c-university" Icon="landmark" Required="true" Placeholder="@L.T("ابحث عن الجامعة...", "Search for the university...")"
                          Search="FindPartnersAsync" Limit="UniversitySearch.Limit" Name="u => u.Name" @bind-Value="university" />
+            <p class="hint">@(!SameUniversity || Existing!.Status is ChallengeStatus.Blocked or ChallengeStatus.PendingReview && Request is null
+                ? L.T("هذا التحدي تعاون مع الجامعة: يصلها طلب بعد الفحص، ولا يراه طلابها قبل أن توافق.", "This challenge is a collaboration with the university. It gets a request after the check, and its students see the challenge only once it accepts.")
+                : Request?.Status switch
+                {
+                    CollaborationStatus.Accepted => L.T("وافقت الجامعة على هذا التحدي. تبقى موافقتها بعد التعديل، ونخبرها به.", "The university accepted this challenge. It stays accepted when you edit it, and we tell the university about the change."),
+                    CollaborationStatus.Pending => L.T("ينتظر التحدي موافقة الجامعة، وسيصلها النص الجديد.", "The challenge is waiting for the university, which will get the new text."),
+                    CollaborationStatus.Declined when ByAdmin => L.T("لم توافق الجامعة على هذا التحدي. لا يطلب منها مرة أخرى إلا من نشره.", "The university declined this challenge. Only those who posted it can send it another request."),
+                    CollaborationStatus.Declined => L.T("لم توافق الجامعة على هذا التحدي. إن عدّلته وحفظته وصلها طلب جديد.", "The university declined this challenge. Edit and save it, and the university gets a new request."),
+                    _ => L.T("التحدي مفتوح لطلاب هذه الجامعة، ويبقى كذلك بعد التعديل.", "The challenge is open to the students of this university, and stays open when you edit it."),
+                })</p>
           </div>
+      }
+      @if (Left is { } left)
+      {
+          <p class="notice warn wide"><Icon Name="circle-alert" /><span>@(Request!.Status == CollaborationStatus.Accepted
+              ? L.T($"ينتهي بهذا التعاون مع \u2068{left.Name}\u2069، ونخبرها بذلك.", $"This ends the collaboration with \u2068{left.Name}\u2069. We tell that university.")
+              : L.T($"يُسحب بهذا الطلب من \u2068{left.Name}\u2069، ونخبرها بذلك.", $"This withdraws the request to \u2068{left.Name}\u2069. We tell that university."))</span></p>
       }
       @if (colleges is not null)
       {
@@ -159,9 +188,15 @@
   <!-- ================= Send ================= -->
   <section class="panel form-end">
     <p class="small-note">@(ByAdmin
-        ? Existing!.Status is ChallengeStatus.Closed or ChallengeStatus.Archived
+        ? Existing!.Status == ChallengeStatus.Withdrawn
+            ? L.T("يُحفظ تعديل الإدارة دون فحص، ويبقى التحدي مسحوباً.", "A platform admin's change is saved without the check, and the challenge stays withdrawn.")
+            : Existing.IsOver
             ? L.T("يُحفظ تعديل الإدارة دون فحص، ويبقى التحدي مغلقاً.", "A platform admin's change is saved without the check, and the challenge stays closed.")
+            : AsksUniversity
+            ? L.T("يُحفظ تعديل الإدارة دون فحص، لكنه لا يغني عن موافقة الجامعة.", "A platform admin's change is saved without the check, but it does not replace the university's answer.")
             : L.T("يُحفظ تعديل الإدارة دون فحص، ويُفتح التحدي للطلاب فوراً.", "A platform admin's change is saved without the check, and the challenge is open to students at once.")
+        : Existing is null && AsksUniversity
+        ? L.T("يفحص الذكاء الاصطناعي التحدي عند نشره. إن اجتاز الفحص وصل طلب إلى الجامعة، وإن حُجب قرأت السبب وعدّلته.", "The challenge is checked automatically when you post it. If it passes, the university gets a request. If it is blocked, you will see the reason and can edit it.")
         : Existing is null
         ? L.T("يفحص الذكاء الاصطناعي التحدي عند نشره. إن اجتاز الفحص فتح للطلاب فوراً، وإن حُجب قرأت السبب وعدّلته.", "The challenge is checked automatically when you post it. If it passes, students see it at once. If it is blocked, you will see the reason and can edit it.")
         : L.T("يُفحص التحدي من جديد بعد الحفظ، ويبقى ما سلّمته الفرق.", "The challenge is checked again after you save it. What teams have handed in stays."))</p>
@@ -207,6 +242,19 @@
 
     private string Optional => L.T("(اختياري)", "(optional)");
 
+    // ---------- a company's challenge and the university that it is for (D135) ----------
+
+    private CollaborationInfo? Request => Existing?.Collaboration;
+    private OrganizationRef? Asked => Existing?.OtherUniversity;
+    /// <summary>From the first team on, and once it has ended, a company's challenge stays for the same students.</summary>
+    private bool AudienceFixed => !AtUniversity && Existing is { } c && (c.HasTeams == true || c.IsOver);
+    private bool SameUniversity => forUniversity && Asked is { } asked && university?.Item?.Id == asked.Id;
+    private bool Moves => !AtUniversity && Existing is not null && !SameUniversity && (forUniversity || Asked is not null);
+    /// <summary>The university whose request or collaboration ends with this change.</summary>
+    private OrganizationRef? Left => Moves && (!forUniversity || university?.Item is not null) && Request?.Status is CollaborationStatus.Pending or CollaborationStatus.Accepted ? Asked : null;
+    /// <summary>After it is saved, the challenge waits for a university instead of opening.</summary>
+    private bool AsksUniversity => !AtUniversity && forUniversity && !(SameUniversity && (Existing!.Status == ChallengeStatus.Open || Request?.Status == CollaborationStatus.Accepted));
+
     protected override async Task OnInitializedAsync()
     {
         universities = new UniversitySearch(Api);
@@ -237,7 +285,9 @@
     private bool DescriptionShort => tried && ChallengeTemplate.Words(description) < ChallengeTemplate.MinDescriptionWords;
     private bool GoalsShort => tried && ChallengeTemplate.Words(goals) < ChallengeTemplate.MinGoalsWords;
     private bool DeadlinePassed => tried && deadline is { } wanted && Clock.ToUtc(wanted) <= Clock.UtcNow && !DeadlineKept;
-    private bool DeadlineKept => Existing is { } c && deadline == Clock.ToLocal(c.Deadline); // the API keeps an old one too
+    // The API keeps an old one too, but asks no university and opens to nobody new with one that has passed (D135).
+    private bool DeadlineKept => Existing is { } c && deadline == Clock.ToLocal(c.Deadline)
+        && !(c.Deadline <= Clock.UtcNow && (Moves || (c.Status == ChallengeStatus.DeclinedByUniversity && !ByAdmin)));
     private bool TeamSizeWrong => tried && smallest > largest;
 
     private string? ObjectivesProblem => !tried ? null

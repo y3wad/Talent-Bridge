@@ -50,7 +50,7 @@
           <span class="cd-logo tile @Initial.Color(challenge.PostedByOrganization.Name)" aria-hidden="true">@Initial.Of(challenge.PostedByOrganization.Name)</span>
           <div class="cd-title">
             <h1><bdi>@challenge.Title</bdi></h1>
-            <p class="cd-org"><Icon Name="landmark" /><bdi>@challenge.PostedByOrganization.Name</bdi></p>
+            <p class="cd-org"><Icon Name="landmark" /><span><bdi>@challenge.PostedByOrganization.Name</bdi>@if (challenge.Partner is { } partner) {@(L.T(" بالتعاون مع ", " in collaboration with "))<bdi>@partner.Name</bdi>}</span></p>
             <div class="cd-tags">
               @if (challenge.Visibility == ChallengeVisibility.University)
               {

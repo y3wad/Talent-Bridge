@@ -246,6 +246,10 @@ public class PostedChallengesTests
     [InlineData(ChallengeStatus.Blocked, 5, "Students do not see this challenge", true)]
     [InlineData(ChallengeStatus.Closed, -1, "This challenge has ended", false)]
     [InlineData(ChallengeStatus.Archived, -1, "This challenge has ended", false)]
+    [InlineData(ChallengeStatus.PendingUniversity, 5, "now waits for the university to accept it", true)]
+    [InlineData(ChallengeStatus.PendingUniversity, -1, "Edit the challenge and set a new deadline", true)]
+    [InlineData(ChallengeStatus.DeclinedByUniversity, 5, "The university declined this challenge", true)]
+    [InlineData(ChallengeStatus.Withdrawn, 5, "This challenge was withdrawn", false)]
     public void The_page_says_where_the_challenge_stands(ChallengeStatus status, int days, string said, bool canChange)
     {
         using var rig = Company();
@@ -390,7 +394,7 @@ public class PostedChallengesTests
         page.WaitForAssertion(() => Assert.Contains("Predict pump failures", page.Text(".row-card")));
         Assert.Equal("?mine=true&page=1&pageSize=20", Assert.Single(rig.Calls(All)).Query);
         Assert.Equal($"company/challenges/{Samples.ChallengeId}", page.Find(".row-card h2 a").GetAttribute("href"));
-        Assert.Equal(["All", "Open", "Blocked", "Waiting for review", "Closed"], page.FindAll(".pill-tabs a").Select(a => Shown.Words(a.TextContent)));
+        Assert.Equal(["All", "Open", "Waiting for the university", "Declined by the university", "Blocked", "Waiting for review", "Closed"], page.FindAll(".pill-tabs a").Select(a => Shown.Words(a.TextContent)));
 
         rig.Answer(All, Samples.Page());
         rig.Nav.NavigateTo("company/challenges?search=x");
@@ -412,6 +416,152 @@ public class PostedChallengesTests
         page.Find(".topbar-search").Submit();
 
         Assert.Equal(address, rig.Address);
+    }
+
+    [Fact]
+    public void The_list_names_the_university_and_says_why_it_declined()
+    {
+        using var rig = Company();
+        rig.Answer(All, Samples.Page(rig.Sample.Together(CollaborationStatus.Accepted) with { Id = Guid.NewGuid() }, rig.Sample.Together(CollaborationStatus.Declined)));
+        var page = rig.OpenAt<CompanyChallenges>("company/challenges?show=declined");
+
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".row-card").Count));
+        Assert.Equal("?mine=true&status=DeclinedByUniversity&page=1&pageSize=20", Assert.Single(rig.Calls(All)).Query);
+        var rows = page.FindAll(".row-card").Select(r => Shown.Words(r.TextContent)).ToList();
+        Assert.Contains("In collaboration with Example University", rows[0]);
+        Assert.Contains("For students of Example University", rows[1]);
+        Assert.Contains("It falls into our exam weeks", rows[1]);
+
+        rig.Nav.NavigateTo("company/challenges?show=university");
+        page.WaitForAssertion(() => Assert.Contains("status=PendingUniversity", rig.Calls(All)[^1].Query));
+
+        using var university = University().Answer(All, Samples.Page()); // its own challenges need no answer
+        var own = university.OpenAt<UniversityChallenges>("university/challenges");
+        Assert.DoesNotContain(own.FindAll(".pill-tabs a"), a => a.TextContent.Contains("university"));
+    }
+
+    // ---------- a company's challenge together with a university (D135) ----------
+
+    [Fact]
+    public void A_company_reads_why_the_university_declined_and_sends_it_a_changed_challenge()
+    {
+        using var rig = Company();
+        var declined = rig.Sample.Together(CollaborationStatus.Declined) with { Description = Description, Goals = Goals, Objectives = ["Warn one day before a failure", "Show the warnings on one page"] };
+        var page = Open(rig, declined);
+        Assert.Contains("It falls into our exam weeks", page.Text(".notice"));
+        Assert.Contains("For students of Example University", page.Text(".review-head"));
+        Assert.DoesNotContain("In collaboration with", page.Text());
+        Assert.Contains("CollaborationDeclined", page.Text("aside")); // the name and the value of a fact
+
+        page.Button("Edit the challenge").Click();
+        Assert.Contains("Edit and save it, and the university gets a new request.", page.Text("form .hint"));
+        page.Find("#c-title").Change("After the exams");
+        rig.Answer(One, rig.Sample.Together(CollaborationStatus.Pending));
+        page.Find("form.challenge-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains("now waits for the university to accept it", page.Text(".notice")));
+        Assert.Equal(("1", "University", "After the exams"), (rig.Sent(One, "targetUniversityId"), rig.Sent(One, "visibility"), rig.Sent(One, "title")));
+    }
+
+    [Theory]
+    [InlineData(CollaborationStatus.Pending, "This withdraws the request to Example University. We tell that university.")]
+    [InlineData(CollaborationStatus.Accepted, "This ends the collaboration with Example University. We tell that university.")]
+    [InlineData(CollaborationStatus.Declined, null)] // nothing is left to end
+    public void Opening_it_to_every_university_says_what_it_ends(CollaborationStatus answer, string? said)
+    {
+        using var rig = Company();
+        var page = Open(rig, rig.Sample.Together(answer) with { Description = Description, Goals = Goals, Objectives = ["Warn one day before a failure", "Show the warnings on one page"] });
+        page.Button("Edit the challenge").Click();
+        Assert.False(page.Has(".notice.warn"));
+
+        page.Find("input[value=public]").Change(true);
+
+        Assert.Equal(said, page.Has(".notice.warn") ? page.Text(".notice.warn") : null);
+        page.Find("form.challenge-form").Submit();
+        page.WaitForAssertion(() => Assert.Equal("Public", rig.Sent(One, "visibility")));
+        Assert.Null(rig.Sent(One, "targetUniversityId"));
+    }
+
+    [Fact]
+    public void Another_university_is_asked_only_with_a_deadline_to_come()
+    {
+        using var rig = Company();
+        rig.Answer(Universities, new[] { new UniversityOption(1, "Example University", true, "uni.example"), new UniversityOption(3, "Third University", true, "third.example") });
+        var page = Open(rig, rig.Sample.Together(CollaborationStatus.Pending) with
+        {
+            Deadline = Samples.Now.AddDays(-1), Description = Description, Goals = Goals, Objectives = ["Warn one day before a failure", "Show the warnings on one page"],
+        });
+        page.Button("Edit the challenge").Click();
+        Pick(page, "c-university", "third", "Third University");
+        page.WaitForAssertion(() => Assert.Contains("This withdraws the request to Example University", page.Text(".notice.warn")));
+        Assert.Contains("It gets a request after the check", page.Text("form .hint"));
+
+        page.Find("form.challenge-form").Submit();
+        Assert.Equal(["Choose a time in the future."], page.FindAll(".field-problem").Select(p => Shown.Words(p.TextContent)));
+        Assert.DoesNotContain(rig.Calls(One), c => c.Method == HttpMethod.Put);
+
+        page.Find("#c-deadline").Change("2027-01-31T23:30:00");
+        page.Find("form.challenge-form").Submit();
+        page.WaitForAssertion(() => Assert.Equal("3", rig.Sent(One, "targetUniversityId")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Who_it_is_for_is_fixed_from_the_first_team_on(bool together)
+    {
+        using var rig = Company();
+        var page = Open(rig, (together ? rig.Sample.Together(CollaborationStatus.Accepted) : Managed(rig)) with
+        {
+            HasTeams = true, Description = Description, Goals = Goals, Objectives = ["Warn one day before a failure", "Show the warnings on one page"],
+        });
+
+        page.Button("Edit the challenge").Click();
+
+        Assert.False(page.Has("input[value=public]"));
+        Assert.False(page.Has("#c-university"));
+        Assert.Contains("A team has formed for this challenge, so this can no longer be changed.", page.Text("form"));
+        page.Find("form.challenge-form").Submit(); // the rest can still be changed
+        page.WaitForAssertion(() => Assert.Equal(together ? ("University", "1") : ("Public", null), (rig.Sent(One, "visibility"), rig.Sent(One, "targetUniversityId"))));
+    }
+
+    [Theory]
+    [InlineData(CollaborationStatus.Pending)]
+    [InlineData(CollaborationStatus.Declined)]
+    public void A_challenge_that_never_opened_can_be_withdrawn(CollaborationStatus answer)
+    {
+        using var rig = Company();
+        var challenge = rig.Sample.Together(answer);
+        rig.Refuse($"{One}/withdraw", HttpStatusCode.Conflict, "This request has already been answered or taken back.");
+        var page = Open(rig, challenge);
+        Assert.False(page.HasButton("Close the challenge"));
+
+        page.Button("Withdraw the challenge").Click();
+        Assert.Empty(rig.Calls($"{One}/withdraw"));
+        page.Button("Withdraw").Click();
+        page.WaitForAssertion(() => Assert.Contains("This request has already been answered", page.Text("aside .api-problem")));
+
+        rig.Answer($"{One}/withdraw", challenge with { Status = ChallengeStatus.Withdrawn, Collaboration = null });
+        page.Button("Withdraw the challenge").Click();
+        page.Button("Withdraw").Click();
+        page.WaitForAssertion(() => Assert.Contains("This challenge was withdrawn.", page.Text(".notice")));
+        Assert.False(page.HasButton("Withdraw the challenge"));
+        Assert.False(page.HasButton("Edit the challenge"));
+    }
+
+    /// <summary>It was open before universities were asked: it stays open, and is no collaboration.</summary>
+    [Fact]
+    public void An_older_challenge_for_one_university_stays_as_it_was()
+    {
+        using var rig = Company();
+        var page = Open(rig, rig.Sample.Together(CollaborationStatus.Accepted) with { Collaboration = null });
+        Assert.Contains("For students of Example University", page.Text(".review-head"));
+        Assert.DoesNotContain("ollaboration", page.Text());
+        Assert.False(page.HasButton("Withdraw the challenge"));
+
+        page.Button("Edit the challenge").Click();
+        Assert.Contains("stays open when you edit it", page.Text("form .hint"));
+        Assert.DoesNotContain("the university gets a request", page.Text(".form-end"));
     }
 
     // ---------- one solution ----------
@@ -495,6 +645,17 @@ public class PostedChallengesTests
         Read(blocked);
         blocked.Find("form.challenge-form").Submit();
         Read(blocked);
+        foreach (var answer in Enum.GetValues<CollaborationStatus>())
+        {
+            var page = Open(rig, sample.Together(answer) with { HasTeams = answer == CollaborationStatus.Ended });
+            Read(page);
+            page.Button(sample.T("تعديل التحدي", "Edit the challenge")).Click();
+            Read(page);
+            if (answer == CollaborationStatus.Ended)
+                continue; // it has a team
+            page.Find("input[value=public]").Change(true);
+            Read(page);
+        }
         foreach (var status in Enum.GetValues<SubmissionStatus>())
             Read(OpenSolution(rig, sample.Solution with { Status = status, Review = new(2, 75), Rewards = [new RewardResponse(1, RewardType.Internship, sample.T("تدريب", "Training"), null)] },
                 new EvaluationResponse(1, 70, new EvaluatorRef(31, sample.T("دانا فارس", "Dana Faris")), 75, sample.T("واضح", "Clear"), sample.T("اختصار", "Shorter"), Samples.Now, null)));

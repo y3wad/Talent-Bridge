@@ -77,6 +77,23 @@ public sealed class Samples(string language)
             "Nearly identical to challenge 5f3c of another organization."),
     };
 
+    /// <summary>A company's challenge for the students of <see cref="University"/>, as the company sees it: the university was asked, and has answered or not (D135).</summary>
+    public ChallengeResponse Together(CollaborationStatus answer) => Challenge with
+    {
+        Visibility = ChallengeVisibility.University,
+        TargetUniversity = University,
+        Status = answer switch
+        {
+            CollaborationStatus.Pending => ChallengeStatus.PendingUniversity,
+            CollaborationStatus.Declined => ChallengeStatus.DeclinedByUniversity,
+            _ => ChallengeStatus.Open,
+        },
+        Collaboration = new(answer, Now.AddDays(-1), answer == CollaborationStatus.Pending ? null : Now.AddHours(-4), answer == CollaborationStatus.Declined ? T("يقع في أسابيع الامتحانات", "It falls into our exam weeks") : null),
+        Moderation = new(0.82, null, Now.AddDays(-1), null, null, null),
+        Revision = 3,
+        HasTeams = false,
+    };
+
     public static PagedResponse<ChallengeResponse> Page(params ChallengeResponse[] challenges) => new(challenges, challenges.Length, 1, 20);
 
     public CollegeRef Engineering => new(11, T("كلية الهندسة", "Engineering"));

@@ -57,6 +57,15 @@ public sealed record ChallengeResponse(
 {
     /// <summary>Teams can still be formed and solutions sent.</summary>
     public bool IsRunning(DateTime utcNow) => Status == ChallengeStatus.Open && Deadline > utcNow;
+
+    /// <summary>It never opens again.</summary>
+    public bool IsOver => Status is ChallengeStatus.Closed or ChallengeStatus.Archived or ChallengeStatus.Withdrawn;
+
+    /// <summary>A company's challenge for the students of this university; null for all others, also for a university's own (D135).</summary>
+    public OrganizationRef? OtherUniversity => TargetUniversity is { } target && target.Id != PostedByOrganization.Id ? target : null;
+
+    /// <summary>The university that accepted to run the challenge together with the company (D135).</summary>
+    public OrganizationRef? Partner => Collaboration is { Status: CollaborationStatus.Accepted } ? TargetUniversity : null;
 }
 
 public sealed record PagedResponse<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);

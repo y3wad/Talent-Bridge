@@ -124,6 +124,7 @@ A representative belongs to a **company** or a **university**. A university has 
 | Post a challenge from the template; see the result: Open, Blocked with the AI's reasons, or PendingReview | `POST /api/challenges`, `GET /api/categories` | `CompanyNewChallenge`, `UniversityNewChallenge` (`/new-challenge`) (D114) | None. Rewards are given with the winner (3d) | Done |
 | My organization's challenges, by status | `GET /api/challenges?mine=true` | `CompanyChallenges`, `UniversityChallenges` (`/challenges`) | None | Done |
 | Edit, close, choose the categories | `PUT /api/challenges/{id}`, `/close`, `/categories` | `CompanyChallenge`, `UniversityChallenge` (`/challenges/{id}`) (D114, D118) | None | Done |
+| Ask a university to run a challenge together; read its answer; ask another one, open it to all students, or withdraw it | `POST /api/challenges`, `PUT /api/challenges/{id}`, `POST /api/challenges/{id}/withdraw` | `CompanyNewChallenge`, `CompanyChallenge`, the tabs of `CompanyChallenges`, `CompanyDashboard` (D135) | None | Done |
 | A challenge's submissions and their evaluations | `GET /api/challenges/{id}/submissions`, `GET /api/submissions/{id}/evaluations` | On the challenge, and `CompanySolution`, `UniversitySolution` (`/solutions/{id}`) | None | Done |
 
 ### Company and university: people and offers

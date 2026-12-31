@@ -94,7 +94,7 @@
               </div>
               <div class="ch-body">
                 <h2><a href="@($"challenges/{challenge.Id}")"><bdi>@challenge.Title</bdi></a></h2>
-                <p class="ch-org"><span class="tile @Initial.Color(challenge.PostedByOrganization.Name)" aria-hidden="true">@Initial.Of(challenge.PostedByOrganization.Name)</span><bdi>@challenge.PostedByOrganization.Name</bdi></p>
+                <p class="ch-org"><span class="tile @Initial.Color(challenge.PostedByOrganization.Name)" aria-hidden="true">@Initial.Of(challenge.PostedByOrganization.Name)</span><span><bdi>@challenge.PostedByOrganization.Name</bdi>@if (challenge.Partner is { } partner) {<small>@L.T("بالتعاون مع", "In collaboration with") <bdi>@partner.Name</bdi></small>}</span></p>
                 <div class="ch-meta">
                   @if (challenge.Categories.FirstOrDefault() is { } main)
                   {

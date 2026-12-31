@@ -124,7 +124,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D111 | AI models stored on the server | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D112 | Swagger: a summary and an example everywhere | 29 Dec 2026 | Accepted, built 30 Dec 2026 |
 | D113 | Pages for challenge checks, organizations, their people, and accounts | 29 Dec 2026 | Accepted |
-| D114 | Pages to post a challenge and follow it, and the same new skill twice | 29 Dec 2026 | Accepted |
+| D114 | Pages to post a challenge and follow it, and the same new skill twice | 29 Dec 2026 | Accepted; extended by D135 |
 | D115 | Pages for evaluators: score, reject and choose the winner | 29 Dec 2026 | Accepted |
 | D116 | The Admin's review of ID applications, and university names in both languages | 29 Dec 2026 | Accepted |
 | D117 | Pages for university representatives: team requests, colleges and majors, students, transfers | 29 Dec 2026 | Accepted |
@@ -1488,6 +1488,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **The lock** is a PostgreSQL advisory lock that ends with the transaction. It is taken only when a skill is new, and after the AI has answered, so a slow check holds up nobody.
   - **Removed:** the design's pages for posting and for solutions, with their sample data, and what only they used. Fields without anything behind them in the backend are gone: attached files, a start date, a date for the results, and prizes before there is a winner. What a winner gets can be written in the text; the reward is recorded with the winner.
   - **Tests:** one new test in `backend.Tests` saves challenges with the same new skill at the same moment; without the change it fails with 500. 94 more tests in `frontend.Tests`. In Edge against the real backend: 22 checks from an empty list to a winner with a reward, as a company, a university's lead and a college's representative, in both languages, three widths and dark mode.
+- **Extended by D135 (31 Dec 2026):** the form, the list and the page of a company's challenge for one university, which that university has to accept.
 
 ### D115. Pages for evaluators: score, reject and choose the winner
 - **Decision:**
@@ -2145,3 +2146,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Endpoints:** `GET /api/collaborations`, `GET /api/challenges/{id}/collaboration`, `POST …/accept`, `POST …/decline`, `POST /api/challenges/{id}/withdraw`.
   - **Migration `UniversityCollaborations`:** marks the company challenges for one university that are open (`OpenedBeforeCollaborations`) and changes nothing else in the existing data. One that is blocked or waits for a review asks its university once its text is approved.
   - **Tests:** `CollaborationTests` (21 new) and changes in five other classes.
+- **Details (as built, 31 Dec 2026, the pages of the company and the students):**
+  - **The form** says under the chosen university what happens: it gets a request, the request waits, the acceptance stays, or an older challenge stays open. It says before saving when a change ends a collaboration or withdraws a request. From the first team on it only shows who the challenge is for. A deadline that has passed is kept as before, except when another university or all students are chosen, or when a declined challenge is sent again.
+  - **The challenge's page** says where the request stands, shows the university's reason, and has "Withdraw the challenge", with a question. The list has the tabs "Waiting for the university" and "Declined by the university". The home page lists what the company has to act on first: declined, blocked, then what only waits.
+  - **Both names** stand on the card and the page of a challenge, in the suggestions and on the team's page. A challenge from before D135 shows only "for the students of", without the word collaboration.

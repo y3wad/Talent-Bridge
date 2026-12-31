@@ -20,7 +20,7 @@
   <TwoFactorSuggestion Path="company" />
   <HomeNumbers />
 
-  @if (company is null || pending is null || blocked is null || offers is null)
+  @if (company is null || waiting is null || offers is null)
   {
       <Loading Error="error" OnRetry="LoadAsync" />
   }
@@ -40,17 +40,22 @@
                   <li class="row-card" @key="challenge.Id">
                     <div class="row-main">
                       <h3><a href="@($"company/challenges/{challenge.Id}")"><bdi>@challenge.Title</bdi></a></h3>
-                      <p class="row-facts"><span>@(challenge.Status == ChallengeStatus.Blocked
-                        ? L.T("حجبه الفحص. افتحه لترى السبب وتعدّله.", "Blocked by the automatic check. Open it to see why, and edit it.")
-                        : L.T("سيراجعه أحد مسؤولي المنصة، لأن الفحص التلقائي لم يكتمل.", "A platform admin will check it, because the automatic check did not finish."))</span></p>
+                      <p class="row-facts"><span>@(challenge.Status switch
+                      {
+                          ChallengeStatus.Blocked => L.T("حجبه الفحص. افتحه لترى السبب وتعدّله.", "Blocked by the automatic check. Open it to see why, and edit it."),
+                          ChallengeStatus.DeclinedByUniversity => L.T("لم توافق الجامعة. افتحه لترى السبب وتختار ما بعده.", "The university declined it. Open it to see why, and choose what to do next."),
+                          ChallengeStatus.PendingUniversity when challenge.Deadline <= Clock.UtcNow => L.T("مضى آخر موعد قبل أن ترد الجامعة. حدّد موعداً جديداً.", "The deadline passed before the university answered. Set a new one."),
+                          ChallengeStatus.PendingUniversity => L.T("يُفتح لطلاب الجامعة بعد أن توافق عليه.", "It opens to the university's students once the university accepts it."),
+                          _ => L.T("سيراجعه أحد مسؤولي المنصة، لأن الفحص التلقائي لم يكتمل.", "A platform admin will check it, because the automatic check did not finish."),
+                      })</span></p>
                     </div>
                     <span class="stage @challenge.Status.Color()">@L.Label(challenge.Status)</span>
                   </li>
               }
             </ul>
-            @if (pending.Total + blocked.Total > NotShown.Count)
+            @if (waiting.Sum(w => w.Total) is var total && total > NotShown.Count)
             {
-                <p class="panel-empty"><a href="company/challenges">@L.T("كلها في قائمة التحديات", "All of them are in the list of challenges"): @L.Number(pending.Total + blocked.Total)</a></p>
+                <p class="panel-empty"><a href="company/challenges">@L.T("كلها في قائمة التحديات", "All of them are in the list of challenges"): @L.Number(total)</a></p>
             }
           </section>
       }
@@ -90,11 +95,13 @@
     private const int Most = 5; // of each list; its own page has the rest
 
     private OrganizationDetailResponse? company;
-    private PagedResponse<ChallengeResponse>? pending, blocked;
+    // what the company has to act on comes first
+    private static readonly ChallengeStatus[] Hidden = [ChallengeStatus.DeclinedByUniversity, ChallengeStatus.Blocked, ChallengeStatus.PendingUniversity, ChallengeStatus.PendingReview];
+    private IReadOnlyList<PagedResponse<ChallengeResponse>>? waiting;
     private IReadOnlyList<JobOfferResponse>? offers;
     private ApiError? error;
 
-    private IReadOnlyList<ChallengeResponse> NotShown => [.. blocked!.Items, .. pending!.Items];
+    private IReadOnlyList<ChallengeResponse> NotShown => [.. waiting!.SelectMany(w => w.Items)];
     private IReadOnlyList<JobOfferResponse> Waiting => offers!.Where(o => o.Waits).ToList();
 
     protected override Task OnInitializedAsync() => LoadAsync();
@@ -105,12 +112,12 @@
             return;
         error = null;
         var own = Api.GetAsync<OrganizationDetailResponse>($"api/organizations/{id}", ct: Leaving);
-        var waiting = ListAsync(ChallengeStatus.PendingReview);
-        var stopped = ListAsync(ChallengeStatus.Blocked);
+        var hidden = Task.WhenAll(Hidden.Select(ListAsync));
         var sent = Api.GetAsync<List<JobOfferResponse>>(JobOfferResponse.List, ct: Leaving);
-        await Task.WhenAll(own, waiting, stopped, sent);
-        (company, pending, blocked, offers) = ((await own).Value, (await waiting).Value, (await stopped).Value, (await sent).Value);
-        error = (await own).Error ?? (await waiting).Error ?? (await stopped).Error ?? (await sent).Error;
+        await Task.WhenAll(own, hidden, sent);
+        error = (await own).Error ?? (await hidden).FirstOrDefault(h => h.Error is not null)?.Error ?? (await sent).Error;
+        if (error is null)
+            (company, waiting, offers) = ((await own).Value, [.. (await hidden).Select(h => h.Value!)], (await sent).Value);
     }
 
     private Task<ApiResult<PagedResponse<ChallengeResponse>>> ListAsync(ChallengeStatus status) =>

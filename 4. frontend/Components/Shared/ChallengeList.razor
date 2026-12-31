@@ -1,7 +1,9 @@
 @* Challenges with their status: all of them for the Admins, who check them (UC35, D113), or those that the own organization posted
    (D114). The tab, the search and the page are in the address. *@
 @using TalentBridge.Api
+@using TalentBridge.Auth
 @inherits DataPage
+@inject AuthSession Session
 
 <nav class="pill-tabs" aria-label="@L.T("حالة التحدي", "Status of the challenge")">
   @foreach (var (value, icon, text) in Tabs)
@@ -55,8 +57,9 @@ else
                 {
                     <span><Icon Name="graduation-cap" /><bdi>@college.Name</bdi></span>
                 }
+                <ChallengeUniversity Challenge="challenge" />
                 <span><Icon Name="calendar" />@L.T("نُشر", "Posted") @Day(challenge.CreatedAt)</span>
-                @if (challenge.Status is ChallengeStatus.PendingReview or ChallengeStatus.Blocked or ChallengeStatus.Open)
+                @if (!challenge.IsOver)
                 {
                     <span class="@(IsUrgent(challenge.Deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(challenge.Deadline)</span>
                 }
@@ -64,6 +67,10 @@ else
               @if (challenge.Status == ChallengeStatus.Blocked && Reasons(challenge) is { Count: > 0 } reasons)
               {
                   <p class="row-note"><bdi>@reasons[0]</bdi>@(reasons.Count > 1 ? L.T($" و{L.Number(reasons.Count - 1)} غيره", $" and {L.Number(reasons.Count - 1)} more") : "")</p>
+              }
+              else if (challenge.Status == ChallengeStatus.DeclinedByUniversity && challenge.Collaboration?.DeclineReason is { } declined)
+              {
+                  <p class="row-note"><bdi>@declined</bdi></p>
               }
             </div>
             <span class="stage @challenge.Status.Color()">@L.Label(challenge.Status)</span>
@@ -74,7 +81,7 @@ else
 }
 
 @code {
-    private const string Waiting = "waiting", Blocked = "blocked", Open = "open", Closed = "closed", All = "all"; // as in the address
+    private const string Waiting = "waiting", Blocked = "blocked", Open = "open", Closed = "closed", All = "all", AtUniversity = "university", Declined = "declined"; // as in the address
 
     /// <summary>The address of the page with this list. A challenge opens at the same address, with its ID after it.</summary>
     [Parameter, EditorRequired] public string Address { get; set; } = "";
@@ -102,13 +109,16 @@ else
         {
             (string, string, string) waiting = (Waiting, "hourglass", L.T("بانتظار المراجعة", "Waiting for review")), blocked = (Blocked, "ban", L.T("محجوبة", "Blocked")),
                 open = (Open, "circle-check", L.T("مفتوحة", "Open")), closed = (Closed, "lock", L.T("مغلقة", "Closed")), all = (All, "layers", L.T("الكل", "All"));
-            return Mine ? [all, open, blocked, waiting, closed] : [waiting, blocked, open, closed, all];
+            if (Session.Account is { AtUniversity: true }) // its own challenges need no university's answer
+                return Mine ? [all, open, blocked, waiting, closed] : [waiting, blocked, open, closed, all];
+            (string, string, string) university = (AtUniversity, "handshake", L.T("بانتظار الجامعة", "Waiting for the university")), declined = (Declined, "circle-x", L.T("لم توافق الجامعة", "Declined by the university"));
+            return Mine ? [all, open, university, declined, blocked, waiting, closed] : [waiting, blocked, open, university, declined, closed, all];
         }
     }
 
     protected override async Task OnParametersSetAsync()
     {
-        var wanted = (TabInAddress is Waiting or Blocked or Open or Closed or All ? TabInAddress : First,
+        var wanted = (TabInAddress is Waiting or Blocked or Open or Closed or All or AtUniversity or Declined ? TabInAddress : First,
             string.IsNullOrWhiteSpace(SearchInAddress) ? null : SearchInAddress.Trim(),
             int.TryParse(PageInAddress, out var number) ? Math.Max(1, number) : 1);
         if (loaded && wanted == (tab, search, page))
@@ -132,6 +142,8 @@ else
                 Blocked => nameof(ChallengeStatus.Blocked),
                 Open => nameof(ChallengeStatus.Open),
                 Closed => nameof(ChallengeStatus.Closed),
+                AtUniversity => nameof(ChallengeStatus.PendingUniversity),
+                Declined => nameof(ChallengeStatus.DeclinedByUniversity),
                 _ => null,
             },
             ["search"] = search,
