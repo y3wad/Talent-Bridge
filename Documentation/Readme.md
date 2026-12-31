@@ -9,7 +9,7 @@
 | [FUNCTION_DIAGRAM.md](Architecture/Software_Architecture/FUNCTION_DIAGRAM.md) | Functional modules and business rules |
 | [SEQUENCE_DIAGRAMS.md](Architecture/Software_Architecture/SEQUENCE_DIAGRAMS.md) | Main flows through the backend |
 | [USE_CASE_DIAGRAM.md](Architecture/Software_Architecture/USE_CASE_DIAGRAM.md) | Actors and use cases |
-| [TalentBridge Backend Chapter.docx](TalentBridge%20Backend%20Chapter.docx) | The backend as a chapter of the project report: requirements, architecture, data, security, modules, API, deployment and tests (30 December 2026) |
+| [TalentBridge Backend Chapter.docx](TalentBridge%20Backend%20Chapter.docx) | The backend as a chapter of the project report: requirements, architecture, data, security, modules, API, deployment and tests (31 December 2026) |
 | [TalentBridge AI Model.docx](TalentBridge%20AI%20Model.docx) | The two AI services: classification, recommendation, low-effort detection, and the check of ID images (30 December 2026) |
 | [Old/](Old/) | Archived first versions of the database and domain model docs |
 

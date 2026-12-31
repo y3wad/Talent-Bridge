@@ -166,9 +166,9 @@ The user's order of 31 Dec 2026 (D135). Branch `university-collaboration`, from 
 | 1. The backend with its tests, the V2 documents and Swagger | **Done** 31 Dec 2026 |
 | 2. The company's and the students' pages | **Done** 31 Dec 2026 |
 | 3. The university's and the Admins' pages, the privacy policy | **Done** 31 Dec 2026 |
-| 4. Test data (one waiting request, one accepted collaboration), a check of everything in the browser, the Backend Chapter | Next |
+| 4. Test data (one waiting request, one accepted collaboration), a check of everything in the browser, the Backend Chapter | **Done** 31 Dec 2026. Waits for the user, who tries it and decides about the merge |
 
-- The Backend Chapter is edited once, at the end of step 4. It then also gets the updates for D133 and D134 that wait in the list below. PyTorch stays for later.
+- The Backend Chapter was edited once, at the end of step 4, with the updates for D133 and D134 that had waited in the list below. PyTorch stays for later.
 - At the end the user gets: how to try it on the PC, with which accounts, and what the update changes in the existing data.
 
 ## Current work order (30 Dec 2026, evening)
@@ -503,6 +503,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
     - **The backend, done 31 Dec 2026:** the table `Collaborations`, three new states of a challenge, five endpoints, seven kinds of notifications, two numbers for the home pages, the migration `UniversityCollaborations`. The website only got what it needs to keep working with it: the new values, and Arabic and English for the new messages.
     - **The company's and the students' pages, done 31 Dec 2026:** the form with what happens at the university, the state and the reason on the challenge's page, withdrawing, two new tabs, the home page, and both names wherever students see such a challenge.
     - **The university's and the Admins' pages, done 31 Dec 2026:** the requests, the answer with what it means before it is given, following the teams, the lead's and the Admins' home pages, and the new parts of the privacy policy and the terms.
+    - **Test data, the last check and the Backend Chapter, done 31 Dec 2026:** the script makes one waiting request and one accepted collaboration, also when a test site is updated. The whole way was tried in Edge with the real backend, in both languages.
 
 ## Documentation audit (26 Dec 2026)
 
@@ -516,15 +517,13 @@ The backend code was compared with every document in `CLAUDE.md`, and the gaps w
 
 ## After the frontend phase: the Word documents
 
-Both were updated on 30 December 2026 from the Markdown docs (step 41), and the Backend Chapter once more in the night (step 42): `Documentation/TalentBridge Backend Chapter.docx` covers D1 to D130 and D132, `Documentation/TalentBridge AI Model.docx` the state of step 41. The list of what had to change in step 41 is in this file's history (commit `88cd86e`).
+Both were updated on 30 December 2026 from the Markdown docs (step 41), and the Backend Chapter once more in the night (step 42) and, with the user's permission, on 31 December (step 45). `Documentation/TalentBridge Backend Chapter.docx` covers D1 to D130 and D132 to D135, `Documentation/TalentBridge AI Model.docx` the state of step 41. The list of what had to change in step 41 is in this file's history (commit `88cd86e`).
 
 From here on the rule in `CLAUDE.md` applies again: they are not edited with every change. A backend change adds the sections it affects to this running list, for the next update. The user wants one last update, with PyTorch and the fixes from the testing.
 
 | Document and section | What to change | Source |
 |---|---|---|
 | Backend Chapter: 1.3 (number of decisions), 13 (row "PyTorch version"), Appendix B (its first paragraph, and the row D131). AI Model: the versions, if it names them | The new PyTorch version in both AI services, once it is in use | D131 |
-| Backend Chapter: 10 (deployment: the real site, `.env.example`, the workflow *Real site*), 1.3, Appendix B (row D133) | The real site on its own VM | D133 |
-| Backend Chapter: 1.3, Appendix B (row D134), and the English subject of the email about an application, if it quotes it | The English texts of the site and the emails | D134 |
-| Backend Chapter: 1.3, 2.2 (tables), 5.2 and 5.3 (states of a challenge), 5.4 (rules), 7.3 (AI checks, who sees what), 7.8 (notifications), 9.2, 11 (tests), Appendix A (five endpoints, the new total), Appendix B (row D135) | A company's challenge together with a university | D135 |
+| Backend Chapter: 10.7 and 13 (row "Deployment") | The real site is open to visitors, once it is | D133 |
 | Backend Chapter: what the fixes touch; the number of tests in 11 | The fixes from the user's testing | their decisions |
 

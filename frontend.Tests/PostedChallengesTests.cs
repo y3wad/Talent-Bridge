@@ -394,7 +394,7 @@ public class PostedChallengesTests
         page.WaitForAssertion(() => Assert.Contains("Predict pump failures", page.Text(".row-card")));
         Assert.Equal("?mine=true&page=1&pageSize=20", Assert.Single(rig.Calls(All)).Query);
         Assert.Equal($"company/challenges/{Samples.ChallengeId}", page.Find(".row-card h2 a").GetAttribute("href"));
-        Assert.Equal(["All", "Open", "Waiting for the university", "Declined by the university", "Blocked", "Waiting for review", "Closed"], page.FindAll(".pill-tabs a").Select(a => Shown.Words(a.TextContent)));
+        Assert.Equal(["All", "Open", "Waiting for the university", "Declined", "Blocked", "Waiting for review", "Closed"], page.FindAll(".pill-tabs a").Select(a => Shown.Words(a.TextContent)));
 
         rig.Answer(All, Samples.Page());
         rig.Nav.NavigateTo("company/challenges?search=x");

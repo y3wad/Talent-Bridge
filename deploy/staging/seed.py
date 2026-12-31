@@ -48,9 +48,9 @@ APPLICANT = "applicant@mail.test"
 # For the accounts file: role, email, who it is.
 FOR_TESTING = [
     ("Admin", ADMIN, "Yours: the script never signs in with it. Asks you to set up two-factor authentication."),
-    ("Representative", REPRESENTATIVE, "Rania Example, Example Company. The dashboard suggests two-factor authentication."),
-    ("Evaluator", EVALUATOR, "Omar Sample, Example Company. Posted both challenges."),
-    ("Representative", LEAD, "Layla Example, lead of Test University."),
+    ("Representative", REPRESENTATIVE, "Rania Example, Example Company. The company has asked Test University about a challenge and waits for the answer. The dashboard suggests two-factor authentication."),
+    ("Evaluator", EVALUATOR, "Omar Sample, Example Company. Posted the two challenges for all students."),
+    ("Representative", LEAD, "Layla Example, lead of Test University. One request of the company waits for an answer, another one was accepted."),
     ("Representative", COLLEGE_REPRESENTATIVE, "Yousef Sample, Test University, Information Technology only."),
     ("Evaluator", UNIVERSITY_EVALUATOR, "ريم تجربة, Test University, Information Technology."),
     ("Student", STUDENT_1, "Sara Example, Test University, Software Engineering."),
@@ -207,7 +207,10 @@ def make_test_data(api, notes, real_domain):
         return api.call(method, path, body, admin)
 
     def token(email):
-        return api.sign_in(email, notes.password(email))["accessToken"]
+        answer = api.sign_in(email, notes.password(email))
+        if not answer.get("accessToken"):
+            raise ApiError(f"{email} has two-factor authentication now")
+        return answer["accessToken"]
 
     def add(method, path, body):
         return lambda: as_admin(method, path, body)["id"]
@@ -290,12 +293,14 @@ def make_test_data(api, notes, real_domain):
         "Email": APPLICANT, "Password": notes.password(APPLICANT), "FullName": "Hana Saleh", "UniversityId": other,
         "EmailProof": email_proof(api, APPLICANT, other), "MajorId": biology, "Proof": HERE / "id-card.png"})["id"])
 
-    # ---- Challenges, posted by the evaluator ----
-    def challenge(text, days):
+    # ---- Challenges, posted by the evaluator for all students, or by the representative for one university ----
+    def challenge(text, days, university=None):
         def make():
             deadline = (datetime.now(timezone.utc) + timedelta(days=days)).replace(hour=20, minute=0, second=0, microsecond=0)
-            posted = api.call("POST", "/api/challenges", text | {"visibility": "Public", "deadline": deadline.isoformat()}, token(EVALUATOR))
-            # The AI service decides. When it didn't open the challenge, the Admin does.
+            audience = {"visibility": "University", "targetUniversityId": university} if university else {"visibility": "Public"}
+            posted = api.call("POST", "/api/challenges", text | audience | {"deadline": deadline.isoformat()},
+                              token(REPRESENTATIVE if university else EVALUATOR))
+            # The AI service decides. When it didn't approve the challenge, the Admin does.
             if posted["status"] == "PendingReview":
                 print("The text AI didn't check the challenge; the Admin opens it.")
                 as_admin("PUT", f"/api/challenges/{posted['id']}/manual-review", {"approve": True})
@@ -316,6 +321,25 @@ def make_test_data(api, notes, real_domain):
     # Closing it early starts the evaluation (D48).
     notes.once("close the challenge to evaluate", lambda: api.call(
         "POST", f"/api/challenges/{closed}/close", token=token(EVALUATOR))["id"])
+
+    # ---- The company together with the partner university (D135): one request waits, the other one was accepted ----
+    def accept():
+        lead = token(LEAD)
+        read = api.call("GET", f"/api/challenges/{together}", token=lead)
+        return api.call("POST", f"/api/challenges/{together}/collaboration/accept", {"revision": read["revision"]}, lead)["request"]["challengeId"]
+
+    try:
+        notes.once("request to the university", challenge(FOOD_CHALLENGE, days=60, university=partner))
+        together = notes.once("challenge with the university", challenge(PATHS_CHALLENGE, days=45, university=partner))
+        notes.once("answer of the university", accept)
+        teams = [notes.once(f"team of {email} with the university", lambda: api.call(
+            "POST", f"/api/challenges/{together}/teams", {"name": name}, token(email))["id"])
+            for email, name in ((STUDENT_1, "Team Compass"), (STUDENT_2, "فريق المنارة"))]
+        notes.once("submission with the university", lambda: api.call(
+            "POST", f"/api/challenges/{together}/submissions", {"teamId": teams[0], "solutionUrl": "https://example.com/campus-paths"}, token(STUDENT_1))["id"])
+    except ApiError as problem:
+        # On a site that has been in use, one of these accounts may have another password or two-factor authentication by now.
+        print(f"The rest of the test data for the university was left out: {problem}", flush=True)
 
 
 BUS_CHALLENGE = {
@@ -373,6 +397,64 @@ ENERGY_CHALLENGE = {
     "estimatedHours": 80,
     "minTeamSize": 1,
     "maxTeamSize": 3,
+}
+
+
+FOOD_CHALLENGE = {
+    "title": "تقليل الطعام المهدور في مطاعم الجامعة",
+    "description": (
+        "تشغّل شركتنا ثلاثة مطاعم داخل الجامعة، وترمي في نهاية كل يوم وجبات كثيرة لم تُبَع، بينما تنفد وجبات أخرى قبل الظهر. "
+        "يقرر الطهاة الكميات بالخبرة وحدها، ولا يعرفون كيف يتغير الطلب في أيام الامتحانات أو في الطقس الحار. لدينا سجل "
+        "المبيعات لكل وجبة وساعة خلال سنتين، ومعه أوزان الطعام المهدور كل يوم. نريد أداة تقترح كمية كل وجبة لليوم التالي، "
+        "وتوضح للطاهي سبب اقتراحها. سيزور الفريق المطاعم مرتين ويتحدث مع الطهاة."),
+    "goals": (
+        "خفض الطعام المهدور بمقدار الربع خلال فصل واحد من دون أن تنفد الوجبات مبكراً، ومساعدة الطهاة على فهم ما يغيّر الطلب "
+        "بين يوم وآخر."),
+    "objectives": [
+        "توقع الطلب على كل وجبة لليوم التالي بحسب التقويم والطقس",
+        "اقتراح كمية لكل مطعم مع شرح قصير لسبب الاقتراح",
+        "قياس الكمية التي كانت ستُوفَّر لو استُخدمت الأداة في السنة الماضية"],
+    "deliverables": [
+        "أداة تعمل على الويب مع شيفرتها المصدرية",
+        "تقرير من صفحتين عن طريقة التوقع وحدودها"],
+    "evaluationCriteria": [
+        "قرب التوقعات من المبيعات الفعلية في الأشهر الثلاثة الأخيرة",
+        "سهولة فهم الاقتراحات لطاهٍ لا يعرف الإحصاء",
+        "واقعية خطة التجربة في المطاعم"],
+    "skills": ["Python", "Data Analysis", "Statistics"],
+    "difficulty": "Intermediate",
+    "estimatedHours": 70,
+    "minTeamSize": 1,
+    "maxTeamSize": 4,
+}
+
+PATHS_CHALLENGE = {
+    "title": "Safer walking routes across the campus in the evening",
+    "description": (
+        "Many students leave the library and the laboratories after sunset and walk to the bus stops through paths that are "
+        "badly lit or empty. The university has a list of its lamps with their positions, the times when buildings close, and "
+        "the reports of the security office from the last three years. Our company wants to turn this into a simple map that "
+        "suggests the best lit route to a gate or a bus stop, and that shows the university where one more lamp would help "
+        "the most people. The team will walk the paths once with us in the evening and check the data."),
+    "goals": (
+        "Let every student find a well lit route within a few seconds, and give the university a short list of the places "
+        "where better lighting helps the largest number of people."),
+    "objectives": [
+        "Combine the lamps, the opening times and the reports in one map",
+        "Suggest a route that prefers bright paths and stays short",
+        "Rank the ten places where another lamp would help most"],
+    "deliverables": [
+        "A web map that works on a phone, with its source code",
+        "A list of ten places with the reasons for each"],
+    "evaluationCriteria": [
+        "How well the suggested routes match what we saw on the walk",
+        "How quickly a new student finds a route on a phone",
+        "How convincing the reasons for the ten places are"],
+    "skills": ["JavaScript", "Maps", "Data Analysis"],
+    "difficulty": "Beginner",
+    "estimatedHours": 50,
+    "minTeamSize": 1,
+    "maxTeamSize": 4,
 }
 
 

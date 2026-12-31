@@ -111,7 +111,7 @@ else
                 open = (Open, "circle-check", L.T("مفتوحة", "Open")), closed = (Closed, "lock", L.T("مغلقة", "Closed")), all = (All, "layers", L.T("الكل", "All"));
             if (Session.Account is { AtUniversity: true }) // its own challenges need no university's answer
                 return Mine ? [all, open, blocked, waiting, closed] : [waiting, blocked, open, closed, all];
-            (string, string, string) university = (AtUniversity, "handshake", L.T("بانتظار الجامعة", "Waiting for the university")), declined = (Declined, "circle-x", L.T("لم توافق الجامعة", "Declined by the university"));
+            (string, string, string) university = (AtUniversity, "handshake", L.T("بانتظار الجامعة", "Waiting for the university")), declined = (Declined, "circle-x", L.T("لم توافق الجامعة", "Declined"));
             return Mine ? [all, open, university, declined, blocked, waiting, closed] : [waiting, blocked, open, university, declined, closed, all];
         }
     }

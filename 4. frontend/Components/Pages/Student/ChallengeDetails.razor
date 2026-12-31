@@ -54,7 +54,7 @@
             <div class="cd-tags">
               @if (challenge.Visibility == ChallengeVisibility.University)
               {
-                  <span class="tag"><Icon Name="graduation-cap" />@L.T("لطلاب", "For students of") <bdi>@challenge.TargetUniversity?.Name</bdi></span>
+                  <span class="tag"><Icon Name="graduation-cap" /><span>@L.T("لطلاب", "For students of") <bdi>@challenge.TargetUniversity?.Name</bdi></span></span>
               }
               else
               {

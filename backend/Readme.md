@@ -287,7 +287,7 @@ ssh tb-staging talentbridge-staging/staging update <commit>
 | `address <address>` | After the VM got another address (D127): changes `SITE_HOST` and `FRONTEND_ORIGIN` in `.env`, makes a new self-signed certificate, starts the site with them, writes the accounts file again and runs `check`. The data, the secrets and the volumes stay. Everybody's browser warns once more, because the certificate is new. It refuses an address the VM does not have, and can be run again after an interruption. |
 | `check` | The API with its database and both AI services (`/health`), HTTPS with the right certificate, the redirect from port 80, and, in a real browser, the home page, signing in and signing out. |
 | `reset` | Deletes everything except the Admin accounts, with their two-factor authentication, and makes the test data again with the same passwords. Asks first, and makes a backup. |
-| `seed` | Makes the test data that is missing and writes the accounts file again. |
+| `seed` | Makes the test data that is missing and writes the accounts file again. `update` does the same. For a company's challenge together with the partner university (D135) it needs the passwords it made itself; on a site where they were changed it says that it left this part out. |
 | `backup` | An encrypted backup in `~/talentbridge-staging/backups`, kept for 14 days. |
 | `email` | Asks for the mail service's SMTP login and key, without showing them, and writes them to `.env`. Needs a terminal: `ssh -t tb-staging talentbridge-staging/staging email`. |
 | `test-email <address> [ar\|en]` | Sends a test email and prints what the mail server said. |

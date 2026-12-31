@@ -985,6 +985,8 @@ html[lang="ar"] :is(#blazor-error-ui, .reconnect, .both) [lang="en"], html[lang=
 .review-head h2 { margin: 0; font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; }
 .review-head > .icon-btn { flex: none; }
 :is(.team-request, .transfer, .college) > * + * { margin-top: 16px; }
+.panel > .row-facts ~ .row-list { margin-top: 14px; }
+.panel > .row-facts + .small-note, .team-followed ul.people { margin-top: 8px; }
 :is(.team-request, .team-followed) ul.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 .about-challenge { padding: 16px 18px 2px; border-radius: 14px; background: var(--surface-2); }
 .about-challenge > .row-facts { margin-bottom: 14px; }

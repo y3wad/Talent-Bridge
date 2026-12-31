@@ -7,8 +7,8 @@
 <section class="panel">
   <h2><Icon Name="circle-x" />@L.T("سحب التحدي", "Withdraw the challenge")</h2>
   <p class="small-note">@(Challenge.Status == ChallengeStatus.PendingUniversity
-      ? L.T("لا يُفتح التحدي بعد سحبه، ولا يمكن التراجع عن ذلك. ونخبر الجامعة بأنك سحبت الطلب.", "Once withdrawn, the challenge does not open, and this cannot be undone. We tell the university that you withdrew the request.")
-      : L.T("لا يُفتح التحدي بعد سحبه، ولا يمكن التراجع عن ذلك. يمكنك نشر تحدٍ جديد بالنص نفسه أو بعد تعديله.", "Once withdrawn, the challenge does not open, and this cannot be undone. You can post a new challenge with the same text or a corrected one."))</p>
+      ? L.T("لا يُفتح التحدي بعد سحبه، ولا يمكن التراجع عن ذلك. ونخبر الجامعة بسحب الطلب.", "Once withdrawn, the challenge does not open, and this cannot be undone. We tell the university that the request was withdrawn.")
+      : L.T("لا يُفتح التحدي بعد سحبه، ولا يمكن التراجع عن ذلك. ويمكن بعدها نشر تحدٍ جديد بالنص نفسه أو بعد تصحيحه.", "Once withdrawn, the challenge does not open, and this cannot be undone. A new challenge with the same text or a corrected one can be posted afterwards."))</p>
   <ConfirmButton Class="btn btn-outline btn-block" Disabled="working" Question="@L.T("سحب التحدي نهائياً؟", "Withdraw the challenge permanently?")" Answer="@L.T("سحب", "Withdraw")" OnConfirmed="WithdrawAsync"><Icon Name="circle-x" />@L.T("سحب التحدي", "Withdraw the challenge")</ConfirmButton>
   <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
 </section>

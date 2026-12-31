@@ -5,7 +5,7 @@
 
 @if (Challenge.OtherUniversity is { } university)
 {
-    <span><Icon Name="@(Challenge.Partner is null ? "graduation-cap" : "handshake")" />@(Challenge.Partner is null ? L.T("لطلاب", "For students of") : L.T("بالتعاون مع", "In collaboration with")) <bdi>@university.Name</bdi></span>
+    <span><Icon Name="@(Challenge.Partner is null ? "graduation-cap" : "handshake")" /><span>@(Challenge.Partner is null ? L.T("لطلاب", "For students of") : L.T("بالتعاون مع", "In collaboration with")) <bdi>@university.Name</bdi></span></span>
 }
 
 @code {
