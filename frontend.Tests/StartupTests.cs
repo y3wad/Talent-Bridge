@@ -100,6 +100,49 @@ public sealed class StartupTests : IDisposable
         Assert.Equal($"max-age={seconds}", (await GetAsync(site, "/")).Response.Headers.StrictTransportSecurity);
     }
 
+    /// <summary>www (D133): the same page under the site's own name, and nothing for a name that is not ours.</summary>
+    [Theory]
+    [InlineData("GET", "/login", "?a=b%20c", 301)]
+    [InlineData("HEAD", "/", "", 301)]
+    [InlineData("POST", "/tab-closed", "", 308)]
+    public async Task Www_goes_to_the_sites_own_name(string method, string path, string query, int status)
+    {
+        using var site = Start(("AllowedHosts", $"{Site};www.{Site}"), ("Site:Host", Site), ("Hsts:MaxAgeDays", "7"));
+
+        var answer = (await site.Server.SendAsync(context =>
+        {
+            context.Connection.RemoteIpAddress = IPAddress.Parse(Proxy);
+            context.Request.Method = method;
+            context.Request.Path = path;
+            context.Request.QueryString = new QueryString(query);
+            context.Request.Host = new HostString($"www.{Site}");
+            context.Request.Headers["X-Forwarded-Proto"] = "https";
+        })).Response;
+
+        Assert.Equal((status, $"https://{Site}{path}{query}"), (answer.StatusCode, answer.Headers.Location.ToString()));
+        Assert.Equal("max-age=604800", answer.Headers.StrictTransportSecurity);
+        Assert.Equal(200, (await GetAsync(site, "/login")).Response.StatusCode);
+        Assert.Equal(400, (await GetAsync(site, "/login", host: "other.example")).Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Without_the_setting_every_allowed_name_shows_the_site()
+    {
+        using var site = Start(("AllowedHosts", $"{Site};www.{Site}"));
+
+        Assert.Equal(200, (await GetAsync(site, "/login", host: $"www.{Site}")).Response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("https://app.talentbridge.example")]
+    [InlineData("app.talentbridge.example:8080")]
+    public void A_site_name_with_a_scheme_or_a_port_stops_the_startup(string name)
+    {
+        using var site = Start(("Site:Host", name));
+
+        Assert.Contains("Site__Host", Assert.Throws<InvalidOperationException>(() => site.Server).Message);
+    }
+
     [Fact]
     public async Task The_scheme_is_believed_only_from_the_proxy()
     {

@@ -173,6 +173,7 @@ The user's list, complete, so that nothing is lost: a new address for the test V
 | 6a. The Backend Chapter with D127 to D130 and D132 (added by the user after part 6) | **Done** 30 Dec 2026, night (step 42). PyTorch and the fixes from the testing come in a last update |
 | 7. PyTorch in both AI services, as its own update of the VM | Built on the branch `pytorch-update` (D131); only after the user has tested the rest |
 | 8. `frontend` merged into `main` | **Done** 30 Dec 2026, night, after the user's yes and before part 7. The branch `frontend` stays for the fixes from the user's testing and for PyTorch |
+| 9. The real site on its own VM behind Pangolin (added by the user on 31 Dec 2026) | The files are on the branch `frontend` (D133, step 43). On the VM only after the user has approved the final plan; `main` only after the user's yes |
 
 1. **The staging site.** The VM has a new address, **10.0.30.20**. Another device uses 10.0.20.5 now. The VM froze for up to 43 seconds at a time, because its host is overloaded, and it has 3 processors now.
    - The AI services may use 2 processors together. The containers start one after another. The AI services are stopped while images are being built.
@@ -341,7 +342,7 @@ As `CLAUDE.md` says, in the same commit as each part.
 
 - New decisions for the staging site and for email confirmation.
 - `backend/Readme.md`: the Brevo set-up, the DNS records it needs (Brevo code, two DKIM, DMARC, three branding) and the new settings.
-- Deployment checklist: the real site is `https://talentbridge.company`, and `www` redirects to it. The server reaches the mail server. A test email reached a real address at a university before it is marked as a partner. **Don't set up the real server yet; the user will tell where it runs.**
+- Deployment checklist: the real site is `https://talentbridge.company`, and `www` redirects to it. The server reaches the mail server. A test email reached a real address at a university before it is marked as a partner. The user said on 31 Dec 2026 where it runs (D133).
 - Root `README.md`: correct the folder structure (`4. frontend/`, `TalentBridge.slnx`) and say Blazor Server.
 
 ### 6. The rest of the existing backend
@@ -478,6 +479,10 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 
 42. **The Backend Chapter again, done 30 Dec 2026.** `TalentBridge Backend Chapter.docx` now has the password standard, a section about archiving and deletion (6.6), the lighter update of the staging site, the site's own fonts, all 137 endpoints in Appendix A and the decisions D1 to D130 and D132 in Appendix B. Checked: the structure of the file, every page as Word shows it, the page numbers in the contents, Appendix A against the controllers and `AccessRulesTests`, and Appendix B against the decision log. PyTorch (D131) and the fixes from the user's testing come in a last update.
 
+43. **The real site (D133), files done 31 Dec 2026, not on the VM yet** (deployment and the website; nothing in the backend's code). `docker-compose.production.yml`, `docker-compose.showcase.yml` and `deploy/production/` install the site on the user's Azure VM behind Pangolin: no published port, a memory limit for each container, the invented test data, 20 emails a day and a backup every night. The website sends `www` to the site's own name. `.env.example` has empty values. A new workflow, *Real site*, tries all of it on GitHub.
+    - Rules of the user for the VM: ask before anything about SSH or the firewall and before deleting anything; no sudo (the user runs those commands); touch only TalentBridge's own containers, networks and volumes; never change or restart Pangolin or anything in `/opt/pangolin`; never clean up the whole server; never read or print `.env`.
+    - Before real students: everything in "From the showcase to real students" (`backend/Readme.md`).
+
 ## Documentation audit (26 Dec 2026)
 
 The backend code was compared with every document in `CLAUDE.md`, and the gaps were fixed: as-built lines and statuses in the decision log, two-factor authentication in the domain model, function and use case documents, an endpoint index in `SEQUENCE_DIAGRAMS.md`, all settings in `backend/Readme.md`, and the frontend plan in `PROJECT_PLAN.md`. Five sequence diagrams (3, 9, 10, 12, 14) did not show at all because of a semicolon in their text; every diagram now parses. The tables, columns and constraints of `DATABASE_V2.md` already matched. Open, for the user:
@@ -497,5 +502,6 @@ From here on the rule in `CLAUDE.md` applies again: they are not edited with eve
 | Document and section | What to change | Source |
 |---|---|---|
 | Backend Chapter: 1.3 (number of decisions), 13 (row "PyTorch version"), Appendix B (its first paragraph, and the row D131). AI Model: the versions, if it names them | The new PyTorch version in both AI services, once it is in use | D131 |
+| Backend Chapter: 10 (deployment: the real site, `.env.example`, the workflow *Real site*), 1.3, Appendix B (row D133) | The real site on its own VM | D133 |
 | Backend Chapter: what the fixes touch; the number of tests in 11 | The fixes from the user's testing | their decisions |
 

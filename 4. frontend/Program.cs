@@ -73,6 +73,7 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = ErrorDocument.WriteAsync, CreateScopeForErrors = true });
     app.UseHsts();
 }
+app.UseOneHostName(); // www goes to the site's own name (D133)
 // An address that does not exist shows the site's own page, still with the status 404. Only when a browser opens it as a page:
 // a missing picture or script gets no page (D121). Not with UseWhen: a branch has no routes of its own, so the answer would be empty.
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);

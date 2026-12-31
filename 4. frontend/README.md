@@ -27,7 +27,8 @@ Set them as environment variables (a double underscore for each `:`):
 | `Sessions__EndAfterClosing` | No (00:01:00) | How long after its last tab was closed a sign-in without "Remember me" ends (D109). At least 10 seconds: a page that is loaded again must be back by then. |
 | `Sessions__EndWhenUnused` | No (08:00:00) | How long such a sign-in lasts when no tab is connected and none said that it closed: a sleeping computer, a lost connection, a browser that crashed (D109). |
 | `ForwardedHeaders__KnownProxies__0`, `ForwardedHeaders__KnownNetworks__0`, `ForwardedHeaders__ForwardLimit` | Behind a reverse proxy | The proxy in front of **this** server, as for the backend (D71). Only its `X-Forwarded-For` is believed. |
-| `AllowedHosts` | Outside Development | The frontend's public host name. |
+| `AllowedHosts` | Outside Development | The frontend's public host name. More than one are separated by `;`; the first one is the one the container's health check asks for. |
+| `Site__Host` | No | The site's one name, without the scheme (D133). Whoever comes by another name in `AllowedHosts`, such as `www.talentbridge.company`, is sent to the same page there (301, or 308 when it is not GET or HEAD). Without it every name in `AllowedHosts` shows the site. A value that is not a host name stops the startup. |
 | `Contact__Email` | No | The address that the privacy policy and the terms name, for questions and for asking that an account be deleted (D126). `appsettings.json` has it: support@talentbridge.company. If it is emptied, both pages say that it is missing. A value that is not an email address stops the startup. |
 | `Hsts__MaxAgeDays` | No (365) | How long browsers keep to HTTPS after a visit (D74). 7 for a first deployment, 365 once HTTPS has been stable for a few weeks. |
 
@@ -36,6 +37,8 @@ Set them as environment variables (a double underscore for each `:`):
 `Dockerfile` builds the website as a container that runs as a non-root user on port 8080. `docker-compose.yml` starts it next to the backend as the service `frontend`, with these settings from `.env` and its Data Protection keys on the volume `frontend-keys` (`backend/Readme.md`, "Docker"). It must stand behind a reverse proxy with HTTPS that passes WebSockets.
 
 `GET /health` says that this server is up, and nothing about the API. Docker calls it every 30 seconds, with the first name in `AllowedHosts`, because any other is refused.
+
+The real site runs from the same image behind Pangolin: `backend/Readme.md`, "The real site" (D133).
 
 Finished parts are tested on the staging VM, https://10.0.30.20: how to open it, the accounts, updates and resets are in `backend/Readme.md`, "Staging site". When a page needs data to be tested, add it to `make_test_data()` in `deploy/staging/seed.py`.
 

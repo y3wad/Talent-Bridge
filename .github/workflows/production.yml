@@ -1,0 +1,145 @@
+# The real site (D133): installs all of it with deploy/production/production.sh, as on the VM, behind a stand-in for Pangolin,
+# with both AI services and the invented test data. Then an update, and an update that fails. Only when the files that
+# decide this change: it takes about half an hour. No secrets: everything is made on GitHub's machine for this run.
+name: Real site
+
+on:
+  push:
+    paths: &paths
+      - "docker-compose*.yml"
+      - ".env.example"
+      - "deploy/**"
+      - "**/Dockerfile"
+      - ".github/pangolin/**"
+      - ".github/workflows/production.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Install the real site
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        # Named, so that a failure before a "|" counts too.
+        shell: bash
+    env:
+      CERTIFICATE_DIR: /tmp/certificate
+      SCRIPT: deploy/production/production.sh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The images and the models need more than what is free.
+      - name: Make room
+        run: sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/swift; df -h / | tail -1
+      - name: Start the stand-in for Pangolin
+        run: |
+          mkdir "$CERTIFICATE_DIR"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=talentbridge.company" \
+            -addext "subjectAltName=DNS:talentbridge.company,DNS:www.talentbridge.company" \
+            -keyout "$CERTIFICATE_DIR/site.key" -out "$CERTIFICATE_DIR/site.crt" 2> /dev/null
+          # This machine accepts it, as every machine accepts the one that Pangolin gets.
+          sudo cp "$CERTIFICATE_DIR/site.crt" /usr/local/share/ca-certificates/stand-in.crt
+          sudo update-ca-certificates > /dev/null
+          sudo systemctl stop nginx apache2 2> /dev/null || true
+          docker compose -f .github/pangolin/docker-compose.yml up -d --wait > said.log 2>&1
+          sudo apt-get install -y age > /dev/null
+      - name: It refuses to start without the secrets, and names what is missing
+        run: |
+          if "$SCRIPT" install > said.log 2>&1; then exit 1; fi
+          grep -q 'There is no .*/.env' said.log
+          cp .env.example .env
+          if "$SCRIPT" install > said.log 2>&1; then exit 1; fi
+          grep -q 'Others can read' said.log
+          chmod 600 .env
+          if "$SCRIPT" install > said.log 2>&1; then exit 1; fi
+          cat said.log
+          grep -q ': POSTGRES_PASSWORD JWT_SIGNING_KEY$' said.log
+          sed -i "s|^POSTGRES_PASSWORD=|&ab\$secret|; s|^JWT_SIGNING_KEY=|&$(openssl rand -base64 48)|" .env
+          if "$SCRIPT" install > said.log 2>&1; then exit 1; fi
+          grep -q 'needs single quotes' said.log
+          if grep -q 'secret\b' said.log; then exit 1; fi
+          sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 32)|" .env
+      - name: Install
+        run: '"$SCRIPT" install 2>&1 | tee said.log'
+      - name: Check it through Pangolin
+        run: '"$SCRIPT" check 2>&1 | tee said.log'
+      - name: Only the website can be reached from Pangolin's network
+        run: |
+          image=$(docker inspect -f '{{.Config.Image}}' talentbridge-frontend-1)
+          reach() { docker run --rm --network pangolin_frontend --entrypoint bash "$image" -c "timeout 5 bash -c '< /dev/tcp/$1/$2'"; }
+          address() { docker inspect -f '{{(index .NetworkSettings.Networks "talentbridge_talentbridge").IPAddress}}' "talentbridge-$1-1"; }
+          reach talentbridge 8080
+          for place in "backend 8080" "$(address backend) 8080" "db 5432" "$(address db) 5432"; do
+            # shellcheck disable=SC2086 # a name and a port
+            if reach $place 2> /dev/null; then echo "$place can be reached" | tee said.log; exit 1; fi
+          done
+      - name: Two visitors have separate limits
+        run: |
+          image=$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -m1 '^talentbridge-check:')
+          pangolin=$(docker inspect -f '{{(index .NetworkSettings.Networks "pangolin_frontend").IPAddress}}' traefik)
+          for visitor in first second; do
+            docker run -d --name "$visitor" --network pangolin_frontend --add-host "talentbridge.company:$pangolin" \
+              -v "$PWD/deploy/production/visitors.py:/visitors.py:ro" "$image" sleep 1200 > /dev/null
+          done
+          docker exec first python3 /visitors.py fill visitor@mail.test 2>&1 | tee said.log
+          docker exec second python3 /visitors.py other visitor@mail.test 2>&1 | tee -a said.log
+          docker rm -f first second > /dev/null
+      - name: Memory, with large pictures of an ID
+        run: |
+          for try in {1..60}; do
+            if [[ $(docker logs talentbridge-id-ai-1 2>&1 | grep -c 'Checked an ID image') != 0 ]]; then break; fi
+            sleep 5
+          done
+          docker logs talentbridge-id-ai-1 2>&1 | grep 'Checked an ID image' | tee said.log
+          docker cp .github/pangolin/id-ai-load.py talentbridge-id-ai-1:/tmp/load.py
+          docker exec -i talentbridge-id-ai-1 python /tmp/load.py < deploy/staging/id-card.png 2>&1 | tee said.log
+          for service in db backend frontend text-ai id-ai; do
+            peak=$(docker exec "talentbridge-$service-1" cat /sys/fs/cgroup/memory.peak)
+            limit=$(docker inspect -f '{{.HostConfig.Memory}}' "talentbridge-$service-1")
+            echo "$service: peak $((peak / 1048576)) MB of $((limit / 1048576)) MB"
+          done | tee memory.log
+          echo "::notice title=Memory::$(cat said.log memory.log | paste -sd';' | sed 's/;/; /g')"
+          "$SCRIPT" check inside 2>&1 | tee said.log
+      - name: Update to a newer version
+        run: |
+          git config user.name CI && git config user.email ci@example.test
+          git commit --quiet --allow-empty -m "A newer version"
+          new=$(git rev-parse HEAD)
+          git checkout --quiet --detach HEAD~1
+          "$SCRIPT" update "$new" 2>&1 | tee said.log
+          test "$(git rev-parse HEAD)" = "$new"
+          "$SCRIPT" check 2>&1 | tee said.log
+      - name: An update that fails puts the old version back, with its data
+        run: |
+          old=$(git rev-parse HEAD)
+          sed -i 's/^var app = builder.Build();/throw new InvalidOperationException("Broken on purpose.");\n#pragma warning disable CS0162\n&/' "4. frontend/Program.cs"
+          git commit --quiet -am "A broken version"
+          broken=$(git rev-parse HEAD)
+          git checkout --quiet --detach "$old"
+          if "$SCRIPT" update "$broken" > said.log 2>&1; then exit 1; fi
+          tail -n 20 said.log
+          grep -q 'and its database are back' said.log
+          test "$(git rev-parse HEAD)" = "$old"
+          "$SCRIPT" check 2>&1 | tee said.log
+      - name: The nightly backup is planned, and Pangolin was never touched
+        run: |
+          crontab -l | grep -F 'production.sh nightly' | tee said.log
+          bash -c "$(crontab -l | grep -F 'production.sh nightly' | cut -d' ' -f6-)"
+          tail -n 1 ../*-data/nightly.log | tee said.log
+          test "$(docker inspect -f '{{.RestartCount}} {{.State.Running}}' traefik)" = "0 true"
+      # In the log, and the last lines on the run's page: the log can be read only after signing in.
+      - name: What the containers say
+        if: failure()
+        run: |
+          { tail -n 30 said.log; docker ps -a --format '{{.Names}}: {{.Status}}'; for name in $(docker ps -a --format '{{.Names}}' | grep ^talentbridge-); do echo "-- $name"; docker logs --tail 8 "$name"; done; } > all.log 2>&1 || true
+          cat all.log
+          echo "::error title=The real site::$(sed 's/%/%25/g' all.log | awk '{ printf "%s%%0A", $0 }' | tail -c 7000)"

@@ -1,0 +1,16 @@
+http:
+  routers:
+    site:
+      rule: Host(`talentbridge.company`) || Host(`www.talentbridge.company`)
+      entryPoints: [websecure]
+      service: site
+      tls: {}
+  services:
+    site:
+      loadBalancer:
+        servers:
+          - url: http://talentbridge:8080
+tls:
+  certificates:
+    - certFile: /certificate/site.crt
+      keyFile: /certificate/site.key

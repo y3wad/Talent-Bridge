@@ -234,7 +234,7 @@ set -a; . /etc/talentbridge/backend.env; set +a   # the file from "Production se
 | `text-ai`, `id-ai` | `ai/text-service/Dockerfile`, `ai/id-service/Dockerfile` | The AI services, only with a profile (below). They are on a network without internet access, which only the backend shares. About 2 GB of memory each, and a processor with AVX2 for the ID AI (without it, reading a card's text takes minutes). |
 
 ```bash
-cp .env.example .env        # fill it in; chmod 600 .env
+cp .env.example .env        # its values are empty: fill it in; chmod 600 .env
 docker compose up -d --build
 docker compose ps           # backend and frontend should become "healthy"
 ```
@@ -314,6 +314,62 @@ bash staging.sh init <commit> <address of the VM>
 
 It makes the settings, all the secrets, the certificate and the backup key on the VM, in `~/talentbridge-staging`. It takes a while, because it also downloads the AI models (1.5 GB). If the connection is lost, run it again; it goes on where it stopped. The certificate is valid for 825 days.
 
+## The real site
+
+**https://talentbridge.company**, on a VM of its own (Ubuntu 24.04, 2 processors with AVX2, 8 GB of memory, 4 GB of swap) behind Pangolin, which ends HTTPS there (D133). **Until real students use it, it is a showcase:** it has the invented test data of the staging site, and everybody can open it. The staging site stays as it is, also as the reserve for the showcase.
+
+| File | What it is |
+|---|---|
+| `docker-compose.production.yml` | No published ports, Pangolin's network, a memory limit for each container, the order of the start, and the text recognition of the ID AI |
+| `docker-compose.showcase.yml` | Only for the showcase: 20 emails a day, the emails to invented people kept in memory, and the browser for `check` |
+| `deploy/production/site.env` | The settings that are not secret, among them `SHOWCASE=yes` |
+| `.env` (only on the VM) | The secrets: `POSTGRES_PASSWORD`, `JWT_SIGNING_KEY`, `EMAIL_LOGIN` and `EMAIL_KEY` |
+| `deploy/production/production.sh` | The commands below |
+
+**No port is published.** The website joins Pangolin's Docker network (`pangolin_frontend`) under the name `talentbridge`, and nothing else of ours does. The API, the database and the AI services cannot be reached from outside or from Pangolin. The website believes only Pangolin's network about a visitor's address, and the backend believes only our own network. `production.sh` reads the range of Pangolin's network from Docker at every start, and `check` fails when it has changed since.
+
+**In Pangolin** (its web page, nothing in `/opt/pangolin`): a site of the type *Local*, and two public resources, `talentbridge.company` and `www.talentbridge.company`. Both have the target `http://talentbridge:8080` and no login of Pangolin's in front. The website itself sends `www` on to `talentbridge.company`. There is no resource for the API.
+
+**Installing it** needs Docker with Compose 2.24 or later, a user in the `docker` group, git, Python 3 and `age`, and Pangolin running:
+
+```bash
+git clone https://github.com/y3wad/Talent-Bridge.git ~/talentbridge && cd ~/talentbridge
+cp .env.example .env && chmod 600 .env     # then fill in the four secrets; the rest stays empty
+deploy/production/production.sh install    # images, models (1.5 GB), test data, the first backup, the nightly backup
+deploy/production/production.sh check      # after the two resources were added in Pangolin
+```
+
+| Command | What it does |
+|---|---|
+| `install` | The first installation, of the version in the folder. If it is interrupted, run it again: it goes on where it stopped. |
+| `update <commit or branch>` | Builds the new version while the old one runs, stops the site, makes a backup, starts the new version and runs `check`. If anything fails, the old version comes back with that backup's data. It refuses a version that does not contain the installed one. |
+| `check` | The API with its database and both AI services; no published port; no container ended at its memory limit; then through Pangolin: the certificate, http to https, `www`, that the API cannot be reached, and in a real browser signing in and out over the live connection; and that the newest backup is not older than 26 hours. `check inside` leaves out Pangolin. |
+| `seed` | Showcase: makes the test data that is missing and writes the accounts file, `~/talentbridge-accounts.txt`, again. |
+| `mailbox <address>` | Showcase: the newest email to an invented person. |
+| `backup`, `restore <folder> [key file]` | See "Backups". `backup` runs by itself at 03:00 in Jordan (the account's crontab; what it says is in `~/talentbridge-data/nightly.log`). |
+| `rollback` | Only after an update was interrupted: puts the old version and its database back. |
+| `check-email [times]`, `test-email <address> [ar\|en]` | As on the staging site. |
+| `compose …` | `docker compose` for this site. Do not run `compose config` without `--quiet`: it shows the secrets. |
+
+- **It touches only what is ours:** the containers, networks, volumes and images named `talentbridge…`. It never prunes, because Pangolin uses the same Docker. So replaced base images and Docker's build cache stay; look at them with `docker system df` now and then.
+- **Pangolin and its network:** `docker compose down` in `/opt/pangolin` cannot remove the network while the website is on it, which is harmless: `up -d` uses it again. If the network was made anew all the same, run `production.sh compose up -d --no-build frontend`.
+- **Memory:** 768 MB each for the database, the backend and the website, 1.5 GB for the text AI and 2.5 GB for the ID AI. Together 6.3 GB, beside Pangolin's 0.5 GB. A container that needs more is ended and started again by Docker, and `check` says so. The AI services get a small share of the processors when the site needs them, otherwise both.
+- **Two visitors, two limits:** `deploy/production/visitors.py` shows it from two machines with different public addresses: `visitors.py fill <invented address>.test` on one, then `visitors.py other <the same address>` on the other.
+- **Tested on GitHub (workflow *Real site*):** the whole installation behind a stand-in for Pangolin, an update, an update that fails, the two visitors, and the memory with large ID pictures.
+
+### From the showcase to real students
+
+**The showcase's data, secrets and backups are never used for real students.** Everything is deleted and made new:
+
+1. Say when, and take what is still needed. After this nothing of the showcase can be brought back.
+2. Stop the site: `production.sh compose down`. It keeps the volumes.
+3. Delete the data: `docker volume rm` for `talentbridge_db-data`, `talentbridge_id-files`, `talentbridge_pictures`, `talentbridge_dataprotection-keys`, `talentbridge_frontend-keys` and `talentbridge_text-ai-data`. The two volumes ending in `-ai-cache` hold only the AI models and stay.
+4. Delete `~/talentbridge-data` (the showcase's backups, the key that opens them, the test accounts' passwords) and `~/talentbridge-accounts.txt`.
+5. Make **every secret new** in `.env`: the database password, the signing key, and a new SMTP key at the mail service, where the old one is deleted. Fill in `SEED_ADMIN_*` for the first Admin.
+6. Make the backup key on another computer (`age-keygen`) and put only its public half into `~/talentbridge-data/backup-recipient.txt`. Set up the copy of every night's backup to a machine outside the VM, and try a restore from that copy ("Backups"). With the private key away from the VM, an update that fails brings back the old version's files, but the data are put back by hand: `production.sh restore <folder> <key file>`.
+7. Set `SHOWCASE=no` in `deploy/production/site.env`, in a commit. That ends the limit of 20 emails a day, the emails kept in memory and the test accounts. The staging site's 20 emails a day and the default of 270 stay below the mail service's 300 together.
+8. Go through the "Deployment checklist", then `production.sh install`, `production.sh check`, sign in as the first Admin with two-factor authentication, and empty `SEED_ADMIN_*` again.
+
 ## Reverse proxy
 
 The backend speaks plain HTTP. TLS ends at a reverse proxy, which must pass the client address and scheme and the original host:
@@ -337,6 +393,7 @@ The backend believes `X-Forwarded-For` and `X-Forwarded-Proto` only from the pro
 |---|---|---|
 | **Docker Compose**, nginx on the host forwarding to `127.0.0.1:8080` | Requests from the Compose network's gateway (in `DOCKER_SUBNET`) | Nothing more: the compose file already sets `ForwardedHeaders__KnownNetworks__0` to the subnet. A proxy container on the same network is trusted the same way. |
 | **The website** in the same Compose project, nginx on the host or as a container | The website sees nginx from the Compose network, and the backend sees the website from it | Nothing more: both have the subnet as `ForwardedHeaders__KnownNetworks__0`. nginx forwards the site's host name to `127.0.0.1:8081` (or `http://frontend:8080` from a container) with the headers above; every page needs the WebSocket lines. `deploy/staging/nginx/default.conf.template` is a complete example. |
+| **Pangolin (Traefik) in Docker on the same host**, as for the real site (D133) | The website sees Traefik from Pangolin's Docker network, which it joins; the backend sees the website | No published port. The website's `ForwardedHeaders__KnownNetworks__0` is the range of Pangolin's network instead of `DOCKER_SUBNET` (`docker-compose.production.yml`). Traefik replaces an `X-Forwarded-For` that a visitor sent, and passes WebSockets by itself. |
 | **nginx on the same host, backend without Docker** | Requests from `127.0.0.1` | `ForwardedHeaders__KnownProxies__0=127.0.0.1` |
 | **Cloudflare in front of nginx** | Requests from nginx, with `X-Forwarded-For: <client>, <Cloudflare edge>` | `ForwardedHeaders__ForwardLimit=2`, nginx as above (`KnownProxies` or the Compose subnet), and every Cloudflare range in `KnownNetworks` |
 | **The frontend server** (Blazor Server, D88) calling the API for its users | Requests from the frontend server, with `X-Forwarded-For: <user>` that it sets itself | The frontend server's address in `KnownProxies` (for example `127.0.0.1` on the same host), or its network in `KnownNetworks` (in the same Compose network it is already in `DOCKER_SUBNET`). `ForwardLimit` stays 1: the frontend calls the API at its internal address (`Api__BaseUrl`), not through nginx. **Without this every per-IP limit is shared by all users**, because every call comes from the frontend's address. |
@@ -506,6 +563,8 @@ backup=$(/srv/talentbridge/deploy/backup.sh /etc/talentbridge/backup-recipient.t
 rclone copy "$backup" "backups:talentbridge/$(basename "$backup")"      # or restic, or scp to a backup host
 ```
 
+The real site does this with `deploy/production/production.sh` ("The real site"); the copy to another machine is still missing there and must be added before real students.
+
 `backup-recipient.txt` holds the age public key (`age-keygen` makes a pair); the private key is kept offline. A backup is a folder named after its time, with `db.dump.age` (the database, in `pg_dump`'s custom format), `data.tar.age` (the ID images, the profile pictures and the backend's keys) and `frontend-keys.tar.age`. A folder ending in `.partial` was never finished.
 
 - The script fails when `pg_dump` or `tar` fails, not only when `age` does. Let cron or the timer report a failure (an email or a monitor), and check now and then that a new folder appears every night.
@@ -535,8 +594,8 @@ Before the first release, and after every change to the servers:
 
 1. **Secrets** in environment variables or `.env` (chmod 600), never in files in the repository: database password, `Jwt__SigningKey`, the email login and key, the seed Admin only for the first start (see "Production settings").
 2. **Host names:** `AllowedHosts` set to the API's public host name (D74); `Cors__AllowedOrigins__0` only if a browser calls the API directly (the Blazor Server frontend does not).
-   - The real site is `https://talentbridge.company`; `www.talentbridge.company` redirects to it. So `SITE_HOST=talentbridge.company` and `FRONTEND_ORIGIN=https://talentbridge.company`. It is not set up yet.
-3. **Reverse proxy:** TLS at nginx, WebSockets passed on; the backend's `ForwardedHeaders` lists nginx (or the Compose subnet) **and the frontend server** (D71, D88; "Reverse proxy"); the ports of the backend and the website published on `127.0.0.1` only.
+   - The real site is `https://talentbridge.company`; `www.talentbridge.company` redirects to it (D133). The names are in `deploy/production/site.env`.
+3. **Reverse proxy:** TLS at nginx, WebSockets passed on; the backend's `ForwardedHeaders` lists nginx (or the Compose subnet) **and the frontend server** (D71, D88; "Reverse proxy"); the ports of the backend and the website published on `127.0.0.1` only, or not at all, as on the real site.
 4. **Frontend:** `Api__BaseUrl` (the backend's internal address), `Api__Host` (the API's public host name), `DataProtection__KeysPath` on a persistent volume, its own `ForwardedHeaders` for nginx, `AllowedHosts` (`4. frontend/README.md`). With Docker Compose all of it comes from `SITE_HOST`, `API_HOST` and `DOCKER_SUBNET` in `.env`.
 5. **Per-IP limits work per user:** wrong sign-ins from two different networks each get their own 429.
 6. **Persistent folders:** the ID images, the profile pictures, the backend's keys and the frontend's keys on persistent volumes (`id-files`, `pictures`, `dataprotection-keys`, `frontend-keys` with Docker Compose), writable only by the apps' accounts (D85, D90).
@@ -550,7 +609,8 @@ Before the first release, and after every change to the servers:
     - Emails to support@talentbridge.company arrive with somebody who answers them. On 30 Dec 2026 the domain had no MX record, so nothing sent there could arrive.
     - The legal review is done, and nothing is marked as open in either page.
     - The review has settled whether people must agree to the terms when they register. Today the forms only link to both pages. If they must, the form needs a box to tick, and the site has to store when somebody agreed and to which version.
-14. **Staging first:** the same commit runs on the staging site and passes its `check` there (D99, "Staging site"). The staging site's settings, certificate, accounts and backup key are never used for the real site.
+14. **After the showcase:** all of its data deleted and every secret made new, as in "From the showcase to real students" (D133). Copies of the backups go to a machine outside the VM.
+15. **Staging first:** the same commit runs on the staging site and passes its `check` there (D99, "Staging site"). The staging site's settings, certificate, accounts and backup key are never used for the real site.
 
 ## Health
 

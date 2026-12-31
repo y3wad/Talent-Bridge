@@ -1,7 +1,8 @@
-"""Checks the staging site in a real browser (D99): the home page opens and an account signs in and out.
+"""Checks the staging site (D99), or the real site while it is a showcase (D133), in a real browser: the home page opens and
+an account signs in and out.
 
 Reads SITE_URL, CHECK_EMAIL and CHECK_PASSWORD from the environment. Exits 1, with the reason, when something fails.
-The pages work only over their live connection, so this also shows that Blazor's script and nginx's WebSockets work.
+The pages work only over their live connection, so this also shows that Blazor's script and the proxy's WebSockets work.
 """
 import os
 import sys
@@ -50,7 +51,7 @@ def check(page):
 def main():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
-        # The certificate is made on the VM and no browser knows it; staging.sh compares it with curl.
+        # The staging site's certificate is made on its VM and no browser knows it. Both scripts check theirs with curl.
         page = browser.new_context(ignore_https_errors=True, locale="en-GB").new_page()
         problems = check(page)
         browser.close()
