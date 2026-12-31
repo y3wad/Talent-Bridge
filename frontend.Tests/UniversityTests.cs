@@ -34,19 +34,21 @@ public class UniversityTests
     // ---------- the sidebar ----------
 
     [Theory]
-    [InlineData(null, 1, 2)]        // the lead answers everything
-    [InlineData(Science, 1, 1)]     // only what reaches the own college
-    public void The_sidebar_counts_what_this_representative_can_answer(int? college, int requests, int transfers)
+    [InlineData(null, "1", "1", "2")]   // the lead answers everything, and only the lead answers companies
+    [InlineData(Science, "1", "1")]     // only what reaches the own college
+    public void The_sidebar_counts_what_this_representative_can_answer(int? college, params string[] counts)
     {
         using var rig = new UniversityRig(college);
         var s = rig.Sample;
         rig.Answer(UniversityRig.Requests, new[] { s.Request, s.Request with { TeamId = Samples.OtherTeamId, Stage = TeamStage.Missed } }) // too late for an answer
-            .Answer(UniversityRig.Transfers, new[] { s.Transfer, s.Transfer with { Id = 42, From = s.Transfer.To, To = s.Transfer.From } });
+            .Answer(UniversityRig.Transfers, new[] { s.Transfer, s.Transfer with { Id = 42, From = s.Transfer.To, To = s.Transfer.From } })
+            .Answer(CollaborationResponse.List, Samples.Requests(s.Asking(canAnswer: college is null), s.Asking(canAnswer: false))); // the company's change to the second one is being checked
 
         var layout = rig.Rig.Render<UniversityLayout>();
 
-        layout.WaitForAssertion(() => Assert.Equal([$"{requests}", $"{transfers}"], layout.FindAll(".nav-count").Select(c => c.TextContent)));
+        layout.WaitForAssertion(() => Assert.Equal(counts, layout.FindAll(".nav-count").Select(c => c.TextContent)));
         Assert.All(rig.Calls(UniversityRig.Transfers), c => Assert.Equal("?status=Pending", c.Query));
+        Assert.Equal(college is null, rig.Calls(CollaborationResponse.List).Count > 0);
     }
 
     [Fact]

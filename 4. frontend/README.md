@@ -175,6 +175,7 @@ The student's pages are the example (`Components/Pages/Student`).
 - `<StudentRow>` holds the form for another major. It decides between a direct change and a transfer request, and says so before saving. `MajorTransferResponse.MayBeDecidedBy(account)` and `MayBeCancelledBy(account)` hold the rules for a transfer. The API checks them all again.
 - `Data/TransferNotes.cs` has the Arabic of the notes that the backend writes into a transfer itself.
 - `UniversityCounts` holds the numbers in the sidebar. Read it again after an answer.
+- **Companies' requests (D135):** `<CollaborationDecision>` accepts or declines, for the lead and, with `ForAdmin`, for an Admin. It sends the `Revision` of the challenge that is on the screen, and the API refuses an answer to an older text. `<CollaborationTeams>` shows what came of an accepted one.
 
 ### Closing, fields and the Admin's other work (D118)
 

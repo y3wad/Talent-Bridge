@@ -1,0 +1,49 @@
+@* What has come of a challenge that the university accepted (UC70, D135): its teams, which of them have submitted, and the winner. Nothing can
+   be changed here, and there are no solutions or scores: the company's evaluators judge them. *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+
+<section class="panel">
+  <h2><Icon Name="users-round" />@L.T("الفرق المشاركة", "Teams taking part")</h2>
+  @if (Progress.TeamCount == 0)
+  {
+      <p class="panel-empty">@L.T("لم يتشكّل فريق لهذا التحدي بعد.", "No team has formed for this challenge yet.")</p>
+  }
+  else
+  {
+      <p class="row-facts">
+        <span><Icon Name="users" />@L.Count(Progress.TeamCount, Noun.Team)</span>
+        <span><Icon Name="send" />@L.T("سلّمت الحل", "Submitted"): @L.Number(Progress.SubmittedCount)</span>
+        @if (Progress.WinnerTeam is { } winner)
+        {
+            <span><Icon Name="trophy" />@L.T("الفائز", "Winner"): <bdi>@winner</bdi></span>
+        }
+      </p>
+      @if (Progress.Teams.Count < Progress.TeamCount)
+      {
+          <p class="small-note">@L.T("هذه الأعداد لكل الفرق. وترى أدناه الفرق التي يدرس قائدها في كليتك فقط.", "These numbers are for all teams. Below you see only the teams whose leader studies in your college.")</p>
+      }
+      <ul class="row-list">
+        @foreach (var team in Progress.Teams)
+        {
+            <li class="row-card team-followed" @key="team.Id">
+              <div class="row-main">
+                <h3><bdi>@team.Name</bdi></h3>
+                @if (team.College is { } college)
+                {
+                    <p class="row-facts"><span><Icon Name="graduation-cap" /><bdi>@college.Name</bdi></span></p>
+                }
+                <SolutionMembers Members="@(team.Members.Select(m => new SubmissionMemberResponse(m.Email, m.FullName, m.Role)).ToList())" WithEmail="true"
+                                 PhotoOf="email => team.Members.FirstOrDefault(m => m.Email == email)?.Photo" />
+              </div>
+              <span class="stage @(team.IsWinner ? "purple" : team.HasSubmitted ? "green" : "gray")">@(team.IsWinner ? L.T("الفريق الفائز", "Winning team")
+                  : team.HasSubmitted ? L.T("سلّم الحل", "Submitted") : L.T("لم يسلّم حلاً", "No solution submitted"))</span>
+            </li>
+        }
+      </ul>
+  }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public CollaborationProgress Progress { get; set; } = default!;
+}

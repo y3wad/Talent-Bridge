@@ -96,6 +96,21 @@ public sealed class Samples(string language)
 
     public static PagedResponse<ChallengeResponse> Page(params ChallengeResponse[] challenges) => new(challenges, challenges.Length, 1, 20);
 
+    /// <summary>The request of <see cref="Together"/> as the university sees it, or an Admin. Only one of them can answer it.</summary>
+    public CollaborationResponse Asking(CollaborationStatus answer = CollaborationStatus.Pending, bool canAnswer = true)
+    {
+        var (open, decided) = (answer is CollaborationStatus.Pending or CollaborationStatus.Accepted, answer is not (CollaborationStatus.Pending or CollaborationStatus.Cancelled));
+        return new(ChallengeId, Challenge.Title, Company, University, answer, Now.AddDays(-1), decided ? Now.AddHours(-4) : null, decided ? "lead@uni.example" : null,
+            Together(answer).Collaboration!.DeclineReason, answer is CollaborationStatus.Cancelled or CollaborationStatus.Ended ? Now.AddHours(-2) : null,
+            open ? Together(answer).Status : null, open ? Challenge.Deadline : null, answer == CollaborationStatus.Pending && canAnswer);
+    }
+
+    /// <summary>Two teams of an accepted challenge; the first has submitted.</summary>
+    public CollaborationProgress Progress => new(2, 1, null,
+        [new(TeamId, Team.Name, Engineering, true, false, Team.Members), new(OtherTeamId, T("فريق الأفق", "Horizon"), Science, false, false, [Colleague])]);
+
+    public static PagedResponse<CollaborationResponse> Requests(params CollaborationResponse[] requests) => new(requests, requests.Length, 1, 20);
+
     public CollegeRef Engineering => new(11, T("كلية الهندسة", "Engineering"));
     public CollegeRef Science => new(12, T("كلية العلوم", "Science"));
 
@@ -197,11 +212,11 @@ public sealed class Samples(string language)
     private static StatisticsResponse Counted => new(Now, null, null, null, null);
     public static StatisticsResponse OfStudent => Counted with { Student = new(12, 3, 2, 1, 4, 5) };
     public static StatisticsResponse OfCompany => Counted with { Representative = new(12, 3, 45, 6, new(17, 8), null) };
-    public static StatisticsResponse OfUniversity => Counted with { Representative = new(12, 3, 45, 6, null, new(1200, 2, 1)) };
+    public static StatisticsResponse OfUniversity => Counted with { Representative = new(12, 3, 45, 6, null, new(1200, 2, 1, 3)) };
     public static StatisticsResponse OfEvaluator => Counted with { Evaluator = new(6, 21, 2) };
     public static StatisticsResponse OfAdmin => Counted with
     {
-        Admin = new(new(4, 2, 1), new(1200, 14, 31, 88, 240),
+        Admin = new(new(4, 2, 1, 5), new(1200, 14, 31, 88, 240),
             [.. Enumerable.Range(0, 12).Select(week => new WeekStatistics(new DateOnly(2026, 10, 4).AddDays(7 * week), week == 0 ? 0 : 5 * week, week % 3))]),
     };
 

@@ -1,0 +1,66 @@
+@* The university's answer to a company's request (UC69, D135): its lead representative accepts, or declines with a reason. An Admin does it
+   for a university without an active lead. Neither can be undone, and the panel says so before. *@
+@using TalentBridge.Api
+@inherits TranslatedComponent
+@inject ApiClient Api
+@inject VisitorClock Clock
+
+<section class="panel decision">
+  <h2><Icon Name="scale" />@L.T("رد الجامعة", "The university's answer")</h2>
+  @if (ForAdmin)
+  {
+      <p class="small-note">@L.T("ليس لهذه الجامعة ممثل رئيسي حسابه نشط، فيرد مسؤول المنصة بدلاً منه.", "This university has no active lead representative, so a platform admin answers instead.")</p>
+  }
+  @if (Challenge.Deadline <= Clock.UtcNow)
+  {
+      <p class="notice error"><Icon Name="circle-alert" /><span>@L.T("مضى آخر موعد لهذا التحدي، فلا يمكن الموافقة عليه حتى تحدد الشركة موعداً جديداً.", "The deadline of this challenge has passed, so it cannot be accepted until the company sets a new one.")</span></p>
+  }
+  else
+  {
+      <p class="notice"><Icon Name="info" /><span>@L.T("بالموافقة يُفتح التحدي لطلاب الجامعة. ولا تستطيع الجامعة إلغاء التعاون بعدها بنفسها: إن احتاجت إلى ذلك فلتراسل الدعم، ويستطيع مسؤول المنصة إغلاق التحدي.", "Accepting opens the challenge to the university's students. The university cannot cancel the collaboration by itself afterwards. If it needs to, it contacts support, and a platform admin can close the challenge.")</span></p>
+      <ConfirmButton Class="btn btn-primary btn-block" Good="true" Disabled="working" Question="@L.T("الموافقة على هذا التحدي؟", "Accept this challenge?")" Answer="@L.T("الموافقة", "Accept")" OnConfirmed="AcceptAsync"><Icon Name="check" />@L.T("الموافقة على التحدي", "Accept the challenge")</ConfirmButton>
+  }
+  <form @onsubmit="DeclineAsync">
+    <div class="field">
+      <label for="decline-reason">@L.T("أو ارفضه، واكتب السبب", "Or decline it, and give the reason") <span class="req">*</span></label>
+      <div class="input-box textarea-box"><Icon Name="message-square" /><textarea id="decline-reason" dir="auto" rows="4" maxlength="@CollaborationResponse.MaxReasonLength" required aria-describedby="decline-hint" @bind="reason"></textarea></div>
+      <p class="hint" id="decline-hint">@L.T("تقرأ الشركة هذا النص، ويمكنها بعده تعديل التحدي أو اختيار جامعة أخرى.", "The company reads this. It can then edit the challenge or choose another university.")</p>
+    </div>
+    <button type="submit" class="btn btn-outline btn-block" disabled="@working"><Icon Name="x" />@L.T("رفض التحدي", "Decline the challenge")</button>
+  </form>
+  <ApiProblem Error="problem" OnRetryAllowed="StateHasChanged" />
+</section>
+
+@code {
+    /// <summary>The challenge as it is shown on the page: the answer is about this text, and the API refuses it after a change.</summary>
+    [Parameter, EditorRequired] public ChallengeResponse Challenge { get; set; } = default!;
+    [Parameter] public bool ForAdmin { get; set; }
+    [Parameter, EditorRequired] public EventCallback<CollaborationDetailResponse> OnAnswered { get; set; }
+    /// <summary>The API refused the answer: the company may have changed the challenge or taken the request back.</summary>
+    [Parameter, EditorRequired] public EventCallback OnRefused { get; set; }
+
+    private bool working;
+    private string? reason;
+    private ApiError? problem;
+
+    private Task AcceptAsync() => AnswerAsync(() => Api.PostAsync<CollaborationDetailResponse>($"api/challenges/{Challenge.Id}/collaboration/accept", new { revision = Challenge.Revision }));
+
+    private async Task DeclineAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(reason))
+            await AnswerAsync(() => Api.PostAsync<CollaborationDetailResponse>($"api/challenges/{Challenge.Id}/collaboration/decline", new { revision = Challenge.Revision, reason = reason.Trim() }));
+    }
+
+    private async Task AnswerAsync(Func<Task<ApiResult<CollaborationDetailResponse>>> answer)
+    {
+        if (working)
+            return;
+        working = true;
+        var result = await answer();
+        (working, problem) = (false, result.Error);
+        if (result.Value is { } answered)
+            await OnAnswered.InvokeAsync(answered);
+        else
+            await OnRefused.InvokeAsync();
+    }
+}

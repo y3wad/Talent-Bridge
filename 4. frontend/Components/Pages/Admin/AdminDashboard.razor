@@ -19,7 +19,7 @@
 
   <HomeNumbers />
 
-  @if (applications is null || challenges is null || conversations is null)
+  @if (applications is null || challenges is null || collaborations is null || conversations is null)
   {
       <Loading Error="error" OnRetry="LoadAsync" />
   }
@@ -73,6 +73,37 @@
         </ul>
       </section>
 
+      @if (collaborations.Total > 0)
+      {
+          <section class="panel">
+            <div class="panel-head">
+              <h2><Icon Name="handshake" />@L.T("طلبات تعاون لجامعات بلا ممثل رئيسي", "Collaboration requests to universities without a lead representative")</h2>
+              @if (collaborations.Total > collaborations.Items.Count)
+              {
+                  <a href="admin/challenges?show=university" class="btn btn-outline">@L.T("كلها", "View all"): @L.Number(collaborations.Total)</a>
+              }
+            </div>
+            <ul class="row-list">
+              @foreach (var request in collaborations.Items)
+              {
+                  <li class="row-card" @key="request.ChallengeId">
+                    <div class="row-main">
+                      <h3><a href="@($"admin/challenges/{request.ChallengeId}")"><bdi>@request.Title</bdi></a></h3>
+                      <p class="row-facts">
+                        <span><Icon Name="building-2" /><bdi>@request.Company.Name</bdi></span>
+                        <span><Icon Name="landmark" /><bdi>@request.University.Name</bdi></span>
+                        @if (request.Deadline is { } deadline)
+                        {
+                            <span class="@(IsUrgent(deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(deadline)</span>
+                        }
+                      </p>
+                    </div>
+                  </li>
+              }
+            </ul>
+          </section>
+      }
+
       <section class="panel">
         <div class="panel-head">
           <h2><Icon Name="message-circle" />@L.T("محادثات لم يستلمها أحد", "Conversations nobody has taken yet")</h2>
@@ -100,6 +131,7 @@
 
     private IReadOnlyList<VerificationResponse>? applications;
     private PagedResponse<ChallengeResponse>? challenges;
+    private PagedResponse<CollaborationResponse>? collaborations; // an Admin answers for a university without an active lead (D135)
     private IReadOnlyList<ThreadSummaryResponse>? conversations;
     private ApiError? error;
 
@@ -111,9 +143,10 @@
         var ids = Api.GetAsync<List<VerificationResponse>>(VerificationResponse.ListOf(VerificationStatus.Pending), ct: Leaving);
         var posted = Api.GetAsync<PagedResponse<ChallengeResponse>>($"api/challenges?status={nameof(ChallengeStatus.PendingReview)}&pageSize={Most}", ct: Leaving);
         var open = Api.GetAsync<List<ThreadSummaryResponse>>($"{ThreadSummaryResponse.List}?status={nameof(SupportThreadStatus.Open)}", ct: Leaving);
-        await Task.WhenAll(ids, posted, open);
-        (applications, challenges) = ((await ids).Value, (await posted).Value);
+        var together = Api.GetAsync<PagedResponse<CollaborationResponse>>($"{CollaborationResponse.List}?withoutLead=true&pageSize={Most}", ct: Leaving);
+        await Task.WhenAll(ids, posted, open, together);
+        (applications, challenges, collaborations) = ((await ids).Value, (await posted).Value, (await together).Value);
         conversations = (await open).Value?.Where(t => t.WaitsForAdmin).OrderBy(t => t.CreatedAt).ToList();
-        error = (await ids).Error ?? (await posted).Error ?? (await open).Error;
+        error = (await ids).Error ?? (await posted).Error ?? (await open).Error ?? (await together).Error;
     }
 }

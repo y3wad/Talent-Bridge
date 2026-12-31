@@ -61,7 +61,7 @@
     private IEnumerable<(string? Title, Item[] Items)> Groups => Session.Account switch
     {
         { Role: Roles.Student } => [(null, OfStudent(numbers?.Student))],
-        { Role: Roles.Representative } account => [(null, account.AtUniversity ? OfUniversity(numbers?.Representative) : OfCompany(numbers?.Representative))],
+        { Role: Roles.Representative } account => [(null, account.AtUniversity ? OfUniversity(numbers?.Representative, account.IsLead) : OfCompany(numbers?.Representative))],
         { Role: Roles.Evaluator } => [(null, OfEvaluator(numbers?.Evaluator))],
         { Role: Roles.Admin } =>
         [
@@ -96,10 +96,11 @@
         new("handshake", "green", of?.JobOffers?.Accepted, L.T("عروض مقبولة", "Offers accepted"), "company/offers"),
     ];
 
-    private Item[] OfUniversity(RepresentativeStatistics? of) =>
+    private Item[] OfUniversity(RepresentativeStatistics? of, bool lead) =>
     [
         .. OfPoster(of, "university"),
         new("graduation-cap", "blue", of?.University?.Students, L.T("الطلاب", "Students"), "university/students"),
+        .. lead ? new Item[] { new("handshake", "green", of?.University?.Collaborations, L.T("طلبات تعاون للرد", "Collaboration requests to answer"), "university/collaborations") } : [],
         new("users", "pink", of?.University?.TeamRequests, L.T("طلبات تمثيل للرد", "Team requests to answer"), "university/requests"),
         new("arrow-up-down", "orange", of?.University?.MajorTransfers, L.T("طلبات نقل للرد", "Transfers to answer"), "university/transfers"),
     ];
@@ -115,6 +116,7 @@
     [
         new("id-card", "orange", of?.IdApplications, L.T("طلبات البطاقات", "ID applications"), "admin/applications"),
         new("clipboard-check", "purple", of?.Challenges, L.T("تحديات للمراجعة", "Challenges to review"), "admin/challenges"),
+        new("handshake", "green", of?.Collaborations, L.T("طلبات تعاون بلا ممثل رئيسي", "Collaboration requests without a lead representative"), "admin/challenges?show=university"),
         new("message-circle", "pink", of?.SupportThreads, L.T("محادثات لم يستلمها أحد", "Conversations nobody has taken yet"), "admin/support?show=waiting"),
     ];
 

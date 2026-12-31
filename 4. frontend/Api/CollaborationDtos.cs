@@ -36,6 +36,9 @@ public sealed record CollaborationResponse(
     public const string List = "api/collaborations";
     /// <summary>Longest reason for declining, in characters.</summary>
     public const int MaxReasonLength = 1000;
+
+    /// <summary>The requests without an answer. Some can only be read for now: <see cref="CanAnswer"/>.</summary>
+    public static string Waiting(int most) => $"{List}?status={nameof(CollaborationStatus.Pending)}&pageSize={most}";
 }
 
 public sealed record CollaborationDetailResponse(CollaborationResponse Request, CollaborationProgress? Progress);

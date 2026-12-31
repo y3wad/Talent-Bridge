@@ -14,10 +14,6 @@ public partial class EndpointCoverageTests
     {
         ["GET health"] = "for the monitoring of the server and the container's own check, not for people (D33, D77)",
         ["hub SendMessage"] = "the site sends messages through POST api/support/threads/{id}/messages, which also answers what went wrong (D90, D120)",
-        ["GET api/collaborations"] = "its page comes in the next steps of D135",
-        ["GET api/challenges/{}/collaboration"] = "its page comes in the next steps of D135",
-        ["POST api/challenges/{}/collaboration/accept"] = "its page comes in the next steps of D135",
-        ["POST api/challenges/{}/collaboration/decline"] = "its page comes in the next steps of D135",
     };
 
     private static readonly SiteCalls Site = new(Sources("4. frontend", "*.cs").Concat(Sources("4. frontend", "*.razor")).ToDictionary());

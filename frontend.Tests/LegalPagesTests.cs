@@ -21,8 +21,8 @@ public partial class LegalPagesTests
         string.Join(' ', rig.Render<T>().Find("main").Descendants<IText>().Select(t => t.Data)), " ");
 
     [Theory]
-    [InlineData(LanguageState.English, "A draft for legal review, not in force yet", "30 December 2026", "To be added: the contact address")]
-    [InlineData(LanguageState.Arabic, "مسودة للمراجعة القانونية، ولم تصبح سارية بعد", "30 كانون الأول 2026", "يُستكمل: عنوان التواصل")]
+    [InlineData(LanguageState.English, "A draft for legal review, not in force yet", "31 December 2026", "To be added: the contact address")]
+    [InlineData(LanguageState.Arabic, "مسودة للمراجعة القانونية، ولم تصبح سارية بعد", "31 كانون الأول 2026", "يُستكمل: عنوان التواصل")]
     public void Both_are_marked_as_drafts_and_name_what_is_missing(string language, string draft, string date, string missing)
     {
         using var rig = new FormRig(language);

@@ -20,12 +20,44 @@
   <TwoFactorSuggestion Path="university" />
   <HomeNumbers />
 
-  @if (requests is null || transfers is null || challenges is null)
+  @if (requests is null || transfers is null || challenges is null || companies is null)
   {
       <Loading Error="error" OnRetry="LoadAsync" />
   }
   else
   {
+      @if (Session.Account?.IsLead == true)
+      {
+          <section class="panel">
+            <div class="panel-head">
+              <h2><Icon Name="handshake" />@L.T("شركات تطلب التعاون مع الجامعة", "Companies that request a collaboration")</h2>
+              <a href="university/collaborations" class="btn btn-outline">@L.T("كل الطلبات", "All requests")</a>
+            </div>
+            @if (companies.Count == 0)
+            {
+                <p class="panel-empty">@L.T("لا شركة تنتظر ردك.", "No company is waiting for your answer.")</p>
+            }
+            <ul class="row-list">
+              @foreach (var request in companies)
+              {
+                  <li class="row-card" @key="request.ChallengeId">
+                    <span class="tile @Initial.Color(request.Company.Name)" aria-hidden="true">@Initial.Of(request.Company.Name)</span>
+                    <div class="row-main">
+                      <h3><a href="@($"university/collaborations/{request.ChallengeId}")"><bdi>@request.Title</bdi></a></h3>
+                      <p class="row-facts">
+                        <span><Icon Name="building-2" /><bdi>@request.Company.Name</bdi></span>
+                        @if (request.Deadline is { } deadline)
+                        {
+                            <span class="@(IsUrgent(deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(deadline)</span>
+                        }
+                      </p>
+                    </div>
+                  </li>
+              }
+            </ul>
+          </section>
+      }
+
       <section class="panel">
         <div class="panel-head">
           <h2><Icon Name="inbox" />@L.T("فرق تطلب تمثيل الجامعة", "Teams that request to represent the university")</h2>
@@ -122,6 +154,7 @@
     private IReadOnlyList<RepresentationRequestResponse>? requests;
     private IReadOnlyList<MajorTransferResponse>? transfers;
     private PagedResponse<ChallengeResponse>? challenges;
+    private IReadOnlyList<CollaborationResponse>? companies; // only the lead answers them (D135)
     private ApiError? error;
 
     protected override Task OnInitializedAsync() => LoadAsync();
@@ -134,10 +167,13 @@
         var asked = Api.GetAsync<List<RepresentationRequestResponse>>(RepresentationRequestResponse.List, ct: Leaving);
         var moving = Api.GetAsync<List<MajorTransferResponse>>($"api/universities/{university}/major-transfers?status={nameof(MajorTransferStatus.Pending)}", ct: Leaving);
         var posted = Api.GetAsync<PagedResponse<ChallengeResponse>>($"api/challenges?mine=true&status={nameof(ChallengeStatus.Open)}&pageSize={Most}", ct: Leaving);
-        await Task.WhenAll(asked, moving, posted);
+        var together = account.IsLead ? Api.GetAsync<PagedResponse<CollaborationResponse>>(CollaborationResponse.Waiting(Most), ct: Leaving) : null;
+        await Task.WhenAll([asked, moving, posted, together ?? Task.CompletedTask]);
         requests = (await asked).Value?.Where(r => r.Waits).ToList();
         transfers = (await moving).Value?.Where(t => t.MayBeDecidedBy(account)).ToList();
         challenges = (await posted).Value;
-        error = (await asked).Error ?? (await moving).Error ?? (await posted).Error;
+        var companiesFound = together is null ? null : await together;
+        companies = together is null ? [] : companiesFound?.Value?.Items.Where(c => c.CanAnswer).ToList();
+        error = (await asked).Error ?? (await moving).Error ?? (await posted).Error ?? companiesFound?.Error;
     }
 }

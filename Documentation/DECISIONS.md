@@ -123,20 +123,20 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D110 | The API's error titles in Arabic | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026; extended by D134 |
 | D111 | AI models stored on the server | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D112 | Swagger: a summary and an example everywhere | 29 Dec 2026 | Accepted, built 30 Dec 2026 |
-| D113 | Pages for challenge checks, organizations, their people, and accounts | 29 Dec 2026 | Accepted |
+| D113 | Pages for challenge checks, organizations, their people, and accounts | 29 Dec 2026 | Accepted; extended by D135 |
 | D114 | Pages to post a challenge and follow it, and the same new skill twice | 29 Dec 2026 | Accepted; extended by D135 |
 | D115 | Pages for evaluators: score, reject and choose the winner | 29 Dec 2026 | Accepted |
 | D116 | The Admin's review of ID applications, and university names in both languages | 29 Dec 2026 | Accepted |
-| D117 | Pages for university representatives: team requests, colleges and majors, students, transfers | 29 Dec 2026 | Accepted |
+| D117 | Pages for university representatives: team requests, colleges and majors, students, transfers | 29 Dec 2026 | Accepted; extended by D135 |
 | D118 | Closing a challenge, its fields, and the rest of the Admin's work | 30 Dec 2026 | Accepted; extended by D135 |
 | D119 | Pages for job offers | 30 Dec 2026 | Accepted |
 | D120 | Pages for the support chat | 30 Dec 2026 | Accepted |
-| D121 | Settings, profiles and home pages for every role, unknown addresses, and a test that no endpoint is forgotten | 30 Dec 2026 | Accepted |
+| D121 | Settings, profiles and home pages for every role, unknown addresses, and a test that no endpoint is forgotten | 30 Dec 2026 | Accepted; extended by D135 |
 | D122 | A mail server that cannot be reached is tried again, and invented addresses do not count | 30 Dec 2026 | Accepted |
 | D123 | Two-factor authentication is required for Admins only, and suggested to representatives | 30 Dec 2026 | Accepted |
 | D124 | A photo and a profile background for every account | 30 Dec 2026 | Accepted |
 | D125 | Security review before the release | 30 Dec 2026 | Accepted; the four questions are answered |
-| D126 | Drafts of the privacy policy and the terms of use | 30 Dec 2026 | Drafts, waiting for a legal review |
+| D126 | Drafts of the privacy policy and the terms of use | 30 Dec 2026 | Drafts, waiting for a legal review; extended by D135 |
 | D127 | The staging site has a new address and puts less load on its VM | 30 Dec 2026 | Accepted |
 | D128 | The fonts come from our own site | 30 Dec 2026 | Accepted |
 | D129 | The password standard | 30 Dec 2026 | Accepted |
@@ -1468,6 +1468,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - The representatives' pages offer only what the API allows, and the design's page for supervisors is gone: evaluators do that work (D93).
   - Changing an organization, naming a new lead and changing a challenge's text come with part 6.
   - **Tests:** 97 new ones in `frontend.Tests`. In Edge against the real backend: 20 steps from an empty queue to a disabled student, both languages, three widths and dark mode; and 8 steps on the representatives' pages, as a company's representative, a university's lead and a college's representative.
+- **Extended by D135 (31 Dec 2026):** an Admin's page of a challenge says when approving its text asks a university, answers for a university without an active lead representative, and can withdraw a challenge that never opened.
 
 ### D114. Pages to post a challenge and follow it, and the same new skill twice
 - **Decision:**
@@ -1556,6 +1557,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Home page:** `/university` shows the requests and transfers that wait and the university's open challenges, instead of invented numbers. It was planned with part 6; statistics come with part 7 (D105). The sidebar shows how many requests and transfers wait, and scrolls on a low screen.
   - Still with sample data until their parts: the university's profile (part 6) and notifications (part 7). (Built on 30 December 2026: D121, D104.)
   - **Tests:** 90 new ones in `frontend.Tests`. In Edge against the real backend: 35 checks as the lead, two college representatives, a student and an Admin, in both languages, three widths and dark mode.
+- **Extended by D135 (31 Dec 2026):** the lead's home page and sidebar show the companies that wait for an answer, and `/university/collaborations` has the requests and what came of them.
 
 ### D118. Closing a challenge, its fields, and the rest of the Admin's work
 - **Decision:**
@@ -1648,6 +1650,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **A missing file** (a picture, a script) still gets an empty 404: only an address that a browser opens as a page gets the page.
   - **Still samples:** the notification pages of students, companies and universities, until D104.
   - **Tests:** 161 new ones in `frontend.Tests` (`SettingsTests`, `ProfileTests`, `HomeNumbersTests`, `EndpointCoverageTests`, `StartupTests`). In Edge against the real backend: 49 checks as a student, a university's lead, two companies, an evaluator and an Admin, in both languages, three widths and dark mode.
+- **Extended by D135 (31 Dec 2026):** the lead's and the Admins' home pages have a number and a list for companies' requests.
 
 ## Accepted designs (part 7 of the work order)
 
@@ -1975,6 +1978,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - The contact address is support@talentbridge.company. It is in the website's `appsettings.json` now, so `CONTACT_EMAIL` is gone from Docker Compose; `Contact__Email` can still replace it. The domain has no MX record yet, so the address cannot receive email; the deployment checklist says so.
   - Whether people must agree to the terms at registration stays open until the legal review. It is in the deployment checklist too.
   - Two actions for Admins were built instead of one: archive and delete permanently (D130). Shared work keeps the name, so the policy no longer says "without your name".
+- **Extended by D135 (31 Dec 2026):** the policy names companies' requests to universities and says what a university's representatives see of a team in such a challenge. The terms say that the university has to accept first.
 
 ### D127. The staging site has a new address and puts less load on its VM
 - **Decision (the user's):**
@@ -2150,3 +2154,11 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **The form** says under the chosen university what happens: it gets a request, the request waits, the acceptance stays, or an older challenge stays open. It says before saving when a change ends a collaboration or withdraws a request. From the first team on it only shows who the challenge is for. A deadline that has passed is kept as before, except when another university or all students are chosen, or when a declined challenge is sent again.
   - **The challenge's page** says where the request stands, shows the university's reason, and has "Withdraw the challenge", with a question. The list has the tabs "Waiting for the university" and "Declined by the university". The home page lists what the company has to act on first: declined, blocked, then what only waits.
   - **Both names** stand on the card and the page of a challenge, in the suggestions and on the team's page. A challenge from before D135 shows only "for the students of", without the word collaboration.
+- **Details (as built, 31 Dec 2026, the pages of the university and the Admins, the legal texts):**
+  - **`/university/collaborations`** lists the requests by their state, for the lead and the colleges' representatives. **`/university/collaborations/{id}`** shows the request and the whole challenge. Before accepting it says that the university cannot cancel by itself, and that an Admin can close the challenge when support is asked. Accepting asks once more; declining needs a reason.
+  - **Following it:** the same page then has the teams with their members, which of them have submitted, and the winner. It has no link to a solution and no scores.
+  - **A change by the company:** while it is being checked, the page says so and nobody can answer. An answer to an older text is refused, and the page then shows the new one.
+  - **The lead** sees a number in the sidebar and the requests on the home page. **An Admin** sees a list on the home page only while a university without an active lead has a request.
+  - **An Admin's page of a challenge:** where approving, unblocking or changing does not open the challenge but asks the university, the page says so before and after.
+  - **The privacy policy and the terms** have the new parts, with the date 31 December 2026.
+  - **Tests:** 64 more in `frontend.Tests` for all the pages of D135.

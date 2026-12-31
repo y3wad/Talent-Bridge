@@ -36,6 +36,7 @@
             {
                 <span><Icon Name="graduation-cap" /><bdi>@college.Name</bdi></span>
             }
+            <ChallengeUniversity Challenge="challenge" />
             <span><Icon Name="mail" /><PersonEmail Address="@challenge.PostedByEmail" /></span>
           </p>
         </div>
@@ -69,11 +70,15 @@
               {
                   <section class="panel decision">
                     <h2><Icon Name="scale" />@L.T("القرار", "Your decision")</h2>
+                    @if (AsksUniversity)
+                    {
+                        <p class="small-note">@L.T("هذا التحدي لطلاب جامعة واحدة. حين تعتمد نصه يصل طلب إلى الجامعة، ولا يراه الطلاب قبل أن توافق.", "This challenge is for the students of one university. Once you approve its text, the university gets a request, and students see it only after the university accepts.")</p>
+                    }
                     @if (challenge.Deadline <= Clock.UtcNow)
                     {
                         <p class="notice error"><Icon Name="circle-alert" /><span>@L.T("انتهى موعد هذا التحدي، فلن يراه الطلاب وإن فتحته.", "The deadline has passed, so students will not see this challenge even if you open it.")</span></p>
                     }
-                    <button type="button" class="btn btn-primary btn-block" disabled="@working" @onclick="OpenAsync"><Icon Name="check" />@L.T("فتح التحدي", "Open the challenge")</button>
+                    <button type="button" class="btn btn-primary btn-block" disabled="@working" @onclick="OpenAsync"><Icon Name="check" />@(AsksUniversity ? L.T("اعتماد النص وسؤال الجامعة", "Approve it and ask the university") : L.T("فتح التحدي", "Open the challenge"))</button>
                     <form @onsubmit="BlockAsync">
                       <div class="field">
                         <label for="block-reason">@L.T("أو احجبه، واكتب السبب", "Or block it, and give the reason") <span class="req">*</span></label>
@@ -89,9 +94,33 @@
               {
                   <section class="panel decision">
                     <h2><Icon Name="scale" />@L.T("القرار", "Your decision")</h2>
-                    <p class="small-note">@L.T("إن كان الحجب خطأ، فافتح التحدي للطلاب. وإلا فعلى الجهة تعديله أولاً.", "If blocking it was a mistake, open the challenge to students. Otherwise the organization has to edit it first.")</p>
-                    <ConfirmButton Class="btn btn-primary btn-block" Disabled="working" Question="@L.T("فتح التحدي للطلاب؟", "Open it to students?")" Answer="@L.T("فتح", "Open")" OnConfirmed="UnblockAsync"><Icon Name="check" />@L.T("إلغاء الحجب", "Unblock")</ConfirmButton>
+                    <p class="small-note">@(AsksUniversity
+                        ? L.T("إن كان الحجب خطأ، فألغه ليصل طلب إلى الجامعة. لا يراه الطلاب قبل أن توافق.", "If blocking it was a mistake, unblock it, and the university gets a request. Students see it only after the university accepts.")
+                        : L.T("إن كان الحجب خطأ، فافتح التحدي للطلاب. وإلا فعلى الجهة تعديله أولاً.", "If blocking it was a mistake, open the challenge to students. Otherwise the organization has to edit it first."))</p>
+                    <ConfirmButton Class="btn btn-primary btn-block" Disabled="working" Question="@(AsksUniversity ? L.T("إرسال الطلب إلى الجامعة؟", "Send the request to the university?") : L.T("فتح التحدي للطلاب؟", "Open it to students?"))" Answer="@(AsksUniversity ? L.T("إرسال", "Send") : L.T("فتح", "Open"))" OnConfirmed="UnblockAsync"><Icon Name="check" />@L.T("إلغاء الحجب", "Unblock")</ConfirmButton>
                     <ApiProblem Error="problem" OnRetryAllowed="StateHasChanged" />
+                  </section>
+              }
+
+              else if (challenge.Status == ChallengeStatus.PendingUniversity)
+              {
+                  @if (request?.CanAnswer == true)
+                  {
+                      <CollaborationDecision Challenge="challenge" ForAdmin="true" OnAnswered="AnsweredAsync" OnRefused="RefreshAsync" />
+                  }
+                  else
+                  {
+                      <section class="panel">
+                        <h2><Icon Name="hourglass" />@L.T("بانتظار رد الجامعة", "Waiting for the university's answer")</h2>
+                        <p class="small-note">@L.T("يرد ممثل الجامعة الرئيسي على هذا الطلب. ولا يرد مسؤول المنصة إلا إذا لم يكن للجامعة ممثل رئيسي حسابه نشط.", "The university's lead representative answers this request. A platform admin answers only while the university has no active lead representative.")</p>
+                      </section>
+                  }
+              }
+              else if (challenge is { Status: ChallengeStatus.DeclinedByUniversity, Collaboration.DeclineReason: { } declined })
+              {
+                  <section class="panel">
+                    <h2><Icon Name="circle-x" />@L.T("سبب الجامعة", "The university's reason")</h2>
+                    <p class="long-text" dir="auto">@declined</p>
                   </section>
               }
 
@@ -99,8 +128,12 @@
 
               <section class="panel">
                 <h2><Icon Name="pencil" />@L.T("تعديل التحدي", "Edit the challenge")</h2>
-                <p class="small-note">@(IsOver
+                <p class="small-note">@(challenge.Status == ChallengeStatus.Withdrawn
+                    ? L.T("تستطيع الإدارة وحدها تعديل تحدٍ مسحوب، ويبقى مسحوباً.", "Only a platform admin can edit a withdrawn challenge. It stays withdrawn.")
+                    : challenge.IsOver
                     ? L.T("تستطيع الإدارة وحدها تعديل تحدٍ مغلق، ويبقى مغلقاً.", "Only a platform admin can edit a closed challenge. It stays closed.")
+                    : AsksUniversity
+                    ? L.T("لا يُفحص تعديل الإدارة، لكنه لا يغني عن موافقة الجامعة.", "A platform admin's change is not checked, but it does not replace the university's answer.")
                     : L.T("لا يُفحص تعديل الإدارة، ويُفتح التحدي به للطلاب فوراً.", "A platform admin's change is not checked, and it opens the challenge to students at once."))</p>
                 <button type="button" class="btn btn-outline btn-block" @onclick="() => editing = true"><Icon Name="pencil" />@L.T("تعديل", "Edit")</button>
               </section>
@@ -108,6 +141,10 @@
               @if (challenge.Status == ChallengeStatus.Open)
               {
                   <CloseChallenge Challenge="challenge" OnClosed="ClosedAsync" />
+              }
+              @if (challenge.Status is ChallengeStatus.PendingUniversity or ChallengeStatus.DeclinedByUniversity)
+              {
+                  <WithdrawChallenge Challenge="challenge" OnWithdrawn="WithdrawnAsync" />
               }
             </aside>
           </div>
@@ -120,13 +157,15 @@
 
     private ChallengeResponse? challenge;
     private IReadOnlyList<SubmissionResponse>? solutions;
+    private CollaborationResponse? request; // the request that waits for the university, and whether an Admin answers it (D135)
     private ApiError? error, problem, solutionsError;
     private bool working, editing;
     private ElementReference title;
     private string? reason, done;
     private Guid? shownFor;
 
-    private bool IsOver => challenge!.Status is ChallengeStatus.Closed or ChallengeStatus.Archived;
+    /// <summary>Approving its text sends a request to the university instead of opening it (D135).</summary>
+    private bool AsksUniversity => challenge is { OtherUniversity: not null, Partner: null } and not { Status: ChallengeStatus.Open };
 
     protected override async Task OnParametersSetAsync()
     {
@@ -138,12 +177,25 @@
 
     private async Task LoadAsync()
     {
-        (challenge, solutions, error, problem, solutionsError) = (null, null, null, null, null);
+        (challenge, solutions, request, error, problem, solutionsError) = (null, null, null, null, null, null);
         (done, reason, editing) = (null, null, false);
         var result = await Api.GetAsync<ChallengeResponse>($"api/challenges/{Id}", ct: Leaving);
         (challenge, error) = (result.Value, result.Error);
-        if (challenge is not null)
-            await LoadSolutionsAsync();
+        if (challenge is null)
+            return;
+        await LoadRequestAsync();
+        await LoadSolutionsAsync();
+    }
+
+    private async Task LoadRequestAsync() => request = challenge!.Status != ChallengeStatus.PendingUniversity ? null
+        : (await Api.GetAsync<CollaborationDetailResponse>($"api/challenges/{Id}/collaboration", ct: Leaving)).Value?.Request;
+
+    /// <summary>Somebody else has decided or changed something meanwhile.</summary>
+    private async Task RefreshAsync()
+    {
+        if (await Api.GetAsync<ChallengeResponse>($"api/challenges/{Id}", ct: Leaving) is { Value: { } now })
+            challenge = now;
+        await LoadRequestAsync();
     }
 
     private async Task LoadSolutionsAsync()
@@ -158,8 +210,15 @@
     private async Task SavedAsync(ChallengeResponse saved)
     {
         (challenge, editing, problem) = (saved, false, null);
-        done = IsOver ? L.T("حُفظ التعديل، وبقي التحدي مغلقاً.", "The change is saved, and the challenge stays closed.")
-            : L.T("حُفظ التعديل، والتحدي مفتوح للطلاب.", "The change is saved, and the challenge is open to students.");
+        done = saved.Status switch
+        {
+            ChallengeStatus.PendingUniversity => L.T("حُفظ التعديل، وينتظر التحدي رد الجامعة.", "The change is saved, and the challenge waits for the university's answer."),
+            ChallengeStatus.DeclinedByUniversity => L.T("حُفظ التعديل، ولا يزال التحدي بلا موافقة الجامعة.", "The change is saved. The challenge is still declined by the university."),
+            ChallengeStatus.Withdrawn => L.T("حُفظ التعديل، وبقي التحدي مسحوباً.", "The change is saved, and the challenge stays withdrawn."),
+            _ when saved.IsOver => L.T("حُفظ التعديل، وبقي التحدي مغلقاً.", "The change is saved, and the challenge stays closed."),
+            _ => L.T("حُفظ التعديل، والتحدي مفتوح للطلاب.", "The change is saved, and the challenge is open to students."),
+        };
+        await LoadRequestAsync();
         await Js.InvokeVoidAsync("tb.showResult", title);
         await Counts.LoadAsync(); // it may have waited for review
     }
@@ -174,6 +233,21 @@
     {
         (challenge, done) = (closed, L.T("أُغلق التحدي. لا تصل حلول جديدة.", "The challenge is closed. No new solutions come in."));
         await LoadSolutionsAsync(); // a team may have sent one a moment ago
+        await Js.InvokeVoidAsync("tb.showResult", title);
+    }
+
+    private async Task WithdrawnAsync(ChallengeResponse withdrawn)
+    {
+        (challenge, request, done) = (withdrawn, null, L.T("سُحب التحدي، ولن يُفتح.", "The challenge is withdrawn and will not open."));
+        await Js.InvokeVoidAsync("tb.showResult", title);
+    }
+
+    private async Task AnsweredAsync(CollaborationDetailResponse answered)
+    {
+        await RefreshAsync();
+        done = answered.Request.Status == CollaborationStatus.Accepted
+            ? L.T("تمت الموافقة باسم الجامعة، والتحدي مفتوح لطلابها.", "Accepted for the university. The challenge is open to its students.")
+            : L.T("رُفض الطلب باسم الجامعة، وترى الشركة السبب.", "Declined for the university. The company sees why.");
         await Js.InvokeVoidAsync("tb.showResult", title);
     }
 
@@ -196,12 +270,16 @@
         if (result.Value is { } changed)
         {
             challenge = changed;
-            done = changed.Status == ChallengeStatus.Open
-                ? L.T("التحدي مفتوح الآن ويراه الطلاب.", "The challenge is open now, and students can see it.")
-                : L.T("حُجب التحدي، وترى الجهة السبب.", "The challenge is blocked, and the organization sees why.");
+            done = changed.Status switch
+            {
+                ChallengeStatus.Open => L.T("التحدي مفتوح الآن ويراه الطلاب.", "The challenge is open now, and students can see it."),
+                ChallengeStatus.PendingUniversity => L.T("اعتُمد النص، ووصل طلب إلى الجامعة. لا يراه الطلاب قبل أن توافق.", "The text is approved, and the university has a request. Students see the challenge only after the university accepts."),
+                _ => L.T("حُجب التحدي، وترى الجهة السبب.", "The challenge is blocked, and the organization sees why."),
+            };
+            await LoadRequestAsync();
         }
-        else if (await Api.GetAsync<ChallengeResponse>($"api/challenges/{Id}", ct: Leaving) is { Value: { } now })
-            challenge = now; // another Admin may have decided already
+        else
+            await RefreshAsync(); // another Admin may have decided already
         await Counts.LoadAsync();
     }
 }

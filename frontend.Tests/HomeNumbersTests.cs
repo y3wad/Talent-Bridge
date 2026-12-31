@@ -52,8 +52,11 @@ public class HomeNumbersTests
         using var rig = new UniversityRig();
 
         Assert.Equal(["12 Open challenges → university/challenges", "3 Challenges with a winner → university/challenges", "45 Solutions received → university/challenges",
-            "6 Solutions to score → university/challenges", "1,200 Students → university/students", "2 Team requests to answer → university/requests",
-            "1 Transfers to answer → university/transfers"], Boxes(Open(rig, Samples.OfUniversity)));
+            "6 Solutions to score → university/challenges", "1,200 Students → university/students", "3 Collaboration requests to answer → university/collaborations",
+            "2 Team requests to answer → university/requests", "1 Transfers to answer → university/transfers"], Boxes(Open(rig, Samples.OfUniversity)));
+
+        using var college = new UniversityRig(11); // only the lead answers companies (D135)
+        Assert.DoesNotContain(Boxes(Open(college, Samples.OfUniversity)), box => box.Contains("Collaboration"));
     }
 
     [Fact]
@@ -72,7 +75,8 @@ public class HomeNumbersTests
         var page = Open(rig, Samples.OfAdmin);
 
         Assert.Equal(["Waiting for review", "On the platform", "The last 12 weeks"], page.FindAll("h2").Select(h => Shown.Words(h.TextContent)));
-        Assert.Equal(["4 ID applications → admin/applications", "2 Challenges to review → admin/challenges", "1 Conversations nobody has taken yet → admin/support?show=waiting",
+        Assert.Equal(["4 ID applications → admin/applications", "2 Challenges to review → admin/challenges",
+            "5 Collaboration requests without a lead representative → admin/challenges?show=university", "1 Conversations nobody has taken yet → admin/support?show=waiting",
             "1,200 Students → ", "14 Universities → admin/organizations", "31 Companies → admin/organizations", "88 Challenges → admin/challenges", "240 Solutions → "], Boxes(page));
 
         // two charts, each with its own scale, and every value in the table

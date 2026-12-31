@@ -1,0 +1,177 @@
+@* One company's request, as the university sees it (UC68 to UC70, D135): the full challenge and the answer to it, and once it is accepted the
+   teams, their submissions and the winner, without changing anything. *@
+@page "/university/collaborations/{Id:guid}"
+@attribute [Translated]
+@layout UniversityLayout
+@inherits DataPage
+@using TalentBridge.Api
+@inject UniversityCounts Counts
+@inject IJSRuntime Js
+
+<PageTitle>@(request?.Title ?? L.T("طلب تعاون", "Collaboration request")) | TalentBridge</PageTitle>
+<main class="page">
+  <nav class="crumbs" aria-label="@L.T("مكان الصفحة", "Where this page is")">
+    <a href="university/collaborations"><Icon Name="handshake" />@L.T("التعاون مع الشركات", "Company collaborations")</a>
+    <Icon Name="chevron-left" />
+    <bdi>@(request?.Title ?? "…")</bdi>
+  </nav>
+
+  @if (error?.Status == 404)
+  {
+      <section class="empty-box"><Icon Name="search-x" /><h1>@L.T("لم نجد هذا الطلب", "This request was not found")</h1></section>
+  }
+  else if (request is null)
+  {
+      <Loading Error="error" OnRetry="LoadAsync" />
+  }
+  else
+  {
+      <section class="panel review-head">
+        <span class="tile @Initial.Color(request.Company.Name)" aria-hidden="true">@Initial.Of(request.Company.Name)</span>
+        <div>
+          <h1 @ref="title" tabindex="-1"><bdi>@request.Title</bdi></h1>
+          <p class="row-facts">
+            <span><Icon Name="building-2" /><bdi>@request.Company.Name</bdi></span>
+            <span><Icon Name="calendar" />@L.T("طُلب في", "Requested on") @Day(request.RequestedAt)</span>
+            @if (request is { ChallengeStatus: ChallengeStatus.PendingUniversity or ChallengeStatus.Open, Deadline: { } deadline })
+            {
+                <span class="@(IsUrgent(deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(deadline)</span>
+            }
+          </p>
+        </div>
+        <span class="stage @request.Status.Color()">@L.Label(request.Status)</span>
+      </section>
+
+      <section class="notice" role="status">
+        <Icon Name="@StateIcon" />
+        <div>
+          <p>@State</p>
+          @if (request.DeclineReason is { } reason)
+          {
+              <p><strong>@L.T("السبب:", "Reason:")</strong></p>
+              <p class="long-text" dir="auto">@reason</p>
+          }
+          @if (request is { DecidedAt: { } decided, DecidedByEmail: { } by })
+          {
+              <p class="small-note">@L.T("رد عليه", "Answered by") <PersonEmail Address="@by" /> · @Day(decided)</p>
+          }
+        </div>
+      </section>
+
+      @if (progress is not null || challenge is not null)
+      {
+          <div class="page-cols">
+            <div>
+              @if (progress is not null)
+              {
+                  <CollaborationTeams Progress="progress" />
+              }
+              @if (challenge is not null)
+              {
+                  <ChallengeText Challenge="challenge" />
+              }
+            </div>
+
+            <aside>
+              @if (challenge is not null)
+              {
+                  @if (request.CanAnswer)
+                  {
+                      <CollaborationDecision Challenge="challenge" OnAnswered="AnsweredAsync" OnRefused="RefusedAsync" />
+                  }
+                  <ChallengeFacts Challenge="challenge" />
+              }
+              @if (request.Status == CollaborationStatus.Accepted && request.ChallengeStatus != ChallengeStatus.Closed)
+              {
+                  <section class="panel">
+                    <h2><Icon Name="message-circle" />@L.T("إيقاف التعاون", "Ending the collaboration")</h2>
+                    <p class="small-note">@L.T("لا تستطيع الجامعة إلغاء التعاون بنفسها بعد الموافقة. إن احتجتم إلى ذلك فراسلوا الدعم، ويستطيع مسؤول المنصة إغلاق التحدي.", "After accepting, the university cannot cancel the collaboration by itself. If you need to, contact support, and a platform admin can close the challenge.")</p>
+                    <a href="university/support/new" class="btn btn-outline btn-block"><Icon Name="message-circle" />@L.T("مراسلة الدعم", "Contact support")</a>
+                  </section>
+              }
+            </aside>
+          </div>
+      }
+  }
+</main>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private CollaborationResponse? request;
+    private CollaborationProgress? progress;
+    private ChallengeResponse? challenge; // null while a change of the company is being checked, and after the request has ended
+    private ApiError? error;
+    private Guid? shownFor;
+    private ElementReference title;
+
+    private string State => request!.Status switch
+    {
+        CollaborationStatus.Pending when request.ChallengeStatus != ChallengeStatus.PendingUniversity => L.T("عدّلت الشركة هذا التحدي، والتعديل قيد المراجعة. يمكن الرد بعد اعتماده.", "The company has edited this challenge, and the change is being reviewed. The request can be answered once the change is approved."),
+        CollaborationStatus.Pending when request.CanAnswer => L.T("تطلب الشركة التعاون مع جامعتكم في هذا التحدي. اقرأه كاملاً، ثم وافق أو ارفض. لا يراه الطلاب قبل ذلك.", "The company requests a collaboration with your university on this challenge. Read all of it, then accept or decline. Students do not see it until then."),
+        CollaborationStatus.Pending => L.T("ينتظر هذا الطلب رد ممثل الجامعة الرئيسي. لا يرى الطلاب التحدي قبل ذلك.", "This request is waiting for the university's lead representative. Students do not see the challenge until then."),
+        CollaborationStatus.Accepted => request.ChallengeStatus switch
+        {
+            ChallengeStatus.Open when request.Deadline > Clock.UtcNow => L.T("وافقت الجامعة على هذا التحدي، وهو مفتوح لطلابها.", "The university accepted this challenge, and it is open to its students."),
+            ChallengeStatus.Open => L.T("انتهت المهلة. يقيّم مقيّمو الشركة الحلول ويختارون الفائز.", "The deadline has passed. The company's evaluators score the solutions and choose the winner."),
+            ChallengeStatus.Closed when progress?.WinnerTeam is not null => L.T("انتهى التحدي، واختارت الشركة الفريق الفائز.", "The challenge has ended, and the company has chosen the winning team."),
+            ChallengeStatus.Closed => L.T("أُغلق التحدي، ولا تُسلَّم حلول جديدة.", "The challenge is closed, and no new solutions can be submitted."),
+            _ => L.T("وافقت الجامعة على هذا التحدي، ثم عدّلته الشركة. لا يراه الطلاب قبل اعتماد التعديل.", "The university accepted this challenge, and the company has edited it since. Students do not see it until the change is approved."),
+        },
+        CollaborationStatus.Declined => L.T("لم توافق الجامعة على هذا التحدي. تقرأ الشركة السبب.", "The university declined this challenge. The company can read why."),
+        CollaborationStatus.Cancelled => L.T("سحبت الشركة هذا الطلب قبل الرد عليه.", "The company withdrew this request before it was answered."),
+        _ => L.T("أنهت الشركة التعاون قبل أن يتشكّل أي فريق.", "The company ended the collaboration before any team had formed."),
+    };
+
+    private string StateIcon => request!.Status switch
+    {
+        CollaborationStatus.Pending => "hourglass",
+        CollaborationStatus.Accepted => "handshake",
+        _ => "circle-x",
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (shownFor == Id)
+            return;
+        shownFor = Id;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        (request, progress, challenge, error) = (null, null, null, null);
+        await RefreshAsync();
+    }
+
+    /// <summary>Reads the request and the challenge again. What is shown stays until the answers are there.</summary>
+    private async Task RefreshAsync()
+    {
+        var details = Api.GetAsync<CollaborationDetailResponse>($"api/challenges/{Id}/collaboration", ct: Leaving);
+        var text = Api.GetAsync<ChallengeResponse>($"api/challenges/{Id}", ct: Leaving);
+        await Task.WhenAll(details, text);
+        // Without the challenge the request still says what became of it. Any other error than "not found" is a reason to try again.
+        error = (await details).Error ?? ((await text).Error is { Status: not 404 } failed ? failed : null);
+        if (error is not null)
+            return;
+        Show((await details).Value!);
+        challenge = request!.Status is CollaborationStatus.Pending or CollaborationStatus.Accepted ? (await text).Value : null;
+    }
+
+    private void Show(CollaborationDetailResponse details) => (request, progress) = (details.Request, details.Progress);
+
+    private async Task AnsweredAsync(CollaborationDetailResponse answered)
+    {
+        Show(answered);
+        await RefreshAsync(); // the challenge's own state has changed with it
+        await Js.InvokeVoidAsync("tb.showResult", title);
+        await Counts.LoadAsync();
+    }
+
+    /// <summary>The company may have changed the challenge or withdrawn the request, or an Admin has answered.</summary>
+    private async Task RefusedAsync()
+    {
+        await RefreshAsync();
+        await Counts.LoadAsync();
+    }
+}

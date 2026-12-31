@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using TalentBridge.Api;
 using TalentBridge.Auth;
 using TalentBridge.Services;
 
@@ -69,7 +70,7 @@ public sealed class StudentRig : SignedInRig<StudentRig>
 public sealed class AdminRig : SignedInRig<AdminRig>
 {
     public AdminRig(string language = LanguageState.English) : base(language, Samples.Admin, "Admin", s => s.T("هدى سالم", "Huda Salem")) =>
-        Answer("api/statistics", Samples.OfAdmin);
+        Answer("api/statistics", Samples.OfAdmin).Answer(CollaborationResponse.List, Samples.Requests());
 }
 
 /// <summary>A representative, signed in as one of those in <see cref="Samples.CompanyDetails"/> or <see cref="Samples.UniversityDetails"/>.</summary>
@@ -97,7 +98,7 @@ public sealed class UniversityRig : SignedInRig<UniversityRig>
         });
         Answer(Requests, new[] { Sample.Request }).Answer(Transfers, new[] { Sample.Transfer }).Answer(Students, new[] { Sample.Student, Sample.NewStudent })
             .Answer(Colleges, Sample.Colleges).Answer("api/categories", Samples.Categories).Answer(Details, Sample.UniversityDetails)
-            .Answer("api/statistics", Samples.OfUniversity)
+            .Answer("api/statistics", Samples.OfUniversity).Answer(CollaborationResponse.List, Samples.Requests(Sample.Asking(canAnswer: college is null)))
             .Answer("api/challenges", Samples.Page(Sample.Challenge with { PostedByOrganization = Sample.University, College = Sample.Engineering }));
     }
 }
