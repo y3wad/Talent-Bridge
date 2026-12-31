@@ -531,9 +531,9 @@ public class AdminApplicationsTests
 
         page.Button("Try again").Click();
 
-        page.WaitForAssertion(() => Assert.Contains("No application waits for review", page.Text()));
-        Assert.Contains("No challenge waits", page.Text());
-        Assert.Contains("No conversation waits for an Admin", page.Text());
+        page.WaitForAssertion(() => Assert.Contains("No applications are waiting for review", page.Text()));
+        Assert.Contains("No challenges are waiting for review", page.Text());
+        Assert.Contains("No conversations are waiting for an Admin", page.Text());
     }
 
     [Fact]

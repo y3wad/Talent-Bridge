@@ -249,7 +249,7 @@ input::-ms-reveal { display: none; } /* Edge adds an eye of its own */
 .side-nav { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .side-nav a {
   display: flex; align-items: center; gap: 12px;
-  padding: 11px 14px; border-radius: 12px;
+  min-height: 48px; padding: 10px 14px; border-radius: 12px; line-height: 1.4; /* two lines of a long English text stay close */
   font-weight: 500; color: var(--text-light); transition: background .2s, color .2s;
 }
 .side-nav a svg { width: 20px; height: 20px; }

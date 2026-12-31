@@ -76,9 +76,9 @@
                 }
                 <form @onsubmit="SendAsync">
                   @LinkField
-                  <p class="hint">@L.T("بعد التسليم يثبت أعضاء الفريق حتى النتيجة، وتُلغى الدعوات التي لم يُرد عليها.", "After you send it, the members stay as they are until the result, and invitations without an answer are cancelled.")</p>
+                  <p class="hint">@L.T("بعد التسليم يثبت أعضاء الفريق حتى النتيجة، وتُلغى الدعوات التي لم يُرد عليها.", "After you submit it, the members stay as they are until the result, and invitations without an answer are cancelled.")</p>
                   @ProblemBox
-                  <button type="submit" class="btn btn-primary btn-lg" disabled="@(working || TooSmall || ApiProblem.Blocks(problem, Time))"><Icon Name="send" />@L.T("تسليم الحل", "Send the solution")</button>
+                  <button type="submit" class="btn btn-primary btn-lg" disabled="@(working || TooSmall || ApiProblem.Blocks(problem, Time))"><Icon Name="send" />@L.T("تسليم الحل", "Submit the solution")</button>
                 </form>
               </section>
           }
@@ -86,7 +86,7 @@
           {
               <section class="empty-box">
                 <Icon Name="hourglass" />
-                <h2>@L.T("انتهى التحدي قبل تسليم حل", "The challenge ended before a solution was sent")</h2>
+                <h2>@L.T("انتهى التحدي قبل تسليم حل", "The challenge ended before a solution was submitted")</h2>
                 <a href="challenges" class="btn btn-primary">@L.T("تحديات أخرى", "Other challenges")</a>
               </section>
           }
@@ -147,7 +147,7 @@
                 else
                 {
                     <p class="sent-link"><a href="@submission.SolutionUrl" target="_blank" rel="noopener noreferrer" dir="ltr">@submission.SolutionUrl</a> <Icon Name="external-link" /></p>
-                    <p class="hint">@L.T("سُلّم في", "Sent on") @When(submission.SubmittedAt)</p>
+                    <p class="hint">@L.T("سُلّم في", "Submitted on") @When(submission.SubmittedAt)</p>
                     @if (submission.CanChange(Clock.UtcNow))
                     {
                         <button type="button" class="btn btn-outline" @onclick="StartChanging"><Icon Name="pencil" />@L.T("تغيير الرابط", "Replace the link")</button>
@@ -178,7 +178,7 @@
           @if (challenge is not null)
           {
               <section class="ss-card">
-                <h2><Icon Name="list-checks" />@L.T("المطلوب تسليمه", "What to hand in")</h2>
+                <h2><Icon Name="list-checks" />@L.T("المطلوب تسليمه", "What to submit")</h2>
                 <ul class="crit">@foreach (var item in challenge.Deliverables) {<li><bdi>@item</bdi></li>}</ul>
               </section>
               <section class="ss-card">
@@ -210,7 +210,7 @@
     {
         { HasResult: true } => L.T("نتيجة الحل", "Your result"),
         not null => L.T("الحل", "Your solution"),
-        null => L.T("تسليم الحل", "Send your solution"),
+        null => L.T("تسليم الحل", "Submit your solution"),
     };
 
     private string ResultTitle => submission!.Status switch
@@ -245,7 +245,7 @@
     {
         var done = s.HasResult ? 3 : 1;
         var reviewing = s.Status is SubmissionStatus.UnderReview or SubmissionStatus.Evaluated;
-        string[] steps = [L.T("تم التسليم", "Solution sent"), L.T("قيد التقييم", "Under review"), L.T("النتيجة", "Result")];
+        string[] steps = [L.T("تم التسليم", "Solution submitted"), L.T("قيد التقييم", "Under review"), L.T("النتيجة", "Result")];
         return steps.Select((text, i) => (text, i < done ? "done" : i == done && reviewing ? "now" : ""));
     }
 

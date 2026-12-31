@@ -43,7 +43,7 @@
             </div>
             @if (solutions.Count == 0)
             {
-                <p class="panel-empty">@L.T("لم ترسل حلاً بعد.", "You have not sent a solution yet.") <a href="challenges">@L.T("تصفّح التحديات", "Find a challenge")</a></p>
+                <p class="panel-empty">@L.T("لم ترسل حلاً بعد.", "You have not submitted a solution yet.") <a href="challenges">@L.T("تصفّح التحديات", "Find a challenge")</a></p>
             }
             <ul class="row-list">
               @foreach (var solution in solutions.OrderByDescending(s => s.SubmittedAt).Take(Most))
@@ -115,7 +115,7 @@
     private (string, string?)[] Numbers =>
     [
         (L.T("تحديات شاركت فيها", "Challenges joined"), L.Number(teams!.Count)),
-        (L.T("حلول أرسلتها", "Solutions sent"), L.Number(solutions!.Count)),
+        (L.T("حلول أرسلتها", "Solutions submitted"), L.Number(solutions!.Count)),
         (L.T("ظهرت نتيجتها", "With a result"), L.Number(solutions.Count(s => s.HasResult))),
         (L.T("مرات الفوز", "Wins"), L.Number(Wins.Count())),
     ];

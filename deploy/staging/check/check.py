@@ -34,7 +34,9 @@ def check(page):
         page.fill("#email", os.environ["CHECK_EMAIL"], timeout=WAIT)
         page.fill("#password", os.environ["CHECK_PASSWORD"], timeout=WAIT)
         page.click(".login-form button[type=submit]", timeout=WAIT)
-        page.wait_for_url("**/dashboard", timeout=WAIT)
+        page.wait_for_url(lambda url: url.split("?")[0].endswith(("/dashboard", "/welcome")), timeout=WAIT)
+        if "/welcome" in page.url:  # a student's first sign-in starts with the profile
+            page.goto(SITE + "/dashboard", timeout=WAIT)
         expect(page.locator(".signout-btn").first).to_be_visible(timeout=WAIT)
         print(f"OK: {step} ({page.title()})")
 

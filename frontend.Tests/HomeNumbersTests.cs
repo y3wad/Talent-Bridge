@@ -77,7 +77,7 @@ public class HomeNumbersTests
 
         // two charts, each with its own scale, and every value in the table
         var charts = page.FindAll(".week-chart");
-        Assert.Equal(["Students who registered Total: 330", "Solutions sent Total: 12"], charts.Select(c => Shown.Words(c.QuerySelector("figcaption")!.TextContent)));
+        Assert.Equal(["Students who registered Total: 330", "Solutions submitted Total: 12"], charts.Select(c => Shown.Words(c.QuerySelector("figcaption")!.TextContent)));
         Assert.Equal(["0", "20", "40", "60"], charts[0].QuerySelectorAll(".grid-line").Select(l => l.TextContent));
         Assert.Equal(["0", "1", "2"], charts[1].QuerySelectorAll(".grid-line").Select(l => l.TextContent));
         var bars = charts[0].QuerySelectorAll(".bar").Select(b => b.GetAttribute("style")).ToList();
@@ -124,7 +124,7 @@ public class HomeNumbersTests
         rig.Refuse(Numbers, HttpStatusCode.InternalServerError, "An unexpected error occurred.");
         var page = rig.Open<CompanyDashboard>();
         page.WaitForAssertion(() => Assert.True(page.HasButton("Try again")));
-        Assert.Contains("No offer waits for an answer.", page.Text());
+        Assert.Contains("No offers are waiting for an answer.", page.Text());
 
         rig.Answer(Numbers, Samples.OfCompany);
         page.Button("Try again").Click();
@@ -219,7 +219,7 @@ public class HomeNumbersTests
         Assert.Contains("Data engineer", text);
         Assert.Contains("No answer: 1", text);
         Assert.DoesNotContain("Systems analyst", text); // everybody has answered
-        Assert.Contains("Solutions that wait for a result", text); // a company looks, its evaluators score
+        Assert.Contains("Solutions waiting for a result", text); // a company looks, its evaluators score
         Assert.Contains("1 to score", text);
     }
 }

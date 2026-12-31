@@ -10,12 +10,12 @@
 else
 {
     <section class="panel">
-      <h2><Icon Name="scale" />@(Scores ? L.T("للتقييم الآن", "To score now") : L.T("حلول تنتظر النتيجة", "Solutions that wait for a result"))</h2>
+      <h2><Icon Name="scale" />@(Scores ? L.T("للتقييم الآن", "To score now") : L.T("حلول تنتظر النتيجة", "Solutions waiting for a result"))</h2>
       @if (over.Count == 0)
       {
           <p class="panel-empty">@(Scores
-            ? L.T("لا شيء ينتظرك. تظهر هنا التحديات التي انتهت مهلتها ووصلتها حلول.", "Nothing waits for you. Challenges whose deadline has passed appear here with their solutions.")
-            : L.T("لا شيء ينتظر. تظهر هنا التحديات التي انتهت مهلتها ووصلتها حلول، حتى يختار المقيّمون الفائز.", "Nothing waits. Challenges whose deadline has passed appear here with their solutions, until the evaluators choose the winner."))</p>
+            ? L.T("لا شيء ينتظرك. تظهر هنا التحديات التي انتهت مهلتها ووصلتها حلول.", "Nothing is waiting for you. Challenges whose deadline has passed appear here with their solutions.")
+            : L.T("لا شيء ينتظر. تظهر هنا التحديات التي انتهت مهلتها ووصلتها حلول، حتى يختار المقيّمون الفائز.", "Nothing is waiting. Challenges whose deadline has passed appear here with their solutions, until the evaluators choose the winner."))</p>
       }
       <ul class="row-list">
         @foreach (var (challenge, solutions) in over)

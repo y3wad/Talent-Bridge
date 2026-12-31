@@ -86,7 +86,7 @@
             <h2><Icon Name="calendar-range" />@L.T("الجدول الزمني", "Timeline")</h2>
             <ol class="timeline">
               <li class="done"><span class="t-dot"><Icon Name="check" /></span><div><strong>@L.T("نشر التحدي", "Challenge posted")</strong><small>@Day(challenge.CreatedAt)</small></div></li>
-              <li class="@(running ? "now" : "done")"><span class="t-dot">@if (!running) {<Icon Name="check" />}</span><div><strong>@L.T("آخر موعد لتسليم الحل", "Last day to send a solution")</strong><small>@When(challenge.Deadline)</small></div></li>
+              <li class="@(running ? "now" : "done")"><span class="t-dot">@if (!running) {<Icon Name="check" />}</span><div><strong>@L.T("آخر موعد لتسليم الحل", "Last day to submit a solution")</strong><small>@When(challenge.Deadline)</small></div></li>
               <li class="@(running ? "" : "now")"><span class="t-dot"></span><div><strong>@L.T("التقييم وإعلان الفائز", "Evaluation and winner")</strong><small>@L.T("بعد إغلاق التحدي", "After the challenge closes")</small></div></li>
             </ol>
           </section>
@@ -102,7 +102,7 @@
                 <a href="@($"team/{team.Id}")" class="btn btn-primary btn-block"><Icon Name="users-round" />@L.T("فتح صفحة الفريق", "Open the team")</a>
                 @if (team.Stage is TeamStage.Forming)
                 {
-                    <a href="@($"team/{team.Id}/solution")" class="btn btn-outline btn-block"><Icon Name="send" />@L.T("تسليم الحل", "Send the solution")</a>
+                    <a href="@($"team/{team.Id}/solution")" class="btn btn-outline btn-block"><Icon Name="send" />@L.T("تسليم الحل", "Submit the solution")</a>
                 }
                 else if (team.SubmissionId is not null)
                 {

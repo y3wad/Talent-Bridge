@@ -52,7 +52,7 @@ public class ProfileTests
         var page = Ready(rig.Open<Profile>());
 
         Assert.Equal("Sara Ahmad", Shown.Words(page.Find("h1").TextContent));
-        Assert.Equal(["Challenges joined 2", "Solutions sent 2", "With a result 1", "Wins 1"], Numbers(page));
+        Assert.Equal(["Challenges joined 2", "Solutions submitted 2", "With a result 1", "Wins 1"], Numbers(page));
         Assert.Equal(["Name Sara Ahmad", "Email s@uni.example", "University Example University", "College Engineering", $"Major {rig.Sample.Colleges[0].Majors[0].Name}"], Facts(page));
         Assert.Equal($"team/{Samples.TeamId}/solution", page.Find(".win h3 a").GetAttribute("href"));
         Assert.Contains("500", page.Text(".win"));
@@ -69,7 +69,7 @@ public class ProfileTests
         var page = Ready(rig.Open<Profile>());
 
         Assert.Contains(text, page.Text());
-        Assert.Contains("You have not sent a solution yet.", page.Text());
+        Assert.Contains("You have not submitted a solution yet.", page.Text());
     }
 
     [Fact]

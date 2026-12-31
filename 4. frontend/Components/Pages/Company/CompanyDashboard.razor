@@ -56,12 +56,12 @@
       }
       <section class="panel">
         <div class="panel-head">
-          <h2><Icon Name="briefcase" />@L.T("عروض عمل تنتظر رد الطلاب", "Job offers that wait for an answer")</h2>
+          <h2><Icon Name="briefcase" />@L.T("عروض عمل تنتظر رد الطلاب", "Job offers waiting for an answer")</h2>
           <a href="company/offers" class="btn btn-outline">@L.T("كل العروض", "All offers")</a>
         </div>
         @if (Waiting.Count == 0)
         {
-            <p class="panel-empty">@L.T("لا عرض ينتظر رداً. ترسل العروض من صفحة الحل أو بالبريد الإلكتروني.", "No offer waits for an answer. You send offers from the page of a solution, or by email address.")</p>
+            <p class="panel-empty">@L.T("لا عرض ينتظر رداً. ترسل العروض من صفحة الحل أو بالبريد الإلكتروني.", "No offers are waiting for an answer. You send offers from the page of a solution, or by email address.")</p>
         }
         <ul class="row-list">
           @foreach (var offer in Waiting.Take(Most))

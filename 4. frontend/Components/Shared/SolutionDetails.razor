@@ -33,7 +33,7 @@ else
         <h1 @ref="title" tabindex="-1"><bdi>@solution.Team.Name</bdi></h1>
         <p class="row-facts">
           <span><Icon Name="target" /><a href="@ChallengeAddress"><bdi>@solution.Challenge.Title</bdi></a></span>
-          <span><Icon Name="calendar" />@L.T("سُلّم في", "Sent on") @When(solution.SubmittedAt)</span>
+          <span><Icon Name="calendar" />@L.T("سُلّم في", "Submitted on") @When(solution.SubmittedAt)</span>
         </p>
       </div>
       <span class="stage @solution.Status.Color()">@L.ReviewLabel(solution.Status)</span>

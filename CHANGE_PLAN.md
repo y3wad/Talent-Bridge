@@ -482,6 +482,8 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 43. **The real site (D133), files done 31 Dec 2026, not on the VM yet** (deployment and the website; nothing in the backend's code). `docker-compose.production.yml`, `docker-compose.showcase.yml` and `deploy/production/` install the site on the user's Azure VM behind Pangolin: no published port, a memory limit for each container, the invented test data, 20 emails a day and a backup every night. The website sends `www` to the site's own name. `.env.example` has empty values. A new workflow, *Real site*, tries all of it on GitHub.
     - Rules of the user for the VM: ask before anything about SSH or the firewall and before deleting anything; no sudo (the user runs those commands); touch only TalentBridge's own containers, networks and volumes; never change or restart Pangolin or anything in `/opt/pangolin`; never clean up the whole server; never read or print `.env`.
     - Before real students: everything in "From the showcase to real students" (`backend/Readme.md`).
+44. **Website texts, part 1 done 31 Dec 2026** (frontend only). The user's corrections: the footer, the menus ("Challenges and solutions", "Evaluators and representatives"), the registration, "waiting for" on the dashboards, "submit" for solutions everywhere, and the card about AI on the home page. A long menu text takes two lines in English and was checked at six widths from 320 to 1920 pixels.
+    - Part 2, open: the comparison of all other English texts with the Arabic. The user gets the list (old → new) and approves it before anything changes.
 
 ## Documentation audit (26 Dec 2026)
 

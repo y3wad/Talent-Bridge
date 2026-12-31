@@ -86,7 +86,7 @@
                   </div>
                   <div class="project-side">
                     <span class="due @(IsUrgent(team.Challenge.Deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(team.Challenge.Deadline)</span>
-                    <a href="@($"team/{team.Id}/solution")" class="mini-btn"><Icon Name="send" />@L.T("تسليم الحل", "Send the solution")</a>
+                    <a href="@($"team/{team.Id}/solution")" class="mini-btn"><Icon Name="send" />@L.T("تسليم الحل", "Submit the solution")</a>
                   </div>
                 </article>
             }
@@ -95,7 +95,7 @@
 
       <section class="box">
         <div class="box-head">
-          <h2><Icon Name="sparkles" />@(recommended is { Source: Newest } ? L.T("أحدث التحديات", "Newest challenges") : L.T("تحديات مقترحة لك", "Challenges for you"))</h2>
+          <h2><Icon Name="sparkles" />@(recommended is { Source: Newest } ? L.T("أحدث التحديات", "Latest challenges") : L.T("تحديات مقترحة لك", "Challenges for you"))</h2>
           <a href="challenges" class="box-link">@L.T("كل التحديات", "All challenges") <Icon Name="arrow-left" /></a>
         </div>
         @if (recommended is null)
@@ -128,10 +128,10 @@
       @if (teams is not null)
       {
           <section class="box">
-            <div class="box-head"><h2><Icon Name="award" />@L.T("أحدث النتائج", "Newest results")</h2></div>
+            <div class="box-head"><h2><Icon Name="award" />@L.T("أحدث النتائج", "Latest results")</h2></div>
             @if (!submissions.Any(s => s.HasResult))
             {
-                <p class="empty-box small">@L.T("تظهر هنا نتيجة كل حل تسلّمونه، مع ملاحظات المقيّمين.", "The result of each solution you send appears here, with the evaluators' feedback.")</p>
+                <p class="empty-box small">@L.T("تظهر هنا نتيجة كل حل تسلّمونه، مع ملاحظات المقيّمين.", "The result of each solution you submit appears here, with the evaluators' feedback.")</p>
             }
             else
             {

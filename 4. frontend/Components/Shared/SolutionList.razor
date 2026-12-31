@@ -11,7 +11,7 @@
   else if (Solutions.Count == 0)
   {
       <p class="panel-empty">@(Challenge.IsRunning(Clock.UtcNow)
-          ? L.T("لم يصل أي حل بعد. يستطيع الطلاب التسليم حتى آخر موعد.", "No solution yet. Students can send one until the deadline.")
+          ? L.T("لم يصل أي حل بعد. يستطيع الطلاب التسليم حتى آخر موعد.", "No solution yet. Students can submit one until the deadline.")
           : L.T("انتهى التحدي دون أن يصل أي حل.", "The challenge ended without a solution."))</p>
   }
   else

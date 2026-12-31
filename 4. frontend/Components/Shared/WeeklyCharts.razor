@@ -7,13 +7,13 @@
   <h2><Icon Name="chart-no-axes-column" />@L.T("آخر 12 أسبوعاً", "The last 12 weeks")</h2>
   <div class="week-charts">
     @Chart(L.T("طلاب سجّلوا", "Students who registered"), w => w.Registrations, Noun.Student)
-    @Chart(L.T("حلول أُرسلت", "Solutions sent"), w => w.Submissions, Noun.Solution)
+    @Chart(L.T("حلول أُرسلت", "Solutions submitted"), w => w.Submissions, Noun.Solution)
   </div>
   <details>
     <summary>@L.T("عرض الأرقام في جدول", "Show the numbers in a table")</summary>
     <div class="week-table">
       <table>
-        <thead><tr><th scope="col">@L.T("الأسبوع الذي يبدأ في", "Week that starts on")</th><th scope="col">@L.T("طلاب سجّلوا", "Students who registered")</th><th scope="col">@L.T("حلول أُرسلت", "Solutions sent")</th></tr></thead>
+        <thead><tr><th scope="col">@L.T("الأسبوع الذي يبدأ في", "Week that starts on")</th><th scope="col">@L.T("طلاب سجّلوا", "Students who registered")</th><th scope="col">@L.T("حلول أُرسلت", "Solutions submitted")</th></tr></thead>
         <tbody>
           @foreach (var week in Weeks.Reverse())
           {

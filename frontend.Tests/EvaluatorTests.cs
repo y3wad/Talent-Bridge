@@ -326,7 +326,7 @@ public class EvaluatorTests
         var page = rig.Answer("api/challenges", Samples.Page()).Open<EvaluatorDashboard>();
 
         page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".panel-empty").Count));
-        Assert.Contains("Nothing waits for you.", page.Text(".panel-empty"));
+        Assert.Contains("Nothing is waiting for you.", page.Text(".panel-empty"));
     }
 
     [Fact]

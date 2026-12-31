@@ -27,7 +27,7 @@
   {
       <section class="panel">
         <div class="panel-head">
-          <h2><Icon Name="id-card" />@L.T("طلبات بطاقة بانتظار المراجعة", "ID applications that wait")</h2>
+          <h2><Icon Name="id-card" />@L.T("طلبات بطاقة بانتظار المراجعة", "ID applications waiting for review")</h2>
           @if (applications.Count > Most)
           {
               <a href="admin/applications" class="btn btn-outline">@L.T("كلها", "All of them"): @L.Number(applications.Count)</a>
@@ -35,7 +35,7 @@
         </div>
         @if (applications.Count == 0)
         {
-            <p class="panel-empty">@L.T("لا طلب ينتظر المراجعة.", "No application waits for review.")</p>
+            <p class="panel-empty">@L.T("لا طلب ينتظر المراجعة.", "No applications are waiting for review.")</p>
         }
         <ul class="row-list">
           @foreach (var application in applications.Take(Most))
@@ -47,7 +47,7 @@
 
       <section class="panel">
         <div class="panel-head">
-          <h2><Icon Name="clipboard-check" />@L.T("تحديات بانتظار المراجعة", "Challenges that wait for review")</h2>
+          <h2><Icon Name="clipboard-check" />@L.T("تحديات بانتظار المراجعة", "Challenges waiting for review")</h2>
           @if (challenges.Total > challenges.Items.Count)
           {
               <a href="admin/challenges" class="btn btn-outline">@L.T("كلها", "All of them"): @L.Number(challenges.Total)</a>
@@ -55,7 +55,7 @@
         </div>
         @if (challenges.Items.Count == 0)
         {
-            <p class="panel-empty">@L.T("لا تحدٍ ينتظر المراجعة. تُفحص التحديات تلقائياً عند نشرها، ويصل إلى هنا ما لم يُفحص.", "No challenge waits. Challenges are checked automatically when they are posted; those that could not be checked appear here.")</p>
+            <p class="panel-empty">@L.T("لا تحدٍ ينتظر المراجعة. تُفحص التحديات تلقائياً عند نشرها، ويصل إلى هنا ما لم يُفحص.", "No challenges are waiting for review. Challenges are checked automatically when they are posted; those that could not be checked appear here.")</p>
         }
         <ul class="row-list">
           @foreach (var challenge in challenges.Items)
@@ -83,7 +83,7 @@
         </div>
         @if (conversations.Count == 0)
         {
-            <p class="panel-empty">@L.T("لا محادثة تنتظر مسؤولاً.", "No conversation waits for an Admin.")</p>
+            <p class="panel-empty">@L.T("لا محادثة تنتظر مسؤولاً.", "No conversations are waiting for an Admin.")</p>
         }
         <ul class="row-list">
           @foreach (var thread in conversations.Take(Most))

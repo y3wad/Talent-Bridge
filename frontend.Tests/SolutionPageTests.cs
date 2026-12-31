@@ -71,7 +71,7 @@ public class SolutionPageTests
         var page = Open(rig);
 
         Assert.Contains("This challenge needs 2 members at least, and your team has fewer.", page.Text(".notice"));
-        Assert.True(page.Button("Send the solution").HasAttribute("disabled"));
+        Assert.True(page.Button("Submit the solution").HasAttribute("disabled"));
         page.Find("#solution-link").Change("https://code.example/pulse");
         page.Find(".ss-form form").Submit(); // Enter in the field
         Assert.Empty(rig.Calls(Send));
@@ -84,7 +84,7 @@ public class SolutionPageTests
         rig.Refuse($"api/challenges/{Samples.ChallengeId}", HttpStatusCode.NotFound, "Challenge not found."); // closed for students without a solution
         var page = Open(rig);
 
-        Assert.Contains("The challenge ended before a solution was sent", page.Text(".empty-box"));
+        Assert.Contains("The challenge ended before a solution was submitted", page.Text(".empty-box"));
         Assert.False(page.Has("#solution-link"));
     }
 
