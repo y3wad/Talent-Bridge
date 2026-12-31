@@ -23,13 +23,13 @@
            Match="NavLinkMatch.All": "university" is active only on /university itself, not on /university/... *@
         <nav class="side-nav">
             <NavLink href="university" Match="NavLinkMatch.All"><Icon Name="layout-dashboard" /><span>@L.T("لوحة التحكم", "Dashboard")</span></NavLink>
-            <NavLink href="university/challenges"><Icon Name="target" /><span>@L.T("التحديات والحلول", "Challenges")</span></NavLink>
+            <NavLink href="university/challenges"><Icon Name="target" /><span>@L.T("التحديات والحلول", "Challenges and solutions")</span></NavLink>
             <NavLink href="university/new-challenge"><Icon Name="circle-plus" /><span>@L.T("نشر تحدٍ جديد", "Post a challenge")</span></NavLink>
             <NavLink href="university/requests"><Icon Name="inbox" /><span>@L.T("طلبات الفرق", "Team requests")</span> @if (Counts.Requests > 0) { <span class="nav-count">@L.Number(Counts.Requests)</span> }</NavLink>
             <NavLink href="university/students"><Icon Name="graduation-cap" /><span>@L.T("الطلاب", "Students")</span></NavLink>
             <NavLink href="university/transfers"><Icon Name="arrow-up-down" /><span>@L.T("نقل التخصص", "Major transfers")</span> @if (Counts.Transfers > 0) { <span class="nav-count">@L.Number(Counts.Transfers)</span> }</NavLink>
             <NavLink href="university/colleges"><Icon Name="book-open" /><span>@L.T("الكليات والتخصصات", "Colleges and majors")</span></NavLink>
-            <NavLink href="university/people"><Icon Name="users-round" /><span>@L.T("المقيّمون والممثلون", "Evaluators")</span></NavLink>
+            <NavLink href="university/people"><Icon Name="users-round" /><span>@L.T("المقيّمون والممثلون", "Evaluators and representatives")</span></NavLink>
             <NavLink href="university/support"><Icon Name="message-circle" /><span>@L.T("الدعم", "Support")</span></NavLink>
             <NavLink href="university/profile"><Icon Name="landmark" /><span>@L.T("ملف الجامعة", "University profile")</span></NavLink>
             <NavLink href="university/settings"><Icon Name="settings" /><span>@L.T("الإعدادات", "Settings")</span></NavLink>
@@ -37,8 +37,8 @@
 
         <div class="help-card">
             <span class="help-icon"><Icon Name="lightbulb" /></span>
-            <h4>@L.T("الفرق تنتظر ردك", "Teams wait for you")</h4>
-            <p>@L.T("لا يمثّل الفريق الجامعة إلا بعد موافقتك. رد على الطلب قبل أن تظهر نتيجة التحدي.", "A team represents the university only after you approve. Answer before the challenge has its result.")</p>
+            <h4>@L.T("الفرق تنتظر ردك", "Teams are waiting for your answer")</h4>
+            <p>@L.T("لا يمثّل الفريق الجامعة إلا بعد موافقتك. رد على الطلب قبل أن تظهر نتيجة التحدي.", "A team represents the university only after you approve. Answer before the challenge's result is announced.")</p>
             <a href="university/requests" class="btn btn-primary btn-block"><Icon Name="inbox" /><span>@L.T("طلبات الفرق", "Team requests")</span></a>
         </div>
     </aside>

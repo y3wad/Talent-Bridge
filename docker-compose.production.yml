@@ -1,0 +1,64 @@
+# The real site on its own VM, behind Pangolin (D133): added to docker-compose.yml by deploy/production/production.sh, which
+# sets the variables used here; see backend/Readme.md, "The real site". docker-compose.showcase.yml adds what is only for
+# the time before real students.
+#
+# No port is published. Visitors reach the website through Pangolin's Docker network, and nothing else is on that network.
+services:
+  # The limits fit a VM with 8 GB that also runs Pangolin (about 0.5 GB). Together 6.3 GB; the containers that run once are
+  # done before the AI services start.
+  db:
+    mem_limit: 768m
+
+  migrate:
+    mem_limit: 512m
+
+  backend:
+    mem_limit: 768m
+    ports: !reset []
+
+  frontend:
+    mem_limit: 768m
+    ports: !reset []
+    # The containers start one after the other, each when the one before it is ready:
+    # db, migrate, backend, frontend, ai-models, text-ai, id-ai.
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      # www goes to the site's own name. The first name is the one the image's health check asks for.
+      AllowedHosts: ${SITE_HOST};www.${SITE_HOST}
+      Site__Host: ${SITE_HOST}
+      # Only Pangolin tells the website a visitor's address (D71). The backend believes only the website.
+      ForwardedHeaders__KnownNetworks__0: ${PANGOLIN_SUBNET:?production.sh reads it from Docker}
+    networks:
+      talentbridge:
+      pangolin:
+        # In Pangolin the target of the site is http://talentbridge:8080.
+        aliases: [talentbridge]
+
+  ai-models:
+    mem_limit: 512m
+    depends_on:
+      frontend:
+        condition: service_healthy
+
+  # When the site needs the processors, the AI services get a small share of them; otherwise they may use both.
+  text-ai:
+    mem_limit: 1536m
+    cpu_shares: 256
+
+  id-ai:
+    mem_limit: 2560m
+    cpu_shares: 256
+    depends_on:
+      text-ai:
+        condition: service_healthy
+    environment:
+      # Reads the text on a card. It needs a processor with AVX2, and most of this memory.
+      ID_AI_OCR: "true"
+
+networks:
+  # Pangolin's own network: only the website joins it. It is never made, changed or removed from here.
+  pangolin:
+    name: ${PANGOLIN_NETWORK:?Set PANGOLIN_NETWORK in deploy/production/site.env}
+    external: true

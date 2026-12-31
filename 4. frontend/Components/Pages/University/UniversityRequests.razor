@@ -15,8 +15,8 @@
     <div>
       <h1><Icon Name="inbox" />@L.T("طلبات الفرق", "Team requests")</h1>
       <p>@(Session.Account?.IsLead == true
-          ? L.T("فرق من طلاب الجامعة تطلب أن تمثّلها في تحدٍ. ترد عليها أنت أو ممثلو كلية قائد الفريق.", "Teams of your students that ask to represent the university in a challenge. You answer them, or the representatives of the team leader's college do.")
-          : L.T("فرق تطلب أن تمثّل الجامعة في تحدٍ، وقائدها من طلاب كليتك.", "Teams that ask to represent the university in a challenge, led by a student of your college."))</p>
+          ? L.T("فرق من طلاب الجامعة تطلب أن تمثّلها في تحدٍ. ترد عليها أنت أو ممثلو كلية قائد الفريق.", "Teams of your students that request to represent the university in a challenge. You answer them, or the representatives of the team leader's college do.")
+          : L.T("فرق تطلب أن تمثّل الجامعة في تحدٍ، وقائدها من طلاب كليتك.", "Teams that request to represent the university in a challenge, led by a student of your college."))</p>
     </div>
   </div>
 
@@ -35,7 +35,7 @@
   {
       <section class="empty-box">
         <Icon Name="@(tab == Waiting ? "circle-check" : "inbox")" />
-        <h2>@(tab == Waiting ? L.T("لا طلب ينتظر ردك", "No request waits for your answer") : L.T("لا توجد طلبات هنا", "No requests here"))</h2>
+        <h2>@(tab == Waiting ? L.T("لا طلب ينتظر ردك", "No requests are waiting for your answer") : L.T("لا توجد طلبات هنا", "No requests here"))</h2>
         @if (tab == Waiting)
         {
             <p>@L.T("يرسل قائد الفريق الطلب من صفحة فريقه، إذا كان جميع أعضائه من طلاب الجامعة.", "A team leader sends one from the team's page, when all of its members are students of the university.")</p>
@@ -72,7 +72,7 @@
 
     private IEnumerable<(string Value, string Icon, string Text)> Tabs =>
     [
-        (Waiting, "hourglass", L.T("تنتظر الرد", "Waiting")), (Approved, "circle-check", L.T("تمت الموافقة عليها", "Approved")),
+        (Waiting, "hourglass", L.T("تنتظر الرد", "Waiting for an answer")), (Approved, "circle-check", L.T("تمت الموافقة عليها", "Approved")),
         (Declined, "circle-x", L.T("مرفوضة", "Declined")), (Unanswered, "clock", L.T("انتهت دون رد", "Ended without an answer")),
     ];
 

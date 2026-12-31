@@ -12,7 +12,7 @@
   <div class="page-title">
     <div>
       <h1><Icon Name="id-card" />@L.T("طلبات البطاقة الجامعية", "ID applications")</h1>
-      <p>@L.T("طلاب جامعات غير شريكة سجّلوا بصورة بطاقتهم. يبدأ حساب الطالب عند قبول طلبه.", "Students of universities that are not partners, who registered with a picture of their ID. An account starts when its application is approved.")</p>
+      <p>@L.T("طلاب جامعات غير شريكة سجّلوا بصورة بطاقتهم. يبدأ حساب الطالب عند قبول طلبه.", "Students of universities that are not partners, who registered with a picture of their ID. A student's account starts when their application is approved.")</p>
     </div>
   </div>
 
@@ -41,7 +41,7 @@
       <section class="empty-box">
         <Icon Name="@(search is not null ? "search-x" : tab == Waiting ? "circle-check" : "inbox")" />
         <h2>@(search is not null ? L.T("لا نتائج لهذا البحث", "Nothing matches this search")
-            : tab == Waiting ? L.T("لا طلب ينتظر المراجعة", "No application waits for review")
+            : tab == Waiting ? L.T("لا طلب ينتظر المراجعة", "No applications are waiting for review")
             : L.T("لا طلبات هنا", "No applications here"))</h2>
       </section>
   }

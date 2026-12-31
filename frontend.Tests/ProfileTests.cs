@@ -52,7 +52,7 @@ public class ProfileTests
         var page = Ready(rig.Open<Profile>());
 
         Assert.Equal("Sara Ahmad", Shown.Words(page.Find("h1").TextContent));
-        Assert.Equal(["Challenges joined 2", "Solutions sent 2", "With a result 1", "Wins 1"], Numbers(page));
+        Assert.Equal(["Challenges joined 2", "Solutions submitted 2", "Results received 1", "Wins 1"], Numbers(page));
         Assert.Equal(["Name Sara Ahmad", "Email s@uni.example", "University Example University", "College Engineering", $"Major {rig.Sample.Colleges[0].Majors[0].Name}"], Facts(page));
         Assert.Equal($"team/{Samples.TeamId}/solution", page.Find(".win h3 a").GetAttribute("href"));
         Assert.Contains("500", page.Text(".win"));
@@ -62,14 +62,14 @@ public class ProfileTests
 
     [Theory]
     [InlineData(true, "Choose your major")]
-    [InlineData(false, "Your major is checked against your student ID.")]
+    [InlineData(false, "Your major is set according to your university ID.")]
     public void Without_a_major_the_profile_says_how_to_get_one(bool mayChoose, string text)
     {
         using var rig = new StudentRig().Answer(Me, Samples.Profile() with { MayChooseMajor = mayChoose });
         var page = Ready(rig.Open<Profile>());
 
         Assert.Contains(text, page.Text());
-        Assert.Contains("You have not sent a solution yet.", page.Text());
+        Assert.Contains("You have not submitted a solution yet.", page.Text());
     }
 
     [Fact]
@@ -97,8 +97,8 @@ public class ProfileTests
             .Answer($"api/challenges/{closed.Id}/submissions", new[] { s.Win, s.Solution with { Id = 72 } });
         var page = Ready(rig.Open<CompanyProfile>());
 
-        Assert.Equal(["Open challenges 12", "With a winner 3", "Solutions received 45", "Job offers accepted 8"], Numbers(page));
-        Assert.Equal(["Name Example Company", "Type Company", "City Amman", "Here since 26 November 2026"], Facts(page));
+        Assert.Equal(["Open challenges 12", "Challenges with a winner 3", "Solutions received 45", "Job offers accepted 8"], Numbers(page));
+        Assert.Equal(["Name Example Company", "Type Company", "City Amman", "On the platform since 26 November 2026"], Facts(page));
         Assert.Equal(["company/new-challenge", "company/challenges", $"company/challenges/{Samples.ChallengeId}", "company/solutions/70", "company/support/new", "company/people"],
             page.FindAll("main a").Select(a => a.GetAttribute("href"))); // no colleges, and only the solution that won
         Assert.Contains("Samer Ali", page.Text(".plain-list"));
@@ -126,7 +126,7 @@ public class ProfileTests
     public void Without_the_numbers_the_profile_shows_a_dash()
     {
         using var rig = new CompanyRig().Refuse("api/statistics", HttpStatusCode.InternalServerError, "Oops");
-        Assert.Equal(["Open challenges –", "With a winner –", "Solutions received –", "Job offers accepted –"], Numbers(Ready(rig.Open<CompanyProfile>())));
+        Assert.Equal(["Open challenges –", "Challenges with a winner –", "Solutions received –", "Job offers accepted –"], Numbers(Ready(rig.Open<CompanyProfile>())));
 
         rig.Refuse("api/organizations/9", HttpStatusCode.InternalServerError, "Oops");
         var page = rig.Open<CompanyProfile>();
@@ -159,7 +159,7 @@ public class ProfileTests
         var page = Ready(rig.Open<AdminProfile>());
 
         Assert.Equal("Huda Salem", Shown.Words(page.Find("h1").TextContent));
-        Assert.Equal(["Your open conversations 1", "Closed ones 1", "Admins 2"], Numbers(page)); // Report is nobody's, one Admin is disabled
+        Assert.Equal(["Your open conversations 1", "Closed conversations 1", "Platform admins 2"], Numbers(page)); // Report is nobody's, one Admin is disabled
         Assert.Equal(["Name Huda Salem", "Job title Moderator", $"Email {Samples.Admin}", "Account type Platform admin"], Facts(page));
         Assert.Equal("admin/support/61", Assert.Single(page.FindAll(".row-card a")).GetAttribute("href"));
     }

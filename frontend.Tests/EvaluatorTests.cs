@@ -97,7 +97,7 @@ public class EvaluatorTests
 
         page.WaitForAssertion(() => Assert.Contains("91/100", page.Text(".own-score")));
         Assert.Equal(["91", "Clear demo", "Shorter text"], new[] { "score", "whatWorkedWell", "whatToImprove" }.Select(f => rig.Sent(Scores, f)));
-        page.WaitForAssertion(() => Assert.True(page.HasButton("Choose as the winner")));
+        page.WaitForAssertion(() => Assert.True(page.HasButton("Choose this solution as the winner")));
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public class EvaluatorTests
         var page = Open(rig.Answer(Others, Array.Empty<object>()), Solution(rig, SubmissionStatus.Evaluated, 80), Score(4, 30, "Omar Zaid", 70), Score(5, 31, name, 90));
         Assert.Contains("90/100", page.Text(".own-score"));
 
-        page.Button("Change my score").Click();
+        page.Button("Edit my score").Click();
         Assert.Equal(("90", "The demo worked"), (page.Find("#s-score").GetAttribute("value"), page.Find("#s-worked").GetAttribute("value") ?? page.Find("#s-worked").TextContent));
         rig.Answer("api/evaluations/5", Score(5, 31, name, 60));
         Fill(page, score: "60");
@@ -139,11 +139,11 @@ public class EvaluatorTests
         using var rig = new EvaluatorRig();
         var name = rig.Sample.CompanyDetails.Evaluators[0].Name;
         var page = Open(rig.Answer(Others, Array.Empty<object>()), Solution(rig, SubmissionStatus.Evaluated, 80), Score(4, 30, name, 80));
-        page.Button("Change my score").Click();
+        page.Button("Edit my score").Click();
         rig.Refuse("api/evaluations/4", HttpStatusCode.Forbidden, "Only the evaluator who wrote it can change an evaluation.");
         Fill(page);
 
-        page.WaitForAssertion(() => Assert.Contains("Only the evaluator who wrote it", page.Text(".api-problem")));
+        page.WaitForAssertion(() => Assert.Contains("This score is from a colleague with the same name.", page.Text(".api-problem")));
         Assert.Contains("Clear demo", page.Find("#s-worked").GetAttribute("value") ?? page.Find("#s-worked").TextContent); // still there
         rig.On(Scores, call => call.Method == HttpMethod.Get
             ? FakeApi.Json(HttpStatusCode.OK, Samples.Json(new[] { Score(4, 30, name, 80), Score(6, 31, name, 91) }))
@@ -189,7 +189,7 @@ public class EvaluatorTests
         Assert.Contains(rig.Rig.JSInterop.Invocations, i => i.Identifier == "tb.showResult");
         Assert.False(page.Has("#s-score"));
 
-        page.Button("Change the reason").Click();
+        page.Button("Edit the reason").Click();
         page.Find("#r-reason").Change("   ");
         rig.Answer($"{One}/rejection-feedback", rejected with { RejectionFeedback = null }).Answer(One, rejected with { RejectionFeedback = null });
         page.Find(".decision-form").Submit();
@@ -208,7 +208,7 @@ public class EvaluatorTests
         var page = Open(rig, mine, Score(4, 30, "Omar Zaid", 80));
 
         page.WaitForAssertion(() => Assert.Equal(["evaluator/solutions/71", "evaluator/solutions/72"], page.FindAll(".waiting a").Select(a => a.GetAttribute("href"))));
-        Assert.False(page.HasButton("Choose as the winner"));
+        Assert.False(page.HasButton("Choose this solution as the winner"));
     }
 
     [Fact]
@@ -219,7 +219,7 @@ public class EvaluatorTests
         rig.Answer(Others, new[] { mine, Other(rig, 71, "Horizon", SubmissionStatus.Evaluated, 92.5) });
         var page = Open(rig, mine, Score(4, 30, "Omar Zaid", 80));
         page.WaitForAssertion(() => Assert.Contains("This solution has a higher average: Horizon · 92.5/100", page.Text(".notice")));
-        page.Button("Choose as the winner").Click();
+        page.Button("Choose this solution as the winner").Click();
 
         page.Find("#w-0-type").Change("Cash");
         Assert.True(page.Find("#w-0-amount").HasAttribute("required"));
@@ -248,7 +248,7 @@ public class EvaluatorTests
         Assert.Equal(["For the team", "Three months"], sent.EnumerateArray().Select(r => r.GetProperty("description").GetString()));
         Assert.Equal(1500.5m, sent[0].GetProperty("amount").GetDecimal());
         Assert.True(!sent[1].TryGetProperty("amount", out var none) || none.ValueKind == JsonValueKind.Null);
-        Assert.False(page.HasButton("Change my score"));
+        Assert.False(page.HasButton("Edit my score"));
         Assert.Contains(rig.Rig.JSInterop.Invocations, i => i.Identifier == "tb.showResult");
     }
 
@@ -258,8 +258,8 @@ public class EvaluatorTests
         using var rig = new EvaluatorRig();
         var mine = Solution(rig, SubmissionStatus.Evaluated, 80);
         var page = Open(rig.Answer(Others, new[] { mine }), mine, Score(4, 30, "Omar Zaid", 80));
-        page.WaitForAssertion(() => Assert.True(page.HasButton("Choose as the winner")));
-        page.Button("Choose as the winner").Click();
+        page.WaitForAssertion(() => Assert.True(page.HasButton("Choose this solution as the winner")));
+        page.Button("Choose this solution as the winner").Click();
         page.Find("#w-0-text").Change("A certificate");
         rig.Refuse($"{One}/winner", HttpStatusCode.Conflict, "This challenge already has a winner.").Answer(One, mine with { Status = SubmissionStatus.NotSelected });
 
@@ -311,7 +311,7 @@ public class EvaluatorTests
         var page = rig.Open<EvaluatorDashboard>();
 
         page.WaitForAssertion(() => Assert.Equal(["3", "2", "6", "1"], page.FindAll(".row-card h3").Select(h => Shown.Words(h.TextContent)))); // another college's, a finished and a won one are not there
-        Assert.Equal(["Ready for the winner", "2 to score", "1 to score"], page.FindAll(".row-card .stage").Select(s => Shown.Words(s.TextContent)));
+        Assert.Equal(["Ready to choose the winner", "2 to score", "1 to score"], page.FindAll(".row-card .stage").Select(s => Shown.Words(s.TextContent)));
         // The third was closed a day before its deadline
         Assert.Equal(["Ended on", "Ended on", "Closed before its deadline"], page.FindAll(".row-card .row-facts span:nth-child(2)").Take(3)
             .Select(s => Shown.Words(s.TextContent)).Select(s => s.StartsWith("Ended on ") ? "Ended on" : s));
@@ -326,7 +326,7 @@ public class EvaluatorTests
         var page = rig.Answer("api/challenges", Samples.Page()).Open<EvaluatorDashboard>();
 
         page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".panel-empty").Count));
-        Assert.Contains("Nothing waits for you.", page.Text(".panel-empty"));
+        Assert.Contains("Nothing is waiting for you.", page.Text(".panel-empty"));
     }
 
     [Fact]
@@ -375,9 +375,9 @@ public class EvaluatorTests
             rig.Answer(Others, new[] { Other(rig, 71, team, status == SubmissionStatus.Evaluated ? SubmissionStatus.Evaluated : SubmissionStatus.Submitted, 95) });
             var page = Open(rig, Solution(rig, status, 90), status is SubmissionStatus.Submitted or SubmissionStatus.UnderReview ? [] : [mine]);
             Read(page);
-            foreach (var press in new[] { sample.T("تعديل تقييمي", "Change my score"), sample.T("رفض الحل", "Reject the solution"), sample.T("تعديل السبب", "Change the reason"), sample.T("اختيار هذا الحل فائزاً", "Choose as the winner") })
+            foreach (var press in new[] { sample.T("تعديل تقييمي", "Edit my score"), sample.T("رفض الحل", "Reject the solution"), sample.T("تعديل السبب", "Edit the reason"), sample.T("اختيار هذا الحل فائزاً", "Choose this solution as the winner") })
             {
-                if (press == sample.T("اختيار هذا الحل فائزاً", "Choose as the winner") && status == SubmissionStatus.Evaluated)
+                if (press == sample.T("اختيار هذا الحل فائزاً", "Choose this solution as the winner") && status == SubmissionStatus.Evaluated)
                     page.WaitForAssertion(() => Assert.True(page.HasButton(press)));
                 if (page.HasButton(press))
                     page.Button(press).Click();

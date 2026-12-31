@@ -74,7 +74,7 @@ public class SupportTests
         Assert.Contains("2 messages", page.Text(".row-facts"));
         Assert.DoesNotContain("Example Company", page.Text(".row-facts")); // it is always the own one
         Assert.Equal("company/support/61", page.Find(".row-card h2 a").GetAttribute("href"));
-        Assert.DoesNotContain("Nobody took them", page.Text(".pill-tabs"));
+        Assert.DoesNotContain("Not taken yet", page.Text(".pill-tabs"));
 
         var closed = Ready(rig.OpenAt<CompanySupport>("company/support?show=closed"), ".row-card");
         Assert.Equal(["A question about rewards"], Subjects(closed));
@@ -290,7 +290,7 @@ public class SupportTests
 
         await Send(page, "One more thing");
 
-        page.WaitForAssertion(() => Assert.Contains("This thread is closed.", page.Text("[role=alert]")));
+        page.WaitForAssertion(() => Assert.Contains("The conversation was closed", page.Text("[role=alert]")));
         Assert.Equal("One more thing", rig.Rig.JSInterop.Invocations.Single(call => call.Identifier == "tb.giveBack").Arguments[1]);
         Assert.True(page.Find(".chat-form").HasAttribute("hidden")); // closed meanwhile, and the text is still in it
         Assert.Contains("start a new one", page.Text(".chat .notice"));
@@ -356,11 +356,11 @@ public class SupportTests
         rig.Answer($"{Threads}/62/assign", rig.Sample.Report with { AssignedAdmin = new(1, "Huda Salem") });
         var page = Chat(rig, 62);
 
-        page.Button("Take it").Click();
+        page.Button("Take the conversation").Click();
 
         page.WaitForAssertion(() => Assert.Contains("Handled by Huda Salem", page.Text(".row-facts")));
         Assert.Null(rig.Sent($"{Threads}/62/assign", "adminId"));
-        Assert.False(page.HasButton("Take it"));
+        Assert.False(page.HasButton("Take the conversation"));
         Assert.Equal("Open", page.Text(".support-head .stage"));
     }
 
@@ -370,17 +370,17 @@ public class SupportTests
         using var rig = Admin();
         rig.Answer($"{One}/assign", rig.Sample.Talk with { AssignedAdmin = new(2, "Omar Nabil") });
         var page = Chat(rig);
-        Assert.False(page.HasButton("Take it")); // it is already the own one
+        Assert.False(page.HasButton("Take the conversation")); // it is already the own one
 
         page.WaitForElement(".support-actions .mini-btn");
-        page.Button("Give it to a colleague").Click();
+        page.Button("Assign to a colleague").Click();
         Assert.Equal(["Choose...", "Omar Nabil"], page.FindAll("#support-colleague option").Select(o => o.TextContent)); // not the disabled one
         page.Find("#support-colleague").Change("2");
         page.Find(".support-choice").Submit();
 
         page.WaitForAssertion(() => Assert.Contains("Handled by Omar Nabil", page.Text(".row-facts")));
         Assert.Equal("2", rig.Sent($"{One}/assign", "adminId"));
-        Assert.True(page.HasButton("Take it"));
+        Assert.True(page.HasButton("Take the conversation"));
     }
 
     [Fact]
@@ -394,7 +394,7 @@ public class SupportTests
         page.WaitForAssertion(() => Assert.Equal("Closed", page.Text(".support-head .stage")));
         Assert.True(page.Find(".chat-form").HasAttribute("hidden"));
         Assert.Contains("Reopen it to write in it", page.Text(".chat .notice"));
-        Assert.False(page.HasButton("Give it to a colleague"));
+        Assert.False(page.HasButton("Assign to a colleague"));
 
         page.Button("Reopen it").Click();
         page.WaitForAssertion(() => Assert.False(page.Find(".chat-form").HasAttribute("hidden")));
@@ -410,7 +410,7 @@ public class SupportTests
 
         page.Button("Move").Click();
         page.WaitForAssertion(() => Assert.Equal(["The whole university", "Engineering", "Science"], page.FindAll("#support-place option").Select(o => o.TextContent)));
-        Assert.True(page.Button("Move it").HasAttribute("disabled")); // it is there already
+        Assert.True(page.Find(".support-choice button[type=submit]").HasAttribute("disabled")); // it is there already
         page.Find("#support-place").Change("12");
         page.Find(".support-choice").Submit();
 
@@ -431,7 +431,7 @@ public class SupportTests
         var page = Ready(rig.Open<UniversityConversation>(62), ".support-actions");
         Assert.False(page.HasButton("Move"));
 
-        page.Button("Hand it to the whole university").Click();
+        page.Button("Transfer to the whole university").Click();
         Assert.Empty(rig.Calls($"{Threads}/62/scope"));
         page.Find(".confirm-yes").Click();
 
@@ -447,7 +447,7 @@ public class SupportTests
         using var rig = University();
         rig.Answer($"{Threads}/62/scope", rig.Sample.Report with { College = null, UniversityWide = true });
         var page = Ready(rig.Open<UniversityConversation>(62), ".support-actions");
-        Assert.False(page.HasButton("Hand it to the whole university"));
+        Assert.False(page.HasButton("Transfer to the whole university"));
 
         page.Button("Move").Click();
         page.WaitForAssertion(() => Assert.Equal(3, page.FindAll("#support-place option").Count));

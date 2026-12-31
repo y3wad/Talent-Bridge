@@ -17,7 +17,7 @@
   {
       <ProfileHead Name="@account.Name" Person="true" Line="@account.RoleLabel(L)" Facts="@([("mail", account.Email), .. Works is { } place ? [("landmark", place)] : Array.Empty<(string, string)>()])"
                    Numbers="@([(L.T("حلول قيّمتها", "Solutions scored"), L.Number(done.Evaluated)), (L.T("تنتظر التقييم", "Waiting to be scored"), L.Number(done.ToEvaluate))])">
-        <a href="evaluator/challenges" class="btn btn-primary"><Icon Name="target" />@L.T("التحديات والحلول", "Challenges")</a>
+        <a href="evaluator/challenges" class="btn btn-primary"><Icon Name="target" />@L.T("التحديات والحلول", "Challenges and solutions")</a>
         <a href="evaluator/settings" class="btn btn-outline"><Icon Name="settings" />@L.T("الإعدادات", "Settings")</a>
       </ProfileHead>
 
@@ -32,7 +32,7 @@
               <dt>@L.T("الجهة", "Organization")</dt><dd><bdi>@organization</bdi></dd>
           }
         </dl>
-        <p class="small-note">@L.T("يعدّل ممثلو جهتك اسمك ويديرون حسابك.", "Your organization's representatives can correct your name and manage your account.")</p>
+        <p class="small-note">@L.T("يعدّل ممثلو جهتك اسمك ويديرون حسابك.", "Your organization's representatives can change your name and manage your account.")</p>
       </section>
       <MyPictures />
   }

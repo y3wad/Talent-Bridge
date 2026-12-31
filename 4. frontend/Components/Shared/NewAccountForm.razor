@@ -16,8 +16,8 @@
     <div class="input-box"><Icon Name="mail" /><input id="@Id-email" type="email" dir="ltr" maxlength="256" required autocomplete="off" @bind="email"></div>
   </div>
   <div class="field">
-    <label for="@Id-password">@L.T("كلمة المرور الأولى", "First password") <span class="req">*</span></label>
-    <p class="hint">@L.T("اقتُرحت لك كلمة عشوائية. سلّمها لصاحب الحساب وحده.", "A random one is suggested. Give it only to the owner of the account.")</p>
+    <label for="@Id-password">@L.T("كلمة المرور الأولى", "Initial password") <span class="req">*</span></label>
+    <p class="hint">@L.T("اقتُرحت لك كلمة عشوائية. سلّمها لصاحب الحساب وحده.", "A random password is suggested. Give it only to the account's owner.")</p>
     <NewPasswordInput @ref="newPassword" Id="@($"{Id}-password")" @bind-Value="password" Shown="true" Autocomplete="off" ForSomebodyElse="true" Email="@email" Name="@name" />
   </div>
   @if (WithJob)
@@ -36,7 +36,7 @@
             <option value="">@L.T("اختر...", "Choose...")</option>
             @if (LeadPossible)
             {
-                <option value="@Lead">@L.T("الممثل الرئيسي للجامعة", "The university's lead")</option>
+                <option value="@Lead">@L.T("الممثل الرئيسي للجامعة", "The university's lead representative")</option>
             }
             @foreach (var college in Colleges)
             {

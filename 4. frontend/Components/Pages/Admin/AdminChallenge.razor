@@ -76,9 +76,9 @@
                     <button type="button" class="btn btn-primary btn-block" disabled="@working" @onclick="OpenAsync"><Icon Name="check" />@L.T("فتح التحدي", "Open the challenge")</button>
                     <form @onsubmit="BlockAsync">
                       <div class="field">
-                        <label for="block-reason">@L.T("أو احجبه، واكتب السبب", "Or block it, and say why") <span class="req">*</span></label>
+                        <label for="block-reason">@L.T("أو احجبه، واكتب السبب", "Or block it, and give the reason") <span class="req">*</span></label>
                         <div class="input-box textarea-box"><Icon Name="message-square" /><textarea id="block-reason" dir="auto" rows="4" maxlength="2000" required aria-describedby="block-hint" @bind="reason"></textarea></div>
-                        <p class="hint" id="block-hint">@L.T("تقرأ الجهة هذا النص، وتستطيع بعده تعديل التحدي.", "The organization reads this, and can then change the challenge.")</p>
+                        <p class="hint" id="block-hint">@L.T("تقرأ الجهة هذا النص، وتستطيع بعده تعديل التحدي.", "The organization reads this, and can then edit the challenge.")</p>
                       </div>
                       <button type="submit" class="btn btn-outline btn-block" disabled="@working"><Icon Name="ban" />@L.T("حجب التحدي", "Block the challenge")</button>
                     </form>
@@ -89,7 +89,7 @@
               {
                   <section class="panel decision">
                     <h2><Icon Name="scale" />@L.T("القرار", "Your decision")</h2>
-                    <p class="small-note">@L.T("إن كان الحجب خطأ، فافتح التحدي للطلاب. وإلا فعلى الجهة تعديله أولاً.", "If blocking it was a mistake, open the challenge to students. Otherwise the organization has to change it first.")</p>
+                    <p class="small-note">@L.T("إن كان الحجب خطأ، فافتح التحدي للطلاب. وإلا فعلى الجهة تعديله أولاً.", "If blocking it was a mistake, open the challenge to students. Otherwise the organization has to edit it first.")</p>
                     <ConfirmButton Class="btn btn-primary btn-block" Disabled="working" Question="@L.T("فتح التحدي للطلاب؟", "Open it to students?")" Answer="@L.T("فتح", "Open")" OnConfirmed="UnblockAsync"><Icon Name="check" />@L.T("إلغاء الحجب", "Unblock")</ConfirmButton>
                     <ApiProblem Error="problem" OnRetryAllowed="StateHasChanged" />
                   </section>
@@ -98,11 +98,11 @@
               <ChallengeFacts Challenge="challenge" OnFieldsChanged="FieldsChanged" />
 
               <section class="panel">
-                <h2><Icon Name="pencil" />@L.T("تعديل التحدي", "Change the challenge")</h2>
+                <h2><Icon Name="pencil" />@L.T("تعديل التحدي", "Edit the challenge")</h2>
                 <p class="small-note">@(IsOver
-                    ? L.T("تستطيع الإدارة وحدها تعديل تحدٍ مغلق، ويبقى مغلقاً.", "Only an Admin can change a closed challenge. It stays closed.")
-                    : L.T("لا يُفحص تعديل الإدارة، ويُفتح التحدي به للطلاب فوراً.", "An Admin's change is not checked, and it opens the challenge to students at once."))</p>
-                <button type="button" class="btn btn-outline btn-block" @onclick="() => editing = true"><Icon Name="pencil" />@L.T("تعديل", "Change")</button>
+                    ? L.T("تستطيع الإدارة وحدها تعديل تحدٍ مغلق، ويبقى مغلقاً.", "Only a platform admin can edit a closed challenge. It stays closed.")
+                    : L.T("لا يُفحص تعديل الإدارة، ويُفتح التحدي به للطلاب فوراً.", "A platform admin's change is not checked, and it opens the challenge to students at once."))</p>
+                <button type="button" class="btn btn-outline btn-block" @onclick="() => editing = true"><Icon Name="pencil" />@L.T("تعديل", "Edit")</button>
               </section>
 
               @if (challenge.Status == ChallengeStatus.Open)

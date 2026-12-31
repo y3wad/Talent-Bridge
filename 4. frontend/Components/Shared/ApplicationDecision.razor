@@ -33,8 +33,8 @@
         }
         <fieldset class="choices">
           <legend>@L.T("جامعة الطالب", "The student's university") <span class="req">*</span></legend>
-          <label class="@(addNew == false ? "on" : "")"><input type="radio" name="a-uni" value="listed" required checked="@(addNew == false)" @onchange="() => ChooseAsync(false)"><Icon Name="landmark" />@L.T("من القائمة", "One of the list")</label>
-          <label class="@(addNew == true ? "on" : "")"><input type="radio" name="a-uni" value="new" required checked="@(addNew == true)" @onchange="() => ChooseAsync(true)"><Icon Name="circle-plus" />@L.T("إضافتها جامعة جديدة", "Add it as a new one")</label>
+          <label class="@(addNew == false ? "on" : "")"><input type="radio" name="a-uni" value="listed" required checked="@(addNew == false)" @onchange="() => ChooseAsync(false)"><Icon Name="landmark" />@L.T("من القائمة", "From the list")</label>
+          <label class="@(addNew == true ? "on" : "")"><input type="radio" name="a-uni" value="new" required checked="@(addNew == true)" @onchange="() => ChooseAsync(true)"><Icon Name="circle-plus" />@L.T("إضافتها جامعة جديدة", "Add it as a new university")</label>
         </fieldset>
         @if (addNew == true)
         {
@@ -56,7 +56,7 @@
         }
         else if (majors is { Count: 0 })
         {
-            <p class="hint">@L.T("لا تخصصات لهذه الجامعة بعد. يحدّد ممثلها الرئيسي أو مشرف تخصص الطالب لاحقاً.", "This university has no majors yet. Its lead representative or an Admin sets the student's major later.")</p>
+            <p class="hint">@L.T("لا تخصصات لهذه الجامعة بعد. يحدّد ممثلها الرئيسي أو مشرف تخصص الطالب لاحقاً.", "This university has no majors yet. Its lead representative or a platform admin sets the student's major later.")</p>
         }
         else if (majors is not null)
         {
@@ -71,7 +71,7 @@
               }
               else
               {
-                  <p class="hint">@L.T("لم يختر الطالب تخصصاً. إن لم يظهر في البطاقة فاتركه، ويحدّده ممثل الجامعة الرئيسي أو مشرف لاحقاً.", "The student did not choose one. Leave it empty if the card does not show it: the lead representative or an Admin sets it later.")</p>
+                  <p class="hint">@L.T("لم يختر الطالب تخصصاً. إن لم يظهر في البطاقة فاتركه، ويحدّده ممثل الجامعة الرئيسي أو مشرف لاحقاً.", "The student did not choose one. Leave it empty if the card does not show it: the lead representative or a platform admin sets it later.")</p>
               }
             </div>
         }
@@ -81,7 +81,7 @@
 
   <form class="decision-form" @onsubmit="RejectAsync">
     <div class="field">
-      <label for="a-note">@L.T("أو ارفض الطلب، واكتب السبب", "Or reject it, and say why") <span class="req">*</span></label>
+      <label for="a-note">@L.T("أو ارفض الطلب، واكتب السبب", "Or reject it, and give the reason") <span class="req">*</span></label>
       <div class="input-box textarea-box"><Icon Name="message-square" /><textarea id="a-note" dir="auto" rows="4" maxlength="@VerificationResponse.MaxNoteLength" required aria-describedby="a-note-hint" @bind="note"></textarea></div>
       <p class="hint" id="a-note-hint">@L.T("يقرأه الطالب عند الدخول ببريده وكلمة مروره، ويستطيع بعده تقديم طلب جديد.", "The student reads it when signing in with their email and password, and can then apply again.")</p>
     </div>

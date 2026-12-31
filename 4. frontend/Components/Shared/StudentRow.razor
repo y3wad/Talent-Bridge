@@ -20,7 +20,7 @@
     }
     @if (Waiting is not null)
     {
-        <span class="stage orange">@L.T("ينتظر النقل إلى", "Transfer asked to") <bdi>@Waiting.To.Major.Name</bdi></span>
+        <span class="stage orange">@L.T("ينتظر النقل إلى", "Waiting for a transfer to") <bdi>@Waiting.To.Major.Name</bdi></span>
     }
   </div>
   <div class="person-actions">
@@ -46,11 +46,11 @@
               {
                   if (Waiting is not null)
                   {
-                      <p class="notice error"><Icon Name="circle-alert" />@L.T("لهذا الطالب طلب نقل ينتظر الرد. ألغه أولاً من صفحة نقل التخصص.", "A transfer of this student already waits. Cancel it first under Major transfers.")</p>
+                      <p class="notice error"><Icon Name="circle-alert" />@L.T("لهذا الطالب طلب نقل ينتظر الرد. ألغه أولاً من صفحة نقل التخصص.", "This student already has a transfer waiting for an answer. Cancel it first under Major transfers.")</p>
                   }
                   else
                   {
-                      <p class="hint">@L.T("هذا التخصص في كلية أخرى:", "This major is in another college:") <bdi>@other.Name</bdi>. @L.T("يقرر ممثلوها، ويبقى تخصص الطالب كما هو حتى يقبلوا.", "Its representatives decide, and the student keeps the present major until they accept.")</p>
+                      <p class="hint">@L.T("هذا التخصص في كلية أخرى:", "This major is in another college:") <bdi>@other.Name</bdi>. @L.T("يقرر ممثلوها، ويبقى تخصص الطالب كما هو حتى يقبلوا.", "Its representatives decide, and the student keeps the current major until they accept.")</p>
                       <div class="field">
                         <label for="@FieldId-note">@L.T("ملاحظة لهم", "A note for them") <span class="optional">@L.T("(اختياري)", "(optional)")</span></label>
                         <div class="input-box textarea-box"><Icon Name="message-square" /><textarea id="@FieldId-note" dir="auto" rows="3" maxlength="@MajorTransferResponse.MaxNoteLength" @bind="note"></textarea></div>
@@ -59,14 +59,14 @@
               }
               else if (Waiting is not null && picked is not null)
               {
-                  <p class="hint">@L.T("يُلغى طلب النقل الذي ينتظر الرد.", "The transfer that waits is cancelled by this change.")</p>
+                  <p class="hint">@L.T("يُلغى طلب النقل الذي ينتظر الرد.", "This change cancels the transfer that is waiting for an answer.")</p>
               }
               @if (error is not null)
               {
                   <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
               }
               <div class="form-buttons">
-                <button type="submit" class="mini-btn" disabled="@(working || (ElsewhereIn is not null && Waiting is not null))"><Icon Name="@(ElsewhereIn is null ? "check" : "send")" />@(ElsewhereIn is null ? L.T("حفظ التخصص", "Save the major") : L.T("طلب النقل", "Ask for the transfer"))</button>
+                <button type="submit" class="mini-btn" disabled="@(working || (ElsewhereIn is not null && Waiting is not null))"><Icon Name="@(ElsewhereIn is null ? "check" : "send")" />@(ElsewhereIn is null ? L.T("حفظ التخصص", "Save the major") : L.T("طلب النقل", "Request the transfer"))</button>
                 <button type="button" class="mini-btn plain" disabled="@working" @onclick="Toggle">@L.T("إلغاء", "Cancel")</button>
               </div>
             </form>
@@ -104,7 +104,7 @@
     private readonly string FieldId = $"major-{Guid.NewGuid().ToString("N")[..8]}";
 
     private string Done => (Student.TeamCount, Student.SubmissionCount) == (0, 0) && Student.RewardCount + Student.JobOfferCount == 0
-        ? L.T("لا مشاركات بعد", "Nothing yet")
+        ? L.T("لا مشاركات بعد", "No participation yet")
         : string.Join(" · ", new[] { (Student.TeamCount, Noun.Team), (Student.SubmissionCount, Noun.Solution), (Student.RewardCount, Noun.Reward), (Student.JobOfferCount, Noun.JobOffer) }
             .Where(c => c.Item1 > 0).Select(c => L.Count(c.Item1, c.Item2)));
 

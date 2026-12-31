@@ -79,7 +79,7 @@ public class AdminChallengesTests
 
         var page = rig.OpenAt<AdminChallenges>("admin/challenges");
 
-        page.WaitForAssertion(() => Assert.Contains("Nothing waits for review", page.Text(".empty-box")));
+        page.WaitForAssertion(() => Assert.Contains("Nothing is waiting for review", page.Text(".empty-box")));
     }
 
     // ---------- one challenge ----------

@@ -38,7 +38,7 @@ else if (found.Items.Count == 0)
 {
     <section class="empty-box">
       <Icon Name="@(onlyUnread ? "check-check" : "bell-off")" />
-      <h2>@(onlyUnread ? L.T("قرأت كل الإشعارات", "You have read everything") : L.T("لا إشعارات بعد", "No notifications yet"))</h2>
+      <h2>@(onlyUnread ? L.T("قرأت كل الإشعارات", "You have read all your notifications") : L.T("لا إشعارات بعد", "No notifications yet"))</h2>
       @if (!onlyUnread)
       {
           <p>@WhatComes</p>
@@ -99,7 +99,7 @@ else if (Session.Account is { } account)
         { IsStudent: true } => L.T("تجد هنا الدعوات إلى الفرق، ونتائج الحلول، وعروض العمل.", "Invitations to teams, results of solutions and job offers appear here."),
         { IsRepresentative: true, AtUniversity: true } => L.T("تجد هنا طلبات الفرق والنقل، وقرارات المنصة في تحدياتك.", "Requests from teams, transfers, and the platform's decisions about your challenges appear here."),
         { IsRepresentative: true } => L.T("تجد هنا ردود الطلاب على عروضك، وقرارات المنصة في تحدياتك.", "Students' answers to your offers, and the platform's decisions about your challenges, appear here."),
-        _ => L.T("تجد هنا الحلول التي تنتظر تقييمك، وقرارات المنصة في تحدياتك.", "Solutions that wait for your score, and the platform's decisions about your challenges, appear here."),
+        _ => L.T("تجد هنا الحلول التي تنتظر تقييمك، وقرارات المنصة في تحدياتك.", "Solutions waiting for your score, and the platform's decisions about your challenges, appear here."),
     };
 
     protected override void OnInitialized()

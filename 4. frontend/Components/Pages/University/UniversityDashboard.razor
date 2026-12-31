@@ -28,15 +28,15 @@
   {
       <section class="panel">
         <div class="panel-head">
-          <h2><Icon Name="inbox" />@L.T("فرق تطلب تمثيل الجامعة", "Teams that ask to represent the university")</h2>
+          <h2><Icon Name="inbox" />@L.T("فرق تطلب تمثيل الجامعة", "Teams that request to represent the university")</h2>
           @if (requests.Count > 0)
           {
-              <a href="university/requests" class="btn btn-outline">@L.T("الرد على الطلبات", "Answer them"): @L.Number(requests.Count)</a>
+              <a href="university/requests" class="btn btn-outline">@L.T("الرد على الطلبات", "Answer the requests"): @L.Number(requests.Count)</a>
           }
         </div>
         @if (requests.Count == 0)
         {
-            <p class="panel-empty">@L.T("لا طلب ينتظر ردك.", "No request waits for your answer.")</p>
+            <p class="panel-empty">@L.T("لا طلب ينتظر ردك.", "No requests are waiting for your answer.")</p>
         }
         <ul class="row-list">
           @foreach (var request in requests.Take(Most))
@@ -61,12 +61,12 @@
           <h2><Icon Name="arrow-up-down" />@L.T("طلبات نقل التخصص", "Major transfers")</h2>
           @if (transfers.Count > 0)
           {
-              <a href="university/transfers" class="btn btn-outline">@L.T("الرد على الطلبات", "Answer them"): @L.Number(transfers.Count)</a>
+              <a href="university/transfers" class="btn btn-outline">@L.T("الرد على الطلبات", "Answer the requests"): @L.Number(transfers.Count)</a>
           }
         </div>
         @if (transfers.Count == 0)
         {
-            <p class="panel-empty">@L.T("لا نقل ينتظر ردك.", "No transfer waits for your answer.")</p>
+            <p class="panel-empty">@L.T("لا نقل ينتظر ردك.", "No transfers are waiting for your answer.")</p>
         }
         <ul class="row-list">
           @foreach (var transfer in transfers.Take(Most))
@@ -93,7 +93,7 @@
         </div>
         @if (challenges.Items.Count == 0)
         {
-            <p class="panel-empty">@L.T("لا تحدٍ مفتوح للجامعة الآن.", "The university has no open challenge now.")</p>
+            <p class="panel-empty">@L.T("لا تحدٍ مفتوح للجامعة الآن.", "The university has no open challenges right now.")</p>
         }
         <ul class="row-list">
           @foreach (var challenge in challenges.Items)

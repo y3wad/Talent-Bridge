@@ -8,10 +8,10 @@
 
 <section class="panel">
   <div class="panel-head">
-    <h2><Icon Name="shield-check" />@L.T("فريق الإدارة", "The Admins")</h2>
+    <h2><Icon Name="shield-check" />@L.T("فريق الإدارة", "Admin team")</h2>
     @if (admins is not null && !adding)
     {
-        <button type="button" class="mini-btn" @onclick="() => (adding, added) = (true, null)"><Icon Name="user-plus" />@L.T("إضافة مشرف", "Add an Admin")</button>
+        <button type="button" class="mini-btn" @onclick="() => (adding, added) = (true, null)"><Icon Name="user-plus" />@L.T("إضافة مشرف", "Add a platform admin")</button>
     }
   </div>
   @if (added is { } account)
@@ -20,7 +20,7 @@
   }
   @if (adding)
   {
-      <p class="notice warn"><Icon Name="shield-alert" /><span>@L.T("يستطيع المشرف كل ما تستطيعه أنت: الحسابات والتحديات وصور البطاقات. وعليه تفعيل التحقق بخطوتين عند أول دخول.", "An Admin can do everything you can: accounts, challenges and pictures of IDs. They have to set up two-factor at their first sign-in.")</span></p>
+      <p class="notice warn"><Icon Name="shield-alert" /><span>@L.T("يستطيع المشرف كل ما تستطيعه أنت: الحسابات والتحديات وصور البطاقات. وعليه تفعيل التحقق بخطوتين عند أول دخول.", "A platform admin can do everything you can: accounts, challenges and pictures of IDs. They have to set up two-step verification at their first sign-in.")</span></p>
       <NewAccountForm TPerson="StaffResponse" Id="new-admin" Path="api/admin/staff" WithJob="true" OnAdded="AddedAsync" OnCancelled="() => adding = false" />
   }
   @if (admins is null)

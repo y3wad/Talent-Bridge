@@ -239,7 +239,7 @@ public class UniversityTests
 
         Assert.Equal("?collegeId=11&search=sa", Assert.Single(rig.Calls(UniversityRig.Students)).Query);
         Assert.All(["Computer Engineering · Engineering", "2 teams · 1 solution · 1 reward"], text => Assert.Contains(text, Shown.Words(Row(page, "Sara Ahmad").TextContent)));
-        Assert.All(["No major yet", "Nothing yet", "Set the major"], text => Assert.Contains(text, Shown.Words(Row(page, "Rana Sami").TextContent)));
+        Assert.All(["No major yet", "No participation yet", "Set the major"], text => Assert.Contains(text, Shown.Words(Row(page, "Rana Sami").TextContent)));
 
         page.Find("#s-college").Change("none");
 
@@ -258,7 +258,7 @@ public class UniversityTests
         Assert.Equal("Students of Engineering", page.Text("h1"));
         Assert.False(page.Has("#s-college"));
         Assert.Equal("", Assert.Single(rig.Calls(UniversityRig.Students)).Query);
-        Assert.Contains("Transfer asked to Chemistry", Shown.Words(Row(page, "Sara Ahmad").TextContent));
+        Assert.Contains("Waiting for a transfer to Chemistry", Shown.Words(Row(page, "Sara Ahmad").TextContent));
     }
 
     [Fact]
@@ -269,7 +269,7 @@ public class UniversityTests
 
         var page = Students(rig, "university/students?page=25", 20);
 
-        Assert.Contains("500 students. Only the first 500 by name are read", page.Text(".found"));
+        Assert.Contains("500 students. These are the first 500 by name.", page.Text(".found"));
         Assert.Contains("Page 25 of 25", page.Text(".pager"));
     }
 
@@ -329,10 +329,10 @@ public class UniversityTests
         Pick(page, "chem", "Chemistry");
         Assert.Contains("This major is in another college: Science.", page.Text(".major-form"));
         page.Find(".major-form textarea").Change(" She asked for it ");
-        Assert.True(page.HasButton("Ask for the transfer"));
+        Assert.True(page.HasButton("Request the transfer"));
         page.Find(".major-form").Submit();
 
-        page.WaitForAssertion(() => Assert.Contains("transfer asked for: Chemistry (Science)", Shown.Words(Row(page, "Sara Ahmad").TextContent)));
+        page.WaitForAssertion(() => Assert.Contains("transfer requested to: Chemistry (Science)", Shown.Words(Row(page, "Sara Ahmad").TextContent)));
         Assert.Equal((Samples.Me, "120", "She asked for it"), (rig.Sent(UniversityRig.Transfers, "studentEmail"), rig.Sent(UniversityRig.Transfers, "toMajorId"), rig.Sent(UniversityRig.Transfers, "note")));
         Assert.Single(rig.Calls(direct));
     }
@@ -346,10 +346,10 @@ public class UniversityTests
 
         Pick(page, "chem", "Chemistry");
         Assert.Contains("Cancel it first", page.Text(".major-form"));
-        Assert.True(page.Button("Ask for the transfer").HasAttribute("disabled"));
+        Assert.True(page.Button("Request the transfer").HasAttribute("disabled"));
 
         Pick(page, "water", "Water Engineering");
-        Assert.Contains("The transfer that waits is cancelled by this change.", page.Text(".major-form"));
+        Assert.Contains("This change cancels the transfer that is waiting for an answer.", page.Text(".major-form"));
         Assert.False(page.Button("Save the major").HasAttribute("disabled"));
     }
 

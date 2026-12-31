@@ -1,0 +1,27 @@
+# Only while the real site shows invented data (D133): SHOWCASE=yes in deploy/production/site.env adds this file. Before real
+# students it is turned off, and all data are deleted; see backend/Readme.md, "From the showcase to real students".
+services:
+  backend:
+    environment:
+      # Emails to the invented people, whose addresses end in .test: the test data script reads their codes there. In memory
+      # only. The backend warns about this at every start.
+      Email__TestFolder: /data/test-emails
+      # The staging site uses the same account at the mail service, which allows 300 emails a day (D100).
+      EmailCodes__DailyTotal: "20"
+      EmailCodes__KeptForCodes: "10"
+    tmpfs:
+      - /data/test-emails:uid=1654,gid=1654,mode=0700
+
+  # A real browser that signs in through Pangolin with a test account. Started by the script; it exits when it is done.
+  check:
+    build: ./deploy/staging/check
+    image: talentbridge-check:${IMAGE_TAG:-latest}
+    profiles: [check]
+    mem_limit: 1g
+    environment:
+      SITE_URL: https://${SITE_HOST}
+      CHECK_EMAIL: ${CHECK_EMAIL:-}
+      CHECK_PASSWORD: ${CHECK_PASSWORD:-}
+    # To Pangolin on this VM, not around through the internet.
+    extra_hosts: ["${SITE_HOST}:host-gateway"]
+    networks: [talentbridge]

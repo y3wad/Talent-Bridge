@@ -88,9 +88,9 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D75 | Production configuration through environment variables | 17 Dec 2026 | Accepted |
 | D76 | Migrations run as a deploy step from a migrations bundle | 17 Dec 2026 | Accepted |
 | D77 | Health endpoint | 17 Dec 2026 | Accepted |
-| D78 | Docker images and a Compose file | 17 Dec 2026 | Accepted; extended by D99, changed by D111 |
-| D79 | Backups of the database and the ID files | 17 Dec 2026 | Accepted; extended by D99 |
-| D80 | Continuous integration on GitHub Actions | 17 Dec 2026 | Accepted; extended by D99 and D111 |
+| D78 | Docker images and a Compose file | 17 Dec 2026 | Accepted; extended by D99 and D133, changed by D111 |
+| D79 | Backups of the database and the ID files | 17 Dec 2026 | Accepted; extended by D99 and D133 |
+| D80 | Continuous integration on GitHub Actions | 17 Dec 2026 | Accepted; extended by D99, D111 and D133 |
 | D81 | Build output out of git | 17 Dec 2026 | Accepted |
 | D82 | Login limits count failures per email and address; bounded in-memory counters | 17 Dec 2026 | Accepted |
 | D83 | Faster tests: shared instances per limit configuration, slow limit tests marked, a fast local run | 17 Dec 2026 | Accepted; changed by D84 |
@@ -101,7 +101,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D88 | The frontend stays Blazor Server for the first release; it forwards each user's address to the API | 26 Dec 2026 | Accepted |
 | D89 | The frontend moves to .NET 10 | 26 Dec 2026 | Accepted |
 | D90 | Frontend sessions: refresh token in protected browser storage, access token in memory; persistent Data Protection keys | 26 Dec 2026 | Accepted; changed by D97 and D109 |
-| D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted; changed by D95, D98 and D110 |
+| D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted; changed by D95, D98 and D110, extended by D134 |
 | D92 | Change-password endpoint | 26 Dec 2026 | Accepted |
 | D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted; changed by D96, and on 29 Dec 2026: every feature before the release |
 | D94 | A short grace window for a refresh token that was just swapped | 26 Dec 2026 | Accepted; its known limitation solved by D97 |
@@ -109,18 +109,18 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D96 | No page with sample data or only one language in the release | 28 Dec 2026 | Accepted; changed on 29 Dec 2026: pages are finished, not taken out |
 | D97 | Duplicated tabs share one session on the frontend's server | 28 Dec 2026 | Accepted; changed by D109 |
 | D98 | Student registration: one form, the chosen university decides the way | 28 Dec 2026 | Accepted |
-| D99 | The website as a container, and a staging site on the test VM | 29 Dec 2026 | Accepted; extended by D108 and D122; changed by D127 |
+| D99 | The website as a container, and a staging site on the test VM | 29 Dec 2026 | Accepted; extended by D108, D122 and D133; changed by D127 |
 | D100 | A code confirms the email address before a registration or an ID application | 29 Dec 2026 | Accepted; extended by D103; changed by D122 |
 | D101 | The student's pages, and the major in `GET /api/auth/me` | 29 Dec 2026 | Accepted |
 | D102 | Student skills, profile and the setup walkthrough | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D103 | Forgot password | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
-| D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
+| D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026; the English subject changed by D134 |
 | D105 | Statistics on the dashboards | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D106 | A searchable list of all accounts for Admins | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D107 | Changing Admin profiles and representatives' names | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D108 | Two-factor self-reset for students and evaluators | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D109 | A closed tab stays signed out when it is reopened | 29 Dec 2026 | Accepted, built 30 Dec 2026 |
-| D110 | The API's error titles in Arabic | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
+| D110 | The API's error titles in Arabic | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026; extended by D134 |
 | D111 | AI models stored on the server | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D112 | Swagger: a summary and an example everywhere | 29 Dec 2026 | Accepted, built 30 Dec 2026 |
 | D113 | Pages for challenge checks, organizations, their people, and accounts | 29 Dec 2026 | Accepted |
@@ -142,6 +142,8 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D129 | The password standard | 30 Dec 2026 | Accepted |
 | D130 | Archiving an account, and deleting it permanently | 30 Dec 2026 | Accepted; completed by D132 |
 | D132 | Deleting a rejected ID application | 30 Dec 2026 | Accepted |
+| D133 | The real site: its own VM, behind Pangolin, first as a showcase | 31 Dec 2026 | Accepted |
+| D134 | The English texts say what the Arabic ones say, with one word for each thing | 31 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1039,6 +1041,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - `backend/Readme.md` has "Docker" (services, commands, settings, health check, first start, updates, break-glass, volumes, expected warnings) and "Reverse proxy" (the nginx settings, the three set-ups, why the published port stays on `127.0.0.1`, Cloudflare ranges).
 - **Extended by D99 (29 Dec 2026):** the website is a service of its own (`frontend`) with its own image, a health check and the volume `frontend-keys`. `IMAGE_TAG` and `AI_IMAGE_TAG` name the images, `latest` by default.
 - **Changed by D111 (30 Dec 2026):** the step `ai-models` puts the models into the volumes before the AI services start. These download nothing, and are on a network without internet access.
+- **Extended by D133 (31 Dec 2026):** `.env.example` has empty values, and two more Compose files describe the real site.
 
 ### D79. Backups of the database and the ID files
 - **Decision:** documented, not automated in code: a nightly `pg_dump` in custom format of the database, kept for 14 days and stored away from the database server, with a restore procedure (`pg_restore` into an empty database) to be tried at least once before release; the ID file volume is backed up on the same schedule. Backups are encrypted, and no backup is kept longer than the 30-day ID retention (D53), so deleted ID images and password hashes do not live on in old backups.
@@ -1056,6 +1059,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - Changed on 19 Dec 2026: the restore no longer decrypts to `db.dump` and `data.tar` on disk. It is a script (`talentbridge-restore <backup folder> <key file>`) with `set -euo pipefail` that streams `age -d` into `pg_restore` in the `db` container and into `tar -x` in a one-off `backend` container, and pipes the keep list straight into the orphan cleanup, so nothing decrypted is written to disk. Before anything is deleted it decrypts both files to `/dev/null`, so a wrong key or a damaged file stops the restore before it drops a running database. `pg_restore` from a pipe cannot use `-j`; for a large database the README says to decrypt to a file on an encrypted disk instead.
   - Tested on the staging VM on 19 Dec 2026 with fresh test data (a new age key pair, a new Admin with a new two-factor secret, a new image and planted file; 31 tables, 64 rows) and the README scripts unchanged except the backup script's paths. Wrong key, whole script: exit 1 at the decrypt check (`no identity matched any of the recipients`), the database empty (0 tables), the backend not started, no file volumes created. Wrong key, step 2's pipe alone after `dropdb`/`createdb` under `set -euo pipefail`: exit 1, the database empty (0 tables). Then the script with the right key in the same project (the README's "run the whole script again"): exit 0; no file written on the host (home, `/tmp`, `/var/tmp`, `/dev/shm`) or in the `db` container during the restore. The six checks again: `/health` 200 with the database Healthy; all 31 tables with the same row counts; both earlier refresh tokens refused (401); the Admin signed in with password and a TOTP code; the Admin opened the ID image (200, same SHA-256), still Pending; the planted file removed, the real image kept; folders owned by `app`, mode 700. Both projects removed with `down -v`; env files, keys and backups shredded.
 - **Extended by D99 (29 Dec 2026):** the two scripts are files now, `deploy/backup.sh` and `deploy/restore.sh`, and include the website's Data Protection keys.
+- **Extended by D133 (31 Dec 2026):** on the real site the backup runs every night by itself.
 
 ### D80. Continuous integration on GitHub Actions
 - **Decision:** a workflow in `.github/workflows/` runs on every push and pull request: it builds the backend and runs `backend.Tests` against a PostgreSQL 18 service container (`TALENTBRIDGE_TEST_CONNECTION`), and builds the three Docker images (the AI images only when `ai/` or the Dockerfiles change, because they are large). Secrets are not needed: the tests use their own dummy keys.
@@ -1072,6 +1076,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Extended by D99 (29 Dec 2026):** a job *Frontend image* builds the website's image and starts it behind nginx; *Backend images* also checks `docker-compose.staging.yml` and the scripts in `deploy/`.
 - **Extended (29 Dec 2026):** a failed run shows its reason on its public page, because the logs need a sign-in: the names of the failed tests, or what the containers said. The nginx image is downloaded in up to three tries. The occasion: the first run with D101 failed twice and showed only that something had failed. One test read the backend's source files and took the first record with a name that two parts of the backend use (`CategoryRef`); the files come in another order on Linux. The same commit passed the steps of *Frontend image* on the staging VM, so that job most likely failed while downloading nginx.
 - **Extended by D111 (30 Dec 2026):** `ai-images.yml` has one job, which builds the three AI images, downloads the models, and starts both services without internet access. It also runs when `docker-compose.yml` changes.
+- **Extended by D133 (31 Dec 2026):** a workflow of its own, *Real site*, installs the real site behind a stand-in for Pangolin, only when the files for it change.
 
 ### D81. Build output out of git
 - **Decision:** `bin/` and `obj/` folders are never committed; `.gitignore` already ignores them (`[Bb]in/`, `[Oo]bj/`). The 62 build files committed under `4. frontend/bin` and `4. frontend/obj` are removed from git with `git rm --cached` (they stay on disk); nothing else in the frontend changes, and the frontend's author is told so that their next pull is clean.
@@ -1214,6 +1219,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Changed by D95 (28 Dec 2026):** the short message follows the language of the page. In English: an English message by status, then the API's title. In Arabic: as before. `ApiError.Message(L)` replaces `ArabicMessage`. An open error changes language with the page.
 - **Changed by D98 (28 Dec 2026):** on an Arabic page, the API's titles for sign-in, registration and the ID application are in Arabic too (`Api/ApiTitles.cs`). A title that is not in that list is still shown in English.
 - **Changed by D110 (30 Dec 2026):** every title that the API can answer with has its Arabic text, and a test fails when a new one has none. The messages on single fields are in plain words in both languages. A title that only names the status, such as "Not Found", is left out, because the message by status already says it.
+- **Extended by D134 (31 Dec 2026):** the English pages show about 110 of the API's titles in the site's own words.
 
 ### D92. Change-password endpoint
 - **Decision:** `POST /api/auth/password`, with a normal access token, changes the password of the signed-in account. The body has `currentPassword`, `newPassword` and, when two-factor authentication is on, `code` (from the authenticator app; a recovery code is not accepted). On success every refresh token of the account is revoked and the answer (200) is a new token pair, so this session goes on and every other one ends when its access token runs out (at most 15 minutes).
@@ -1386,6 +1392,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Changed on 30 Dec 2026:** the browser check waits up to 2 minutes for each step, not 45 seconds. The VM shares its processor with others. In a slow moment the first page needed 100 seconds for its live connection, and a good update was undone.
 - **Extended by D122 (30 Dec 2026):** the backend and the model download have a second name server, and `staging check-email [times]` signs in to the mail service without sending an email.
 - **Changed by D127 (30 Dec 2026):** the site is at https://10.0.30.20. The containers start one after the other, and the AI services are stopped while an update builds images.
+- **Extended by D133 (31 Dec 2026):** its test data script and browser check are used for the showcase on the real site too.
 
 ### D100. A code confirms the email address before a registration or an ID application
 - **Decision (the user's):** nobody gets an account or sends an ID application without proving that the email address is theirs.
@@ -1711,6 +1718,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - Migration `NotificationsAndWaitingEmails`: two tables and one column.
   - **Tests:** `NotificationTests` (10) and `OutgoingEmailTests` (9) in `backend.Tests`; `NotificationsTests` and others in `frontend.Tests` (72 new). In Edge against the real backend: 24 checks as a team leader, an invited student, an evaluator, a university's lead, a college's representative, a company and an Admin, in both languages, three widths and dark mode, with the emails for an accepted and a rejected application.
 - **Extended by D108 (30 Dec 2026):** a second kind of email without a code, about a reset of two-factor authentication. It is sent at once and only counted here.
+- **Extended by D134 (31 Dec 2026):** the English subject of the email is "A decision has been made on your TalentBridge application".
 
 ### D105. Statistics on the dashboards
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. **Built on 30 Dec 2026,** with the home pages (D121).
@@ -1815,6 +1823,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **The test** (`ApiTitlesTests`, `Infrastructure/BackendTexts.cs`) reads the backend's source with the C# compiler's own parser (package `Microsoft.CodeAnalysis.CSharp`, for the tests only). It works the safe way round: every sentence in the code counts as a title unless the code around it shows that no user gets it (log lines, startup checks, emails, notes, exceptions that no service hands on). So an error written in a new way is found as well. It also fails when a text here is no longer in the backend.
   - **Messages on single fields** (`Api/FieldErrors.cs`): ASP.NET writes them for programmers ("must be a string or array type with a maximum length of '256'"). The page now shows "Email: At most 256." and the same in Arabic. A test reads every field and rule of the request bodies from the source and fails when one has no text.
   - **Titles without content** ("Not Found", "One or more validation errors occurred.", the general title of a 500) are not shown under the message by status, in either language.
+- **Extended by D134 (31 Dec 2026):** the English pages have their own texts for about 110 titles, and names for the fields, in `Api/ApiTitles.English.cs` and `Api/FieldErrors.cs`.
 
 ### D111. AI models stored on the server
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026, built on 30 Dec 2026.
@@ -2050,3 +2059,42 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **The log** has one line, with the Admin's reference and without the address.
   - **Backups** hold the data for 14 more days. After a restore the deletion must be done again (backend/Readme.md).
 - **Tests:** 4 new in `VerificationTests` and a row in `AccessRulesTests`; 7 new in `AdminApplicationsTests` for the website. In Edge against the real backend: 19 checks, in both languages, four widths, light and dark.
+
+### D133. The real site: its own VM, behind Pangolin, first as a showcase
+- **Decision (the user's):**
+  - The real site runs on its own VM (Ubuntu 24.04, 2 processors, 8 GB) with Docker Compose, behind the Pangolin that is installed there. All settings and scripts are in the repository; only the secrets are on the VM, filled in by the user.
+  - Only the website joins Pangolin's Docker network. No port of the website, the API or the database is published. The API stays private. Pangolin itself, and the folder `/opt/pangolin`, are not touched.
+  - Visitors' addresses are believed only from Pangolin, and two visitors have separate limits.
+  - The website itself sends `www` to `talentbridge.company`. The site is open to everybody, without Pangolin's login.
+  - **It is a showcase first,** with the invented data of the staging script, but without "Real Email University", and with at most 20 emails a day. Before real students all data are deleted and every secret is made new.
+  - Every container has a memory limit. The ID AI reads the card's text, because the processor has AVX2.
+  - A backup every night. Copies outside the VM come before real students, encrypted with a key that the user makes on another computer.
+  - The staging site stays as it is, as the reserve for the showcase.
+- **Why:** first the user asked for ports on the VM's own address, 10.0.0.4. Azure sends everything for the public address to exactly that one, and Docker's ports go past Ubuntu's firewall, so only Azure's rules would have protected them. On a shared Docker network there is no port to protect.
+- **Source:** the user's messages of 31 Dec 2026. They end "don't set up the real server yet" in the deployment checklist.
+- **Changes:** D78 (`.env.example` has empty values now), D79 (the nightly backup runs by itself there), D99 (the test data are used on a second site).
+- **Affects:** `backend/Readme.md` ("The real site", "From the showcase to real students", Reverse proxy, Backups, Deployment checklist), the frontend's README, CHANGE_PLAN, PROJECT_PLAN. No change in the backend's code, endpoints, tables or settings.
+- **Details (as built, 31 Dec 2026):**
+  - **Files:** `docker-compose.production.yml` (what stays), `docker-compose.showcase.yml` (what goes before real students), `deploy/production/site.env` (settings that are not secret), `deploy/production/production.sh` (install, update, check, seed, backup, restore, rollback).
+  - **Which address is believed:** the website trusts the range of Pangolin's network. The script reads it from Docker at every start, because the network can get another range when it is made again, and `check` compares it with the running website. The address of the Traefik container alone would change with each of its restarts, and then all visitors would share one limit without anybody noticing. On that network are only Pangolin's containers, the website and the VM itself.
+  - **`www`:** a new setting of the website, `Site:Host`. Any other name in `AllowedHosts` gets a permanent redirect to the same page.
+  - **Limits:** 768 MB each for the database, the backend and the website, 1.5 GB for the text AI, 2.5 GB for the ID AI. The AI services have a quarter of the usual share of the processors, which counts only when both processors are busy.
+  - **Measured on GitHub, 31 Dec 2026:** with the text recognition, the ID AI peaked at 1,980 of 2,560 MB. One picture of 12 megapixels took 6 seconds, two at once 11. Database 91 MB, backend 126, website 84. The text AI reached its limit of 1,536 MB with file cache; on the staging VM it has 680 MB of its own and 1.2 GB with the model file. The whole workflow passed: installation, check in a browser through the stand-in for Pangolin, only the website reachable, two visitors with separate limits, an update, a failed update with the old version and its data back, and the nightly backup.
+  - **The secrets are never shown:** the script only looks whether they are filled in, and leaves out Docker's own message about a value it cannot read.
+  - **Never server-wide:** no prune commands. Old images are removed by their names, only ours.
+  - **An update that fails** puts the old version back with the data of the backup made just before, as on the staging site. For that the showcase's backup key is on the VM. Before real students it moves away, and then the data are put back by hand.
+  - **A new workflow, *Real site*,** installs everything on GitHub's machine behind a stand-in for Pangolin with the same version of Traefik and the same names.
+- **Tests:** `StartupTests` for the website (6 new cases: the redirect, no redirect without the setting, a wrong setting), and the workflow *Real site*.
+
+### D134. The English texts say what the Arabic ones say, with one word for each thing
+- **Decision (the user's):** the Arabic texts are the original. Every English text of the site was compared with its Arabic one, and what was wrong, incomplete or unnatural is corrected. The Arabic stays as it is, except one word on the home page ("وحقّق إنجازك").
+- **Why:** many English texts were shorter or vaguer than the Arabic, and one thing had several names.
+- **Source:** the user's messages of 31 Dec 2026: first a list of corrections, then the approval of 228 more, shown as old and new before anything changed.
+- **Extends:** D91, D104, D110.
+- **Affects:** the website's texts and its README, `Email/EmailTexts.cs` in the backend, CHANGE_PLAN. No endpoint, table, setting or rule. The API's titles stay as they are, so Swagger and the other backend documents do not change.
+- **Words:** platform admin (not "Admin"), lead representative (not "lead"), two-step verification (not "two-factor"), solution and submit, conversation (not "thread"), request, reject, edit, view, status, has ended. A challenge is "for all students" or for one university. "Admin team" is the name of the tab.
+- **Details (as built, 31 Dec 2026):**
+  - **The API's titles** are written for programmers ("Submission not found."). The English pages show their own words for about 110 of them, from `Api/ApiTitles.English.cs`. A title without an entry is shown as the backend wrote it.
+  - **Field names** in an error are readable in English too: "Full name", not "FullName" (`Api/FieldErrors.cs`).
+  - **Emails:** the codes are "valid for" some minutes, the subject about an application is "A decision has been made on your TalentBridge application", and the test email says "Sending emails works." The Arabic emails did not change.
+- **Tests:** four new ones for the website: no English text of the site and no title of the backend, as an English page shows it, has one of the old words; each own title still exists; each field has a readable name. In Edge: 48 pages of the five kinds of account in English at 1280, 768 and 360 pixels, with no text cut off and no page wider than the screen.

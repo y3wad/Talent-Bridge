@@ -11,7 +11,7 @@
   <div class="page-title">
     <div>
       <h1><Icon Name="landmark" />@L.T("الجهات", "Organizations")</h1>
-      <p>@L.T("الشركات والجامعات، ومن يمثّل كلاً منها ويقيّم لها.", "The companies and universities, and who represents each of them and evaluates for it.")</p>
+      <p>@L.T("الشركات والجامعات، ومن يمثّل كلاً منها ويقيّم لها.", "Companies and universities, with their representatives and evaluators.")</p>
     </div>
     @if (!adding)
     {
@@ -27,7 +27,7 @@
       </section>
   }
 
-  <nav class="pill-tabs" aria-label="@L.T("نوع الجهة", "Kind of organization")">
+  <nav class="pill-tabs" aria-label="@L.T("نوع الجهة", "Type of organization")">
     @foreach (var (value, icon, text) in Tabs)
     {
         <a href="@AddressOf(value, search)" class="@(type == value ? "on" : "")" aria-current="@(type == value ? "page" : null)"><Icon Name="@icon" />@text</a>
@@ -36,7 +36,7 @@
 
   <form class="list-search" role="search" @onsubmit="Search">
     <label for="o-search">@L.T("بحث", "Search")</label>
-    <div class="input-box"><Icon Name="search" /><input id="o-search" type="search" dir="auto" maxlength="200" placeholder="@L.T("اسم الجهة", "Name of the organization")" @bind="typed" @bind:after="Search"></div>
+    <div class="input-box"><Icon Name="search" /><input id="o-search" type="search" dir="auto" maxlength="200" placeholder="@L.T("اسم الجهة", "Organization name")" @bind="typed" @bind:after="Search"></div>
   </form>
 
   @if (found is null)

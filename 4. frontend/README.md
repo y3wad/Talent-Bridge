@@ -27,7 +27,8 @@ Set them as environment variables (a double underscore for each `:`):
 | `Sessions__EndAfterClosing` | No (00:01:00) | How long after its last tab was closed a sign-in without "Remember me" ends (D109). At least 10 seconds: a page that is loaded again must be back by then. |
 | `Sessions__EndWhenUnused` | No (08:00:00) | How long such a sign-in lasts when no tab is connected and none said that it closed: a sleeping computer, a lost connection, a browser that crashed (D109). |
 | `ForwardedHeaders__KnownProxies__0`, `ForwardedHeaders__KnownNetworks__0`, `ForwardedHeaders__ForwardLimit` | Behind a reverse proxy | The proxy in front of **this** server, as for the backend (D71). Only its `X-Forwarded-For` is believed. |
-| `AllowedHosts` | Outside Development | The frontend's public host name. |
+| `AllowedHosts` | Outside Development | The frontend's public host name. More than one are separated by `;`; the first one is the one the container's health check asks for. |
+| `Site__Host` | No | The site's one name, without the scheme (D133). Whoever comes by another name in `AllowedHosts`, such as `www.talentbridge.company`, is sent to the same page there (301, or 308 when it is not GET or HEAD). Without it every name in `AllowedHosts` shows the site. A value that is not a host name stops the startup. |
 | `Contact__Email` | No | The address that the privacy policy and the terms name, for questions and for asking that an account be deleted (D126). `appsettings.json` has it: support@talentbridge.company. If it is emptied, both pages say that it is missing. A value that is not an email address stops the startup. |
 | `Hsts__MaxAgeDays` | No (365) | How long browsers keep to HTTPS after a visit (D74). 7 for a first deployment, 365 once HTTPS has been stable for a few weeks. |
 
@@ -36,6 +37,8 @@ Set them as environment variables (a double underscore for each `:`):
 `Dockerfile` builds the website as a container that runs as a non-root user on port 8080. `docker-compose.yml` starts it next to the backend as the service `frontend`, with these settings from `.env` and its Data Protection keys on the volume `frontend-keys` (`backend/Readme.md`, "Docker"). It must stand behind a reverse proxy with HTTPS that passes WebSockets.
 
 `GET /health` says that this server is up, and nothing about the API. Docker calls it every 30 seconds, with the first name in `AllowedHosts`, because any other is refused.
+
+The real site runs from the same image behind Pangolin: `backend/Readme.md`, "The real site" (D133).
 
 Finished parts are tested on the staging VM, https://10.0.30.20: how to open it, the accounts, updates and resets are in `backend/Readme.md`, "Staging site". When a page needs data to be tested, add it to `make_test_data()` in `deploy/staging/seed.py`.
 
@@ -87,6 +90,8 @@ A page to return to after signing in always goes through `LoginPaths.SafeReturn`
 `Components/Shared/ApiProblem.razor` shows a failed call: a short message by status in the language of the page (validation 400, 401, 403, 404, 429, 500 and an unreachable API), the API's title, the field errors and the trace id to quote to support. For 429 it counts down `Retry-After` and the form stays disabled until then (`ApiProblem.Blocks`).
 
 The API's titles are in English. `Api/ApiTitles.cs` has the Arabic of every one (D110). `ApiTitlesTests` reads the titles from the backend's code and fails when a new one has no text there, and when a text there is no longer in the backend. The messages on single fields (`Api/FieldErrors.cs`) are in plain words in both languages; `FieldErrorsTests` compares them with the fields and rules of the backend's request bodies. A title that only names the status, such as "Not Found", is left out.
+
+The backend writes its titles for programmers. Where the site has other words ("solution" for "submission", "platform admin" for "Admin"), `Api/ApiTitles.English.cs` has the text of the English pages (D134). `ApiTitlesTests` fails when a title would show one of the old words, and `TranslationTests` when a text of the site has one.
 
 Some titles say everything: `ApiTitles.SaysItAll`, for now those about the email code (D100). They are shown alone, without the message by status.
 

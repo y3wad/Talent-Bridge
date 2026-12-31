@@ -1,7 +1,8 @@
-"""Checks the staging site in a real browser (D99): the home page opens and an account signs in and out.
+"""Checks the staging site (D99), or the real site while it is a showcase (D133), in a real browser: the home page opens and
+an account signs in and out.
 
 Reads SITE_URL, CHECK_EMAIL and CHECK_PASSWORD from the environment. Exits 1, with the reason, when something fails.
-The pages work only over their live connection, so this also shows that Blazor's script and nginx's WebSockets work.
+The pages work only over their live connection, so this also shows that Blazor's script and the proxy's WebSockets work.
 """
 import os
 import sys
@@ -33,7 +34,9 @@ def check(page):
         page.fill("#email", os.environ["CHECK_EMAIL"], timeout=WAIT)
         page.fill("#password", os.environ["CHECK_PASSWORD"], timeout=WAIT)
         page.click(".login-form button[type=submit]", timeout=WAIT)
-        page.wait_for_url("**/dashboard", timeout=WAIT)
+        page.wait_for_url(lambda url: url.split("?")[0].endswith(("/dashboard", "/welcome")), timeout=WAIT)
+        if "/welcome" in page.url:  # a student's first sign-in starts with the profile
+            page.goto(SITE + "/dashboard", timeout=WAIT)
         expect(page.locator(".signout-btn").first).to_be_visible(timeout=WAIT)
         print(f"OK: {step} ({page.title()})")
 
@@ -50,7 +53,7 @@ def check(page):
 def main():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
-        # The certificate is made on the VM and no browser knows it; staging.sh compares it with curl.
+        # The staging site's certificate is made on its VM and no browser knows it. Both scripts check theirs with curl.
         page = browser.new_context(ignore_https_errors=True, locale="en-GB").new_page()
         problems = check(page)
         browser.close()

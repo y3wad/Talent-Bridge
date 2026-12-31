@@ -7,7 +7,7 @@
   @if (Existing is null)
   {
       <fieldset class="choices">
-        <legend>@L.T("نوع الجهة", "Kind of organization") <span class="req">*</span></legend>
+        <legend>@L.T("نوع الجهة", "Type of organization") <span class="req">*</span></legend>
         <label class="@(University ? "" : "on")"><input type="radio" name="o-type" value="company" checked="@(!University)" @onchange="() => type = OrganizationType.Company"><Icon Name="building-2" />@L.T("شركة", "Company")</label>
         <label class="@(University ? "on" : "")"><input type="radio" name="o-type" value="university" checked="@University" @onchange="() => type = OrganizationType.University"><Icon Name="landmark" />@L.T("جامعة", "University")</label>
       </fieldset>
@@ -27,9 +27,9 @@
   @if (University)
   {
       <div class="field">
-        <label for="o-domain">@L.T("نطاق البريد الجامعي", "Email domain of its students") <span class="@(partner ? "req" : "optional")">@(partner ? "*" : L.T("(اختياري)", "(optional)"))</span></label>
+        <label for="o-domain">@L.T("نطاق البريد الجامعي", "University email domain") <span class="@(partner ? "req" : "optional")">@(partner ? "*" : L.T("(اختياري)", "(optional)"))</span></label>
         <div class="input-box"><Icon Name="mail" /><input id="o-domain" type="text" dir="ltr" maxlength="253" placeholder="example.edu.jo" required="@partner" autocomplete="off" spellcheck="false" aria-describedby="o-domain-hint" @bind="domain"></div>
-        <p class="hint" id="o-domain-hint">@L.T("ما يأتي بعد @ في بريد طلابها.", "What comes after the @ in its students' addresses.")@(Existing is null ? "" : L.T(" الحسابات الموجودة تبقى كما هي إن غيّرته.", " Accounts that exist stay as they are if you change it."))</p>
+        <p class="hint" id="o-domain-hint">@L.T("ما يأتي بعد @ في بريد طلابها.", "What comes after the @ in its students' addresses.")@(Existing is null ? "" : L.T(" الحسابات الموجودة تبقى كما هي إن غيّرته.", " Existing accounts stay as they are if you change it."))</p>
       </div>
       <div class="field wide">
         <label class="tick"><input type="checkbox" @bind="partner" aria-describedby="o-partner-hint"><span>@L.T("جامعة شريكة: يسجّل طلابها ببريدهم الجامعي دون صورة بطاقة", "Partner university: its students register with their university email, without a picture of their ID")</span></label>

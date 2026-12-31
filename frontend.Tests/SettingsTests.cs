@@ -53,7 +53,7 @@ public class SettingsTests
         Type(page, ("p-current", "the old one"), ("p-new", "The-New-One-7"), ("p-repeated", "The-New-One-7"));
         Send(page, "password");
 
-        page.WaitForAssertion(() => Assert.Contains("Your password is changed", page.Text("#password")));
+        page.WaitForAssertion(() => Assert.Contains("Your password has been changed", page.Text("#password")));
         Assert.Equal(("the old one", "The-New-One-7", null), (rig.Sent(Password, "currentPassword"), rig.Sent(Password, "newPassword"), rig.Sent(Password, "code")));
         Assert.Equal("access-2", rig.Rig.Client.Session.Tokens!.AccessToken);
         Assert.All(new[] { "p-current", "p-new", "p-repeated" }, id => Assert.True(string.IsNullOrEmpty(page.Find($"#{id}").GetAttribute("value"))));
@@ -66,7 +66,7 @@ public class SettingsTests
         var page = Ready(rig.Open<Settings>());
 
         Type(page, ("p-current", "the old one"), ("p-new", "The-New-One-7"), ("p-repeated", "The-Mew-One-7"));
-        Assert.Contains("The two passwords are not the same.", page.Text("#p-repeated-note"));
+        Assert.Contains("The passwords do not match.", page.Text("#p-repeated-note"));
         Assert.Equal("true", page.Find("#p-repeated").GetAttribute("aria-invalid"));
         Send(page, "password");
 
@@ -83,7 +83,7 @@ public class SettingsTests
         Send(page, "password");
 
         page.WaitForAssertion(() => Assert.Contains(ApiTitles.WrongPassword, page.Text("#password .api-problem")));
-        Assert.DoesNotContain("Your password is changed", page.Text("#password"));
+        Assert.DoesNotContain("Your password has been changed", page.Text("#password"));
         Assert.Equal("The-New-One-7", page.Find("#p-new").GetAttribute("value"));
         Assert.Equal("access-1", rig.Rig.Client.Session.Tokens!.AccessToken);
     }
@@ -98,7 +98,7 @@ public class SettingsTests
         Type(page, ("p-current", "the old one"), ("p-new", "The-New-One-7"), ("p-repeated", "The-New-One-7"), ("p-code", "123 456"));
         Send(page, "password");
 
-        page.WaitForAssertion(() => Assert.Contains("Your password is changed", page.Text("#password")));
+        page.WaitForAssertion(() => Assert.Contains("Your password has been changed", page.Text("#password")));
         Assert.Equal("123456", rig.Sent(Password, "code")); // apps show a space in the middle
     }
 
@@ -292,9 +292,9 @@ public class SettingsTests
         Assert.Equal((!required, true, true), (turnOff, renew, password));
         Assert.Contains(role switch
         {
-            "admin" => "ask another Admin to reset it",
+            "admin" => "ask another platform admin to reset it",
             "evaluator" => "the sign-in page helps you with a code to your email",
-            _ => "an Admin of the platform resets it", // a representative who lost the phone (D108, D123)
+            _ => "a platform admin resets it", // a representative who lost the phone (D108, D123)
         }, text);
 
         static (string, bool, bool, bool) Read<TRig, T>(TRig rig, Func<TRig, IRenderedComponent<T>> open) where TRig : SignedInRig<TRig> where T : IComponent

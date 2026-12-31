@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Test data for the staging site (D99), made through the API. staging.sh runs it; it needs only Python itself.
+"""Test data for the staging site (D99) and for the real site while it is a showcase (D133), made through the API.
+staging.sh and production.sh run it; it needs only Python itself.
 
     seed.py first-start     prints the settings that make the backend create the script's Admin on its first start
     seed.py seed            makes what is missing and writes the accounts file
@@ -67,7 +68,7 @@ class ApiError(Exception):
 
 
 class Api:
-    """The backend on this VM, through its port on 127.0.0.1."""
+    """The backend on this VM: through its port on 127.0.0.1, or at its container's own address."""
 
     def __init__(self, address, host):
         self.address, self.host = address.rstrip("/"), host
@@ -375,7 +376,7 @@ ENERGY_CHALLENGE = {
 }
 
 
-def write_accounts(path, notes, site, fingerprint, real_domain):
+def write_accounts(path, notes, title, site, fingerprint, real_domain):
     def rows(accounts):
         for role, email, who in accounts:
             yield f"  {role:<15} {email:<26} {notes.password(email)}"
@@ -383,11 +384,11 @@ def write_accounts(path, notes, site, fingerprint, real_domain):
             yield ""
 
     text = "\n".join([
-        "TalentBridge staging site: test accounts",
+        f"{title}: test accounts",
         "",
         f"Address: {site}",
-        "The browser warns about the certificate, because it was made on this VM. Its SHA-256 fingerprint must be:",
-        f"  {fingerprint}",
+        *(["The browser warns about the certificate, because it was made on this VM. Its SHA-256 fingerprint must be:",
+           f"  {fingerprint}"] if fingerprint else []),
         "",
         "FOR TESTING (role, email, password)",
         "",
@@ -414,7 +415,8 @@ def main():
     options.add_argument("--host", help="the API's public host name")
     options.add_argument("--accounts", type=pathlib.Path, help="the accounts file to write")
     options.add_argument("--site", help="the website's address, for the accounts file")
-    options.add_argument("--fingerprint", help="the certificate's fingerprint, for the accounts file")
+    options.add_argument("--title", default="TalentBridge staging site", help="the accounts file's title")
+    options.add_argument("--fingerprint", help="the certificate's fingerprint, for the accounts file; none for a certificate that browsers accept")
     options.add_argument("--real-domain", help="the email domain of the partner university for real addresses, or empty")
     given = options.parse_args()
     notes = Notes(given.notes)
@@ -432,7 +434,7 @@ def main():
         notes.renew_passwords(keep=(ADMIN, SCRIPT_ADMIN))
     else:
         make_test_data(Api(given.api, given.host), notes, given.real_domain)
-        write_accounts(given.accounts, notes, given.site, given.fingerprint, given.real_domain)
+        write_accounts(given.accounts, notes, given.title, given.site, given.fingerprint, given.real_domain)
         print("The test data is complete.")
 
 

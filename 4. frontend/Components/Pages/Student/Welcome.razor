@@ -22,7 +22,7 @@
           {
               <p class="steps">@StepText</p>
               <h1 @ref="title" tabindex="-1">@L.T("أهلاً،", "Welcome,") <bdi>@Session.Account?.Name</bdi></h1>
-              <p class="lead">@L.T("ما تخصصك؟ يضعك في كليتك، وتظهر لك تحديات تناسبه. تختاره مرة واحدة، وبعدها يغيّره ممثل كليتك.", "What is your major? It places you in your college, and the challenges suggested to you fit it. You choose it once; after that your college's representative changes it.")</p>
+              <p class="lead">@L.T("ما تخصصك؟ يضعك في كليتك، وتظهر لك تحديات تناسبه. تختاره مرة واحدة، وبعدها يغيّره ممثل كليتك.", "What is your major? It places you in your college, and we suggest challenges that suit it. You can choose it only once; after that, only your college's representative can change it.")</p>
               <FirstMajor Majors="majors" OnSaved="MajorSavedAsync" />
               <p class="below"><button type="button" class="text-link" @onclick="() => GoToAsync(Step.Skills)">@L.T("تخصصي ليس في القائمة", "My major is not in the list")</button></p>
           }
@@ -33,7 +33,7 @@
                   <p class="steps">@StepText</p>
               }
               <h1 @ref="title" tabindex="-1">@if (majors.Count == 0) {<text>@L.T("أهلاً،", "Welcome,") <bdi>@Session.Account?.Name</bdi></text>} else {@L.T("ما مهاراتك؟", "What are your skills?")}</h1>
-              <p class="lead">@L.T("اختر ما تجيده، لتظهر لك التحديات التي تطلبه أولاً. لا يرى مهاراتك أحد غيرك، ويمكنك تغييرها متى شئت.", "Choose what you are good at, to see the challenges that ask for it first. Nobody but you sees your skills, and you can change them at any time.")</p>
+              <p class="lead">@L.T("اختر ما تجيده، لتظهر لك التحديات التي تطلبه أولاً. لا يرى مهاراتك أحد غيرك، ويمكنك تغييرها متى شئت.", "Choose what you are good at, so that challenges asking for it appear first. Nobody but you sees your skills, and you can change them at any time.")</p>
               <form @onsubmit="FinishAsync">
                 <StudentSkills @ref="skillChoice" Id="w-skill" Skills="skills" OnChanged="StateHasChanged" />
                 @if (error is not null)
@@ -48,7 +48,7 @@
               <div class="done-mark"><Icon Name="circle-check" /></div>
               <h1 @ref="title" tabindex="-1">@L.T("أصبح ملفك جاهزاً", "Your profile is ready")</h1>
               <p class="lead">@L.T("تجد في صفحتك الرئيسية التحديات التي تناسبك. وتغيّر مهاراتك من ملفك الشخصي.", "Your home page shows the challenges that fit you. You change your skills in your profile.")</p>
-              <a href="@(Return ?? "challenges")" class="btn btn-primary btn-block btn-lg"><Icon Name="@(Return is null ? "compass" : "check")" />@(Return is null ? L.T("استكشف التحديات", "Explore the challenges") : L.T("متابعة", "Continue"))</a>
+              <a href="@(Return ?? "challenges")" class="btn btn-primary btn-block btn-lg"><Icon Name="@(Return is null ? "compass" : "check")" />@(Return is null ? L.T("استكشف التحديات", "Explore challenges") : L.T("متابعة", "Continue"))</a>
               <p class="below"><a href="dashboard">@L.T("إلى الصفحة الرئيسية", "To the home page")</a></p>
           }
           @if (step != Step.Done)

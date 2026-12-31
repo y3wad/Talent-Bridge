@@ -66,7 +66,7 @@ public class TeamPageTests
         page.Render(p => p.Add(c => c.Id, Samples.OtherTeamId));
 
         page.WaitForAssertion(() => Assert.Contains("Old Team", page.Text(".tm-head")));
-        Assert.Contains("See the result", page.Text(".tm-side"));
+        Assert.Contains("View the result", page.Text(".tm-side"));
         Assert.Single(rig.Calls("api/teams")); // they were all there
     }
 
@@ -108,7 +108,7 @@ public class TeamPageTests
 
     [Theory]
     [InlineData(TeamStage.Submitted, "Under review", "Your solution")]
-    [InlineData(TeamStage.Finished, "Result available", "See the result")]
+    [InlineData(TeamStage.Finished, "Result available", "View the result")]
     [InlineData(TeamStage.Missed, "Ended without a solution", null)]
     public void Nothing_changes_once_the_team_has_finished_its_work(TeamStage stage, string label, string? link)
     {
@@ -192,7 +192,7 @@ public class TeamPageTests
         page.Find(".confirm-yes").Click();
 
         page.WaitForAssertion(() => Assert.Contains("3 / 4", page.Text(".count")));
-        Assert.Contains("Only a pending invitation can be cancelled.", page.Text(".api-problem"));
+        Assert.Contains("This invitation has already been answered or cancelled.", page.Text(".api-problem"));
         Assert.False(page.Has(".members .waiting"));
     }
 
@@ -210,7 +210,7 @@ public class TeamPageTests
 
         page.WaitForAssertion(() => Assert.DoesNotContain("Laith Omar", page.Text(".members")));
         Assert.Equal(HttpMethod.Delete, Assert.Single(rig.Calls(OtherMember)).Method);
-        Assert.Contains("needs 2 members at least", page.Text(".tm-side .notice")); // one is not enough for this challenge
+        Assert.Contains("needs at least 2 members", page.Text(".tm-side .notice")); // one is not enough for this challenge
     }
 
     [Fact]
@@ -240,7 +240,7 @@ public class TeamPageTests
         var page = Open(rig, Samples.TeamId);
 
         page.Button("Ask your university").Click();
-        page.WaitForAssertion(() => Assert.Contains("waits for an answer from Example University", page.Text(".tm-main")));
+        page.WaitForAssertion(() => Assert.Contains("is waiting for an answer from Example University", page.Text(".tm-main")));
 
         page.Button("Withdraw the request").Click();
         page.Find(".confirm-yes").Click();
@@ -249,7 +249,7 @@ public class TeamPageTests
     }
 
     [Theory]
-    [InlineData(RepresentationStatus.Approved, "The team represents Example University", "Give up representing it")]
+    [InlineData(RepresentationStatus.Approved, "The team represents Example University", "Stop representing the university")]
     [InlineData(RepresentationStatus.Declined, "The request was declined by Example University", "Ask again")]
     public void The_universitys_answer_is_shown(RepresentationStatus status, string text, string button)
     {

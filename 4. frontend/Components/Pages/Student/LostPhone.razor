@@ -33,7 +33,7 @@
         </ol>
         @if (challenge.SelfReset.PossibleFrom is { } from && from > Now)
         {
-            <p class="notice"><Icon Name="info" />@L.T($"اخترت كلمة مرور جديدة عن طريق البريد قبل وقت قصير. لحماية حسابك لا يمكن هذا قبل {When(from)}. إن لم تستطع الانتظار فتواصل مع مسؤول المنصة.", $"You chose a new password by email a short time ago. To protect your account, this is possible only from {When(from)}. If you can't wait, ask an admin of the platform.")</p>
+            <p class="notice"><Icon Name="info" />@L.T($"اخترت كلمة مرور جديدة عن طريق البريد قبل وقت قصير. لحماية حسابك لا يمكن هذا قبل {When(from)}. إن لم تستطع الانتظار فتواصل مع مسؤول المنصة.", $"You chose a new password by email a short time ago. To protect your account, this is possible only from {When(from)}. If you can't wait, ask a platform admin.")</p>
         }
         else
         {
@@ -65,12 +65,12 @@
           <bdi class="sent-to" dir="ltr">@started!.Email</bdi>
           @if (started.CodeExpiresAt - Now is { Ticks: > 0 } left)
           {
-              @L.T($"الرمز صالح لمدة {L.WaitTime(left)}.", $"It works for {L.WaitTime(left)}.")
+              @L.T($"الرمز صالح لمدة {L.WaitTime(left)}.", $"The code is valid for {L.WaitTime(left)}.")
           }
         </p>
         @if (sentAgain)
         {
-            <p class="notice" role="status"><Icon Name="mail" />@L.T("أرسلنا رمزاً جديداً. الرمز السابق لم يعد صالحاً.", "We sent a new code. The one before it no longer works.")</p>
+            <p class="notice" role="status"><Icon Name="mail" />@L.T("أرسلنا رمزاً جديداً. الرمز السابق لم يعد صالحاً.", "We sent a new code. The previous code no longer works.")</p>
         }
         <form @onsubmit="ConfirmAsync">
           <div class="field code-input">
@@ -86,7 +86,7 @@
             <div class="resend"><WaitButton Until="ResendAt" Disabled="working" OnClick="SendAgainAsync">@L.T("إرسال رمز جديد", "Send a new code")</WaitButton></div>
         }
         <details class="help">
-          <summary>@L.T("لم تصلك الرسالة؟", "No email?")</summary>
+          <summary>@L.T("لم تصلك الرسالة؟", "Didn't get the email?")</summary>
           <ul>
             <li>@L.T("قد تتأخر دقيقة. انظر أيضاً في مجلد الرسائل غير المرغوبة (Spam).", "It can take a minute. Look in the spam or junk folder too.")</li>
             <li>@L.T("إن انتهت مدة الرمز فسجّل الدخول من جديد واطلب رمزاً آخر.", "If the code has expired, sign in again and ask for another one.")</li>
@@ -133,7 +133,7 @@
     private string Title => stage switch
     {
         Stage.Code => L.T("أدخل الرمز من بريدك", "Enter the code from your email"),
-        Stage.Done => L.T("وصل طلبك", "Your request is in"),
+        Stage.Done => L.T("وصل طلبك", "We have received your request"),
         _ => L.T("فقدت هاتفك؟", "Lost your phone?"),
     };
 

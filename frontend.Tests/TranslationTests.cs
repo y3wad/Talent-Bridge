@@ -67,6 +67,18 @@ public partial class TranslationTests
             Assert.False(RazorText.HasArabic(t.English) || string.IsNullOrWhiteSpace(t.English), $"No English in the second text: {t}");
         });
 
+    /// <summary>One word for one thing on the whole site (D134).</summary>
+    [Fact]
+    public void The_english_texts_have_no_old_word()
+    {
+        string[] fine = ["Admin team", "You lead this team", "Links to solutions lead to other sites"];
+        var code = new[] { "Data", "Services" }.SelectMany(folder => Directory.EnumerateFiles(Path.Combine(RazorText.Frontend, folder), "*.cs")); // such as the notifications
+        var texts = TranslatedFiles().Concat(code).SelectMany(file => RazorText.Translations(File.ReadAllText(file))).Select(t => t.English).ToList();
+
+        Assert.True(texts.Count > 1000, $"Only {texts.Count} texts were found.");
+        Assert.Empty(texts.Where(t => ApiTitlesTests.OldWord().IsMatch(t) && !fine.Any(t.StartsWith)));
+    }
+
     /// <summary>Every page has been in both languages since D104 replaced the last page of the design.</summary>
     [Fact]
     public void Every_page_is_marked() =>

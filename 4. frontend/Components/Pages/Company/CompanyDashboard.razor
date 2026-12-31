@@ -41,8 +41,8 @@
                     <div class="row-main">
                       <h3><a href="@($"company/challenges/{challenge.Id}")"><bdi>@challenge.Title</bdi></a></h3>
                       <p class="row-facts"><span>@(challenge.Status == ChallengeStatus.Blocked
-                        ? L.T("حجبه الفحص. افتحه لترى السبب وتعدّله.", "The check blocked it. Open it to see why, and change it.")
-                        : L.T("سيراجعه أحد مسؤولي المنصة، لأن الفحص التلقائي لم يكتمل.", "An Admin of the platform will check it, because the automatic check did not finish."))</span></p>
+                        ? L.T("حجبه الفحص. افتحه لترى السبب وتعدّله.", "Blocked by the automatic check. Open it to see why, and edit it.")
+                        : L.T("سيراجعه أحد مسؤولي المنصة، لأن الفحص التلقائي لم يكتمل.", "A platform admin will check it, because the automatic check did not finish."))</span></p>
                     </div>
                     <span class="stage @challenge.Status.Color()">@L.Label(challenge.Status)</span>
                   </li>
@@ -56,12 +56,12 @@
       }
       <section class="panel">
         <div class="panel-head">
-          <h2><Icon Name="briefcase" />@L.T("عروض عمل تنتظر رد الطلاب", "Job offers that wait for an answer")</h2>
+          <h2><Icon Name="briefcase" />@L.T("عروض عمل تنتظر رد الطلاب", "Job offers waiting for students' answers")</h2>
           <a href="company/offers" class="btn btn-outline">@L.T("كل العروض", "All offers")</a>
         </div>
         @if (Waiting.Count == 0)
         {
-            <p class="panel-empty">@L.T("لا عرض ينتظر رداً. ترسل العروض من صفحة الحل أو بالبريد الإلكتروني.", "No offer waits for an answer. You send offers from the page of a solution, or by email address.")</p>
+            <p class="panel-empty">@L.T("لا عرض ينتظر رداً. ترسل العروض من صفحة الحل أو بالبريد الإلكتروني.", "No offers are waiting for an answer. You send offers from the page of a solution, or by email address.")</p>
         }
         <ul class="row-list">
           @foreach (var offer in Waiting.Take(Most))

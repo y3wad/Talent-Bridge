@@ -14,13 +14,13 @@
   <div class="page-title">
     <div>
       <h1><Icon Name="users" />@L.T("الحسابات", "Accounts")</h1>
-      <p>@L.T("كل من له حساب في المنصة. أوقف حساباً أو فعّله، أو ألغِ التحقق بخطوتين لمن فقد هاتفه، أو أرشِف حساباً، أو احذفه إن طلب صاحبه ذلك.", "Everybody with an account. Disable or enable one, reset two-factor for somebody who lost their phone, archive an account, or delete it when its owner asks for it.")</p>
+      <p>@L.T("كل من له حساب في المنصة. أوقف حساباً أو فعّله، أو ألغِ التحقق بخطوتين لمن فقد هاتفه، أو أرشِف حساباً، أو احذفه إن طلب صاحبه ذلك.", "Everyone with an account on the platform. Disable or enable an account, reset two-step verification for somebody who lost their phone, archive an account, or delete it when its owner asks for it.")</p>
     </div>
   </div>
 
   <nav class="pill-tabs" aria-label="@L.T("ما يُعرض", "What to show")">
     <a href="admin/users" class="@(admins ? "" : "on")" aria-current="@(admins ? null : "page")"><Icon Name="users" />@L.T("كل الحسابات", "All accounts")</a>
-    <a href="admin/users?show=@AdminsTab" class="@(admins ? "on" : "")" aria-current="@(admins ? "page" : null)"><Icon Name="shield-check" />@L.T("فريق الإدارة", "The Admins")</a>
+    <a href="admin/users?show=@AdminsTab" class="@(admins ? "on" : "")" aria-current="@(admins ? "page" : null)"><Icon Name="shield-check" />@L.T("فريق الإدارة", "Admin team")</a>
   </nav>
 
   @if (admins)
@@ -53,7 +53,7 @@
                        Value="organization" ValueChanged="PickOrganization" />
         </div>
         <div class="list-search">
-          <label for="u-state">@L.T("الحالة", "State")</label>
+          <label for="u-state">@L.T("الحالة", "Status")</label>
           <div class="input-box"><Icon Name="ban" />
             <select id="u-state" value="@(shown.State ?? "")" @onchange="e => Open(shown with { State = Clean(e.Value), Page = 1 })">
               <option value="">@L.T("الكل ما عدا المؤرشفة", "All except archived")</option>
@@ -83,7 +83,7 @@
           <section class="empty-box">
             <Icon Name="search-x" />
             <h2>@L.T("لا حسابات بهذه الشروط", "No accounts match these filters")</h2>
-            <a href="admin/users" class="btn btn-outline">@L.T("إزالة الشروط", "Clear the filters")</a>
+            <a href="admin/users" class="btn btn-outline">@L.T("إزالة الشروط", "Clear filters")</a>
           </section>
       }
       else
@@ -92,7 +92,7 @@
           <section class="panel">
             <p class="small-note">@(shown.State == Archived
                 ? L.T("لا يستطيع أصحاب هذه الحسابات الدخول، ولا تظهر في أي قائمة أخرى. يبقى كل ما فيها إلى أن تستعيدها أو تحذفها، ما عدا صور البطاقات الجامعية: تُحذف بعد 30 يوماً من القرار.", "Nobody can sign in with these accounts, and no other list shows them. Everything in them stays until you restore or delete them, except pictures of university IDs: those are deleted 30 days after the decision.")
-                : L.T("الإيقاف يمنع الدخول فقط. والأرشفة تخفي الحساب من القوائم أيضاً. قبل إلغاء التحقق بخطوتين أو الحذف تأكد من هوية من يطلب ذلك. ولممثل جهة، اسأل ممثلها الرئيسي.", "Disabling only stops the sign-in; archiving also hides the account from the lists. Before you reset two-factor or delete an account, make sure who is asking. For a representative, ask the organization's lead."))</p>
+                : L.T("الإيقاف يمنع الدخول فقط. والأرشفة تخفي الحساب من القوائم أيضاً. قبل إلغاء التحقق بخطوتين أو الحذف تأكد من هوية من يطلب ذلك. ولممثل جهة، اسأل ممثلها الرئيسي.", "Disabling only stops the sign-in; archiving also hides the account from the lists. Before you reset two-step verification or delete an account, make sure you know who is asking. For a representative, ask the organization's lead representative."))</p>
             <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
             <ul class="people">
               @foreach (var account in found.Items)
@@ -112,7 +112,7 @@
                           <span><Icon Name="archive" />@L.T($"أُرشف في {Day(archived)}", $"Archived {Day(archived)}")</span>
                       }
                       <span><Icon Name="clock" />@(account.LastSignInAt is { } last ? L.T($"آخر دخول: {When(last)}", $"Last sign-in: {When(last)}") : L.T("لا دخول مسجّل", "No sign-in on record"))</span>
-                      <span><Icon Name="@(account.TwoFactorEnabled ? "shield-check" : "shield")" />@(account.TwoFactorEnabled ? L.T("التحقق بخطوتين مفعّل", "Two-factor on") : L.T("بلا تحقق بخطوتين", "Two-factor off"))</span>
+                      <span><Icon Name="@(account.TwoFactorEnabled ? "shield-check" : "shield")" />@(account.TwoFactorEnabled ? L.T("التحقق بخطوتين مفعّل", "Two-step verification on") : L.T("بلا تحقق بخطوتين", "Two-step verification off"))</span>
                     </Facts>
                   </AccountRow>
               }

@@ -13,7 +13,7 @@
       <h2><bdi>@Shown.Student.FullName</bdi></h2>
       <p class="row-facts">
         <span><Icon Name="mail" /><bdi>@Shown.Student.Email</bdi></span>
-        <span><Icon Name="calendar" />@L.T("طُلب في", "Asked on") @Day(Shown.CreatedAt)</span>
+        <span><Icon Name="calendar" />@L.T("طُلب في", "Requested on") @Day(Shown.CreatedAt)</span>
       </p>
     </div>
     <span class="stage @Shown.Status.Color()">@L.Label(Shown.Status)</span>
@@ -25,7 +25,7 @@
     <p><small>@L.T("إلى", "To")</small><strong><bdi>@Shown.To.Major.Name</bdi></strong><span><bdi>@Shown.To.College.Name</bdi></span></p>
   </div>
 
-  <p class="small-note">@L.T("طلبه", "Asked by") <PersonEmail Address="@Shown.RequestedByEmail" /></p>
+  <p class="small-note">@L.T("طلبه", "Requested by") <PersonEmail Address="@Shown.RequestedByEmail" /></p>
   @if (!string.IsNullOrWhiteSpace(Shown.Note))
   {
       <p class="review-note">@Shown.Note</p>
@@ -52,9 +52,9 @@
   {
       <form class="decision-form" @onsubmit="() => CloseAsync(decline)">
         <div class="field">
-          <label for="t-note-@Transfer.Id">@(decline ? L.T("سبب الرفض", "Why you decline") : L.T("سبب الإلغاء", "Why you cancel")) <span class="optional">@L.T("(اختياري)", "(optional)")</span></label>
+          <label for="t-note-@Transfer.Id">@(decline ? L.T("سبب الرفض", "Reason for declining") : L.T("سبب الإلغاء", "Reason for cancelling")) <span class="optional">@L.T("(اختياري)", "(optional)")</span></label>
           <div class="input-box textarea-box"><Icon Name="message-square" /><textarea id="t-note-@Transfer.Id" dir="auto" rows="3" maxlength="@MajorTransferResponse.MaxNoteLength" @bind="note"></textarea></div>
-          <p class="hint">@L.T("تراه الكليتان وممثل الجامعة الرئيسي.", "Both colleges and the university's lead see it.")</p>
+          <p class="hint">@L.T("تراه الكليتان وممثل الجامعة الرئيسي.", "Both colleges and the university's lead representative see it.")</p>
         </div>
         <div class="form-buttons">
           <button type="submit" class="btn btn-primary" disabled="@working"><Icon Name="x" />@(decline ? L.T("رفض النقل", "Decline the transfer") : L.T("إلغاء الطلب", "Cancel the request"))</button>

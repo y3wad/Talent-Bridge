@@ -9,9 +9,9 @@
     <section class="major-card setup-card">
       <div>
         <h2><Icon Name="sparkles" />@L.T("أكمل ملفك", "Complete your profile")</h2>
-        <p>@L.T("اختر مهاراتك، وتخصصك إن لم تختره بعد، لتظهر لك التحديات التي تناسبك أولاً. يكفيك دقيقة واحدة.", "Choose your skills, and your major if you have not yet, to see the challenges that fit you first. It takes a minute.")</p>
+        <p>@L.T("اختر مهاراتك، وتخصصك إن لم تختره بعد، لتظهر لك التحديات التي تناسبك أولاً. يكفيك دقيقة واحدة.", "Choose your skills, and your major if you have not yet, so that the challenges that suit you appear first. It only takes a minute.")</p>
       </div>
-      <a href="welcome" class="btn btn-primary"><Icon Name="list-checks" />@L.T("إكمال الملف", "Complete it")</a>
+      <a href="welcome" class="btn btn-primary"><Icon Name="list-checks" />@L.T("إكمال الملف", "Complete your profile")</a>
     </section>
 }
 else if (saved is not null)
@@ -22,7 +22,7 @@ else if (majors.Count > 0)
 {
     <section class="major-card">
       <h2><Icon Name="book-open" />@L.T("اختر تخصصك", "Choose your major")</h2>
-      <p>@L.T("يضعك التخصص في كليتك، وتظهر لك تحديات تناسبه. تختاره مرة واحدة، وبعدها يغيّره ممثل كليتك.", "It places you in your college, and the challenges suggested to you fit it. You choose it once; after that your college's representative changes it.")</p>
+      <p>@L.T("يضعك التخصص في كليتك، وتظهر لك تحديات تناسبه. تختاره مرة واحدة، وبعدها يغيّره ممثل كليتك.", "It places you in your college, and we suggest challenges that suit it. You can choose it only once; after that, only your college's representative can change it.")</p>
       <FirstMajor Majors="majors" OnSaved="SavedAsync" />
     </section>
 }

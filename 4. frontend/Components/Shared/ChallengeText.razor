@@ -4,12 +4,12 @@
 @inherits TranslatedComponent
 
 <section class="panel">
-  <h2><Icon Name="file-text" />@L.T("وصف التحدي", "The challenge")</h2>
+  <h2><Icon Name="file-text" />@L.T("وصف التحدي", "Challenge description")</h2>
   <p class="long-text" dir="auto">@Challenge.Description</p>
 </section>
 
 <section class="panel">
-  <h2><Icon Name="crosshair" />@L.T("أهداف التحدي", "Goals")</h2>
+  <h2><Icon Name="crosshair" />@L.T("أهداف التحدي", "Challenge goals")</h2>
   <p class="long-text" dir="auto">@Challenge.Goals</p>
   <ol class="goals">
     @foreach (var (objective, index) in Challenge.Objectives.Select((text, i) => (text, i + 1)))
@@ -21,7 +21,7 @@
 
 <section class="panel two-cols">
   <div>
-    <h2><Icon Name="list-checks" />@L.T("المطلوب تسليمه", "What to hand in")</h2>
+    <h2><Icon Name="list-checks" />@L.T("المطلوب تسليمه", "What to submit")</h2>
     <ul class="checks">
       @foreach (var item in Challenge.Deliverables)
       {
@@ -30,7 +30,7 @@
     </ul>
   </div>
   <div>
-    <h2><Icon Name="scale" />@L.T("معايير التقييم", "How it is evaluated")</h2>
+    <h2><Icon Name="scale" />@L.T("معايير التقييم", "Evaluation criteria")</h2>
     <ul class="checks">
       @foreach (var item in Challenge.EvaluationCriteria)
       {

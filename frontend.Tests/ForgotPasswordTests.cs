@@ -51,7 +51,7 @@ public class ForgotPasswordTests
 
     [Theory]
     [InlineData(LanguageState.Arabic, "إن كان لهذا البريد حساب", "تغيّرت كلمة مرورك")]
-    [InlineData(LanguageState.English, "If this address has an account", "Your password is changed")]
+    [InlineData(LanguageState.English, "If this address has an account", "Your password has been changed")]
     public void The_code_and_a_new_password_and_then_the_sign_in_with_the_address_filled_in(string language, string sent, string done)
     {
         using var rig = Rig(language);
@@ -90,7 +90,7 @@ public class ForgotPasswordTests
         using var rig = Rig();
         var page = AskFor(rig);
         Fill(page, again: "Another-One-1");
-        Assert.Equal("The two passwords are not the same.", Text(page, ".field-problem"));
+        Assert.Equal("The passwords do not match.", Text(page, ".field-problem"));
         Assert.DoesNotContain(rig.Api.Seen, r => r.Path == Confirm);
     }
 

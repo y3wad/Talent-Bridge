@@ -20,7 +20,7 @@
     @switch (stage)
     {
         case Stage.Ask:
-            <p class="lead">@L.T("طُلب إيقاف التحقق بخطوتين في حسابك. اضغط الزر لإلغاء هذا الطلب، فيبقى حسابك محمياً كما هو.", "Somebody asked to turn off two-step verification for your account. Press the button to cancel that. Your account then stays protected as it is.")</p>
+            <p class="lead">@L.T("طُلب إيقاف التحقق بخطوتين في حسابك. اضغط الزر لإلغاء هذا الطلب، فيبقى حسابك محمياً كما هو.", "Somebody asked to turn off two-step verification for your account. Click the button to cancel that. Your account then stays protected as it is.")</p>
             <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
             <button type="button" class="btn btn-primary btn-block btn-lg" disabled="@(working || ApiProblem.Blocks(error, Time))" @onclick="KeepAsync"><Icon Name="shield-check" />@L.T("إبقاء التحقق بخطوتين", "Keep two-step verification on")</button>
             <p class="below">@L.T("إن كنت أنت من طلب ذلك فأغلق هذه الصفحة، ولن يتغيّر شيء.", "If it was you who asked, close this page. Nothing changes.")</p>

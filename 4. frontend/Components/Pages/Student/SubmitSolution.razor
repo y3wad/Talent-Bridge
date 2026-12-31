@@ -61,7 +61,7 @@
         <div class="ss-form">
           @if (sent)
           {
-              <p class="notice" role="status"><Icon Name="circle-check" />@L.T("وصل الحل. يمكنكم تغيير الرابط حتى آخر موعد أو حتى يبدأ التقييم.", "Your solution has arrived. You can replace the link until the deadline, or until the review starts.")</p>
+              <p class="notice" role="status"><Icon Name="circle-check" />@L.T("وصل الحل. يمكنكم تغيير الرابط حتى آخر موعد أو حتى يبدأ التقييم.", "We have received your solution. You can replace the link until the deadline, or until the review starts.")</p>
           }
 
           @if (submission is null && team.Stage == TeamStage.Forming)
@@ -72,13 +72,13 @@
                 <p class="ss-hint">@L.T("ضع كل ما يطلبه التحدي في مكان واحد، مثل مستودع أو مجلد مشترك، وتأكد أن المقيّمين يستطيعون فتحه دون إذن منك.", "Put everything the challenge asks for in one place, such as a repository or a shared folder, and make sure the evaluators can open it without asking you.")</p>
                 @if (challenge?.MinTeamSize is { } least && team.Members.Count < least)
                 {
-                    <p class="notice"><Icon Name="info" /><span>@L.T($"يحتاج هذا التحدي إلى {L.Count(least, Noun.Member)} على الأقل، وفريقكم أقل من ذلك.", $"This challenge needs {L.Count(least, Noun.Member)} at least, and your team has fewer.") <a href="@($"team/{team.Id}")">@L.T("ادعُ زملاءك", "Invite more students")</a></span></p>
+                    <p class="notice"><Icon Name="info" /><span>@L.T($"يحتاج هذا التحدي إلى {L.Count(least, Noun.Member)} على الأقل، وفريقكم أقل من ذلك.", $"This challenge needs at least {L.Count(least, Noun.Member)}, and your team has fewer.") <a href="@($"team/{team.Id}")">@L.T("ادعُ زملاءك", "Invite more students")</a></span></p>
                 }
                 <form @onsubmit="SendAsync">
                   @LinkField
-                  <p class="hint">@L.T("بعد التسليم يثبت أعضاء الفريق حتى النتيجة، وتُلغى الدعوات التي لم يُرد عليها.", "After you send it, the members stay as they are until the result, and invitations without an answer are cancelled.")</p>
+                  <p class="hint">@L.T("بعد التسليم يثبت أعضاء الفريق حتى النتيجة، وتُلغى الدعوات التي لم يُرد عليها.", "After you submit it, the team's members cannot change until the result, and invitations without an answer are cancelled.")</p>
                   @ProblemBox
-                  <button type="submit" class="btn btn-primary btn-lg" disabled="@(working || TooSmall || ApiProblem.Blocks(problem, Time))"><Icon Name="send" />@L.T("تسليم الحل", "Send the solution")</button>
+                  <button type="submit" class="btn btn-primary btn-lg" disabled="@(working || TooSmall || ApiProblem.Blocks(problem, Time))"><Icon Name="send" />@L.T("تسليم الحل", "Submit the solution")</button>
                 </form>
               </section>
           }
@@ -86,7 +86,7 @@
           {
               <section class="empty-box">
                 <Icon Name="hourglass" />
-                <h2>@L.T("انتهى التحدي قبل تسليم حل", "The challenge ended before a solution was sent")</h2>
+                <h2>@L.T("انتهى التحدي قبل تسليم حل", "The challenge ended before a solution was submitted")</h2>
                 <a href="challenges" class="btn btn-primary">@L.T("تحديات أخرى", "Other challenges")</a>
               </section>
           }
@@ -113,7 +113,7 @@
               @if (submission.Status == SubmissionStatus.Rejected && !string.IsNullOrWhiteSpace(submission.RejectionFeedback))
               {
                   <section class="ss-card">
-                    <h2><Icon Name="message-square-quote" />@L.T("سبب القرار", "Why")</h2>
+                    <h2><Icon Name="message-square-quote" />@L.T("سبب القرار", "Reason for the decision")</h2>
                     <p class="long-text" dir="auto">@submission.RejectionFeedback</p>
                   </section>
               }
@@ -147,7 +147,7 @@
                 else
                 {
                     <p class="sent-link"><a href="@submission.SolutionUrl" target="_blank" rel="noopener noreferrer" dir="ltr">@submission.SolutionUrl</a> <Icon Name="external-link" /></p>
-                    <p class="hint">@L.T("سُلّم في", "Sent on") @When(submission.SubmittedAt)</p>
+                    <p class="hint">@L.T("سُلّم في", "Submitted on") @When(submission.SubmittedAt)</p>
                     @if (submission.CanChange(Clock.UtcNow))
                     {
                         <button type="button" class="btn btn-outline" @onclick="StartChanging"><Icon Name="pencil" />@L.T("تغيير الرابط", "Replace the link")</button>
@@ -178,11 +178,11 @@
           @if (challenge is not null)
           {
               <section class="ss-card">
-                <h2><Icon Name="list-checks" />@L.T("المطلوب تسليمه", "What to hand in")</h2>
+                <h2><Icon Name="list-checks" />@L.T("المطلوب تسليمه", "What to submit")</h2>
                 <ul class="crit">@foreach (var item in challenge.Deliverables) {<li><bdi>@item</bdi></li>}</ul>
               </section>
               <section class="ss-card">
-                <h2><Icon Name="scale" />@L.T("معايير التقييم", "How it is evaluated")</h2>
+                <h2><Icon Name="scale" />@L.T("معايير التقييم", "Evaluation criteria")</h2>
                 <ul class="crit">@foreach (var item in challenge.EvaluationCriteria) {<li><bdi>@item</bdi></li>}</ul>
               </section>
           }
@@ -210,7 +210,7 @@
     {
         { HasResult: true } => L.T("نتيجة الحل", "Your result"),
         not null => L.T("الحل", "Your solution"),
-        null => L.T("تسليم الحل", "Send your solution"),
+        null => L.T("تسليم الحل", "Submit your solution"),
     };
 
     private string ResultTitle => submission!.Status switch
@@ -222,7 +222,7 @@
 
     private string ResultText => submission!.Status switch
     {
-        SubmissionStatus.Winner => L.T("اختار المقيّمون حلكم من بين جميع الحلول.", "The evaluators chose your solution out of all of them."),
+        SubmissionStatus.Winner => L.T("اختار المقيّمون حلكم من بين جميع الحلول.", "The evaluators chose your solution from among all the solutions."),
         SubmissionStatus.Rejected => L.T("لا تُحسب هذه المشاركة في ملفاتكم.", "It does not count as participation on your profiles."),
         _ => L.T("تُحسب المشاركة في ملف كل عضو في الفريق.", "It counts as participation on the profile of every member."),
     };
@@ -245,7 +245,7 @@
     {
         var done = s.HasResult ? 3 : 1;
         var reviewing = s.Status is SubmissionStatus.UnderReview or SubmissionStatus.Evaluated;
-        string[] steps = [L.T("تم التسليم", "Solution sent"), L.T("قيد التقييم", "Under review"), L.T("النتيجة", "Result")];
+        string[] steps = [L.T("تم التسليم", "Solution submitted"), L.T("قيد التقييم", "Under review"), L.T("النتيجة", "Result")];
         return steps.Select((text, i) => (text, i < done ? "done" : i == done && reviewing ? "now" : ""));
     }
 

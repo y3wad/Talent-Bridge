@@ -38,11 +38,11 @@ public class FieldErrorsTests
 
     [Theory]
     [InlineData("Password", "The field Password must be a string or array type with a minimum length of '8'.", "كلمة المرور: أقل حد هو \u20688\u2069.", "Password: At least \u20688\u2069.")]
-    [InlineData("FullName", "The FullName field is required.", "الاسم الكامل: مطلوب.", "FullName: Required.")]
-    [InlineData("MajorId", "The field MajorId must be between 1 and 2147483647.", "التخصص: اختر قيمة من القائمة.", "MajorId: Choose a value from the list.")]
+    [InlineData("FullName", "The FullName field is required.", "الاسم الكامل: مطلوب.", "Full name: Required.")]
+    [InlineData("MajorId", "The field MajorId must be between 1 and 2147483647.", "التخصص: اختر قيمة من القائمة.", "Major: Choose a value from the list.")]
     [InlineData("Rewards[1].Amount", "The field Amount must be between 0.01 and 99999999.99.", "المبلغ (2): يجب أن تكون القيمة بين \u20680.01\u2069 و\u206899999999.99\u2069.", "Amount (2): Must be between \u20680.01\u2069 and \u206899999999.99\u2069.")]
     [InlineData("$.deadline", "The JSON value could not be converted to System.DateTime. Path: $.deadline | LineNumber: 0 | BytePositionInLine: 20.", "آخر موعد: هذه القيمة غير صحيحة.", "Deadline: This value is not valid.")]
-    [InlineData("", "A non-empty request body is required.", "لم تصل بيانات النموذج. حاول مرة أخرى.", "The form did not arrive. Try again.")]
+    [InlineData("", "A non-empty request body is required.", "لم تصل بيانات النموذج. حاول مرة أخرى.", "The form data was not received. Try again.")]
     [InlineData("NewField", "Something new.", "NewField: Something new.", "NewField: Something new.")]
     public void The_page_shows_them_in_its_own_language(string field, string message, string arabic, string english)
     {
@@ -61,6 +61,11 @@ public class FieldErrorsTests
 
         Assert.Equal(["Deadline: This value is not valid."], Shown(LanguageState.English, errors));
     }
+
+    /// <summary>"Full name", not "FullName" (D134).</summary>
+    [Fact]
+    public void Every_field_has_a_name_that_people_read() =>
+        Assert.All(FieldErrors.KnownNames, name => Assert.Matches("^[A-Z][a-z']*( |:|-|$)", Assert.Single(Shown(LanguageState.English, new() { [name] = ["The Name field is required."] }))));
 
     private static List<string> Shown(string language, Dictionary<string, string[]> errors)
     {

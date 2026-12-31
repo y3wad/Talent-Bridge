@@ -19,7 +19,7 @@
         <span><Icon Name="mail" /><PersonEmail Address="@Offer.SentByEmail" /></span>
         @if (Offer.Win is { } win)
         {
-            <span><Icon Name="trophy" /><span>@L.T("مع الفوز في", "With the win in") <a href="@($"{SolutionsAddress}/{win.SubmissionId}")"><bdi>@win.ChallengeTitle</bdi></a></span></span>
+            <span><Icon Name="trophy" /><span>@L.T("مع الفوز في", "For winning the challenge") <a href="@($"{SolutionsAddress}/{win.SubmissionId}")"><bdi>@win.ChallengeTitle</bdi></a></span></span>
         }
       </p>
     </div>

@@ -8,7 +8,7 @@
     <span class="tile @Initial.Color(Invitation.TeamId.ToString())" aria-hidden="true">@Initial.Of(Invitation.TeamName)</span>
     <div class="invitation-body">
         <strong><bdi>@Invitation.TeamName</bdi></strong>
-        <p><span class="tile round small @Initial.Color(Invitation.LeaderName)" aria-hidden="true"><Photo Ticket="@Invitation.LeaderPhoto" Name="@Invitation.LeaderName" /></span> <bdi>@Invitation.LeaderName</bdi> @L.T("يدعوك إلى فريقه في تحدي", "invites you to this team for the challenge") <a href="@($"challenges/{Invitation.Challenge.Id}")"><bdi>@Invitation.Challenge.Title</bdi></a></p>
+        <p><span class="tile round small @Initial.Color(Invitation.LeaderName)" aria-hidden="true"><Photo Ticket="@Invitation.LeaderPhoto" Name="@Invitation.LeaderName" /></span> <bdi>@Invitation.LeaderName</bdi> @L.T("يدعوك إلى فريقه في تحدي", "invites you to join their team for the challenge") <a href="@($"challenges/{Invitation.Challenge.Id}")"><bdi>@Invitation.Challenge.Title</bdi></a></p>
         @if (error is not null)
         {
             <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />

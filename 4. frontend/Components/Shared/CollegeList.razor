@@ -17,7 +17,7 @@ else
           @if (adding)
           {
               <form class="inline-form" @onsubmit="AddAsync">
-                <label for="new-college">@L.T("اسم الكلية", "Name of the college")</label>
+                <label for="new-college">@L.T("اسم الكلية", "College name")</label>
                 <div class="input-box"><Icon Name="landmark" /><input id="new-college" type="text" dir="auto" maxlength="@MajorForm.MaxNameLength" required autocomplete="off" @bind="name"></div>
                 <button type="submit" class="mini-btn" disabled="@working">@L.T("إضافة", "Add")</button>
                 <button type="button" class="mini-btn plain" disabled="@working" @onclick="() => adding = false">@L.T("إلغاء", "Cancel")</button>
@@ -40,7 +40,7 @@ else
           <h2>@L.T("لا توجد كليات بعد", "There are no colleges yet")</h2>
           <p>@(ManagesAll
               ? L.T("أضف الكليات ثم تخصصاتها، ليختار الطلاب تخصصهم وتُضاف حسابات ممثلي الكليات.", "Add the colleges and then their majors, so that students can choose theirs and the colleges can have representatives.")
-              : L.T("يضيفها الممثل الرئيسي للجامعة.", "The university's lead adds them."))</p>
+              : L.T("يضيفها الممثل الرئيسي للجامعة.", "The university's lead representative adds them."))</p>
         </section>
     }
     @foreach (var college in colleges.OrderBy(c => c.Id == Own ? 0 : 1))

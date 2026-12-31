@@ -43,7 +43,7 @@
             </div>
             @if (solutions.Count == 0)
             {
-                <p class="panel-empty">@L.T("لم ترسل حلاً بعد.", "You have not sent a solution yet.") <a href="challenges">@L.T("تصفّح التحديات", "Find a challenge")</a></p>
+                <p class="panel-empty">@L.T("لم ترسل حلاً بعد.", "You have not submitted a solution yet.") <a href="challenges">@L.T("تصفّح التحديات", "Browse challenges")</a></p>
             }
             <ul class="row-list">
               @foreach (var solution in solutions.OrderByDescending(s => s.SubmittedAt).Take(Most))
@@ -70,7 +70,7 @@
             <dt>@L.T("الاسم", "Name")</dt><dd><bdi>@me.Name</bdi></dd>
             <dt>@L.T("البريد الإلكتروني", "Email")</dt><dd dir="ltr">@me.Email</dd>
             <dt>@L.T("الجامعة", "University")</dt><dd><bdi>@me.University.Name</bdi></dd>
-            <dt>@L.T("الكلية", "College")</dt><dd>@if (me.College is { } college) {<bdi>@college.Name</bdi>} else {@L.T("تتبع التخصص", "Follows the major")}</dd>
+            <dt>@L.T("الكلية", "College")</dt><dd>@if (me.College is { } college) {<bdi>@college.Name</bdi>} else {@L.T("تتبع التخصص", "Based on your major")}</dd>
             <dt>@L.T("التخصص", "Major")</dt><dd>@if (me.Major is { } major) {<bdi>@major.Name</bdi>} else {@L.T("لم يُحدد", "Not set")}</dd>
           </dl>
           <p class="small-note">
@@ -80,7 +80,7 @@
             }
             else if (me.Major is null)
             {
-                @L.T("يُحدَّد تخصصك بحسب بطاقتك الجامعية. اطلب ذلك من ممثل جامعتك الرئيسي أو من فريق المنصة.", "Your major is checked against your student ID. Ask your university's lead representative or the platform's team to set it.")
+                @L.T("يُحدَّد تخصصك بحسب بطاقتك الجامعية. اطلب ذلك من ممثل جامعتك الرئيسي أو من فريق المنصة.", "Your major is set according to your university ID. Ask your university's lead representative or the platform's team to set it.")
             }
             else
             {
@@ -115,8 +115,8 @@
     private (string, string?)[] Numbers =>
     [
         (L.T("تحديات شاركت فيها", "Challenges joined"), L.Number(teams!.Count)),
-        (L.T("حلول أرسلتها", "Solutions sent"), L.Number(solutions!.Count)),
-        (L.T("ظهرت نتيجتها", "With a result"), L.Number(solutions.Count(s => s.HasResult))),
+        (L.T("حلول أرسلتها", "Solutions submitted"), L.Number(solutions!.Count)),
+        (L.T("ظهرت نتيجتها", "Results received"), L.Number(solutions.Count(s => s.HasResult))),
         (L.T("مرات الفوز", "Wins"), L.Number(Wins.Count())),
     ];
 

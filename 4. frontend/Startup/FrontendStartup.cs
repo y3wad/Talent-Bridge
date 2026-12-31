@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Mail;
+using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.HttpOverrides;
 using TalentBridge.Api;
 using TalentBridge.Auth;
@@ -120,6 +121,33 @@ public static class FrontendStartup
         if (days < 1)
             throw new InvalidOperationException("Hsts:MaxAgeDays must be 1 or more. Set the Hsts__MaxAgeDays environment variable.");
         return services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(days));
+    }
+
+    /// <summary>
+    /// One address for the site (D133): with <c>Site:Host</c> set, a visitor who comes by another name in AllowedHosts,
+    /// such as www, is sent to the same page there. Without it every name in AllowedHosts shows the site.
+    /// </summary>
+    public static WebApplication UseOneHostName(this WebApplication app)
+    {
+        var name = app.Configuration["Site:Host"]?.Trim();
+        if (string.IsNullOrEmpty(name))
+            return app;
+        if (Uri.CheckHostName(name) == UriHostNameType.Unknown)
+            throw new InvalidOperationException(
+                "Site:Host is not a host name. Set the Site__Host environment variable to the site's name without the scheme or a port, for example talentbridge.example, or leave it empty.");
+
+        var host = new HostString(name);
+        app.Use((context, next) =>
+        {
+            var request = context.Request;
+            if (string.Equals(request.Host.Host, name, StringComparison.OrdinalIgnoreCase))
+                return next(context);
+            var keepsMethod = !HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method); // 308 instead of 301
+            context.Response.Redirect(
+                UriHelper.BuildAbsolute("https", host, request.PathBase, request.Path, request.QueryString), permanent: true, keepsMethod);
+            return Task.CompletedTask;
+        });
+        return app;
     }
 
     private static IEnumerable<string> Entries(IConfigurationSection section, string key) =>

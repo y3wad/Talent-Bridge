@@ -67,7 +67,7 @@ public class OutgoingEmailTests(ApiFactory api) : ApiTest(api)
 
         var (arabic, english) = (site.Emails.Sent.Single(m => m.To == hala), site.Emails.Sent.Single(m => m.To == omar));
         Assert.Equal(("صدر القرار في طلبك على TalentBridge", "ar"), (arabic.Subject, arabic.Language));
-        Assert.Equal(("Your TalentBridge application: there is a decision", "en"), (english.Subject, english.Language));
+        Assert.Equal(("A decision has been made on your TalentBridge application", "en"), (english.Subject, english.Language));
         Assert.All(new[] { arabic, english }, m =>
         {
             Assert.Contains("\nhttps://app.talentbridge.test/login\n", m.Text);

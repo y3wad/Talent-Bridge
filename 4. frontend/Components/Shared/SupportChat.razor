@@ -84,7 +84,7 @@ else
       <form class="chat-form" hidden="@(!thread.IsOpen)" @ref="form">
         <textarea id="chat-text" aria-label="@L.T("رسالتك", "Your message")" dir="auto" rows="2" maxlength="@MessageResponse.MaxBodyLength" placeholder="@L.T("اكتب رسالتك...", "Write your message...")" @ref="field"></textarea>
         <button type="submit" class="btn btn-primary"><Icon Name="send" />@L.T("إرسال", "Send")</button>
-        <p class="hint">@L.T("Enter للإرسال، وShift+Enter لسطر جديد.", "Enter sends, Shift+Enter makes a new line.")</p>
+        <p class="hint">@L.T("Enter للإرسال، وShift+Enter لسطر جديد.", "Press Enter to send, Shift+Enter for a new line.")</p>
       </form>
     </section>
 }

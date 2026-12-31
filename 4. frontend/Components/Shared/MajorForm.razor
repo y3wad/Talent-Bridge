@@ -5,7 +5,7 @@
 
 <form class="decision-form major-form" @onsubmit="SaveAsync">
   <div class="field">
-    <label for="@Id-name">@L.T("اسم التخصص", "Name of the major") <span class="req">*</span></label>
+    <label for="@Id-name">@L.T("اسم التخصص", "Major name") <span class="req">*</span></label>
     <div class="input-box"><Icon Name="book-open" /><input id="@Id-name" type="text" dir="auto" maxlength="@MaxNameLength" required autocomplete="off" @bind="name"></div>
   </div>
   <div class="field">
@@ -19,7 +19,7 @@
         }
       </select>
     </div>
-    <p class="hint" id="@Id-hint">@L.T("أقرب مجال من مجالات التحديات. تُقترح على طلاب التخصص تحديات هذا المجال.", "The nearest of the fields that challenges have. Challenges of this field are suggested to the major's students.")</p>
+    <p class="hint" id="@Id-hint">@L.T("أقرب مجال من مجالات التحديات. تُقترح على طلاب التخصص تحديات هذا المجال.", "The closest challenge field. Challenges in this field are suggested to students of this major.")</p>
   </div>
   @if (error is not null)
   {

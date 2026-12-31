@@ -9,7 +9,7 @@ namespace TalentBridge.Api;
 /// backend. The keys are the backend's own texts, with a name in braces for a part that it fills in, such as an email.
 /// The messages on single fields are in <see cref="FieldErrors"/>.
 /// </summary>
-public static class ApiTitles
+public static partial class ApiTitles
 {
     /// <summary>The titles this frontend writes itself.</summary>
     public const string SessionEnded = "Your session has ended. Sign in again.";
