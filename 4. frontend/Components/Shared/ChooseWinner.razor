@@ -6,7 +6,7 @@
 @inject IJSRuntime Js
 
 <section class="panel">
-  <h2><Icon Name="trophy" />@L.T("اختيار الفائز", "Choosing the winner")</h2>
+  <h2><Icon Name="trophy" />@L.T("اختيار الفائز", "Choose the winner")</h2>
   @if (others is null)
   {
       <Loading Error="error" OnRetry="LoadAsync" />
@@ -30,7 +30,7 @@
       @if (!choosing)
       {
           <p class="small-note">@L.T("سجّل ما يحصل عليه الفريق الفائز، ثم أكّد اختيارك.", "Enter what the winning team gets, then confirm your choice.")</p>
-          <button type="button" class="btn btn-primary" @onclick="() => choosing = true"><Icon Name="trophy" />@L.T("اختيار هذا الحل فائزاً", "Choose as the winner")</button>
+          <button type="button" class="btn btn-primary" @onclick="() => choosing = true"><Icon Name="trophy" />@L.T("اختيار هذا الحل فائزاً", "Choose this solution as the winner")</button>
       }
       else
       {

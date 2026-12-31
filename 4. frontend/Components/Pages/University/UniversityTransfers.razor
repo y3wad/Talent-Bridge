@@ -16,13 +16,13 @@
       <h1><Icon Name="arrow-up-down" />@L.T("نقل التخصص", "Major transfers")</h1>
       <p>@(Session.Account?.IsLead == true
           ? L.T("طلبات نقل الطلاب بين كليات الجامعة. تستطيع الرد عليها كلها، أو تغيير تخصص أي طالب مباشرة من صفحة الطلاب.", "Requests to move students between the university's colleges. You can answer all of them, or change any student's major directly on the students page.")
-          : L.T("تطلب نقل طالب من كليتك إلى كلية أخرى من صفحة الطلاب، وترد على الطلبات التي تصل إلى كليتك.", "You ask for a transfer from your college on the students page, and you answer the requests that reach your college."))</p>
+          : L.T("تطلب نقل طالب من كليتك إلى كلية أخرى من صفحة الطلاب، وترد على الطلبات التي تصل إلى كليتك.", "On the students page, you can request a student's transfer from your college to another one. Here you answer the requests that reach your college."))</p>
     </div>
     <a href="university/students" class="btn btn-outline"><Icon Name="graduation-cap" />@L.T("الطلاب", "Students")</a>
   </div>
 
   <nav class="pill-tabs" aria-label="@L.T("حالة الطلب", "Status of the request")">
-    <a href="@AddressOf(false, 1)" class="@(all ? "" : "on")" aria-current="@(all ? null : "page")"><Icon Name="hourglass" />@L.T("تنتظر الرد", "Waiting")</a>
+    <a href="@AddressOf(false, 1)" class="@(all ? "" : "on")" aria-current="@(all ? null : "page")"><Icon Name="hourglass" />@L.T("تنتظر الرد", "Waiting for an answer")</a>
     <a href="@AddressOf(true, 1)" class="@(all ? "on" : "")" aria-current="@(all ? "page" : null)"><Icon Name="layers" />@L.T("الكل", "All")</a>
   </nav>
 
@@ -34,7 +34,7 @@
   {
       <section class="empty-box">
         <Icon Name="@(all ? "inbox" : "circle-check")" />
-        <h2>@(all ? L.T("لم يُطلب أي نقل بعد", "No transfer has been asked for yet") : L.T("لا يوجد نقل ينتظر الرد", "No transfer waits for an answer"))</h2>
+        <h2>@(all ? L.T("لم يُطلب أي نقل بعد", "No transfers have been requested yet") : L.T("لا يوجد نقل ينتظر الرد", "No transfers are waiting for an answer"))</h2>
       </section>
   }
   else

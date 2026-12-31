@@ -72,7 +72,7 @@ public class AdminApplicationsTests
     }
 
     [Theory]
-    [InlineData(LanguageState.English, "Suspicious", "Picture not checked", "(not in the list)")]
+    [InlineData(LanguageState.English, "Needs a closer look", "Picture not checked", "(not in the list)")]
     [InlineData(LanguageState.Arabic, "يحتاج إلى تدقيق", "لم تُفحص الصورة", "(ليست في القائمة)")]
     public void A_line_says_what_needs_care(string language, string suspicious, string notChecked, string notListed)
     {
@@ -122,7 +122,7 @@ public class AdminApplicationsTests
 
         var page = rig.OpenAt<AdminApplications>("admin/applications");
 
-        page.WaitForAssertion(() => Assert.Contains("No application waits for review", page.Text(".empty-box")));
+        page.WaitForAssertion(() => Assert.Contains("No applications are waiting for review", page.Text(".empty-box")));
     }
 
     // ---------- one application ----------
@@ -137,7 +137,7 @@ public class AdminApplicationsTests
         page.WaitForAssertion(() => Assert.False(page.Find(".id-picture").HasAttribute("hidden")));
         var drawn = Assert.Single(rig.Rig.JSInterop.Invocations["tb.showPicture"]);
         Assert.Equal("image/jpeg", drawn.Arguments[2]);
-        Assert.All(["Huda Omar Salem", "Coast University", "Software Engineering, Engineering", "81%", "Suspicious", "detector score 0.81", "Something new.", "The picture is too dark."],
+        Assert.All(["Huda Omar Salem", "Coast University", "Software Engineering, Engineering", "81%", "Needs a closer look", "detector score 0.81", "Something new.", "The picture is too dark."],
             text => Assert.Contains(text, page.Text()));
         Assert.Equal("admin/applications/12", page.Find(".row-card a").GetAttribute("href"));
 
@@ -176,7 +176,7 @@ public class AdminApplicationsTests
         var working = false;
         rig.On(Proof, _ => working ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1]) } : FakeApi.Problem(HttpStatusCode.NotFound, "The ID image is missing from file storage."));
         var page = Open(rig, rig.Sample.Application);
-        page.WaitForAssertion(() => Assert.Contains("missing from file storage", page.Text(".id-panel")));
+        page.WaitForAssertion(() => Assert.Contains("missing from the storage", page.Text(".id-panel")));
         Assert.True(page.Has(".decision")); // the decision does not wait for it
 
         working = true;
@@ -516,7 +516,7 @@ public class AdminApplicationsTests
         var page = rig.Open<AdminDashboard>();
 
         page.WaitForAssertion(() => Assert.Equal(7, page.FindAll(".row-card").Count)); // five applications, a challenge, and the conversation that nobody took
-        Assert.Contains("All of them: 7", page.Text());
+        Assert.Contains("View all: 7", page.Text());
         Assert.Equal([$"admin/challenges/{Samples.ChallengeId}", "admin/support/62"], page.FindAll(".row-card a").TakeLast(2).Select(a => a.GetAttribute("href")));
     }
 
@@ -533,7 +533,7 @@ public class AdminApplicationsTests
 
         page.WaitForAssertion(() => Assert.Contains("No applications are waiting for review", page.Text()));
         Assert.Contains("No challenges are waiting for review", page.Text());
-        Assert.Contains("No conversations are waiting for an Admin", page.Text());
+        Assert.Contains("No conversations are waiting for a platform admin", page.Text());
     }
 
     [Fact]

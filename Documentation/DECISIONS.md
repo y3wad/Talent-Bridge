@@ -101,7 +101,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D88 | The frontend stays Blazor Server for the first release; it forwards each user's address to the API | 26 Dec 2026 | Accepted |
 | D89 | The frontend moves to .NET 10 | 26 Dec 2026 | Accepted |
 | D90 | Frontend sessions: refresh token in protected browser storage, access token in memory; persistent Data Protection keys | 26 Dec 2026 | Accepted; changed by D97 and D109 |
-| D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted; changed by D95, D98 and D110 |
+| D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted; changed by D95, D98 and D110, extended by D134 |
 | D92 | Change-password endpoint | 26 Dec 2026 | Accepted |
 | D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted; changed by D96, and on 29 Dec 2026: every feature before the release |
 | D94 | A short grace window for a refresh token that was just swapped | 26 Dec 2026 | Accepted; its known limitation solved by D97 |
@@ -114,13 +114,13 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D101 | The student's pages, and the major in `GET /api/auth/me` | 29 Dec 2026 | Accepted |
 | D102 | Student skills, profile and the setup walkthrough | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D103 | Forgot password | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
-| D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
+| D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026; the English subject changed by D134 |
 | D105 | Statistics on the dashboards | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D106 | A searchable list of all accounts for Admins | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D107 | Changing Admin profiles and representatives' names | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D108 | Two-factor self-reset for students and evaluators | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D109 | A closed tab stays signed out when it is reopened | 29 Dec 2026 | Accepted, built 30 Dec 2026 |
-| D110 | The API's error titles in Arabic | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
+| D110 | The API's error titles in Arabic | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026; extended by D134 |
 | D111 | AI models stored on the server | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D112 | Swagger: a summary and an example everywhere | 29 Dec 2026 | Accepted, built 30 Dec 2026 |
 | D113 | Pages for challenge checks, organizations, their people, and accounts | 29 Dec 2026 | Accepted |
@@ -143,6 +143,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D130 | Archiving an account, and deleting it permanently | 30 Dec 2026 | Accepted; completed by D132 |
 | D132 | Deleting a rejected ID application | 30 Dec 2026 | Accepted |
 | D133 | The real site: its own VM, behind Pangolin, first as a showcase | 31 Dec 2026 | Accepted |
+| D134 | The English texts say what the Arabic ones say, with one word for each thing | 31 Dec 2026 | Accepted |
 
 ## Decisions
 
@@ -1218,6 +1219,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Changed by D95 (28 Dec 2026):** the short message follows the language of the page. In English: an English message by status, then the API's title. In Arabic: as before. `ApiError.Message(L)` replaces `ArabicMessage`. An open error changes language with the page.
 - **Changed by D98 (28 Dec 2026):** on an Arabic page, the API's titles for sign-in, registration and the ID application are in Arabic too (`Api/ApiTitles.cs`). A title that is not in that list is still shown in English.
 - **Changed by D110 (30 Dec 2026):** every title that the API can answer with has its Arabic text, and a test fails when a new one has none. The messages on single fields are in plain words in both languages. A title that only names the status, such as "Not Found", is left out, because the message by status already says it.
+- **Extended by D134 (31 Dec 2026):** the English pages show about 110 of the API's titles in the site's own words.
 
 ### D92. Change-password endpoint
 - **Decision:** `POST /api/auth/password`, with a normal access token, changes the password of the signed-in account. The body has `currentPassword`, `newPassword` and, when two-factor authentication is on, `code` (from the authenticator app; a recovery code is not accepted). On success every refresh token of the account is revoked and the answer (200) is a new token pair, so this session goes on and every other one ends when its access token runs out (at most 15 minutes).
@@ -1716,6 +1718,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - Migration `NotificationsAndWaitingEmails`: two tables and one column.
   - **Tests:** `NotificationTests` (10) and `OutgoingEmailTests` (9) in `backend.Tests`; `NotificationsTests` and others in `frontend.Tests` (72 new). In Edge against the real backend: 24 checks as a team leader, an invited student, an evaluator, a university's lead, a college's representative, a company and an Admin, in both languages, three widths and dark mode, with the emails for an accepted and a rejected application.
 - **Extended by D108 (30 Dec 2026):** a second kind of email without a code, about a reset of two-factor authentication. It is sent at once and only counted here.
+- **Extended by D134 (31 Dec 2026):** the English subject of the email is "A decision has been made on your TalentBridge application".
 
 ### D105. Statistics on the dashboards
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. **Built on 30 Dec 2026,** with the home pages (D121).
@@ -1820,6 +1823,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **The test** (`ApiTitlesTests`, `Infrastructure/BackendTexts.cs`) reads the backend's source with the C# compiler's own parser (package `Microsoft.CodeAnalysis.CSharp`, for the tests only). It works the safe way round: every sentence in the code counts as a title unless the code around it shows that no user gets it (log lines, startup checks, emails, notes, exceptions that no service hands on). So an error written in a new way is found as well. It also fails when a text here is no longer in the backend.
   - **Messages on single fields** (`Api/FieldErrors.cs`): ASP.NET writes them for programmers ("must be a string or array type with a maximum length of '256'"). The page now shows "Email: At most 256." and the same in Arabic. A test reads every field and rule of the request bodies from the source and fails when one has no text.
   - **Titles without content** ("Not Found", "One or more validation errors occurred.", the general title of a 500) are not shown under the message by status, in either language.
+- **Extended by D134 (31 Dec 2026):** the English pages have their own texts for about 110 titles, and names for the fields, in `Api/ApiTitles.English.cs` and `Api/FieldErrors.cs`.
 
 ### D111. AI models stored on the server
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026, built on 30 Dec 2026.
@@ -2081,3 +2085,16 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **An update that fails** puts the old version back with the data of the backup made just before, as on the staging site. For that the showcase's backup key is on the VM. Before real students it moves away, and then the data are put back by hand.
   - **A new workflow, *Real site*,** installs everything on GitHub's machine behind a stand-in for Pangolin with the same version of Traefik and the same names.
 - **Tests:** `StartupTests` for the website (6 new cases: the redirect, no redirect without the setting, a wrong setting), and the workflow *Real site*.
+
+### D134. The English texts say what the Arabic ones say, with one word for each thing
+- **Decision (the user's):** the Arabic texts are the original. Every English text of the site was compared with its Arabic one, and what was wrong, incomplete or unnatural is corrected. The Arabic stays as it is, except one word on the home page ("وحقّق إنجازك").
+- **Why:** many English texts were shorter or vaguer than the Arabic, and one thing had several names.
+- **Source:** the user's messages of 31 Dec 2026: first a list of corrections, then the approval of 228 more, shown as old and new before anything changed.
+- **Extends:** D91, D104, D110.
+- **Affects:** the website's texts and its README, `Email/EmailTexts.cs` in the backend, CHANGE_PLAN. No endpoint, table, setting or rule. The API's titles stay as they are, so Swagger and the other backend documents do not change.
+- **Words:** platform admin (not "Admin"), lead representative (not "lead"), two-step verification (not "two-factor"), solution and submit, conversation (not "thread"), request, reject, edit, view, status, has ended. A challenge is "for all students" or for one university. "Admin team" is the name of the tab.
+- **Details (as built, 31 Dec 2026):**
+  - **The API's titles** are written for programmers ("Submission not found."). The English pages show their own words for about 110 of them, from `Api/ApiTitles.English.cs`. A title without an entry is shown as the backend wrote it.
+  - **Field names** in an error are readable in English too: "Full name", not "FullName" (`Api/FieldErrors.cs`).
+  - **Emails:** the codes are "valid for" some minutes, the subject about an application is "A decision has been made on your TalentBridge application", and the test email says "Sending emails works." The Arabic emails did not change.
+- **Tests:** four new ones for the website: no English text of the site and no title of the backend, as an English page shows it, has one of the old words; each own title still exists; each field has a readable name. In Edge: 48 pages of the five kinds of account in English at 1280, 768 and 360 pixels, with no text cut off and no page wider than the screen.

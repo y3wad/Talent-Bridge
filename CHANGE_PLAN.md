@@ -483,7 +483,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
     - Rules of the user for the VM: ask before anything about SSH or the firewall and before deleting anything; no sudo (the user runs those commands); touch only TalentBridge's own containers, networks and volumes; never change or restart Pangolin or anything in `/opt/pangolin`; never clean up the whole server; never read or print `.env`.
     - Before real students: everything in "From the showcase to real students" (`backend/Readme.md`).
 44. **Website texts, part 1 done 31 Dec 2026** (frontend only). The user's corrections: the footer, the menus ("Challenges and solutions", "Evaluators and representatives"), the registration, "waiting for" on the dashboards, "submit" for solutions everywhere, and the card about AI on the home page. A long menu text takes two lines in English and was checked at six widths from 320 to 1920 pixels.
-    - Part 2, open: the comparison of all other English texts with the Arabic. The user gets the list (old → new) and approves it before anything changes.
+    - **Part 2 done 31 Dec 2026 (D134).** All other English texts were compared with the Arabic. The user approved the list of 228 (old → new) and one Arabic word. Also changed: the English of three emails, the names of fields in errors, and the API's titles as the English pages show them.
 
 ## Documentation audit (26 Dec 2026)
 
@@ -505,5 +505,6 @@ From here on the rule in `CLAUDE.md` applies again: they are not edited with eve
 |---|---|---|
 | Backend Chapter: 1.3 (number of decisions), 13 (row "PyTorch version"), Appendix B (its first paragraph, and the row D131). AI Model: the versions, if it names them | The new PyTorch version in both AI services, once it is in use | D131 |
 | Backend Chapter: 10 (deployment: the real site, `.env.example`, the workflow *Real site*), 1.3, Appendix B (row D133) | The real site on its own VM | D133 |
+| Backend Chapter: 1.3, Appendix B (row D134), and the English subject of the email about an application, if it quotes it | The English texts of the site and the emails | D134 |
 | Backend Chapter: what the fixes touch; the number of tests in 11 | The fixes from the user's testing | their decisions |
 

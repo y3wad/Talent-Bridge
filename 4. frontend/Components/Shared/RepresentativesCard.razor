@@ -24,14 +24,14 @@
   @if (Details.Representatives.Count == 0)
   {
       <p class="panel-empty">@(University
-          ? L.T("لا يوجد ممثل بعد. أضف الممثل الرئيسي أولاً: يدير الكليات وممثليها.", "Nobody yet. Add the lead first: the lead manages the colleges and their representatives.")
+          ? L.T("لا يوجد ممثل بعد. أضف الممثل الرئيسي أولاً: يدير الكليات وممثليها.", "Nobody yet. Add the lead representative first: they manage the colleges and their representatives.")
           : L.T("لا يوجد ممثل بعد. ينشر الممثلون تحديات الجهة ويديرون مقيّميها.", "Nobody yet. Representatives post the organization's challenges and manage its evaluators."))</p>
   }
   <ul class="people">
     @foreach (var person in Details.Representatives)
     {
         <PersonRow @key="person.Id" Person="person" Path="@($"{Path}/{person.Id}")" ByAdmin="ByAdmin" CanManage="CanManage && (ByAdmin || !person.IsLead)" OnChanged="OnChanged"
-                   Mark="@(person.IsLead ? L.T("الممثل الرئيسي", "Lead") : person.College?.Name)">
+                   Mark="@(person.IsLead ? L.T("الممثل الرئيسي", "Lead representative") : person.College?.Name)">
           <Actions>
             <button type="button" class="mini-btn" aria-expanded="@(renaming == person.Id ? "true" : "false")" @onclick="() => StartRenaming(person)"><Icon Name="pencil" />@L.T("تغيير الاسم", "Rename")</button>
             @if (!person.IsLead && Details.Colleges.Any(c => c.Id != person.College?.Id) && University)
@@ -40,11 +40,11 @@
             }
             @if (ByAdmin && person.IsActive)
             {
-                <a class="mini-btn" href="@Query.Of("admin/support/new", new() { [NewSupportThread.OrganizationKey] = Details.Organization.Id, [NewSupportThread.RepresentativeKey] = person.Id })"><Icon Name="message-circle" />@L.T("مراسلة", "Write to them")</a>
+                <a class="mini-btn" href="@Query.Of("admin/support/new", new() { [NewSupportThread.OrganizationKey] = Details.Organization.Id, [NewSupportThread.RepresentativeKey] = person.Id })"><Icon Name="message-circle" />@L.T("مراسلة", "Message")</a>
             }
             @if (ByAdmin && University && !person.IsLead && person.IsActive)
             {
-                <button type="button" class="mini-btn" aria-expanded="@(appointing == person.Id ? "true" : "false")" @onclick="() => StartAppointing(person)"><Icon Name="crown" />@L.T("تعيينه ممثلاً رئيسياً", "Make the lead")</button>
+                <button type="button" class="mini-btn" aria-expanded="@(appointing == person.Id ? "true" : "false")" @onclick="() => StartAppointing(person)"><Icon Name="crown" />@L.T("تعيينه ممثلاً رئيسياً", "Make lead representative")</button>
             }
           </Actions>
           <Below>
@@ -92,7 +92,7 @@
                         </div>
                       </div>
                   }
-                  <p class="hint">@L.T("يدير الممثل الرئيسي كل الكليات وممثليها، ويرى تحديات الجامعة وطلابها كلهم.", "The lead manages all colleges and their representatives, and sees all of the university's challenges and students.")</p>
+                  <p class="hint">@L.T("يدير الممثل الرئيسي كل الكليات وممثليها، ويرى تحديات الجامعة وطلابها كلهم.", "The lead representative manages all colleges and their representatives, and sees all of the university's challenges and students.")</p>
                   <div class="form-buttons">
                     <button type="submit" class="mini-btn" disabled="@working"><Icon Name="check" />@L.T("تعيين", "Appoint")</button>
                     <button type="button" class="mini-btn plain" @onclick="() => appointing = null">@L.T("إلغاء", "Cancel")</button>

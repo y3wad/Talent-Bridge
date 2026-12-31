@@ -32,7 +32,7 @@ public class HomeNumbersTests
         using var rig = new StudentRig();
         var page = Open(rig, Samples.OfStudent);
 
-        Assert.Equal(["12 Open challenges → challenges", "3 Your teams → projects", "2 Solutions waiting → projects", "1 Wins → profile",
+        Assert.Equal(["12 Open challenges → challenges", "3 Your teams → projects", "2 Solutions waiting for a result → projects", "1 Wins → profile",
             "4 Invitations to answer → team", "5 Job offers to answer → offers"], Boxes(page));
         Assert.Contains("Counted at 1:00 pm", page.Text(".numbers-time"), StringComparison.OrdinalIgnoreCase); // 10:00 UTC, in the visitor's zone
     }
@@ -61,7 +61,7 @@ public class HomeNumbersTests
     {
         using var rig = new EvaluatorRig();
 
-        Assert.Equal(["6 Solutions to score → evaluator/challenges", "21 Solutions you scored → evaluator/challenges", "2 Ended without a result → evaluator/challenges"],
+        Assert.Equal(["6 Solutions to score → evaluator/challenges", "21 Solutions you scored → evaluator/challenges", "2 Challenges ended without a result → evaluator/challenges"],
             Boxes(Open(rig, Samples.OfEvaluator)));
     }
 
@@ -71,8 +71,8 @@ public class HomeNumbersTests
         using var rig = new AdminRig();
         var page = Open(rig, Samples.OfAdmin);
 
-        Assert.Equal(["Waiting", "On the platform", "The last 12 weeks"], page.FindAll("h2").Select(h => Shown.Words(h.TextContent)));
-        Assert.Equal(["4 ID applications → admin/applications", "2 Challenges to review → admin/challenges", "1 Conversations nobody took → admin/support?show=waiting",
+        Assert.Equal(["Waiting for review", "On the platform", "The last 12 weeks"], page.FindAll("h2").Select(h => Shown.Words(h.TextContent)));
+        Assert.Equal(["4 ID applications → admin/applications", "2 Challenges to review → admin/challenges", "1 Conversations nobody has taken yet → admin/support?show=waiting",
             "1,200 Students → ", "14 Universities → admin/organizations", "31 Companies → admin/organizations", "88 Challenges → admin/challenges", "240 Solutions → "], Boxes(page));
 
         // two charts, each with its own scale, and every value in the table
@@ -201,8 +201,8 @@ public class HomeNumbersTests
 
         var hidden = page.FindAll(".panel").First(p => p.TextContent.Contains("Challenges that students can't see"));
         Assert.Equal(["Vague", "Not checked"], hidden.QuerySelectorAll("h3").Select(h => Shown.Words(h.TextContent)));
-        Assert.Contains("The check blocked it.", hidden.TextContent);
-        Assert.Contains("An Admin of the platform will check it", hidden.TextContent);
+        Assert.Contains("Blocked by the automatic check.", hidden.TextContent);
+        Assert.Contains("A platform admin will check it", hidden.TextContent);
         Assert.DoesNotContain(s.Challenge.Title, hidden.TextContent);
     }
 

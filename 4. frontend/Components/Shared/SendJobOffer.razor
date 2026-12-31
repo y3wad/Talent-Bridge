@@ -22,7 +22,7 @@
     }
     else if (!ToTeam)
     {
-        <p>@L.T("إلى طالب أو أكثر، بالبريد المسجّل في حساب كل منهم.", "To one student or more, by the email address of their account.")</p>
+        <p>@L.T("إلى طالب أو أكثر، بالبريد المسجّل في حساب كل منهم.", "To one or more students, using the email addresses of their accounts.")</p>
     }
   </div>
 </div>
@@ -68,17 +68,17 @@ else
           @if (solution.Rewards.Count > 0)
           {
               <div class="field">
-                <label for="o-reward">@L.T("هل العرض من جوائز الفوز؟", "Does the offer belong to a reward?")</label>
+                <label for="o-reward">@L.T("هل العرض من جوائز الفوز؟", "Is the offer one of the winning rewards?")</label>
                 <div class="input-box"><Icon Name="trophy" />
                   <select id="o-reward" aria-describedby="o-reward-hint" @bind="reward">
-                    <option value="">@L.T("لا، هو عرض مستقل", "No, it stands on its own")</option>
+                    <option value="">@L.T("لا، هو عرض مستقل", "No, it is a separate offer")</option>
                     @foreach (var one in solution.Rewards)
                     {
                         <option value="@one.Id">@L.Label(one.Type): @one.Description</option>
                     }
                   </select>
                 </div>
-                <p class="hint" id="o-reward-hint">@L.T("إن كان منها رأى الطالب أنه حصل عليه بفوزه في هذا التحدي.", "If it does, the student sees that it came with winning this challenge.")</p>
+                <p class="hint" id="o-reward-hint">@L.T("إن كان منها رأى الطالب أنه حصل عليه بفوزه في هذا التحدي.", "If it is, the student sees that it is a reward for winning this challenge.")</p>
               </div>
           }
       }

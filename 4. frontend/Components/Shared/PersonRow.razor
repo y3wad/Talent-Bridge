@@ -49,8 +49,8 @@
         }
         @if (ByAdmin && !Own && !Archived)
         {
-            <ConfirmButton Class="mini-btn" Disabled="working" Question="@L.T("إلغاء التحقق بخطوتين لهذا الحساب؟", "Reset two-factor for this account?")" Answer="@L.T("إلغاء التحقق", "Reset")"
-                           OnConfirmed="ResetTwoFactorAsync"><Icon Name="shield-alert" />@L.T("التحقق بخطوتين", "Two-factor")</ConfirmButton>
+            <ConfirmButton Class="mini-btn" Disabled="working" Question="@L.T("إلغاء التحقق بخطوتين لهذا الحساب؟", "Reset two-step verification for this account?")" Answer="@L.T("إلغاء التحقق", "Reset")"
+                           OnConfirmed="ResetTwoFactorAsync"><Icon Name="shield-alert" />@L.T("التحقق بخطوتين", "Two-step verification")</ConfirmButton>
         }
         @LastActions
       </div>
@@ -65,7 +65,7 @@
         }
         else if (wasReset)
         {
-            <p class="notice" role="status"><Icon Name="circle-check" />@L.T("أُلغي التحقق بخطوتين وانتهت جلسات هذا الحساب. يفعّله صاحبه من جديد عند دخوله.", "Two-factor is reset and this account is signed out everywhere. Its owner sets it up again at the next sign-in.")</p>
+            <p class="notice" role="status"><Icon Name="circle-check" />@L.T("أُلغي التحقق بخطوتين وانتهت جلسات هذا الحساب. يفعّله صاحبه من جديد عند دخوله.", "Two-step verification is reset and this account is signed out everywhere. Its owner sets it up again at the next sign-in.")</p>
         }
       </div>
   }

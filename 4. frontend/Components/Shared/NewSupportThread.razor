@@ -19,7 +19,7 @@
   <div>
     <h1><Icon Name="message-circle" />@L.T("محادثة جديدة", "New conversation")</h1>
     <p>@(ForAdmin
-        ? L.T("اكتب إلى ممثل شركة أو جامعة. يرى المحادثة كل من يحق له من جهته.", "Write to a representative of a company or a university. Everyone there who may see the conversation sees it.")
+        ? L.T("اكتب إلى ممثل شركة أو جامعة. يرى المحادثة كل من يحق له من جهته.", "Write to a representative of a company or a university. Everyone there who is allowed to see the conversation can read it.")
         : L.T("اكتب إلى فريق TalentBridge. يظهر الرد في المحادثة نفسها.", "Write to the TalentBridge team. The answer appears in the same conversation."))</p>
   </div>
 </div>
@@ -48,7 +48,7 @@
                     <option value="">@L.T("اختر...", "Choose...")</option>
                     @foreach (var person in People)
                     {
-                        <option value="@person.Id">@person.Name@(person.IsLead ? L.T("، الممثل الرئيسي", ", lead") : person.College is { } its ? L.T("، ", ", ") + its.Name : "")</option>
+                        <option value="@person.Id">@person.Name@(person.IsLead ? L.T("، الممثل الرئيسي", ", lead representative") : person.College is { } its ? L.T("، ", ", ") + its.Name : "")</option>
                     }
                   </select>
                 </div>
@@ -66,7 +66,7 @@
       @if (string.IsNullOrWhiteSpace(student))
       {
           <div class="field">
-            <label for="n-place">@L.T("لمن تكون؟", "Whose is it?")</label>
+            <label for="n-place">@L.T("لمن تكون؟", "Who is it for?")</label>
             <div class="input-box"><Icon Name="landmark" />
               <select id="n-place" aria-describedby="n-place-hint" @bind="place">
                 @if (scope.College is { } own)
@@ -85,8 +85,8 @@
               </select>
             </div>
             <p class="hint" id="n-place-hint">@(LosesIt
-                ? L.T("محادثة الجامعة كلها يتابعها ممثلها الرئيسي. لن تراها أنت بعد إرسالها.", "The university's lead goes on with a conversation of the whole university. You will not see it after you send it.")
-                : L.T("محادثة الكلية يراها ممثلوها أيضاً. ومحادثة الجامعة كلها يراها ممثلها الرئيسي وفريق TalentBridge فقط.", "A college's representatives see its conversations too. Only the lead and the TalentBridge team see those of the whole university."))</p>
+                ? L.T("محادثة الجامعة كلها يتابعها ممثلها الرئيسي. لن تراها أنت بعد إرسالها.", "The lead representative handles conversations for the whole university. You will not see it after you send it.")
+                : L.T("محادثة الكلية يراها ممثلوها أيضاً. ومحادثة الجامعة كلها يراها ممثلها الرئيسي وفريق TalentBridge فقط.", "A college's representatives see its conversations too. Only the lead representative and the TalentBridge team see conversations for the whole university."))</p>
           </div>
       }
   }

@@ -115,8 +115,8 @@ else
                 <ChooseWinner Solution="solution" SolutionsAddress="@SolutionsAddress" OnChosen="DecidedAsync" />
             }
             <section class="panel">
-              <h2><Icon Name="circle-x" />@L.T("الحل غير صالح؟", "Is this solution not valid?")</h2>
-              <p class="small-note">@L.T("ارفضه إن كان الرابط لا يعمل، أو كان الحل لشيء آخر. الحل الضعيف يأخذ درجة منخفضة، ولا يُرفض.", "Reject it when the link does not work or it solves something else. A weak solution gets a low score instead.")</p>
+              <h2><Icon Name="circle-x" />@L.T("الحل غير صالح؟", "Is this solution invalid?")</h2>
+              <p class="small-note">@L.T("ارفضه إن كان الرابط لا يعمل، أو كان الحل لشيء آخر. الحل الضعيف يأخذ درجة منخفضة، ولا يُرفض.", "Reject it if the link does not work, or if the solution is for something else. A weak solution gets a low score; it is not rejected.")</p>
               <RejectSolution Solution="solution" OnChanged="DecidedAsync" />
             </section>
         }

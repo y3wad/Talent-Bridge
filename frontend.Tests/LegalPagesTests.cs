@@ -120,7 +120,7 @@ public partial class LegalPagesTests
         { "backend/Auth/TwoFactorReset.cs", "Keep = TimeSpan.FromDays\\((\\d+)\\)", "turn two-step verification off: {0} days after it ended" },
         { "backend/Email/OutgoingEmails.cs", "Window = TimeSpan.FromHours\\((\\d+)\\)", "Codes: {0} hours" },
         { "backend/Email/OutgoingEmails.cs", "WaitsAtMost = TimeSpan.FromDays\\((\\d+)\\)", "Until it is sent, {0} days at most, and then for 24 hours" },
-        { "deploy/backup.sh", "keeps (\\d+) days", "Backups An encrypted copy of everything above, except the technical records. Why To bring the site back after a failure. For how long {0} days" },
+        { "deploy/backup.sh", "keeps (\\d+) days", "Backups An encrypted copy of everything above, except the technical logs. Why To bring the site back after a failure. For how long {0} days" },
     };
 
     [Theory]

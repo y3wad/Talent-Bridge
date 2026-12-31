@@ -14,6 +14,10 @@ public partial class ApiTitlesTests
     [GeneratedRegex(@"\{\w*\}")]
     private static partial Regex FilledIn();
 
+    /// <summary>What the English pages call differently (D134): solution, conversation, two-step verification, platform admin, lead representative.</summary>
+    [GeneratedRegex(@"\b(submissions?|threads?|[Tt]wo-factor|ID image|TalentBridge staff|University challenges?|Public challenges?)\b|\bAdmins?\b|\blead\b(?! representative)")]
+    public static partial Regex OldWord();
+
     private static readonly string[] Own = [ApiTitles.SessionEnded, ApiTitles.OtherAccount, ApiTitles.StepExpired];
 
     /// <summary>A new error in the backend needs its Arabic text in Api/ApiTitles.cs (D110).</summary>
@@ -70,6 +74,20 @@ public partial class ApiTitlesTests
     public void Every_title_has_an_arabic_text() =>
         Assert.All(ApiTitles.Known, title => Assert.True(RazorText.HasArabic(ApiTitles.InArabic(title)!), title));
 
+    [Fact]
+    public void Every_english_text_belongs_to_a_title() => Assert.Empty(ApiTitles.OwnEnglish.Keys.Except(ApiTitles.Known));
+
+    /// <summary>A new title with such a word needs its text in Api/ApiTitles.English.cs.</summary>
+    [Fact]
+    public void An_english_page_shows_every_title_in_its_own_words()
+    {
+        var shown = BackendTexts.Titles.Select(t => FilledIn().Replace(t.Text, "7")).Select(t => ApiTitles.InEnglish(t) ?? t).Distinct();
+
+        Assert.Empty(shown.Where(t => OldWord().IsMatch(t)));
+        Assert.Matches(OldWord(), "Only an Admin can do this.");
+        Assert.DoesNotMatch(OldWord(), "Only a platform admin or the lead representative can do this.");
+    }
+
     [Theory]
     [InlineData("This email is already registered.", "هذا البريد مسجّل من قبل.")]
     [InlineData("Too many sign-in attempts for this account. Try again in 4 minutes.", "محاولات دخول كثيرة إلى هذا الحساب.")] // the page counts the wait
@@ -91,6 +109,7 @@ public partial class ApiTitlesTests
     [InlineData(LanguageState.Arabic, "Use your university email address.", "استخدم بريدك الجامعي.")]
     [InlineData(LanguageState.Arabic, "Something new.", "Something new.")]
     [InlineData(LanguageState.English, "Use your university email address.", "Use your university email address.")]
+    [InlineData(LanguageState.English, "Submission not found.", "This solution was not found.")]
     public void The_page_shows_it_in_its_own_language(string language, string title, string shown)
     {
         using var rig = new FormRig(language);

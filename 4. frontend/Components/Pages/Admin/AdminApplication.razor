@@ -44,7 +44,7 @@
           <h1><bdi>@application.FullName</bdi></h1>
           <p class="row-facts">
             <span><Icon Name="mail" /><bdi>@application.Email</bdi></span>
-            <span><Icon Name="calendar" />@L.T("قُدّم في", "Sent on") @When(application.SubmittedAt)</span>
+            <span><Icon Name="calendar" />@L.T("قُدّم في", "Submitted on") @When(application.SubmittedAt)</span>
           </p>
         </div>
         <span class="stage @application.Status.Color()">@L.Label(application.Status)</span>

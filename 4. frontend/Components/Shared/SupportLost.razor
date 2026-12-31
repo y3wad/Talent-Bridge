@@ -5,7 +5,7 @@
 
 @if (Live.IsLost)
 {
-    <p class="notice warn support-lost" role="status"><Icon Name="refresh-cw" /><span>@L.T("انقطع الاتصال المباشر، فلا تظهر الرسائل الجديدة وحدها الآن. نحاول من جديد.", "The live connection was lost, so new messages do not appear by themselves now. We keep trying.")</span>
+    <p class="notice warn support-lost" role="status"><Icon Name="refresh-cw" /><span>@L.T("انقطع الاتصال المباشر، فلا تظهر الرسائل الجديدة وحدها الآن. نحاول من جديد.", "The live connection was lost, so new messages do not appear automatically right now. We are trying to reconnect.")</span>
       <button type="button" class="mini-btn" disabled="@working" @onclick="RefreshAsync">@L.T("تحديث الآن", "Refresh now")</button></p>
 }
 

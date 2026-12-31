@@ -110,7 +110,7 @@ public class PostedChallengesTests
         Assert.Equal(
         [
             "2 of at least 40 words.", "Objective 2 has fewer than 5 words.", "Write at least one.", "Write at least 2.", "Add at least one skill.",
-            "Choose a time in the future.", "The largest size is below the smallest.",
+            "Choose a time in the future.", "The maximum is below the minimum.",
         ], page.FindAll(".field-problem").Select(p => Shown.Words(p.TextContent)));
         Assert.Contains(rig.Rig.JSInterop.Invocations, i => i.Identifier == "tb.focusProblem");
         Assert.Empty(rig.Calls(All));
@@ -129,8 +129,8 @@ public class PostedChallengesTests
         Fill(page, "c-objectives", "Warn one day before a failure", "Remove this line before you send", "  ", "Show the warnings on one page ");
         page.Button("Remove Objective 2").Click();
         for (var lines = 2; lines <= 10; lines++)
-            Add("Add an item", "c-deliverables", lines);
-        Assert.False(page.HasButton("Add an item")); // ten is the most
+            Add("Add another item", "c-deliverables", lines);
+        Assert.False(page.HasButton("Add another item")); // ten is the most
 
         page.Find("form.challenge-form").Submit();
 
@@ -244,20 +244,20 @@ public class PostedChallengesTests
     [InlineData(ChallengeStatus.Open, -1, "The evaluators now score the solutions", true)]
     [InlineData(ChallengeStatus.PendingReview, 5, "a person at TalentBridge will review", true)]
     [InlineData(ChallengeStatus.Blocked, 5, "Students do not see this challenge", true)]
-    [InlineData(ChallengeStatus.Closed, -1, "This challenge is over", false)]
-    [InlineData(ChallengeStatus.Archived, -1, "This challenge is over", false)]
+    [InlineData(ChallengeStatus.Closed, -1, "This challenge has ended", false)]
+    [InlineData(ChallengeStatus.Archived, -1, "This challenge has ended", false)]
     public void The_page_says_where_the_challenge_stands(ChallengeStatus status, int days, string said, bool canChange)
     {
         using var rig = Company();
         var page = Open(rig, Managed(rig, status) with { Deadline = Samples.Now.AddDays(days) });
 
         Assert.Contains(said, page.Text(".notice"));
-        Assert.Equal(canChange, page.HasButton("Change the challenge"));
+        Assert.Equal(canChange, page.HasButton("Edit the challenge"));
         Assert.Contains("82% Quality score", page.Text("aside"));
     }
 
     [Theory]
-    [InlineData(LanguageState.English, "At least 2 objectives", "For Admins only")]
+    [InlineData(LanguageState.English, "At least 2 objectives", "For platform admins only")]
     [InlineData(LanguageState.Arabic, "عدد الأهداف أقل من", "للإدارة فقط")]
     public void A_blocked_challenge_says_why_without_the_notes_for_admins(string language, string reason, string admins)
     {
@@ -270,10 +270,10 @@ public class PostedChallengesTests
 
     /// <summary>The API keeps the last reasons when the text is changed while the AI is down, and when an Admin opens the challenge.</summary>
     [Theory]
-    [InlineData(ChallengeStatus.Open, false, "What it noticed", "What it noticed")]
-    [InlineData(ChallengeStatus.Open, true, null, "What an earlier check noticed")]
-    [InlineData(ChallengeStatus.PendingReview, false, null, "What an earlier check noticed")]
-    [InlineData(ChallengeStatus.Blocked, false, null, "What it noticed")] // the notice at the top has them
+    [InlineData(ChallengeStatus.Open, false, "Notes", "Notes")]
+    [InlineData(ChallengeStatus.Open, true, null, "Notes from an earlier check")]
+    [InlineData(ChallengeStatus.PendingReview, false, null, "Notes from an earlier check")]
+    [InlineData(ChallengeStatus.Blocked, false, null, "Notes")] // the notice at the top has them
     public void Reasons_about_an_earlier_text_are_only_for_the_admins(ChallengeStatus status, bool openedByAdmin, string? forTheCompany, string forAdmins)
     {
         using var rig = Company();
@@ -296,7 +296,7 @@ public class PostedChallengesTests
         using var rig = Company();
         var old = rig.Sample.Blocked with { Deadline = new DateTime(2027, 1, 5, 20, 59, 59, DateTimeKind.Utc), Description = Description, Goals = Goals, Objectives = ["Warn one day before a failure"] };
         var page = Open(rig, old);
-        page.Button("Change the challenge").Click();
+        page.Button("Edit the challenge").Click();
         Assert.Equal(("Predict pump failures", "Python"), (page.Find("#c-title").GetAttribute("value"), page.Text(".picked-skills")));
         Assert.Equal(2, page.FindAll("input[id^=c-objectives-]").Count); // room for the one that is missing
         Fill(page, "c-objectives", "Warn one day before a failure", "Show the warnings on one page");
@@ -315,7 +315,7 @@ public class PostedChallengesTests
     {
         using var rig = Company();
         var page = Open(rig, Managed(rig) with { Deadline = Samples.Now.AddDays(-2), Description = Description, Goals = Goals, Objectives = ["Warn one day before a failure", "Show the warnings on one page"] });
-        page.Button("Change the challenge").Click();
+        page.Button("Edit the challenge").Click();
         page.Find("#c-title").Change("A better title");
 
         page.Find("form.challenge-form").Submit();
@@ -329,7 +329,7 @@ public class PostedChallengesTests
     {
         using var rig = Company();
         var page = Open(rig, Managed(rig));
-        page.Button("Change the challenge").Click();
+        page.Button("Edit the challenge").Click();
         page.Find("#c-title").Change("Something else");
 
         page.Button("Cancel").Click();
@@ -346,8 +346,8 @@ public class PostedChallengesTests
         using var rig = University();
         var page = rig.Answer(One, rig.Sample.Challenge with { College = rig.Sample.Science }).Open<UniversityChallenge>(Samples.ChallengeId);
 
-        page.WaitForAssertion(() => Assert.Contains("You can only read this challenge.", page.Text(".notice")));
-        Assert.False(page.HasButton("Change the challenge"));
+        page.WaitForAssertion(() => Assert.Contains("You can only view this challenge.", page.Text(".notice")));
+        Assert.False(page.HasButton("Edit the challenge"));
         Assert.False(page.Has(".solutions"));
         Assert.Empty(rig.Calls(Solutions));
     }
@@ -369,8 +369,8 @@ public class PostedChallengesTests
     }
 
     [Theory]
-    [InlineData(5, "No solution yet.")]
-    [InlineData(-1, "The challenge ended without a solution.")]
+    [InlineData(5, "No solutions yet.")]
+    [InlineData(-1, "The challenge ended without any solutions.")]
     public void A_challenge_without_solutions_says_so(int days, string said)
     {
         using var rig = Company();
@@ -491,7 +491,7 @@ public class PostedChallengesTests
         }
         var blocked = Open(rig, sample.Blocked);
         Read(blocked);
-        blocked.Button(sample.T("تعديل التحدي", "Change the challenge")).Click();
+        blocked.Button(sample.T("تعديل التحدي", "Edit the challenge")).Click();
         Read(blocked);
         blocked.Find("form.challenge-form").Submit();
         Read(blocked);

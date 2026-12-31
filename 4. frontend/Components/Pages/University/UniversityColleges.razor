@@ -13,9 +13,9 @@
       <h1><Icon Name="landmark" />@L.T("الكليات والتخصصات", "Colleges and majors")</h1>
       <p>@(Session.Account?.IsLead == true
           ? L.T("يختار الطالب تخصصه من هذه القائمة، ويصير من طلاب كلية هذا التخصص. ولكل كلية ممثلوها.", "A student chooses a major from this list and so belongs to its college. Every college has its own representatives.")
-          : L.T("يختار الطالب تخصصه من هذه القائمة. تدير تخصصات كليتك، ويدير الممثل الرئيسي الكليات كلها.", "A student chooses a major from this list. You manage the majors of your college, and the university's lead manages all colleges."))</p>
+          : L.T("يختار الطالب تخصصه من هذه القائمة. تدير تخصصات كليتك، ويدير الممثل الرئيسي الكليات كلها.", "A student chooses a major from this list. You manage the majors of your college, and the university's lead representative manages all colleges."))</p>
     </div>
-    <a href="university/people" class="btn btn-outline"><Icon Name="users-round" />@L.T("ممثلو الكليات", "Their representatives")</a>
+    <a href="university/people" class="btn btn-outline"><Icon Name="users-round" />@L.T("ممثلو الكليات", "College representatives")</a>
   </div>
   @if (Session.Account?.OrganizationId is { } university)
   {

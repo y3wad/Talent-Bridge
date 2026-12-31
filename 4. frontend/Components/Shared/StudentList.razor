@@ -50,13 +50,13 @@ else
           <h2>@(Filtered ? L.T("لا طلاب بهذا البحث", "No students match") : L.T("لا يوجد طلاب بعد", "No students yet"))</h2>
           @if (!Filtered)
           {
-              <p>@L.T("يظهر الطالب هنا بعد أن ينشئ حسابه ويختار تخصصه.", "A student appears here after making an account and choosing a major.")</p>
+              <p>@L.T("يظهر الطالب هنا بعد أن ينشئ حسابه ويختار تخصصه.", "A student appears here after creating an account and choosing a major.")</p>
           }
         </section>
     }
     else
     {
-        <p class="found" role="status">@L.Count(students.Count, Noun.Student)@if (capped) {@L.T($". هؤلاء أول {L.Number(UniversityStudentResponse.MostAtOnce)} بترتيب الأسماء، فابحث باسم لتجد غيرهم.", $". Only the first {L.Number(UniversityStudentResponse.MostAtOnce)} by name are read: search to find the others.")}</p>
+        <p class="found" role="status">@L.Count(students.Count, Noun.Student)@if (capped) {@L.T($". هؤلاء أول {L.Number(UniversityStudentResponse.MostAtOnce)} بترتيب الأسماء، فابحث باسم لتجد غيرهم.", $". These are the first {L.Number(UniversityStudentResponse.MostAtOnce)} by name. Search to find the others.")}</p>
         <section class="panel">
           <ul>
             @foreach (var student in students.Skip((page - 1) * PageSize).Take(PageSize))
@@ -103,7 +103,7 @@ else
 
     private RenderFragment Told((UniversityStudentResponse Student, MajorChoice Major, bool Asked) change) =>
         @<p class="notice" role="status"><Icon Name="circle-check" /><span><bdi>@change.Student.FullName</bdi>@L.T("، ", ", ")@(change.Asked
-            ? L.T("طُلب النقل إلى:", "transfer asked for:")
+            ? L.T("طُلب النقل إلى:", "transfer requested to:")
             : L.T("التخصص الآن:", "the major is now:")) <bdi>@change.Major.Name</bdi> (<bdi>@change.Major.College</bdi>)</span></p>;
 
     protected override async Task OnParametersSetAsync()

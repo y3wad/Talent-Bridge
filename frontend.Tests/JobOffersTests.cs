@@ -416,7 +416,7 @@ public class JobOffersTests
         rig.Answer(Received, new[] { rig.Sample.Received }).Answer($"{Offers}/51/response", rig.Sample.Received with { Status = JobOfferStatus.Accepted, RespondedAt = Samples.Now });
         var page = rig.Open<Offers>();
         page.WaitForAssertion(() => Assert.Contains("Data engineer", page.Text(".panel")));
-        Assert.Contains("With your win in the challenge Predict pump failures", page.Text(".panel"));
+        Assert.Contains("For winning the challenge Predict pump failures", page.Text(".panel"));
 
         page.Button("Accept").Click();
         Assert.Empty(rig.Calls($"{Offers}/51/response"));

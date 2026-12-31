@@ -30,7 +30,7 @@
           <span class="done-icon"><Icon Name="@(result.WithId ? "hourglass" : "circle-check-big")" /></span>
           <h1 @ref="title" tabindex="-1">@Title</h1>
           <p>@(result.WithId
-              ? L.T("يراجع أحد مسؤولي المنصة صورة بطاقتك، وتصلك رسالة بالبريد عند صدور القرار. لمعرفة النتيجة، سجّل الدخول بهذا البريد وكلمة المرور التي اخترتها.", "An admin of the platform will check the picture of your ID, and you get an email when there is a decision. To see the result, sign in with this email and the password you chose.")
+              ? L.T("يراجع أحد مسؤولي المنصة صورة بطاقتك، وتصلك رسالة بالبريد عند صدور القرار. لمعرفة النتيجة، سجّل الدخول بهذا البريد وكلمة المرور التي اخترتها.", "A platform admin will check the picture of your ID, and you get an email when there is a decision. To see the result, sign in with this email and the password you chose.")
               : L.T("سجّل الدخول بهذا البريد وكلمة المرور التي اخترتها.", "Sign in with this email and the password you chose."))</p>
           <p class="done-email" dir="ltr">@result.Email</p>
           <a href="login" class="btn btn-primary btn-block">@L.T("تسجيل الدخول", "Sign in") <Icon Name="arrow-left" /></a>
@@ -42,7 +42,7 @@
           <p class="step">@L.T("الخطوة 1 من 2", "Step 1 of 2")</p>
           <h1 @ref="title" tabindex="-1">@Title</h1>
           <p>@(WithId
-              ? L.T("لطلاب الجامعات التي ليست شريكة بعد. يراجع أحد مسؤولي المنصة طلبك.", "For students of universities that are not partners yet. An admin of the platform reviews your application.")
+              ? L.T("لطلاب الجامعات التي ليست شريكة بعد. يراجع أحد مسؤولي المنصة طلبك.", "For students of universities that are not partners yet. A platform admin reviews your application.")
               : L.T("سجّل ببريدك الجامعي إذا كانت جامعتك شريكة، أو ببطاقتك الجامعية إن لم تكن.", "Sign up with your university email if your university is a partner, or with your university ID if it is not."))</p>
         </div>
 
@@ -63,7 +63,7 @@
                 <p class="notice span-2" role="status">
                   <Icon Name="@(WithId ? "id-card" : "badge-check")" />
                   @(WithId
-                      ? L.T("جامعتك ليست شريكة بعد: أرفق صورة بطاقتك الجامعية، ويُفتح حسابك بعد أن يراجعها أحد مسؤولي المنصة.", "Your university is not a partner yet: attach a picture of your university ID. Your account opens once an admin of the platform has checked it.")
+                      ? L.T("جامعتك ليست شريكة بعد: أرفق صورة بطاقتك الجامعية، ويُفتح حسابك بعد أن يراجعها أحد مسؤولي المنصة.", "Your university is not a partner yet: attach a picture of your university ID. Your account opens once a platform admin has checked it.")
                       : L.T("جامعتك شريكة: سجّل ببريدك الجامعي ويُفتح حسابك فوراً.", "Your university is a partner: sign up with your university email and your account opens at once."))
                 </p>
             }
@@ -94,7 +94,7 @@
                 <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
                 @if (error.Status == 409)
                 {
-                    <p><a href="login">@L.T("سجّل الدخول بهذا البريد", "Sign in with this email")</a> @L.T("لفتح حسابك أو لمعرفة حالة طلبك.", "to open your account or to see where your application stands.")</p>
+                    <p><a href="login">@L.T("سجّل الدخول بهذا البريد", "Sign in with this email")</a> @L.T("لفتح حسابك أو لمعرفة حالة طلبك.", "to open your account or to see the status of your application.")</p>
                 }
               </div>
           }
@@ -112,7 +112,7 @@
 
         <LegalNote />
         <p class="auth-switch">@L.T("لديك حساب بالفعل؟", "Already have an account?") <a href="login">@L.T("تسجيل الدخول", "Sign in")</a></p>
-        <p class="auth-switch auth-note">@L.T("الشركات والجامعات تُضاف من قِبل إدارة المنصة.", "Companies and universities are added by the platform's admins.")</p>
+        <p class="auth-switch auth-note">@L.T("الشركات والجامعات تُضاف من قِبل إدارة المنصة.", "Companies and universities are added by platform admins.")</p>
     }
     else if (stage == Stage.Code)
     {
@@ -122,21 +122,21 @@
           <p id="s-code-note">@L.T("أرسلنا رمزاً من 6 أرقام إلى", "We sent a 6-digit code to") <bdi class="address sent-to" dir="ltr">@started!.Email</bdi>
             @if (started.CodeExpiresAt - Now is { Ticks: > 0 } left)
             {
-                @L.T($"الرمز صالح لمدة {L.WaitTime(left)}.", $"It works for {L.WaitTime(left)}.")
+                @L.T($"الرمز صالح لمدة {L.WaitTime(left)}.", $"The code is valid for {L.WaitTime(left)}.")
             }
           </p>
         </div>
 
         @if (sentAgain)
         {
-            <p class="notice" role="status"><Icon Name="mail" />@L.T("أرسلنا رمزاً جديداً. الرمز السابق لم يعد صالحاً.", "We sent a new code. The one before it no longer works.")</p>
+            <p class="notice" role="status"><Icon Name="mail" />@L.T("أرسلنا رمزاً جديداً. الرمز السابق لم يعد صالحاً.", "We sent a new code. The previous code no longer works.")</p>
         }
         <form @onsubmit="ConfirmCodeAsync">
           <div class="field code-field">
             <label for="s-code">@L.T("الرمز", "Code") <span class="req">*</span></label>
             <div class="input-box"><Icon Name="shield-check" /><input id="s-code" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code"
                  maxlength="16" required @bind="code" aria-describedby="s-code-note s-code-hint"></div>
-            <span class="hint" id="s-code-hint">@L.T("لم تصلك الرسالة؟ قد تتأخر دقيقة. انظر أيضاً في مجلد الرسائل غير المرغوبة (Spam).", "No email? It can take a minute. Look in the spam or junk folder too.")</span>
+            <span class="hint" id="s-code-hint">@L.T("لم تصلك الرسالة؟ قد تتأخر دقيقة. انظر أيضاً في مجلد الرسائل غير المرغوبة (Spam).", "Didn't get the email? It can take a minute. Look in the spam or junk folder too.")</span>
           </div>
           @if (error is not null)
           {
@@ -144,7 +144,7 @@
                 <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
                 @if (error.Status == 409)
                 {
-                    <p><a href="login">@L.T("سجّل الدخول بهذا البريد", "Sign in with this email")</a> @L.T("لفتح حسابك أو لمعرفة حالة طلبك.", "to open your account or to see where your application stands.")</p>
+                    <p><a href="login">@L.T("سجّل الدخول بهذا البريد", "Sign in with this email")</a> @L.T("لفتح حسابك أو لمعرفة حالة طلبك.", "to open your account or to see the status of your application.")</p>
                 }
               </div>
           }
@@ -216,7 +216,7 @@
                              Autocomplete="new-password" Required="true" Invalid="PasswordsDiffer" DescribedBy="s-pass2-note" />
               @if (PasswordsDiffer)
               {
-                  <p class="field-problem" id="s-pass2-note"><Icon Name="circle-alert" />@L.T("كلمتا المرور غير متطابقتين.", "The two passwords are not the same.")</p>
+                  <p class="field-problem" id="s-pass2-note"><Icon Name="circle-alert" />@L.T("كلمتا المرور غير متطابقتين.", "The passwords do not match.")</p>
               }
             </div>
 
@@ -224,20 +224,20 @@
             {
                 <div class="field span-2">
                   <label for="s-image">@L.T("صورة البطاقة الجامعية", "Picture of your university ID") <span class="req">*</span></label>
-                  <span class="hint">@L.T("صورة واضحة يظهر فيها اسمك واسم جامعتك. لا يراها إلا مسؤولو المنصة، وتُحذف بعد مدة محدودة من القرار.", "A clear picture that shows your name and your university. Only the platform's admins can see it, and it is deleted a limited time after the decision.")</span>
+                  <span class="hint">@L.T("صورة واضحة يظهر فيها اسمك واسم جامعتك. لا يراها إلا مسؤولو المنصة، وتُحذف بعد مدة محدودة من القرار.", "A clear picture that shows your name and your university. Only platform admins can see it, and it is deleted within a limited time after the decision.")</span>
                   <div class="upload">
                     <InputFile @key="picker" id="s-image" accept="@PickedImage.Accept" OnChange="ImagePicked"
                                aria-invalid="@(ImageProblem is null ? null : "true")" aria-describedby="s-image-note" />
                     <Icon Name="@(image is null ? "cloud-upload" : "file-check")" />
                     @if (image is null)
                     {
-                        <strong>@L.T("اسحب الصورة هنا أو اضغط لاختيارها", "Drop the picture here or press to choose it")</strong>
+                        <strong>@L.T("اسحب الصورة هنا أو اضغط لاختيارها", "Drop the picture here or click to choose it")</strong>
                         <span>@L.T("JPEG أو PNG أو WebP، حتى 5 ميغابايت", "JPEG, PNG or WebP, up to 5 MB")</span>
                     }
                     else
                     {
                         <strong class="upload-name" dir="auto">@image.Name</strong>
-                        <span>@SizeText(image.Size) · @L.T("اضغط لاختيار صورة أخرى", "press to choose another picture")</span>
+                        <span>@SizeText(image.Size) · @L.T("اضغط لاختيار صورة أخرى", "click to choose another picture")</span>
                     }
                   </div>
                   @if (ImageProblem is { } problem)
@@ -254,7 +254,7 @@
                 <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
                 @if (error.Status == 409)
                 {
-                    <p><a href="login">@L.T("سجّل الدخول بهذا البريد", "Sign in with this email")</a> @L.T("لفتح حسابك أو لمعرفة حالة طلبك.", "to open your account or to see where your application stands.")</p>
+                    <p><a href="login">@L.T("سجّل الدخول بهذا البريد", "Sign in with this email")</a> @L.T("لفتح حسابك أو لمعرفة حالة طلبك.", "to open your account or to see the status of your application.")</p>
                 }
               </div>
           }
@@ -282,7 +282,7 @@
 
         <LegalNote />
         <p class="auth-switch">@L.T("لديك حساب بالفعل؟", "Already have an account?") <a href="login">@L.T("تسجيل الدخول", "Sign in")</a></p>
-        <p class="auth-switch auth-note">@L.T("الشركات والجامعات تُضاف من قِبل إدارة المنصة.", "Companies and universities are added by the platform's admins.")</p>
+        <p class="auth-switch auth-note">@L.T("الشركات والجامعات تُضاف من قِبل إدارة المنصة.", "Companies and universities are added by platform admins.")</p>
     }
   </section>
 
@@ -303,7 +303,7 @@
       <div>
         <span class="side-icon green"><Icon Name="lightbulb" /></span>
         <strong>@L.T("ابتكار وحلول", "Innovation and solutions")</strong>
-        <small>@L.T("للتحديات الواقعية", "to real challenges")</small>
+        <small>@L.T("للتحديات الواقعية", "for real challenges")</small>
       </div>
       <div>
         <span class="side-icon purple"><Icon Name="briefcase" /></span>
@@ -356,7 +356,7 @@
 
     private string Title => done switch
     {
-        { WithId: true } => L.T("وصل طلبك", "We have your application"),
+        { WithId: true } => L.T("وصل طلبك", "We have received your application"),
         { WithId: false } => L.T("أصبح حسابك جاهزاً", "Your account is ready"),
         null when stage == Stage.Code => L.T("تأكيد بريدك الإلكتروني", "Confirm your email"),
         null when WithId => L.T("التقديم بالبطاقة الجامعية", "Apply with your university ID"),

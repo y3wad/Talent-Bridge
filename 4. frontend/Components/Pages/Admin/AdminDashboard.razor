@@ -30,7 +30,7 @@
           <h2><Icon Name="id-card" />@L.T("طلبات بطاقة بانتظار المراجعة", "ID applications waiting for review")</h2>
           @if (applications.Count > Most)
           {
-              <a href="admin/applications" class="btn btn-outline">@L.T("كلها", "All of them"): @L.Number(applications.Count)</a>
+              <a href="admin/applications" class="btn btn-outline">@L.T("كلها", "View all"): @L.Number(applications.Count)</a>
           }
         </div>
         @if (applications.Count == 0)
@@ -50,7 +50,7 @@
           <h2><Icon Name="clipboard-check" />@L.T("تحديات بانتظار المراجعة", "Challenges waiting for review")</h2>
           @if (challenges.Total > challenges.Items.Count)
           {
-              <a href="admin/challenges" class="btn btn-outline">@L.T("كلها", "All of them"): @L.Number(challenges.Total)</a>
+              <a href="admin/challenges" class="btn btn-outline">@L.T("كلها", "View all"): @L.Number(challenges.Total)</a>
           }
         </div>
         @if (challenges.Items.Count == 0)
@@ -75,15 +75,15 @@
 
       <section class="panel">
         <div class="panel-head">
-          <h2><Icon Name="message-circle" />@L.T("محادثات لم يستلمها أحد", "Conversations that nobody has taken")</h2>
+          <h2><Icon Name="message-circle" />@L.T("محادثات لم يستلمها أحد", "Conversations nobody has taken yet")</h2>
           @if (conversations.Count > Most)
           {
-              <a href="admin/support?show=waiting" class="btn btn-outline">@L.T("كلها", "All of them"): @L.Number(conversations.Count)</a>
+              <a href="admin/support?show=waiting" class="btn btn-outline">@L.T("كلها", "View all"): @L.Number(conversations.Count)</a>
           }
         </div>
         @if (conversations.Count == 0)
         {
-            <p class="panel-empty">@L.T("لا محادثة تنتظر مسؤولاً.", "No conversations are waiting for an Admin.")</p>
+            <p class="panel-empty">@L.T("لا محادثة تنتظر مسؤولاً.", "No conversations are waiting for a platform admin.")</p>
         }
         <ul class="row-list">
           @foreach (var thread in conversations.Take(Most))

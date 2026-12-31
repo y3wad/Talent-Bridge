@@ -63,7 +63,8 @@
     private TimeSpan Remaining => Error?.RetryAt is { } at ? at - Time.GetUtcNow().UtcDateTime : TimeSpan.Zero;
 
     private bool TitleIsArabic => !L.IsEnglish && ApiTitles.InArabic(Error?.Title) is not null;
-    private string? Title => TitleIsArabic ? ApiTitles.InArabic(Error!.Title) : SaysItAll ? ApiTitles.WithoutWait(Error!.Title!) : Error?.Title;
+    private string? Title => TitleIsArabic ? ApiTitles.InArabic(Error!.Title) : (L.IsEnglish ? ApiTitles.InEnglish(Error?.Title) : null) is { } english ? english
+        : SaysItAll ? ApiTitles.WithoutWait(Error!.Title!) : Error?.Title;
 
     // The message by status would only repeat such a title, or say something else.
     private bool SaysItAll => ApiTitles.SaysItAll(Error?.Title);

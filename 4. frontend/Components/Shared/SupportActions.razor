@@ -13,11 +13,11 @@
       {
           @if (Thread.IsOpen && (Thread.AssignedAdmin is null || self is not null && self.Id != Thread.AssignedAdmin.Id))
           {
-              <button type="button" class="mini-btn" disabled="@working" @onclick="() => AssignAsync(null)"><Icon Name="user-check" />@L.T("استلام المحادثة", "Take it")</button>
+              <button type="button" class="mini-btn" disabled="@working" @onclick="() => AssignAsync(null)"><Icon Name="user-check" />@L.T("استلام المحادثة", "Take the conversation")</button>
           }
           @if (Thread.IsOpen && Colleagues.Count > 0)
           {
-              <button type="button" class="mini-btn" disabled="@working" aria-expanded="@(open == Giving ? "true" : "false")" @onclick="() => Toggle(Giving)"><Icon Name="users" />@L.T("إسناد إلى زميل", "Give it to a colleague")</button>
+              <button type="button" class="mini-btn" disabled="@working" aria-expanded="@(open == Giving ? "true" : "false")" @onclick="() => Toggle(Giving)"><Icon Name="users" />@L.T("إسناد إلى زميل", "Assign to a colleague")</button>
           }
       }
       @if (MayMove)
@@ -26,8 +26,8 @@
       }
       @if (MayHandOver)
       {
-          <ConfirmButton Class="mini-btn" Disabled="working" Question="@L.T("لن تراها أنت بعد ذلك، بل ممثل الجامعة الرئيسي. تحويل؟", "You will not see it any more, only the university's lead will. Go on?")" Answer="@L.T("تحويل", "Hand it over")"
-                         OnConfirmed="() => MoveAsync(null)"><Icon Name="landmark" />@L.T("تحويل إلى الجامعة كلها", "Hand it to the whole university")</ConfirmButton>
+          <ConfirmButton Class="mini-btn" Disabled="working" Question="@L.T("لن تراها أنت بعد ذلك، بل ممثل الجامعة الرئيسي. تحويل؟", "You will no longer see it; only the university's lead representative will. Transfer it?")" Answer="@L.T("تحويل", "Transfer")"
+                         OnConfirmed="() => MoveAsync(null)"><Icon Name="landmark" />@L.T("تحويل إلى الجامعة كلها", "Transfer to the whole university")</ConfirmButton>
       }
       @if (ForAdmin)
       {
@@ -57,7 +57,7 @@
             </div>
           </div>
           <div class="form-buttons">
-            <button type="submit" class="mini-btn" disabled="@working"><Icon Name="check" />@L.T("إسناد", "Give it")</button>
+            <button type="submit" class="mini-btn" disabled="@working"><Icon Name="check" />@L.T("إسناد", "Assign")</button>
             <button type="button" class="mini-btn plain" disabled="@working" @onclick="() => open = null">@L.T("إلغاء", "Cancel")</button>
           </div>
         </form>
@@ -66,7 +66,7 @@
     {
         <form class="decision-form support-choice" @onsubmit="() => MoveAsync(int.TryParse(place, out var to) ? to : null)">
           <div class="field">
-            <label for="support-place">@L.T("لمن تكون؟", "Whose is it?")</label>
+            <label for="support-place">@L.T("لمن تكون؟", "Who is it for?")</label>
             <div class="input-box"><Icon Name="landmark" />
               <select id="support-place" aria-describedby="support-place-hint" @bind="place">
                 <option value="">@L.T("الجامعة كلها", "The whole university")</option>
@@ -76,10 +76,10 @@
                 }
               </select>
             </div>
-            <p class="hint" id="support-place-hint">@L.T("محادثة الكلية يراها ممثلوها أيضاً. ومحادثة الجامعة كلها يراها ممثلها الرئيسي وفريق TalentBridge فقط.", "A college's representatives see its conversations too. Only the lead and the TalentBridge team see those of the whole university.")</p>
+            <p class="hint" id="support-place-hint">@L.T("محادثة الكلية يراها ممثلوها أيضاً. ومحادثة الجامعة كلها يراها ممثلها الرئيسي وفريق TalentBridge فقط.", "A college's representatives see its conversations too. Only the lead representative and the TalentBridge team see conversations for the whole university.")</p>
           </div>
           <div class="form-buttons">
-            <button type="submit" class="mini-btn" disabled="@(working || colleges is null || place == (Thread.College?.Id.ToString() ?? ""))"><Icon Name="check" />@L.T("نقل", "Move it")</button>
+            <button type="submit" class="mini-btn" disabled="@(working || colleges is null || place == (Thread.College?.Id.ToString() ?? ""))"><Icon Name="check" />@L.T("نقل", "Move")</button>
             <button type="button" class="mini-btn plain" disabled="@working" @onclick="() => open = null">@L.T("إلغاء", "Cancel")</button>
           </div>
         </form>

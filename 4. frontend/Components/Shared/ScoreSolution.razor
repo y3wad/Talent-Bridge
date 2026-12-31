@@ -17,8 +17,8 @@
   }
   else if (Mine is { } mine && !editing)
   {
-      <p class="own-score"><strong>@L.Score(mine.Score)</strong> <span>@L.T("تستطيع تعديل تقييمك حتى تظهر النتيجة.", "You can change your score until the result is out.")</span></p>
-      <button type="button" class="btn btn-outline" @onclick="() => Edit(mine)"><Icon Name="pencil" />@L.T("تعديل تقييمي", "Change my score")</button>
+      <p class="own-score"><strong>@L.Score(mine.Score)</strong> <span>@L.T("تستطيع تعديل تقييمك حتى تظهر النتيجة.", "You can edit your score until the result is out.")</span></p>
+      <button type="button" class="btn btn-outline" @onclick="() => Edit(mine)"><Icon Name="pencil" />@L.T("تعديل تقييمي", "Edit my score")</button>
   }
   else
   {

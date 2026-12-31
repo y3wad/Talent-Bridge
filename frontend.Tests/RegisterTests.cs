@@ -291,7 +291,7 @@ public class RegisterTests
         var asked = Assert.Single(page.Api.Calls("api/auth/email-code"));
         Assert.Equal(("Sara@JU.example", "1", sentAs, null), (Value(asked, "email"), Value(asked, "universityId"), Value(asked, "language"), asked.Bearer));
         Assert.Contains("sara@ju.example", page.View.Find("#s-code-note").TextContent);
-        Assert.Contains(language == LanguageState.English ? "It works for 15 minutes." : "الرمز صالح لمدة 15 دقيقة.", page.Text);
+        Assert.Contains(language == LanguageState.English ? "The code is valid for 15 minutes." : "الرمز صالح لمدة 15 دقيقة.", page.Text);
         Assert.Contains(language == LanguageState.English ? "spam or junk folder" : "غير المرغوبة", page.Text);
         Assert.Equal("s-code", LastCursorMove(page));
         Assert.Equal((0, true), (page.View.FindAll("#s-name").Count, page.Resend.HasAttribute("disabled")));
@@ -425,7 +425,7 @@ public class RegisterTests
 
         Assert.Equal("Confirm your email", page.Title);
         Assert.Contains("sara@ju.example", page.View.Find("#s-code-note").TextContent);
-        Assert.Contains("It works for 10 minutes.", page.Text);
+        Assert.Contains("The code is valid for 10 minutes.", page.Text);
         Assert.False(page.Resend.HasAttribute("disabled"));
         page.EnterCode().Fill().Choose("#s-major", "الأمن").Send();
         page.WaitForTitle("Your account is ready");
@@ -441,7 +441,7 @@ public class RegisterTests
 
         Assert.Equal(("Apply with your university ID", true), (page.Title, page.AsksForPicture));
         page.Fill().Choose("#s-major", "phys").Attach(Jpeg).Send();
-        page.WaitForTitle("We have your application");
+        page.WaitForTitle("We have received your application");
         Assert.Empty(page.Api.Calls("api/auth/email-code"));
         Assert.Null(page.Rig.Kept.Stored); // nothing is left for the next person at this computer
     }
@@ -556,11 +556,11 @@ public class RegisterTests
     {
         using var page = new Page().Confirm("الأردنية").Fill(name: "   ", again: "correct house").Send();
 
-        Assert.Equal(["Enter your full name.", "The two passwords are not the same."], page.Problems);
+        Assert.Equal(["Enter your full name.", "The passwords do not match."], page.Problems);
         page.Fill(name: "   ").Send();
         Assert.Equal(["Enter your full name."], page.Problems);
         page.Fill(again: "correct house").Send();
-        Assert.Equal(["The two passwords are not the same."], page.Problems);
+        Assert.Equal(["The passwords do not match."], page.Problems);
         Assert.Equal(0, page.Sent);
         page.Fill().Send();
         page.WaitForTitle("Your account is ready");
@@ -643,7 +643,7 @@ public class RegisterTests
         Assert.Contains("Sara's card, 0791234567", page.Text);
 
         page.Send();
-        page.WaitForTitle("We have your application");
+        page.WaitForTitle("We have received your application");
 
         var sent = Assert.Single(page.Api.Calls("api/verifications")).Form;
         Assert.Equal(["Email", "EmailProof", "FullName", "Language", "MajorId", "Password", "Proof", "UniversityId"], sent.Keys.Order());
@@ -663,7 +663,7 @@ public class RegisterTests
         page.Send();
         page.View.WaitForElement("#s-code");
         page.EnterCode().Fill().Attach(Jpeg).Send();
-        page.WaitForTitle("We have your application");
+        page.WaitForTitle("We have received your application");
 
         var sent = page.Api.Calls("api/verifications")[0].Form;
         Assert.Equal("Amman Academy", sent["NewUniversityName"].Text);
@@ -730,7 +730,7 @@ public class RegisterTests
         page.View.WaitForAssertion(() => Assert.StartsWith("This type of file is not accepted.", Assert.Single(page.Problems)));
         Assert.Equal((0, "Send the application"), (page.Sent, page.Button));
         page.Attach(Jpeg).Send();
-        page.WaitForTitle("We have your application");
+        page.WaitForTitle("We have received your application");
     }
 
     [Fact]
@@ -754,7 +754,7 @@ public class RegisterTests
         answer.SetResult(FakeApi.Json(HttpStatusCode.Created, """{"id":7,"email":"sara@mail.example","status":"Pending","submittedAt":"2026-12-28T10:00:00Z"}"""));
         await sending;
 
-        page.WaitForTitle("We have your application");
+        page.WaitForTitle("We have received your application");
         var sent = page.Api.Calls("api/verifications")[0].Form;
         Assert.Equal((1000, "en"), (sent["Proof"].Bytes.Length, sent["Language"].Text)); // of the email with the result
     }
@@ -778,7 +778,7 @@ public class RegisterTests
         file.Arrive(Jpeg);
         file.End();
         await sending;
-        page.WaitForTitle("We have your application");
+        page.WaitForTitle("We have received your application");
     }
 
     [Fact]

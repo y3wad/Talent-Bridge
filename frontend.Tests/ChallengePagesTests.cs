@@ -34,7 +34,7 @@ public class ChallengePagesTests
 
         page.WaitForAssertion(() => Assert.Equal($"challenges/{Samples.ChallengeId}", page.Find(".ch-card h2 a").GetAttribute("href")));
         var card = page.Text(".ch-card");
-        Assert.All(["Predict pump failures", "Example Company", "Data Science and Artificial Intelligence", "Intermediate", "Python", "5 January 2027", "10 days left", "Open to all students"],
+        Assert.All(["Predict pump failures", "Example Company", "Data Science and Artificial Intelligence", "Intermediate", "Python", "5 January 2027", "10 days left", "For all students"],
             text => Assert.Contains(text, card));
         Assert.Equal("1 challenge", page.Text(".found"));
         Assert.False(page.Has(".pager"));
@@ -258,7 +258,7 @@ public class ChallengePagesTests
         using var rig = Rig(challenge: s => s.Challenge with { Status = status, Deadline = Samples.Now.AddDays(days) });
         var page = rig.Open<ChallengeDetails>(Samples.ChallengeId);
 
-        page.WaitForAssertion(() => Assert.Contains("This challenge is over", page.Text(".join-card")));
+        page.WaitForAssertion(() => Assert.Contains("This challenge has ended", page.Text(".join-card")));
         Assert.False(page.Has("#team-name"));
         Assert.Contains("Closed", page.Text(".cd-status"));
     }

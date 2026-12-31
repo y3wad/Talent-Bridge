@@ -39,14 +39,14 @@ public class SolutionPageTests
         rig.On(Send, _ => FakeApi.Json(HttpStatusCode.Created, Samples.Json(rig.Sample.Solution)));
         var page = Open(rig);
         Assert.Contains("A working model", page.Text(".ss-side"));
-        Assert.Contains("the members stay as they are until the result", page.Text(".ss-form"));
+        Assert.Contains("the team's members cannot change until the result", page.Text(".ss-form"));
 
         page.Find("#solution-link").Change(" https://code.example/pulse ");
         page.Find(".ss-form form").Submit();
 
         page.WaitForAssertion(() => Assert.Equal("https://code.example/pulse", page.Find(".sent-link a").GetAttribute("href")));
         Assert.Equal(("https://code.example/pulse", Samples.TeamId.ToString()), (rig.Sent(Send, "solutionUrl"), rig.Sent(Send, "teamId")));
-        Assert.Contains("Your solution has arrived", page.Text(".notice"));
+        Assert.Contains("We have received your solution", page.Text(".notice"));
         Assert.Equal(["done", "", ""], page.FindAll(".review-steps li").Select(li => li.ClassName ?? ""));
     }
 
@@ -70,7 +70,7 @@ public class SolutionPageTests
         using var rig = Rig(s => s.Team with { Members = [s.Leader] });
         var page = Open(rig);
 
-        Assert.Contains("This challenge needs 2 members at least, and your team has fewer.", page.Text(".notice"));
+        Assert.Contains("This challenge needs at least 2 members, and your team has fewer.", page.Text(".notice"));
         Assert.True(page.Button("Submit the solution").HasAttribute("disabled"));
         page.Find("#solution-link").Change("https://code.example/pulse");
         page.Find(".ss-form form").Submit(); // Enter in the field
@@ -168,6 +168,6 @@ public class SolutionPageTests
         var page = Open(rig);
 
         Assert.All([title, meaning, reason ?? ""], text => Assert.Contains(text, page.Text(".ss-form")));
-        Assert.Equal(reason is not null, page.Text(".ss-form").Contains("Why"));
+        Assert.Equal(reason is not null, page.Text(".ss-form").Contains("Reason for the decision"));
     }
 }

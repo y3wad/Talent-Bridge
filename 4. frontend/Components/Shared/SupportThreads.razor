@@ -18,7 +18,7 @@
 
 @if (MovedInAddress is not null)
 {
-    <p class="notice" role="status"><Icon Name="circle-check" /><span>@L.T("المحادثة الآن للجامعة كلها. يتابعها ممثل الجامعة الرئيسي مع فريق TalentBridge.", "The conversation now belongs to the whole university. The university's lead goes on with it.")</span></p>
+    <p class="notice" role="status"><Icon Name="circle-check" /><span>@L.T("المحادثة الآن للجامعة كلها. يتابعها ممثل الجامعة الرئيسي مع فريق TalentBridge.", "The conversation now belongs to the whole university. The lead representative continues it with the TalentBridge team.")</span></p>
 }
 <SupportLost OnRefresh="ReadAsync" />
 
@@ -91,17 +91,17 @@ else
     private int Shown => Math.Clamp(page, 1, LastPage);
 
     private string Explained => ForAdmin
-        ? L.T("محادثات الشركات والجامعات مع فريق TalentBridge. يقرأ كل مسؤول ويرد فيها كلها.", "The conversations of companies and universities with the TalentBridge team. Every Admin reads and answers in all of them.")
+        ? L.T("محادثات الشركات والجامعات مع فريق TalentBridge. يقرأ كل مسؤول ويرد فيها كلها.", "The conversations of companies and universities with the TalentBridge team. Every platform admin can read and answer all of them.")
         : Session.Account switch
         {
             { AtUniversity: true, IsLead: true } => L.T("محادثات الجامعة وكلياتها مع فريق TalentBridge.", "The conversations of the university and its colleges with the TalentBridge team."),
-            { AtUniversity: true } => L.T("محادثات كليتك مع فريق TalentBridge. يراها ممثلو الكلية وممثل الجامعة الرئيسي.", "Your college's conversations with the TalentBridge team. Its representatives and the university's lead see them."),
+            { AtUniversity: true } => L.T("محادثات كليتك مع فريق TalentBridge. يراها ممثلو الكلية وممثل الجامعة الرئيسي.", "Your college's conversations with the TalentBridge team. Its representatives and the university's lead representative see them."),
             _ => L.T("محادثات شركتكم مع فريق TalentBridge. يراها كل ممثلي الشركة.", "Your company's conversations with the TalentBridge team. All of its representatives see them."),
         };
 
     private IEnumerable<(string Value, string Icon, string Text)> Tabs => new[]
     {
-        (Open, "message-circle", L.T("المفتوحة", "Open")), (Waiting, "hourglass", L.T("لم يستلمها أحد", "Nobody took them")), (Closed, "lock", L.T("المغلقة", "Closed")),
+        (Open, "message-circle", L.T("المفتوحة", "Open")), (Waiting, "hourglass", L.T("لم يستلمها أحد", "Not taken yet")), (Closed, "lock", L.T("المغلقة", "Closed")),
     }.Where(t => ForAdmin || t.Item1 != Waiting);
 
     private bool IsShown(ThreadSummaryResponse t) =>

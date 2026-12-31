@@ -16,7 +16,7 @@
   }
   @if (ShowsReasons(Challenge, ForAdmins) && ReviewReasons.Of(Challenge.Moderation?.QualityReasons, L.IsEnglish) is { Count: > 0 } reasons)
   {
-      <h3>@(AreOld(Challenge) ? L.T("ملاحظات فحص سابق", "What an earlier check noticed") : L.T("الملاحظات", "What it noticed"))</h3>
+      <h3>@(AreOld(Challenge) ? L.T("ملاحظات فحص سابق", "Notes from an earlier check") : L.T("الملاحظات", "Notes"))</h3>
       <ul class="reasons">
         @foreach (var reason in reasons)
         {
@@ -26,7 +26,7 @@
   }
   @if (ForAdmins && ReviewReasons.Of(Challenge.Moderation?.AdminNotes, L.IsEnglish) is { Count: > 0 } notes)
   {
-      <h3>@L.T("للإدارة فقط", "For Admins only")</h3>
+      <h3>@L.T("للإدارة فقط", "For platform admins only")</h3>
       <ul class="reasons">
         @foreach (var note in notes)
         {
@@ -36,7 +36,7 @@
   }
   @if (Challenge.Moderation?.ModeratedAt is { } moderated)
   {
-      <p class="small-note">@L.T("قررت الإدارة في", "Decided by an Admin on") @When(moderated)</p>
+      <p class="small-note">@L.T("قررت الإدارة في", "Decided by a platform admin on") @When(moderated)</p>
   }
 </section>
 

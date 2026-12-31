@@ -102,7 +102,7 @@ public class StudentHomeTests
     }
 
     [Theory]
-    [InlineData("ai", "Challenges for you")]
+    [InlineData("ai", "Challenges recommended for you")]
     [InlineData("fallback", "Latest challenges")] // the AI service was not there
     public void The_suggestions_say_where_they_come_from(string source, string title)
     {

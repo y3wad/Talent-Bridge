@@ -65,7 +65,7 @@
         { Role: Roles.Evaluator } => [(null, OfEvaluator(numbers?.Evaluator))],
         { Role: Roles.Admin } =>
         [
-            (L.T("ينتظر المراجعة", "Waiting"), OfWaiting(numbers?.Admin?.Waiting)),
+            (L.T("ينتظر المراجعة", "Waiting for review"), OfWaiting(numbers?.Admin?.Waiting)),
             (L.T("على المنصة", "On the platform"), OfTotals(numbers?.Admin?.Totals)),
         ],
         _ => [],
@@ -75,7 +75,7 @@
     [
         new("target", "blue", of?.OpenChallenges, L.T("تحديات مفتوحة لك", "Open challenges"), "challenges"),
         new("users", "purple", of?.Teams, L.T("فرقك", "Your teams"), "projects"),
-        new("hourglass", "orange", of?.WaitingSubmissions, L.T("حلول تنتظر النتيجة", "Solutions waiting"), "projects"),
+        new("hourglass", "orange", of?.WaitingSubmissions, L.T("حلول تنتظر النتيجة", "Solutions waiting for a result"), "projects"),
         new("trophy", "green", of?.Wins, L.T("مرات الفوز", "Wins"), "profile"),
         new("mail-plus", "pink", of?.Invitations, L.T("دعوات تنتظر ردك", "Invitations to answer"), "team"),
         new("briefcase", "blue", of?.JobOffers, L.T("عروض عمل تنتظر ردك", "Job offers to answer"), "offers"),
@@ -108,14 +108,14 @@
     [
         new("scale", "orange", of?.ToEvaluate, L.T("حلول تنتظر التقييم", "Solutions to score"), "evaluator/challenges"),
         new("clipboard-check", "green", of?.Evaluated, L.T("حلول قيّمتها", "Solutions you scored"), "evaluator/challenges"),
-        new("hourglass", "purple", of?.WithoutResult, L.T("تحديات انتهت بلا نتيجة", "Ended without a result"), "evaluator/challenges"),
+        new("hourglass", "purple", of?.WithoutResult, L.T("تحديات انتهت بلا نتيجة", "Challenges ended without a result"), "evaluator/challenges"),
     ];
 
     private Item[] OfWaiting(WaitingStatistics? of) =>
     [
         new("id-card", "orange", of?.IdApplications, L.T("طلبات البطاقات", "ID applications"), "admin/applications"),
         new("clipboard-check", "purple", of?.Challenges, L.T("تحديات للمراجعة", "Challenges to review"), "admin/challenges"),
-        new("message-circle", "pink", of?.SupportThreads, L.T("محادثات لم يستلمها أحد", "Conversations nobody took"), "admin/support?show=waiting"),
+        new("message-circle", "pink", of?.SupportThreads, L.T("محادثات لم يستلمها أحد", "Conversations nobody has taken yet"), "admin/support?show=waiting"),
     ];
 
     private Item[] OfTotals(TotalStatistics? of) =>

@@ -8,7 +8,7 @@
 <div class="page-title">
   <div>
     <h1><Icon Name="settings" />@L.T("الإعدادات", "Settings")</h1>
-    <p>@L.T("حسابك وحمايته، وشكل المنصة ولغتها", "Your account and its protection, and the look and language of the platform")</p>
+    <p>@L.T("حسابك وحمايته، وشكل المنصة ولغتها", "Your account and its security, and the platform's appearance and language")</p>
   </div>
 </div>
 
@@ -36,7 +36,7 @@
     <SecuritySettings />
 
     <div class="s-row">
-      <SettingsCard Id="appearance" Icon="palette" Title="@L.T("المظهر", "Appearance")" Hint="@L.T("اختر شكل المنصة الذي يناسبك", "Choose how the platform looks to you")">
+      <SettingsCard Id="appearance" Icon="palette" Title="@L.T("المظهر", "Appearance")" Hint="@L.T("اختر شكل المنصة الذي يناسبك", "Choose how the platform looks")">
         <div class="choice-grid">
           <label class="choice">
             <input type="radio" name="theme" value="light" checked="@(theme == "light")" @onchange='() => SetTheme("light")'>

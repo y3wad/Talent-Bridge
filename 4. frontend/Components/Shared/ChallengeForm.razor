@@ -15,10 +15,10 @@
 
   <!-- ================= Basics ================= -->
   <section class="panel">
-    <h2><span class="num" aria-hidden="true">1</span>@L.T("المعلومات الأساسية", "The basics")</h2>
+    <h2><span class="num" aria-hidden="true">1</span>@L.T("المعلومات الأساسية", "Basic information")</h2>
     <div class="form-grid">
       <div class="field wide">
-        <label for="c-title">@L.T("عنوان التحدي", "Title") <span class="req">*</span></label>
+        <label for="c-title">@L.T("عنوان التحدي", "Challenge title") <span class="req">*</span></label>
         <div class="input-box"><Icon Name="type" /><input id="c-title" type="text" dir="auto" maxlength="@ChallengeTemplate.MaxTitleLength" required autocomplete="off"
              placeholder="@L.T("مثال: تقليل وقت انتظار العملاء في الفروع", "Example: shorter waiting times in our branches")" @bind="title"></div>
       </div>
@@ -68,12 +68,12 @@
       <div class="field wide">
         <label for="c-description">@L.T("وصف المشكلة", "Describe the problem") <span class="req">*</span></label>
         <div class="input-box textarea-box"><Icon Name="file-text" /><textarea id="c-description" dir="auto" rows="8" maxlength="@ChallengeTemplate.MaxDescriptionLength" required
-             placeholder="@L.T("ما المشكلة؟ لماذا هي مهمة؟ من يتأثر بها؟ وما البيانات المتوفرة؟", "What is the problem? Why does it matter? Who is affected? Which data is there?")"
+             placeholder="@L.T("ما المشكلة؟ لماذا هي مهمة؟ من يتأثر بها؟ وما البيانات المتوفرة؟", "What is the problem? Why does it matter? Who is affected? What data is available?")"
              aria-invalid="@(DescriptionShort ? "true" : null)" aria-describedby="c-description-hint" @bind="description"></textarea></div>
         @WordsNote("c-description-hint", DescriptionShort, description, ChallengeTemplate.MinDescriptionWords)
       </div>
       <div class="field wide">
-        <label for="c-goals">@L.T("ما الذي تريدون الوصول إليه؟", "What do you want to reach?") <span class="req">*</span></label>
+        <label for="c-goals">@L.T("ما الذي تريدون الوصول إليه؟", "What do you want to achieve?") <span class="req">*</span></label>
         <div class="input-box textarea-box"><Icon Name="crosshair" /><textarea id="c-goals" dir="auto" rows="4" maxlength="@ChallengeTemplate.MaxGoalsLength" required
              aria-invalid="@(GoalsShort ? "true" : null)" aria-describedby="c-goals-hint" @bind="goals"></textarea></div>
         @WordsNote("c-goals-hint", GoalsShort, goals, ChallengeTemplate.MinGoalsWords)
@@ -92,16 +92,16 @@
     <div class="form-grid">
       <div class="field wide" role="group" aria-labelledby="c-deliverables-label">
         <span class="field-name" id="c-deliverables-label">@L.T("المطلوب تسليمه", "What to submit") <span class="req">*</span></span>
-        <TextList Id="c-deliverables" Lines="deliverables" Name="@L.T("المطلوب", "Item")" AddText="@L.T("إضافة مطلوب آخر", "Add an item")" DescribedBy="c-deliverables-hint" />
+        <TextList Id="c-deliverables" Lines="deliverables" Name="@L.T("المطلوب", "Required item")" AddText="@L.T("إضافة مطلوب آخر", "Add another item")" DescribedBy="c-deliverables-hint" />
         @ListNote("c-deliverables-hint", DeliverablesProblem, L.T("مثل: نموذج يعمل، تقرير قصير. يرسل الفريق رابطاً واحداً يجمعها.", "Such as a working prototype or a short report. The team submits one link to all of it."))
       </div>
       <div class="field wide" role="group" aria-labelledby="c-criteria-label">
-        <span class="field-name" id="c-criteria-label">@L.T("معايير التقييم", "How solutions are scored") <span class="req">*</span></span>
+        <span class="field-name" id="c-criteria-label">@L.T("معايير التقييم", "Evaluation criteria") <span class="req">*</span></span>
         <TextList Id="c-criteria" Lines="criteria" Name="@L.T("المعيار", "Criterion")" AddText="@L.T("إضافة معيار", "Add a criterion")" DescribedBy="c-criteria-hint" />
         @ListNote("c-criteria-hint", CriteriaProblem, L.T($"{ChallengeTemplate.MinEvaluationCriteria} على الأقل. يراها الطلاب قبل أن يبدأوا.", $"At least {ChallengeTemplate.MinEvaluationCriteria}. Students read them before they start."))
       </div>
       <div class="field wide">
-        <label for="c-skill">@L.T("المهارات المطلوبة", "Skills it needs") <span class="req">*</span></label>
+        <label for="c-skill">@L.T("المهارات المطلوبة", "Required skills") <span class="req">*</span></label>
         <SkillPicker @ref="skillPicker" Id="c-skill" Skills="skills" OnChanged="StateHasChanged" />
         @if (tried && skills.Count == 0)
         {
@@ -113,7 +113,7 @@
 
   <!-- ================= Time and teams ================= -->
   <section class="panel">
-    <h2><span class="num" aria-hidden="true">4</span>@L.T("الموعد والفريق", "Time and team")</h2>
+    <h2><span class="num" aria-hidden="true">4</span>@L.T("الموعد والفريق", "Deadline and team")</h2>
     <div class="form-grid">
       <div class="field">
         <label for="c-deadline">@L.T("آخر موعد للتسليم", "Deadline") <span class="req">*</span></label>
@@ -131,7 +131,7 @@
         <label for="c-difficulty">@L.T("المستوى", "Level") <span class="optional">@Optional</span></label>
         <div class="input-box"><Icon Name="gauge" />
           <select id="c-difficulty" @bind="difficulty">
-            <option value="">@L.T("غير محدد", "Not given")</option>
+            <option value="">@L.T("غير محدد", "Not specified")</option>
             @foreach (var level in Enum.GetValues<ChallengeDifficulty>())
             {
                 <option value="@level">@L.Label(level)</option>
@@ -145,12 +145,12 @@
       </div>
       <fieldset class="field pair">
         <legend>@L.T("حجم الفريق", "Team size") <span class="optional">@Optional</span></legend>
-        <input type="number" dir="ltr" min="1" max="@ChallengeTemplate.MaxTeamSize" aria-label="@L.T("أقل عدد", "Smallest")" placeholder="@L.T("من", "From")" @bind="smallest">
+        <input type="number" dir="ltr" min="1" max="@ChallengeTemplate.MaxTeamSize" aria-label="@L.T("أقل عدد", "Minimum")" placeholder="@L.T("من", "From")" @bind="smallest">
         <span aria-hidden="true">–</span>
-        <input type="number" dir="ltr" min="1" max="@ChallengeTemplate.MaxTeamSize" aria-label="@L.T("أكبر عدد", "Largest")" placeholder="@L.T("إلى", "To")" aria-invalid="@(TeamSizeWrong ? "true" : null)" @bind="largest">
+        <input type="number" dir="ltr" min="1" max="@ChallengeTemplate.MaxTeamSize" aria-label="@L.T("أكبر عدد", "Maximum")" placeholder="@L.T("إلى", "To")" aria-invalid="@(TeamSizeWrong ? "true" : null)" @bind="largest">
         @if (TeamSizeWrong)
         {
-            <p class="field-problem"><Icon Name="circle-alert" />@L.T("أكبر عدد أقل من أصغر عدد.", "The largest size is below the smallest.")</p>
+            <p class="field-problem"><Icon Name="circle-alert" />@L.T("أكبر عدد أقل من أصغر عدد.", "The maximum is below the minimum.")</p>
         }
       </fieldset>
     </div>
@@ -160,10 +160,10 @@
   <section class="panel form-end">
     <p class="small-note">@(ByAdmin
         ? Existing!.Status is ChallengeStatus.Closed or ChallengeStatus.Archived
-            ? L.T("يُحفظ تعديل الإدارة دون فحص، ويبقى التحدي مغلقاً.", "An Admin's change is saved without the check, and the challenge stays closed.")
-            : L.T("يُحفظ تعديل الإدارة دون فحص، ويُفتح التحدي للطلاب فوراً.", "An Admin's change is saved without the check, and the challenge is open to students at once.")
+            ? L.T("يُحفظ تعديل الإدارة دون فحص، ويبقى التحدي مغلقاً.", "A platform admin's change is saved without the check, and the challenge stays closed.")
+            : L.T("يُحفظ تعديل الإدارة دون فحص، ويُفتح التحدي للطلاب فوراً.", "A platform admin's change is saved without the check, and the challenge is open to students at once.")
         : Existing is null
-        ? L.T("يفحص الذكاء الاصطناعي التحدي عند نشره. إن اجتاز الفحص فتح للطلاب فوراً، وإن حُجب قرأت السبب وعدّلته.", "The challenge is checked automatically when you post it. If it passes, students see it at once. If it is blocked, you read why and can change it.")
+        ? L.T("يفحص الذكاء الاصطناعي التحدي عند نشره. إن اجتاز الفحص فتح للطلاب فوراً، وإن حُجب قرأت السبب وعدّلته.", "The challenge is checked automatically when you post it. If it passes, students see it at once. If it is blocked, you will see the reason and can edit it.")
         : L.T("يُفحص التحدي من جديد بعد الحفظ، ويبقى ما سلّمته الفرق.", "The challenge is checked again after you save it. What teams have handed in stays."))</p>
     @if (error is not null)
     {

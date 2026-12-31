@@ -10,7 +10,7 @@
     <p><bdi>@Offer.Company.Name</bdi> · @Day(Offer.SentAt)</p>
     @if (Offer.Win is { } win)
     {
-        <p>@L.T("مع فوزك في تحدي", "With your win in the challenge") <a href="@($"challenges/{win.ChallengeId}")"><bdi>@win.ChallengeTitle</bdi></a></p>
+        <p>@L.T("مع فوزك في تحدي", "For winning the challenge") <a href="@($"challenges/{win.ChallengeId}")"><bdi>@win.ChallengeTitle</bdi></a></p>
     }
     @if (error is not null)
     {
@@ -19,9 +19,9 @@
     @if (Offer.Waits)
     {
         <div class="invitation-answers">
-          <ConfirmButton Class="btn btn-primary" Good="true" Question="@L.T("قبول العرض؟ لا يمكن تغيير الرد.", "Accept? You cannot change the answer.")" Answer="@L.T("نعم، أقبل", "Yes, accept")"
+          <ConfirmButton Class="btn btn-primary" Good="true" Question="@L.T("قبول العرض؟ لا يمكن تغيير الرد.", "Accept the offer? You cannot change your answer.")" Answer="@L.T("نعم، أقبل", "Yes, accept")"
                          OnConfirmed="() => AnswerAsync(true)"><Icon Name="check" />@L.T("قبول", "Accept")</ConfirmButton>
-          <ConfirmButton Class="btn btn-outline" Question="@L.T("رفض العرض؟ لا يمكن تغيير الرد.", "Decline? You cannot change the answer.")" Answer="@L.T("نعم، أرفض", "Yes, decline")"
+          <ConfirmButton Class="btn btn-outline" Question="@L.T("رفض العرض؟ لا يمكن تغيير الرد.", "Decline the offer? You cannot change your answer.")" Answer="@L.T("نعم، أرفض", "Yes, decline")"
                          OnConfirmed="() => AnswerAsync(false)"><Icon Name="x" />@L.T("رفض", "Decline")</ConfirmButton>
         </div>
     }

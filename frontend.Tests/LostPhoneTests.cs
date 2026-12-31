@@ -75,7 +75,7 @@ public class LostPhoneTests
 
     [Theory]
     [InlineData(LanguageState.Arabic, "48 ساعة", "وصل طلبك", "1 كانون الثاني 2027")]
-    [InlineData(LanguageState.English, "48 hours", "Your request is in", "1 January 2027")]
+    [InlineData(LanguageState.English, "48 hours", "We have received your request", "1 January 2027")]
     public void From_the_sign_in_over_the_code_to_the_time_when_it_is_turned_off(string language, string wait, string done, string day)
     {
         using var rig = Rig(language);
@@ -137,7 +137,7 @@ public class LostPhoneTests
         var page = rig.Render<LostPhone>();
         Assert.Empty(page.FindAll(".resend"));
         Enter(page, "123456");
-        page.WaitForAssertion(() => Assert.Equal("Your request is in", page.Find("h1").TextContent));
+        page.WaitForAssertion(() => Assert.Equal("We have received your request", page.Find("h1").TextContent));
     }
 
     [Theory]
@@ -221,7 +221,7 @@ public class LostPhoneTests
         using var rig = Rig();
         var login = AtTheCode(rig, Challenge(rig, self: false));
         Assert.Empty(login.FindAll("a[href=lost-phone]"));
-        Assert.Contains("Ask an admin of the platform", Text(login, ".login-note"));
+        Assert.Contains("Ask a platform admin", Text(login, ".login-note"));
     }
 
     [Fact]

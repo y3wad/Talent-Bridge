@@ -18,7 +18,7 @@
       <h1><Icon Name="users" />@L.T("فريقي", "My team")</h1>
       <p>@L.T("لكل تحدٍ فريق. اجمع زملاءك، ثم سلّم الحل معهم.", "Every challenge has its own team. Bring other students together, then submit your solution.")</p>
     </div>
-    <a href="challenges" class="btn btn-outline"><Icon Name="target" />@L.T("تصفّح التحديات", "Find a challenge")</a>
+    <a href="challenges" class="btn btn-outline"><Icon Name="target" />@L.T("تصفّح التحديات", "Browse challenges")</a>
   </div>
 
   @if (leftTeam is not null)
@@ -53,7 +53,7 @@
         {
             <h2>@L.T("لست في أي فريق بعد", "You are not in a team yet")</h2>
             <p>@L.T("اختر تحدياً وشكّل فريقك من صفحته، أو انتظر دعوة من زميل.", "Choose a challenge and form your team on its page, or wait for an invitation from another student.")</p>
-            <a href="challenges" class="btn btn-primary"><Icon Name="target" />@L.T("تصفّح التحديات", "Find a challenge")</a>
+            <a href="challenges" class="btn btn-primary"><Icon Name="target" />@L.T("تصفّح التحديات", "Browse challenges")</a>
         }
       </section>
   }
@@ -169,7 +169,7 @@
                         <p><Icon Name="badge-check" />@L.T("يمثّل الفريق", "The team represents") <bdi>@team.Representation.University.Name</bdi></p>
                         break;
                     case RepresentationStatus.Pending:
-                        <p><Icon Name="hourglass" />@L.T("وصل الطلب، وينتظر رد", "The request was sent and waits for an answer from") <bdi>@team.Representation.University.Name</bdi></p>
+                        <p><Icon Name="hourglass" />@L.T("وصل الطلب، وينتظر رد", "The request was sent and is waiting for an answer from") <bdi>@team.Representation.University.Name</bdi></p>
                         break;
                     case RepresentationStatus.Declined:
                         <p><Icon Name="circle-x" />@L.T("لم توافق على الطلب", "The request was declined by") <bdi>@team.Representation.University.Name</bdi></p>
@@ -182,7 +182,7 @@
                 {
                     @if (team.Representation?.Status is RepresentationStatus.Approved or RepresentationStatus.Pending)
                     {
-                        <ConfirmButton Class="btn btn-outline" Disabled="working" Question="@L.T("التراجع عن تمثيل الجامعة؟", "Stop representing the university?")" Answer="@L.T("تراجع", "Yes, stop")" OnConfirmed="WithdrawAsync">@(team.Representation.Status == RepresentationStatus.Pending ? L.T("سحب الطلب", "Withdraw the request") : L.T("التراجع عن التمثيل", "Give up representing it"))</ConfirmButton>
+                        <ConfirmButton Class="btn btn-outline" Disabled="working" Question="@L.T("التراجع عن تمثيل الجامعة؟", "Stop representing the university?")" Answer="@L.T("تراجع", "Yes, stop")" OnConfirmed="WithdrawAsync">@(team.Representation.Status == RepresentationStatus.Pending ? L.T("سحب الطلب", "Withdraw the request") : L.T("التراجع عن التمثيل", "Stop representing the university"))</ConfirmButton>
                     }
                     else
                     {
@@ -208,13 +208,13 @@
                 <p class="due @(IsUrgent(team.Challenge.Deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(team.Challenge.Deadline)</p>
                 @if (challenge?.MinTeamSize is { } least && team.Members.Count < least)
                 {
-                    <p class="notice"><Icon Name="info" />@L.T($"يحتاج هذا التحدي إلى {L.Count(least, Noun.Member)} على الأقل قبل تسليم الحل.", $"This challenge needs {L.Count(least, Noun.Member)} at least before a solution can be submitted.")</p>
+                    <p class="notice"><Icon Name="info" />@L.T($"يحتاج هذا التحدي إلى {L.Count(least, Noun.Member)} على الأقل قبل تسليم الحل.", $"This challenge needs at least {L.Count(least, Noun.Member)} before a solution can be submitted.")</p>
                 }
                 <a href="@($"team/{team.Id}/solution")" class="btn btn-primary btn-block"><Icon Name="send" />@L.T("تسليم الحل", "Submit the solution")</a>
             }
             else if (team.SubmissionId is not null)
             {
-                <a href="@($"team/{team.Id}/solution")" class="btn btn-primary btn-block"><Icon Name="file-check" />@(team.Stage == TeamStage.Finished ? L.T("عرض النتيجة", "See the result") : L.T("الحل الذي سلّمتموه", "Your solution"))</a>
+                <a href="@($"team/{team.Id}/solution")" class="btn btn-primary btn-block"><Icon Name="file-check" />@(team.Stage == TeamStage.Finished ? L.T("عرض النتيجة", "View the result") : L.T("الحل الذي سلّمتموه", "Your solution"))</a>
             }
           </section>
 

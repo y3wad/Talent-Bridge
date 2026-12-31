@@ -26,7 +26,7 @@
         <Icon Name="folder" />
         <h2>@L.T("لا مشاريع بعد", "No projects yet")</h2>
         <p>@L.T("عندما تنضم إلى فريق يظهر عمله هنا.", "When you join a team, its work appears here.")</p>
-        <a href="challenges" class="btn btn-primary"><Icon Name="target" />@L.T("تصفّح التحديات", "Find a challenge")</a>
+        <a href="challenges" class="btn btn-primary"><Icon Name="target" />@L.T("تصفّح التحديات", "Browse challenges")</a>
       </section>
   }
   else
@@ -80,9 +80,9 @@
                   <a href="@project.Address" class="mini-btn" tabindex="-1" aria-hidden="true">@(team.Stage switch
                     {
                         TeamStage.Forming => L.T("فتح الفريق", "Open the team"),
-                        TeamStage.Submitted => L.T("عرض الحل", "See the solution"),
-                        TeamStage.Finished => L.T("عرض النتيجة", "See the result"),
-                        _ => L.T("عرض الفريق", "See the team"),
+                        TeamStage.Submitted => L.T("عرض الحل", "View the solution"),
+                        TeamStage.Finished => L.T("عرض النتيجة", "View the result"),
+                        _ => L.T("عرض الفريق", "View the team"),
                     }) <Icon Name="arrow-left" /></a>
                 </div>
               </div>

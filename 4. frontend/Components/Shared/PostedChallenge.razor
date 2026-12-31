@@ -65,7 +65,7 @@ else
             }
             @if (CanChange)
             {
-                <button type="button" class="btn @(challenge.Status == ChallengeStatus.Blocked ? "btn-primary" : "btn-outline")" @onclick="() => editing = true"><Icon Name="pencil" />@L.T("تعديل التحدي", "Change the challenge")</button>
+                <button type="button" class="btn @(challenge.Status == ChallengeStatus.Blocked ? "btn-primary" : "btn-outline")" @onclick="() => editing = true"><Icon Name="pencil" />@L.T("تعديل التحدي", "Edit the challenge")</button>
             }
           </div>
         </section>
@@ -117,19 +117,19 @@ else
     private IReadOnlyList<string> Reasons => ReviewReasons.Of(challenge?.Moderation?.QualityReasons, L.IsEnglish);
 
     private string State => !Manages
-        ? L.T("تستطيع قراءة هذا التحدي فقط. يديره من نشره.", "You can only read this challenge. Those who posted it manage it.")
+        ? L.T("تستطيع قراءة هذا التحدي فقط. يديره من نشره.", "You can only view this challenge. Whoever posted it manages it.")
         : challenge!.Status switch
         {
             ChallengeStatus.PendingReview => L.T("لم يعمل الفحص التلقائي، فسيراجع التحدي شخص من TalentBridge. لا يراه الطلاب قبل ذلك.", "The automatic check did not work, so a person at TalentBridge will review the challenge. Students do not see it until then."),
-            ChallengeStatus.Blocked => L.T("لا يرى الطلاب هذا التحدي. اقرأ السبب وعدّل التحدي، فيُفحص من جديد عند الحفظ.", "Students do not see this challenge. Read why and change it: it is checked again when you save it."),
+            ChallengeStatus.Blocked => L.T("لا يرى الطلاب هذا التحدي. اقرأ السبب وعدّل التحدي، فيُفحص من جديد عند الحفظ.", "Students do not see this challenge. Read the reason and edit the challenge. It is checked again when you save it."),
             ChallengeStatus.Open when challenge.IsRunning(Clock.UtcNow) => L.T("التحدي مفتوح: يراه الطلاب ويشكّلون الفرق ويسلّمون الحلول.", "The challenge is open: students see it, form teams and submit solutions."),
-            ChallengeStatus.Open when Evaluates => L.T("انتهت المهلة. قيّم كل حل أو ارفضه، ثم اختر الفائز من صفحة حله.", "The deadline has passed. Score or reject every solution, then choose the winner on the page of its solution."),
+            ChallengeStatus.Open when Evaluates => L.T("انتهت المهلة. قيّم كل حل أو ارفضه، ثم اختر الفائز من صفحة حله.", "The deadline has passed. Score or reject every solution, then choose the winner on that solution's page."),
             ChallengeStatus.Open => L.T("انتهت المهلة. يقيّم المقيّمون الآن الحلول ويختارون الفائز.", "The deadline has passed. The evaluators now score the solutions and choose the winner."),
-            ChallengeStatus.Closed when solutions?.Any(s => s.Status == SubmissionStatus.Winner) == true => L.T("انتهى التحدي واختير الفائز.", "The challenge is over, and the winner has been chosen."),
+            ChallengeStatus.Closed when solutions?.Any(s => s.Status == SubmissionStatus.Winner) == true => L.T("انتهى التحدي واختير الفائز.", "The challenge has ended, and the winner has been chosen."),
             ChallengeStatus.Closed when solutions?.Any(s => !s.HasResult) == true => Evaluates
-                ? L.T("أُغلق التحدي. قيّم كل حل أو ارفضه، ثم اختر الفائز من صفحة حله.", "The challenge is closed. Score or reject every solution, then choose the winner on the page of its solution.")
-                : L.T("أُغلق التحدي ولا تصل حلول جديدة. يقيّم المقيّمون الآن ما وصل.", "The challenge is closed, and no new solutions come in. The evaluators now score those that were submitted."),
-            _ => L.T("انتهى هذا التحدي.", "This challenge is over."),
+                ? L.T("أُغلق التحدي. قيّم كل حل أو ارفضه، ثم اختر الفائز من صفحة حله.", "The challenge is closed. Score or reject every solution, then choose the winner on that solution's page.")
+                : L.T("أُغلق التحدي ولا تصل حلول جديدة. يقيّم المقيّمون الآن ما وصل.", "The challenge is closed, and no new solutions can be submitted. The evaluators now score those that were submitted."),
+            _ => L.T("انتهى هذا التحدي.", "This challenge has ended."),
         };
 
     private string StateIcon => !Manages ? "info" : challenge!.Status switch

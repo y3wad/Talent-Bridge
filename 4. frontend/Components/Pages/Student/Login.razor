@@ -51,7 +51,7 @@
             </form>
 
             <p class="login-switch">@L.T("ليس لديك حساب؟", "Don't have an account?") <a href="register">@L.T("إنشاء حساب طالب", "Create a student account")</a></p>
-            <p class="login-switch login-note">@L.T("الشركات والجامعات تُضاف من قِبل إدارة المنصة.", "Companies and universities are added by the platform's admins.")</p>
+            <p class="login-switch login-note">@L.T("الشركات والجامعات تُضاف من قِبل إدارة المنصة.", "Companies and universities are added by platform admins.")</p>
             break;
 
         case Step.Code:
@@ -64,7 +64,7 @@
             @if (challenge?.SelfReset?.TakesEffectAt is { } offAt)
             {
                 var when = L.DateAndTime(Clock.ToLocal(offAt));
-                <p class="notice"><Icon Name="hourglass" />@L.T($"طُلب إيقاف التحقق بخطوتين في حسابك، وموعده {when}. إن أدخلت رمزاً صحيحاً قبله أُلغي الطلب.", $"Two-step verification will be turned off for your account on {when}, as asked. Entering a correct code before that cancels it.")</p>
+                <p class="notice"><Icon Name="hourglass" />@L.T($"طُلب إيقاف التحقق بخطوتين في حسابك، وموعده {when}. إن أدخلت رمزاً صحيحاً قبله أُلغي الطلب.", $"Two-step verification will be turned off for your account on {when}, as requested. Entering a correct code before then cancels the request.")</p>
             }
             <form class="login-form" @onsubmit="SubmitCode">
               <div class="field">
@@ -86,11 +86,11 @@
             <p class="login-switch">
               <a href="" @onclick="ToggleRecovery" @onclick:preventDefault>@(useRecoveryCode
                   ? L.T("استخدم رمز التطبيق", "Use the code from the app")
-                  : L.T("لا يمكنك الوصول إلى التطبيق؟ استخدم رمز استرداد", "Can't open the app? Use a recovery code"))</a>
+                  : L.T("لا يمكنك الوصول إلى التطبيق؟ استخدم رمز استرداد", "Can't access the app? Use a recovery code"))</a>
             </p>
             @if (challenge?.SelfReset is null)
             {
-                <p class="login-switch login-note">@L.T("فقدت هاتفك ورموز الاسترداد؟ اطلب من مسؤول المنصة إلغاء التحقق بخطوتين.", "Lost your phone and your recovery codes? Ask an admin of the platform to reset two-step verification.")</p>
+                <p class="login-switch login-note">@L.T("فقدت هاتفك ورموز الاسترداد؟ اطلب من مسؤول المنصة إلغاء التحقق بخطوتين.", "Lost your phone and your recovery codes? Ask a platform admin to reset two-step verification.")</p>
             }
             else if (challenge.SelfReset.TakesEffectAt is null)
             {
@@ -101,12 +101,12 @@
 
         case Step.Setup:
             <h1>@L.T("تفعيل التحقق بخطوتين", "Turn on two-step verification")</h1>
-            <p class="login-sub">@L.T("حسابك يتطلب التحقق بخطوتين. امسح الرمز بتطبيق مصادقة (مثل Google Authenticator أو Microsoft Authenticator)، ثم أدخل الرمز الذي يظهر فيه.", "Your account needs two-step verification. Scan this code with an authenticator app (such as Google Authenticator or Microsoft Authenticator), then enter the code it shows.")</p>
+            <p class="login-sub">@L.T("حسابك يتطلب التحقق بخطوتين. امسح الرمز بتطبيق مصادقة (مثل Google Authenticator أو Microsoft Authenticator)، ثم أدخل الرمز الذي يظهر فيه.", "Your account requires two-step verification. Scan this code with an authenticator app (such as Google Authenticator or Microsoft Authenticator), then enter the code it shows.")</p>
             @if (setup is not null)
             {
                 <div class="qr-box">
                   <img src="data:image/png;base64,@setup.QrCodePng" alt="@L.T("رمز QR لتطبيق المصادقة", "QR code for the authenticator app")" width="200" height="200" />
-                  <p class="hint">@L.T("أو أدخل هذا المفتاح يدوياً:", "Or type this key yourself:")</p>
+                  <p class="hint">@L.T("أو أدخل هذا المفتاح يدوياً:", "Or enter this key manually:")</p>
                   <code class="manual-key" dir="ltr">@setup.ManualKey</code>
                 </div>
                 <form class="login-form" @onsubmit="SubmitSetupCode">
@@ -158,13 +158,13 @@
   <!-- ================= Side visual ================= -->
   <aside class="login-side">
     <h2>@L.T("معاً نصنع", "Together we build")<br>@L.T("حلول", "tomorrow's") <span>@L.T("الغد", "solutions")</span></h2>
-    <p>@L.T("منصة تربط الشركات بالجامعات والطلاب، لتحويل التحديات الواقعية إلى فرص للابتكار والتطوير وبناء مستقبل أفضل.", "A platform that connects companies with universities and students, turning real challenges into chances to innovate, grow and build a better future.")</p>
+    <p>@L.T("منصة تربط الشركات بالجامعات والطلاب، لتحويل التحديات الواقعية إلى فرص للابتكار والتطوير وبناء مستقبل أفضل.", "A platform that connects companies with universities and students, turning real challenges into opportunities to innovate, grow and build a better future.")</p>
 
     <div class="login-features">
       <div><span class="lf-icon purple"><Icon Name="trending-up" /></span>@L.T("بناء مستقبل أفضل", "Building a better future")</div>
       <div><span class="lf-icon blue"><Icon Name="graduation-cap" /></span>@L.T("تطوير مهارات الطلاب", "Developing students' skills")</div>
       <div><span class="lf-icon purple"><Icon Name="users" /></span>@L.T("تعاون بين الشركات والجامعات", "Companies and universities working together")</div>
-      <div><span class="lf-icon green"><Icon Name="lightbulb" /></span>@L.T("حلول مبتكرة للتحديات الواقعية", "New solutions to real challenges")</div>
+      <div><span class="lf-icon green"><Icon Name="lightbulb" /></span>@L.T("حلول مبتكرة للتحديات الواقعية", "Innovative solutions to real challenges")</div>
     </div>
 
     <div class="login-image">

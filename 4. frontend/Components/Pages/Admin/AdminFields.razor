@@ -12,7 +12,7 @@
   <div class="page-title">
     <div>
       <h1><Icon Name="tag" />@L.T("المجالات", "Fields")</h1>
-      <p>@L.T("يضع الفحص التلقائي كل تحدٍ في مجال أو أكثر من هذه، ويجد الطلاب التحديات بها.", "The automatic check puts every challenge into one or more of these, and students find challenges by them.")</p>
+      <p>@L.T("يضع الفحص التلقائي كل تحدٍ في مجال أو أكثر من هذه، ويجد الطلاب التحديات بها.", "The automatic check puts every challenge into one or more of these fields, and students use them to find challenges.")</p>
     </div>
     @if (fields is not null && !adding)
     {
@@ -29,7 +29,7 @@
       <section class="panel">
         @if (adding)
         {
-            @Form("field-new", L.T("اسم المجال الجديد", "Name of the new field"))
+            @Form("field-new", L.T("اسم المجال الجديد", "New field name"))
         }
         else if (done is not null && editing is null)
         {
@@ -57,7 +57,7 @@
                       @Form($"field-{field.Id}", L.T("الاسم الجديد", "New name"))
                       @if (CategoryNames.Arabic.ContainsKey(field.Name))
                       {
-                          <p class="hint">@L.T("لهذا المجال اسم عربي جاهز. إن غيّرت الاسم ظهر الجديد كما تكتبه في اللغتين.", "This field has an Arabic name of its own. After a change, the new name is shown as you type it in both languages.")</p>
+                          <p class="hint">@L.T("لهذا المجال اسم عربي جاهز. إن غيّرت الاسم ظهر الجديد كما تكتبه في اللغتين.", "This field already has an Arabic name. If you change the name, the new one is shown as you typed it in both languages.")</p>
                       }
                     </div>
                 }
@@ -68,11 +68,11 @@
 
       <section class="panel">
         <h2><Icon Name="refresh-cw" />@L.T("التوصيات", "Recommendations")</h2>
-        <p>@L.T("يحفظ الذكاء الاصطناعي نصوص التحديات ليقترحها على الطلاب. إن أُعيد تثبيته أو فقد بياناته، فأرسل إليه ما ينقصه. يحدث ذلك تلقائياً أيضاً كل بضع ساعات.", "The AI keeps the texts of the challenges, to suggest them to students. If it was installed again or lost its data, send it what is missing. This also happens by itself every few hours.")</p>
+        <p>@L.T("يحفظ الذكاء الاصطناعي نصوص التحديات ليقترحها على الطلاب. إن أُعيد تثبيته أو فقد بياناته، فأرسل إليه ما ينقصه. يحدث ذلك تلقائياً أيضاً كل بضع ساعات.", "The AI keeps the texts of the challenges, to suggest them to students. If it was reinstalled or lost its data, send it what is missing. This also happens automatically every few hours.")</p>
         <button type="button" class="btn btn-outline" disabled="@syncing" @onclick="SyncAsync"><Icon Name="refresh-cw" />@(syncing ? L.T("جارٍ الإرسال...", "Sending...") : L.T("إرسال ما ينقصه", "Send what is missing"))</button>
         @if (syncError?.Status == StatusCodes.Status503ServiceUnavailable)
         {
-            <p class="notice error" role="alert"><Icon Name="circle-alert" /><span>@L.T("الذكاء الاصطناعي لا يستجيب الآن، فلم يُرسل شيء. تعمل بقية الموقع كالمعتاد. حاول لاحقاً.", "The AI does not answer right now, so nothing was sent. The rest of the site works as usual. Try again later.")</span></p>
+            <p class="notice error" role="alert"><Icon Name="circle-alert" /><span>@L.T("الذكاء الاصطناعي لا يستجيب الآن، فلم يُرسل شيء. تعمل بقية الموقع كالمعتاد. حاول لاحقاً.", "The AI is not responding right now, so nothing was sent. The rest of the site works as usual. Try again later.")</span></p>
         }
         else
         {

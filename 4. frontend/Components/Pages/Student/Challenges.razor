@@ -11,7 +11,7 @@
   <!-- ================= Banner ================= -->
   <section class="banner">
     <div class="banner-text">
-      <h1>@L.T("اكتشف", "Find the") <span>@L.T("التحديات", "challenges")</span> @L.T("المناسبة لك", "that suit you")</h1>
+      <h1>@L.T("اكتشف", "Discover the") <span>@L.T("التحديات", "challenges")</span> @L.T("المناسبة لك", "that suit you")</h1>
       <p>@L.T("مشكلات واقعية من الشركات والجامعات، تحلّها مع فريقك.", "Real problems from companies and universities, to solve with your team.")</p>
     </div>
     <div class="banner-icon"><Icon Name="target" /></div>
@@ -65,7 +65,7 @@
         @if (shown.IsFiltered || shown.Page > 1)
         {
             <h2>@L.T("لا توجد تحديات بهذه الشروط", "No challenges match these filters")</h2>
-            <a href="challenges" class="btn btn-outline">@L.T("إزالة الشروط", "Clear the filters")</a>
+            <a href="challenges" class="btn btn-outline">@L.T("إزالة الشروط", "Clear filters")</a>
         }
         else
         {
@@ -89,7 +89,7 @@
                 }
                 else
                 {
-                    <span class="ch-status"><Icon Name="globe" />@L.T("لجميع الطلاب", "Open to all students")</span>
+                    <span class="ch-status"><Icon Name="globe" />@L.T("لجميع الطلاب", "For all students")</span>
                 }
               </div>
               <div class="ch-body">
@@ -121,7 +121,7 @@
                 }
                 <div class="ch-foot">
                   <span class="due @(IsUrgent(challenge.Deadline) ? "urgent" : "")"><Icon Name="clock" />@TimeLeft(challenge.Deadline)</span>
-                  <a href="@($"challenges/{challenge.Id}")" class="mini-btn" tabindex="-1" aria-hidden="true">@L.T("عرض التفاصيل", "Details") <Icon Name="arrow-left" /></a>
+                  <a href="@($"challenges/{challenge.Id}")" class="mini-btn" tabindex="-1" aria-hidden="true">@L.T("عرض التفاصيل", "View details") <Icon Name="arrow-left" /></a>
                 </div>
               </div>
             </article>
@@ -160,7 +160,7 @@
     private (string? Value, string Icon, string Text)[] Audiences =>
     [
         (null, "layout-grid", L.T("جميع التحديات", "All challenges")),
-        (ForAll, "globe", L.T("لجميع الطلاب", "Open to all")),
+        (ForAll, "globe", L.T("لجميع الطلاب", "For all students")),
         (ForUniversity, "graduation-cap", L.T("لجامعتي", "For my university")),
     ];
 

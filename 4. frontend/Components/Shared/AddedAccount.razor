@@ -4,12 +4,12 @@
 <div class="notice added-account" role="status">
   <Icon Name="circle-check" />
   <div>
-    <strong>@L.T("أُضيف الحساب. سلّم صاحبه هذه البيانات الآن، فلن تظهر كلمة المرور مرة أخرى.", "The account is ready. Pass this on now: the password is not shown again.")</strong>
+    <strong>@L.T("أُضيف الحساب. سلّم صاحبه هذه البيانات الآن، فلن تظهر كلمة المرور مرة أخرى.", "The account has been added. Give its owner these details now: the password will not be shown again.")</strong>
     <dl>
       <dt>@L.T("البريد الإلكتروني", "Email")</dt><dd dir="ltr">@Account.Email</dd>
-      <dt>@L.T("كلمة المرور الأولى", "First password")</dt><dd dir="ltr"><code>@Account.Password</code></dd>
+      <dt>@L.T("كلمة المرور الأولى", "Initial password")</dt><dd dir="ltr"><code>@Account.Password</code></dd>
     </dl>
-    <button type="button" class="mini-btn" @onclick="OnClosed">@L.T("سلّمتها، أخفها", "Done, hide it")</button>
+    <button type="button" class="mini-btn" @onclick="OnClosed">@L.T("سلّمتها، أخفها", "I've passed them on, hide them")</button>
   </div>
 </div>
 

@@ -29,7 +29,7 @@ else
           }
           else if (open.Items.Count == 0)
           {
-              <p class="panel-empty">@L.T("لا تحدٍ مفتوح الآن.", "No challenge is open now.")</p>
+              <p class="panel-empty">@L.T("لا تحدٍ مفتوح الآن.", "No challenges are open right now.")</p>
           }
           <ul class="row-list">
             @foreach (var challenge in open?.Items ?? [])
@@ -84,9 +84,9 @@ else
             {
                 <dt>@L.T("نطاق البريد", "Email domain")</dt><dd dir="ltr">@domain</dd>
             }
-            <dt>@L.T("على المنصة منذ", "Here since")</dt><dd>@Day(organization.CreatedAt)</dd>
+            <dt>@L.T("على المنصة منذ", "On the platform since")</dt><dd>@Day(organization.CreatedAt)</dd>
           </dl>
-          <p class="small-note">@L.T("يحدّث فريق المنصة هذه البيانات.", "The platform's team keeps these details up to date.") <a href="@($"{Path}/support/new")">@L.T("اكتب إليهم لتصحيحها", "Write to them to correct one")</a></p>
+          <p class="small-note">@L.T("يحدّث فريق المنصة هذه البيانات.", "The platform's team keeps these details up to date.") <a href="@($"{Path}/support/new")">@L.T("اكتب إليهم لتصحيحها", "Write to them to correct these details")</a></p>
         </section>
 
         @if (organization.IsUniversity)
@@ -137,7 +137,7 @@ else
 
     private (string, string)[] Facts =>
     [
-        ("calendar", L.T($"على المنصة منذ {Day(details!.Organization.CreatedAt)}", $"Here since {Day(details.Organization.CreatedAt)}")),
+        ("calendar", L.T($"على المنصة منذ {Day(details!.Organization.CreatedAt)}", $"On the platform since {Day(details.Organization.CreatedAt)}")),
         ("users-round", L.Count(details.Representatives.Count(r => r.IsActive), Noun.Representative)),
         ("clipboard-check", L.Count(details.Evaluators.Count(e => e.IsActive), Noun.Evaluator)),
     ];
@@ -145,7 +145,7 @@ else
     private (string, string?)[] Numbers =>
     [
         (L.T("مفتوحة الآن", "Open challenges"), Shown(numbers?.OpenChallenges)),
-        (L.T("تحديات لها فائز", "With a winner"), Shown(numbers?.DecidedChallenges)),
+        (L.T("تحديات لها فائز", "Challenges with a winner"), Shown(numbers?.DecidedChallenges)),
         (L.T("حلول وصلت", "Solutions received"), Shown(numbers?.Submissions)),
         details!.Organization.IsUniversity
             ? (Session.Account?.IsLead == true ? L.T("طلاب الجامعة", "Students") : L.T("طلاب كليتك", "Students of your college"), Shown(numbers?.University?.Students))

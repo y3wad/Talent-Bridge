@@ -24,7 +24,7 @@ else if (found.Items.Count == 0)
     <section class="empty-box">
       <Icon Name="@(search is not null ? "search-x" : tab == Waiting ? "circle-check" : "target")" />
       <h2>@(search is not null ? L.T("لا نتائج لهذا البحث", "Nothing matches this search")
-          : tab == Waiting ? L.T("لا شيء ينتظر المراجعة", "Nothing waits for review")
+          : tab == Waiting ? L.T("لا شيء ينتظر المراجعة", "Nothing is waiting for review")
           : tab == All && Mine ? L.T("لم تنشروا أي تحدٍ بعد", "You have not posted a challenge yet")
           : L.T("لا توجد تحديات هنا", "No challenges here"))</h2>
       @if (search is null && tab == All)

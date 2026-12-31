@@ -18,7 +18,7 @@
       var open = taken.Where(t => t.IsOpen).ToList();
       <ProfileHead Name="@account.Name" Person="true" Line="@(me?.JobTitle ?? account.RoleLabel(L))"
                    Facts="@([("mail", account.Email), .. me is null ? Array.Empty<(string, string)>() : [("calendar", L.T($"في الفريق منذ {Day(me.CreatedAt)}", $"On the team since {Day(me.CreatedAt)}"))]])"
-                   Numbers="@([(L.T("محادثات مفتوحة لديك", "Your open conversations"), L.Number(open.Count)), (L.T("محادثات أُغلقت", "Closed ones"), L.Number(taken.Count - open.Count)), (L.T("مسؤولو المنصة", "Admins"), L.Number(admins))])">
+                   Numbers="@([(L.T("محادثات مفتوحة لديك", "Your open conversations"), L.Number(open.Count)), (L.T("محادثات أُغلقت", "Closed conversations"), L.Number(taken.Count - open.Count)), (L.T("مسؤولو المنصة", "Platform admins"), L.Number(admins))])">
         <a href="admin/settings" class="btn btn-outline"><Icon Name="settings" />@L.T("الإعدادات", "Settings")</a>
       </ProfileHead>
 
@@ -52,7 +52,7 @@
             <dt>@L.T("البريد الإلكتروني", "Email")</dt><dd dir="ltr">@account.Email</dd>
             <dt>@L.T("نوع الحساب", "Account type")</dt><dd>@account.RoleLabel(L)</dd>
           </dl>
-          <a href="admin/users?show=admins" class="btn btn-outline btn-block">@L.T("تعديل بياناتي، وكل المسؤولين", "Change my details, and all Admins")</a>
+          <a href="admin/users?show=admins" class="btn btn-outline btn-block">@L.T("تعديل بياناتي، وكل المسؤولين", "Edit my details, and all platform admins")</a>
         </section>
         <MyPictures />
         </div>

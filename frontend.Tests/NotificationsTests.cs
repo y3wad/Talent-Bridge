@@ -268,6 +268,6 @@ public class NotificationsTests
         Empty<StudentRig, Notifications>(new(), "Invitations to teams");
         Empty<CompanyRig, CompanyNotifications>(new(), "answers to your offers");
         Empty<UniversityRig, UniversityNotifications>(new(), "Requests from teams");
-        Empty<EvaluatorRig, EvaluatorNotifications>(new(), "Solutions that wait for your score");
+        Empty<EvaluatorRig, EvaluatorNotifications>(new(), "Solutions waiting for your score");
     }
 }

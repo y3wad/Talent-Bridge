@@ -8,9 +8,9 @@
 <section class="panel">
   <h2><Icon Name="lock" />@L.T("إغلاق التحدي", "Close the challenge")</h2>
   <p class="small-note">@(Challenge.IsRunning(Clock.UtcNow)
-      ? L.T("لن تستطيع الفرق تسليم حلول بعد الإغلاق، ولا يُفتح التحدي من جديد. ما سُلّم يُقيَّم كالمعتاد، ويبدأ تقييمه فوراً.", "After that, teams cannot submit solutions any more, and the challenge cannot be opened again. Solutions that were submitted can be scored at once.")
+      ? L.T("لن تستطيع الفرق تسليم حلول بعد الإغلاق، ولا يُفتح التحدي من جديد. ما سُلّم يُقيَّم كالمعتاد، ويبدأ تقييمه فوراً.", "After closing, teams can no longer submit solutions, and the challenge cannot be reopened. Submitted solutions are evaluated as usual, starting right away.")
       : L.T("انتهت المهلة. أغلقه إن انتهى العمل عليه دون فائز. ويبقى تقييم الحلول واختيار الفائز ممكناً.", "The deadline has passed. Close it when the work on it is over without a winner. Scoring and choosing a winner stay possible."))</p>
-  <ConfirmButton Class="btn btn-outline btn-block" Disabled="working" Question="@L.T("إغلاق التحدي نهائياً؟", "Close it for good?")" Answer="@L.T("إغلاق", "Close")" OnConfirmed="CloseAsync"><Icon Name="lock" />@L.T("إغلاق التحدي", "Close the challenge")</ConfirmButton>
+  <ConfirmButton Class="btn btn-outline btn-block" Disabled="working" Question="@L.T("إغلاق التحدي نهائياً؟", "Close the challenge permanently?")" Answer="@L.T("إغلاق", "Close")" OnConfirmed="CloseAsync"><Icon Name="lock" />@L.T("إغلاق التحدي", "Close the challenge")</ConfirmButton>
   <ApiProblem Error="error" OnRetryAllowed="StateHasChanged" />
 </section>
 

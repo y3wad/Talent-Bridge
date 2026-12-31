@@ -52,8 +52,8 @@ public class AdminAccountsTests
 
         Assert.Equal("4 accounts", page.Text(".found"));
         var rows = page.FindAll(".person").Select(r => Shown.Words(r.TextContent)).ToArray();
-        Assert.All(["Sara Ahmad", Sara, "Student", "Example University", "Created 23 December 2026", "Last sign-in: 26 December 2026", "Two-factor on"], text => Assert.Contains(text, rows[0]));
-        Assert.All(["Laith Mansour", "Representative", "Example Company", "Disabled", "No sign-in on record", "Two-factor off"], text => Assert.Contains(text, rows[1]));
+        Assert.All(["Sara Ahmad", Sara, "Student", "Example University", "Created 23 December 2026", "Last sign-in: 26 December 2026", "Two-step verification on"], text => Assert.Contains(text, rows[0]));
+        Assert.All(["Laith Mansour", "Representative", "Example Company", "Disabled", "No sign-in on record", "Two-step verification off"], text => Assert.Contains(text, rows[1]));
         Assert.All(["Dima Khaled", "Evaluator", "Last sign-in: 17 December 2026"], text => Assert.Contains(text, rows[2]));
         Assert.All(["Huda Salem", "Platform admin", "You"], text => Assert.Contains(text, rows[3]));
         Assert.Equal(["admin/organizations/1", "admin/organizations/9", "admin/organizations/9"], page.FindAll(".row-facts a").Select(a => a.GetAttribute("href")));
@@ -66,7 +66,7 @@ public class AdminAccountsTests
         var page = Open(rig);
 
         string[] Buttons(int row) => [.. page.FindAll(".person")[row].QuerySelectorAll("button").Select(b => Shown.Words(b.TextContent))];
-        Assert.Equal(["Disable", "Two-factor", "Archive", "Delete permanently"], Buttons(0));
+        Assert.Equal(["Disable", "Two-step verification", "Archive", "Delete permanently"], Buttons(0));
         Assert.Equal(["Enable", "Archive", "Delete permanently"], Buttons(1)); // two-factor is off: nothing to reset
         Assert.Equal(["Disable", "Archive", "Delete permanently"], Buttons(2));
         Assert.Empty(Buttons(3)); // nobody locks themselves out
@@ -96,17 +96,17 @@ public class AdminAccountsTests
         using var rig = Rig();
         rig.On($"{OfSara}/2fa/reset", _ => new HttpResponseMessage(HttpStatusCode.NoContent));
         var page = Open(rig);
-        Assert.Contains("make sure who is asking", page.Text(".small-note"));
+        Assert.Contains("make sure you know who is asking", page.Text(".small-note"));
 
-        page.Button("Two-factor").Click();
-        Assert.Contains("Reset two-factor for this account?", page.Text(".confirm-box"));
+        page.Button("Two-step verification").Click();
+        Assert.Contains("Reset two-step verification for this account?", page.Text(".confirm-box"));
         var everybody = Everybody(rig.Sample);
         rig.Answer(Accounts, Page([everybody[0] with { TwoFactorEnabled = false }, .. everybody[1..]]));
         page.Find(".confirm-yes").Click();
 
-        page.WaitForAssertion(() => Assert.Contains("Two-factor off", page.Text(".person")));
-        Assert.Contains("Two-factor is reset", page.Text(".person .notice"));
-        Assert.False(page.HasButton("Two-factor"));
+        page.WaitForAssertion(() => Assert.Contains("Two-step verification off", page.Text(".person")));
+        Assert.Contains("Two-step verification is reset", page.Text(".person .notice"));
+        Assert.False(page.HasButton("Two-step verification"));
         Assert.Single(rig.Calls($"{OfSara}/2fa/reset"));
     }
 
@@ -180,7 +180,7 @@ public class AdminAccountsTests
 
         First(page, "Delete permanently").Click();
         var box = page.Text(".delete-account");
-        Assert.All(["This cannot be undone.", "only when its owner asked for it", "Stays, with the name", "14 days", Sara], text => Assert.Contains(text, box));
+        Assert.All(["This cannot be undone.", "only when its owner asked for it", "Kept, with the name", "14 days", Sara], text => Assert.Contains(text, box));
         page.Find(".delete-account").Submit();
         Assert.Contains("This is not the account's email address.", page.Text(".delete-account .field-problem"));
         page.Find(".delete-account input").Change("sara@uni.example");
@@ -347,9 +347,9 @@ public class AdminAccountsTests
         using var rig = Rig();
         rig.Answer("api/admin/staff", new[] { new StaffResponse(1, Samples.Admin, "Huda Salem", "Platform", true, Samples.Now) });
         var page = rig.OpenAt<AdminUsers>("admin/users?show=admins");
-        page.WaitForAssertion(() => Assert.True(page.HasButton("Add an Admin")));
+        page.WaitForAssertion(() => Assert.True(page.HasButton("Add a platform admin")));
         Assert.Empty(rig.Calls(Accounts));
-        Assert.Equal("The Admins", page.Text(".pill-tabs [aria-current=page]"));
+        Assert.Equal("Admin team", page.Text(".pill-tabs [aria-current=page]"));
 
         rig.Nav.NavigateTo("admin/users");
         page.WaitForAssertion(() => Assert.Equal(4, page.FindAll(".person").Count));

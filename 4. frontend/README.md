@@ -91,6 +91,8 @@ A page to return to after signing in always goes through `LoginPaths.SafeReturn`
 
 The API's titles are in English. `Api/ApiTitles.cs` has the Arabic of every one (D110). `ApiTitlesTests` reads the titles from the backend's code and fails when a new one has no text there, and when a text there is no longer in the backend. The messages on single fields (`Api/FieldErrors.cs`) are in plain words in both languages; `FieldErrorsTests` compares them with the fields and rules of the backend's request bodies. A title that only names the status, such as "Not Found", is left out.
 
+The backend writes its titles for programmers. Where the site has other words ("solution" for "submission", "platform admin" for "Admin"), `Api/ApiTitles.English.cs` has the text of the English pages (D134). `ApiTitlesTests` fails when a title would show one of the old words, and `TranslationTests` when a text of the site has one.
+
 Some titles say everything: `ApiTitles.SaysItAll`, for now those about the email code (D100). They are shown alone, without the message by status.
 
 ## Registration in two steps (D100)

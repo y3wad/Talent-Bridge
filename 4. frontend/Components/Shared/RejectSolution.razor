@@ -7,7 +7,7 @@
 
 @if (!open)
 {
-    <button type="button" class="btn btn-outline" @onclick="Open"><Icon Name="@(Rejected ? "pencil" : "circle-x")" />@(Rejected ? L.T("تعديل السبب", "Change the reason") : L.T("رفض الحل", "Reject the solution"))</button>
+    <button type="button" class="btn btn-outline" @onclick="Open"><Icon Name="@(Rejected ? "pencil" : "circle-x")" />@(Rejected ? L.T("تعديل السبب", "Edit the reason") : L.T("رفض الحل", "Reject the solution"))</button>
 }
 else
 {
@@ -17,7 +17,7 @@ else
         <div class="input-box textarea-box"><Icon Name="message-square" /><textarea id="r-reason" dir="auto" rows="3" maxlength="4000" aria-describedby="r-hint" @bind="reason"></textarea></div>
         <p class="hint" id="r-hint">@(Rejected
             ? L.T("يقرأ الفريق هذا النص مع النتيجة.", "The team reads this with the result.")
-            : L.T("يقرأ الفريق هذا النص، وتستطيع تعديله لاحقاً. أما الرفض نفسه فلا يمكن التراجع عنه.", "The team reads this, and you can change it later. The rejection itself cannot be undone."))</p>
+            : L.T("يقرأ الفريق هذا النص، وتستطيع تعديله لاحقاً. أما الرفض نفسه فلا يمكن التراجع عنه.", "The team reads this, and you can edit it later. The rejection itself cannot be undone."))</p>
       </div>
       <div class="form-buttons">
         <button type="submit" class="btn @(Rejected ? "btn-primary" : "btn-danger")" disabled="@(working || ApiProblem.Blocks(problem, Time))">

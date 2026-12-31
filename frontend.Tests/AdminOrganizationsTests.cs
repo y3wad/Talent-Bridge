@@ -89,7 +89,7 @@ public class AdminOrganizationsTests
         var page = Open(rig, rig.Sample.UniversityDetails);
 
         Assert.All(["Example University", "@uni.example", "Partner"], text => Assert.Contains(text, page.Text(".review-head")));
-        Assert.All(["Nour Hasan", "Lead", "Rami Zaid", "Disabled", "Lina Saad"], text => Assert.Contains(text, page.Text()));
+        Assert.All(["Nour Hasan", "Lead representative", "Rami Zaid", "Disabled", "Lina Saad"], text => Assert.Contains(text, page.Text()));
         page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".college").Count));
         Assert.All(["Engineering", "2 majors", "25 students", "1 representative", "Water Engineering"], text => Assert.Contains(text, Shown.Words(page.FindAll(".college")[0].TextContent)));
         Assert.Contains(page.FindAll("a"), a => a.GetAttribute("href") == "admin/organizations/1/students");
@@ -123,7 +123,7 @@ public class AdminOrganizationsTests
         Assert.Contains(password, page.Text(".added-account"));
         Assert.Equal((password, "12", null), (rig.Sent(path, "password"), rig.Sent(path, "collegeId"), rig.Sent(path, "isLead")));
         Assert.Equal(2, rig.Calls($"{All}/1").Count); // the list was read again
-        page.Button("Done, hide it").Click();
+        page.Button("I've passed them on, hide them").Click();
         Assert.DoesNotContain(password, page.Markup);
     }
 

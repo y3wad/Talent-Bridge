@@ -12,7 +12,7 @@ public static class EmailTexts
     public static EmailMessage Code(string to, string code, int minutes, string language) => language == English
         ? Build(to, language, "Your TalentBridge confirmation code",
             "Enter this code on the TalentBridge registration page to confirm your email address:", code,
-            $"The code works for {minutes} minutes.",
+            $"The code is valid for {minutes} minutes.",
             "Ignore this email if you didn't ask for it. Nobody can open an account with your address without this code.")
         : Build(to, language, "رمز تأكيد بريدك في TalentBridge",
             "أدخل هذا الرمز في صفحة التسجيل في TalentBridge لتأكيد بريدك الإلكتروني:", code,
@@ -23,7 +23,7 @@ public static class EmailTexts
     public static EmailMessage PasswordCode(string to, string code, int minutes, string language) => language == English
         ? Build(to, language, "Your TalentBridge password code",
             "Enter this code on the TalentBridge page where you asked for it, and choose a new password:", code,
-            $"The code works for {minutes} minutes.",
+            $"The code is valid for {minutes} minutes.",
             "Ignore this email if you didn't ask for it. Your password stays as it is. Never give this code to anybody.")
         : Build(to, language, "رمز كلمة المرور في TalentBridge",
             "أدخل هذا الرمز في صفحة TalentBridge التي طلبته منها، واختر كلمة مرور جديدة:", code,
@@ -34,7 +34,7 @@ public static class EmailTexts
     public static EmailMessage TwoFactorResetCode(string to, string code, int minutes, string language) => language == English
         ? Build(to, language, "Your TalentBridge code for a lost phone",
             "Enter this code on the TalentBridge page where you asked for it, to turn off two-step verification for your account:", code,
-            $"The code works for {minutes} minutes.",
+            $"The code is valid for {minutes} minutes.",
             "If you didn't ask for it, somebody knows your password. Change it now, and never give this code to anybody.")
         : Build(to, language, "رمز TalentBridge لمن فقد هاتفه",
             "أدخل هذا الرمز في صفحة TalentBridge التي طلبته منها، لإيقاف التحقق بخطوتين في حسابك:", code,
@@ -63,7 +63,7 @@ public static class EmailTexts
     /// site: anybody who can read the mailbox could read it.
     /// </summary>
     public static EmailMessage ApplicationDecided(string to, string signIn, string language) => language == English
-        ? Build(to, language, "Your TalentBridge application: there is a decision",
+        ? Build(to, language, "A decision has been made on your TalentBridge application",
             "We have reviewed the application you sent with your student ID.", null,
             "Sign in with the email address and the password you chose when you applied, and you will see the result.",
             "Ignore this email if you didn't apply. Nobody else can sign in without the password.", ("Sign in and see the result", signIn))
@@ -74,7 +74,7 @@ public static class EmailTexts
 
     /// <summary>What the server's test command sends.</summary>
     public static EmailMessage Test(string to, string language) => language == English
-        ? Build(to, language, "TalentBridge test email", "This is a test email from the TalentBridge server.", null, "Email is set up.", "You don't need to do anything.")
+        ? Build(to, language, "TalentBridge test email", "This is a test email from the TalentBridge server.", null, "Sending emails works.", "You don't need to do anything.")
         : Build(to, language, "رسالة تجريبية من TalentBridge", "هذه رسالة تجريبية من خادم TalentBridge.", null, "إرسال البريد يعمل.", "لا يلزمك فعل أي شيء.");
 
     /// <summary><paramref name="marked"/> stands in a box of its own: a code, or a time.</summary>

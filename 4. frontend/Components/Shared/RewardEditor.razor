@@ -6,7 +6,7 @@
 <RewardList Rewards="Rewards">
   <Actions Context="reward">
     <div class="form-buttons">
-      <button type="button" class="mini-btn" aria-expanded="@(editing == reward.Id ? "true" : "false")" @onclick="() => Edit(reward)"><Icon Name="pencil" />@L.T("تعديل", "Change")</button>
+      <button type="button" class="mini-btn" aria-expanded="@(editing == reward.Id ? "true" : "false")" @onclick="() => Edit(reward)"><Icon Name="pencil" />@L.T("تعديل", "Edit")</button>
       <ConfirmButton Class="mini-btn danger" Disabled="working" Question="@L.T("حذف هذه الجائزة؟", "Remove this reward?")" Answer="@L.T("حذف", "Remove")" OnConfirmed="() => RemoveAsync(reward)"><Icon Name="trash-2" />@L.T("حذف", "Remove")</ConfirmButton>
     </div>
     @if (editing == reward.Id)

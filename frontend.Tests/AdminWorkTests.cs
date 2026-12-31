@@ -54,10 +54,10 @@ public class AdminWorkTests
         Assert.Empty(rig.Calls($"{One}/close"));
         page.Find(".confirm-yes").Click();
 
-        page.WaitForAssertion(() => Assert.Contains("The challenge is closed, and no new solutions come in", page.Text()));
+        page.WaitForAssertion(() => Assert.Contains("The challenge is closed, and no new solutions can be submitted", page.Text()));
         Assert.Contains("The Pulse", page.Text(".solutions"));
         Assert.False(page.HasButton("Close the challenge"));
-        Assert.False(page.HasButton("Change the challenge"));
+        Assert.False(page.HasButton("Edit the challenge"));
         Assert.False(page.HasButton("Change the fields"));
     }
 
@@ -148,7 +148,7 @@ public class AdminWorkTests
         var challenge = rig.Sample.Challenge with { Status = status, Description = words, Goals = words, Objectives = [words, words] };
         var page = Any(rig, challenge);
 
-        page.Button("Change").Click();
+        page.Button("Edit").Click();
         page.WaitForAssertion(() => Assert.True(page.Has(".challenge-form")));
         Assert.Contains(before, page.Text(".form-end"));
         Assert.False(page.Has("#c-college")); // a company has none
@@ -172,7 +172,7 @@ public class AdminWorkTests
         rig.Answer("api/universities/1/colleges", rig.Sample.Colleges).Answer("api/universities", new[] { new { id = 1, name = "Example University", isPartner = true } });
         var page = Any(rig, challenge);
 
-        page.Button("Change").Click();
+        page.Button("Edit").Click();
         page.WaitForAssertion(() => Assert.Equal("11", page.Find("#c-college").GetAttribute("value")));
         Assert.Contains("Only students of that university", page.Text(".challenge-form"));
         page.Find("#c-college").Change("12");
@@ -275,7 +275,7 @@ public class AdminWorkTests
         using var rig = new AdminRig();
         var page = Organization(rig, rig.Sample.UniversityDetails);
 
-        page.Button("Change the details").Click();
+        page.Button("Edit the details").Click();
         Assert.Equal(("Example University", "Irbid", "uni.example"), (page.Find("#o-name").GetAttribute("value"), page.Find("#o-city").GetAttribute("value"), page.Find("#o-domain").GetAttribute("value")));
         Assert.False(page.Has("input[name=o-type]")); // the kind stays
         page.Find("#o-city").Change("Amman");
@@ -303,7 +303,7 @@ public class AdminWorkTests
         using var rig = new AdminRig();
         var page = Organization(rig, WithActiveRepresentative(rig));
 
-        page.Button("Make the lead").Click(); // only on the one who is not the lead
+        page.Button("Make lead representative").Click(); // only on the one who is not the lead
         Assert.Contains("And what happens to Nour Hasan", page.Text(".person-below"));
         page.Find(".person-below form").Submit();
         Assert.Empty(rig.Calls($"{University}/lead")); // nothing is chosen yet
@@ -323,11 +323,11 @@ public class AdminWorkTests
         var page = Organization(rig, WithActiveRepresentative(rig, withLead: false));
         rig.Refuse($"{University}/lead", HttpStatusCode.Conflict, "Another lead was appointed at the same time. Try again.");
 
-        page.Button("Make the lead").Click();
+        page.Button("Make lead representative").Click();
         Assert.False(page.Has("#lead-23"));
         page.Find(".person-below form").Submit();
 
-        page.WaitForAssertion(() => Assert.Contains("Another lead was appointed at the same time.", page.Text(".person-below")));
+        page.WaitForAssertion(() => Assert.Contains("Another lead representative was appointed at the same time.", page.Text(".person-below")));
         Assert.Equal("False", rig.Sent($"{University}/lead", "removeFormerLead"));
     }
 
@@ -336,7 +336,7 @@ public class AdminWorkTests
     {
         using var rig = new AdminRig();
 
-        Assert.False(Organization(rig, rig.Sample.UniversityDetails).HasButton("Make the lead"));
+        Assert.False(Organization(rig, rig.Sample.UniversityDetails).HasButton("Make lead representative"));
     }
 
     // ---------- the Admins ----------
@@ -420,9 +420,9 @@ public class AdminWorkTests
     {
         using var rig = new AdminRig();
         var page = rig.Answer(Staff, Admins(rig)).OpenAt<AdminUsers>("admin/users?show=admins");
-        page.WaitForAssertion(() => Assert.True(page.HasButton("Add an Admin")));
+        page.WaitForAssertion(() => Assert.True(page.HasButton("Add a platform admin")));
 
-        page.Button("Add an Admin").Click();
+        page.Button("Add a platform admin").Click();
         Assert.Contains("can do everything you can", page.Text(".notice.warn"));
         page.Find("#new-admin-name").Change("Rana Sami");
         page.Find("#new-admin-email").Change("rana@bridge.example");
@@ -435,7 +435,7 @@ public class AdminWorkTests
 
         page.WaitForAssertion(() => Assert.Contains(password, page.Text(".added-account")));
         Assert.Equal(("Support", password), (rig.Sent(Staff, "jobTitle"), rig.Sent(Staff, "password")));
-        page.Button("Done, hide it").Click();
+        page.Button("I've passed them on, hide them").Click();
         Assert.DoesNotContain(password, page.Markup);
     }
 
@@ -468,7 +468,7 @@ public class AdminWorkTests
         Assert.Contains("3 fields", page.Text(".found"));
 
         page.FindAll(".person")[0].QuerySelector("button")!.Click();
-        Assert.Contains("has an Arabic name of its own", page.Text(".person-below"));
+        Assert.Contains("already has an Arabic name", page.Text(".person-below"));
         page.Find("#field-1").Change("Robotics");
         rig.Refuse($"{Fields}/1", HttpStatusCode.Conflict, "A category with this name already exists.");
         page.Find(".inline-form").Submit();
@@ -506,7 +506,7 @@ public class AdminWorkTests
 
         page.Button("Send what is missing").Click();
 
-        page.WaitForAssertion(() => Assert.Contains("The AI does not answer right now", page.Text("[role=alert]")));
+        page.WaitForAssertion(() => Assert.Contains("The AI is not responding right now", page.Text("[role=alert]")));
         Assert.False(page.Has("[role=status]"));
         Assert.True(page.HasButton("Send what is missing"));
     }
@@ -539,7 +539,7 @@ public class AdminWorkTests
         texts.AddRange(PageRig.Texts(winner.Markup).Where(t => t is not ("For the team" or "For each member")));
 
         var organization = Organization(rig, WithActiveRepresentative(rig));
-        organization.FindAll(".mini-btn").First(b => b.TextContent.Contains(rig.Sample.T("تعيينه", "Make the lead"))).Click();
+        organization.FindAll(".mini-btn").First(b => b.TextContent.Contains(rig.Sample.T("تعيينه", "Make lead representative"))).Click();
         organization.Find(".review-head .mini-btn").Click();
         texts.AddRange(PageRig.Texts(organization.Markup).Where(t => t is not ("Marketing" or "Computer Engineering") && !t.StartsWith("Field ")));
 

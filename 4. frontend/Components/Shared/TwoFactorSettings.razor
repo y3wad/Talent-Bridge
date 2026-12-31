@@ -19,7 +19,7 @@
                   <Icon Name="shield-alert" />
               }
               <span>@(Status.RecoveryCodesLeft == 0
-                  ? L.T("لم يبقَ لديك أي رمز استرداد. أنشئ رموزاً جديدة، فبدونها لا تستطيع الدخول إذا فقدت هاتفك.", "You have no recovery codes left. Make new ones: without them you can't sign in if you lose your phone.")
+                  ? L.T("لم يبقَ لديك أي رمز استرداد. أنشئ رموزاً جديدة، فبدونها لا تستطيع الدخول إذا فقدت هاتفك.", "You have no recovery codes left. Create new ones: without them you can't sign in if you lose your phone.")
                   : L.T($"بقي لديك {L.Count(Status.RecoveryCodesLeft, Noun.RecoveryCode)}. تدخل بها إذا فقدت هاتفك.", $"You have {L.Count(Status.RecoveryCodesLeft, Noun.RecoveryCode)} left. They let you sign in if you lose your phone."))</span>
             </p>
             <p class="small-note">@NewPhone</p>
@@ -58,7 +58,7 @@
             <p class="small-note">@L.T("مثل Google Authenticator أو Microsoft Authenticator. ثم أدخل الرمز المكوّن من 6 أرقام الذي يظهر فيه.", "Such as Google Authenticator or Microsoft Authenticator. Then enter the 6-digit code it shows.")</p>
             <div class="qr-box">
               <img src="data:image/png;base64,@setup!.QrCodePng" alt="@L.T("رمز QR لتطبيق المصادقة", "QR code for the authenticator app")" width="200" height="200" />
-              <p class="hint">@L.T("أو أدخل هذا المفتاح يدوياً:", "Or type this key yourself:")</p>
+              <p class="hint">@L.T("أو أدخل هذا المفتاح يدوياً:", "Or enter this key manually:")</p>
               <code class="manual-key" dir="ltr">@setup.ManualKey</code>
             </div>
             <form class="security-form" @onsubmit="ConfirmAsync">
@@ -82,7 +82,7 @@
             <p class="small-note">@L.T("تحصل على 10 رموز جديدة، ولا تعود رموزك القديمة صالحة.", "You get 10 new codes, and the old ones stop working.")</p>
             <form class="security-form" @onsubmit="RenewCodesAsync">
               <CodeField Id="t-renew" @bind-Value="code" />
-              @Send(L.T("إنشاء الرموز", "Make the codes"))
+              @Send(L.T("إنشاء الرموز", "Create the codes"))
             </form>
             break;
 
@@ -127,9 +127,9 @@
     {
         _ when !Status.Required => L.T("عند تغيير الهاتف: أوقفه وأنت ما زلت تملك القديم، ثم فعّله من جديد.", "New phone? Turn it off while you still have the old one, then on again.") + " " + (Session.Account is { IsStudent: true } or { IsEvaluator: true }
             ? L.T("وإذا فقدت الهاتف ورموز الاسترداد، تساعدك صفحة تسجيل الدخول برمز إلى بريدك.", "If you lost the phone and the recovery codes, the sign-in page helps you with a code to your email.")
-            : L.T("وإذا فقدت الهاتف ورموز الاسترداد، يعيد ضبطه أحد مسؤولي المنصة.", "If you lost the phone and the recovery codes, an Admin of the platform resets it.")),
-        { IsAdmin: true } => L.T("يتطلبه حسابك، فلا يمكن إيقافه. عند تغيير الهاتف اطلب من مسؤول آخر إعادة ضبطه، ثم فعّله على الهاتف الجديد عند الدخول.", "Your account needs it, so it can't be turned off. For a new phone, ask another Admin to reset it; you then set it up again when you sign in."),
-        _ => L.T("يتطلبه حسابك، فلا يمكن إيقافه. عند تغيير الهاتف اكتب إلى فريق المنصة من صفحة الدعم ليعيد ضبطه، ثم فعّله على الهاتف الجديد عند الدخول.", "Your account needs it, so it can't be turned off. For a new phone, write to the platform's team on the Support page to have it reset; you then set it up again when you sign in."),
+            : L.T("وإذا فقدت الهاتف ورموز الاسترداد، يعيد ضبطه أحد مسؤولي المنصة.", "If you lost the phone and the recovery codes, a platform admin resets it.")),
+        { IsAdmin: true } => L.T("يتطلبه حسابك، فلا يمكن إيقافه. عند تغيير الهاتف اطلب من مسؤول آخر إعادة ضبطه، ثم فعّله على الهاتف الجديد عند الدخول.", "Your account requires it, so it can't be turned off. For a new phone, ask another platform admin to reset it; you then set it up again when you sign in."),
+        _ => L.T("يتطلبه حسابك، فلا يمكن إيقافه. عند تغيير الهاتف اكتب إلى فريق المنصة من صفحة الدعم ليعيد ضبطه، ثم فعّله على الهاتف الجديد عند الدخول.", "Your account requires it, so it can't be turned off. For a new phone, write to the platform's team on the Support page to have it reset; you then set it up again when you sign in."),
     };
 
     // The end of each form: what went wrong, the button that sends it, and the way back.
