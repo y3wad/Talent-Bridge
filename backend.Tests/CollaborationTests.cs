@@ -426,7 +426,10 @@ public class CollaborationTests(ApiFactory api) : ApiTest(api)
         Expect(withdrawn, 200);
         Assert.Equal(("Withdrawn", null), (Status(withdrawn), CollaborationOf(withdrawn)));
         Assert.Equal("CollaborationCancelled: Stock dashboard / Bright Water", (await Told(w.Lead)).Last());
+        Assert.Equal(["CollaborationDeclined: Declined one / North University"], await Told(w.Rep)); // nothing about their own action
         Assert.Equal("Withdrawn", Status(await Withdraw(declined, await Admin())));
+        Assert.Equal("ChallengeWithdrawnByAdmin: Declined one / ", (await Told(w.Rep)).Last()); // but about an Admin's (D136)
+        Assert.Equal(2, (await Told(w.Rep)).Length);
         Assert.Equal(3, (await Told(w.Lead)).Length); // nothing about one that it had declined
 
         foreach (var id in new[] { waiting, declined })
@@ -437,12 +440,74 @@ public class CollaborationTests(ApiFactory api) : ApiTest(api)
             Expect(await Challenge(id, w.Lead), 404);
             Expect(await Challenge(id, w.Rep), 200);
         }
+        Assert.Equal(2, (await Told(w.Rep)).Length); // what was refused tells nobody
         // An Admin may still correct the text, as of a closed one (D62). It stays withdrawn, and for the same students.
         Assert.Equal("Withdrawn", Status(await Edit(waiting, Body(w.Uni, "Corrected"), await Admin())));
         Expect(await Edit(waiting, Body(null, "Corrected"), await Admin()), 409, "cannot change after it has ended");
 
         var open = await CreateCollaboration(w.Rep, Body(w.Uni, "Open one"), w.Lead);
         Expect(await Withdraw(open, w.Rep), 409, "Only a challenge that waits");
+    }
+
+    [Fact]
+    public async Task An_Admin_who_withdraws_a_waiting_challenge_tells_the_company_and_the_university()
+    {
+        var w = await SetUp();
+
+        Expect(await Withdraw(await Ask(w), await Admin()), 200);
+
+        Assert.Equal(["ChallengeWithdrawnByAdmin: Stock dashboard / "], await Told(w.Rep));
+        Assert.Empty(await Told(w.Evaluator)); // did not post it
+        Assert.Equal(["CollaborationRequested: Stock dashboard / Bright Water", "CollaborationCancelled: Stock dashboard / Bright Water"], await Told(w.Lead));
+
+        // An evaluator posted it, and the university has no active lead: the company is told all the same.
+        var second = await Ask(w, Body(w.Uni, "Second"), w.Evaluator);
+        await DisableLead(w);
+        Expect(await Withdraw(second, await Admin()), 200);
+        Assert.Equal(["ChallengeWithdrawnByAdmin: Second / "], await Told(w.Evaluator));
+        Assert.Equal("ChallengeWithdrawnByAdmin: Second / ", (await Told(w.Rep)).Last());
+    }
+
+    /// <summary>D136: closed early, by the company or by an Admin. The university that had accepted is told, once.</summary>
+    [Fact]
+    public async Task The_university_is_told_when_a_challenge_it_accepted_is_closed_before_its_deadline()
+    {
+        var w = await SetUp();
+        var admin = await Admin();
+        Task<Answer> Close(Guid challenge, Session by) => Post($"/api/challenges/{challenge}/close", null, by);
+        async Task<string[]> Closed(Session account) => (await Told(account)).Where(n => n.Contains("Closed")).ToArray();
+
+        foreach (var (title, by) in new[] { ("By a representative", w.Rep), ("By an evaluator", w.Evaluator), ("By an Admin", admin) })
+        {
+            var id = await CreateCollaboration(w.Rep, Body(w.Uni, title), w.Lead);
+            Expect(await Close(id, by), 200);
+            Expect(await Close(id, by), 409);
+        }
+        Assert.Equal(["CollaborationClosed: By a representative / Bright Water", "CollaborationClosed: By an evaluator / Bright Water",
+            "CollaborationClosed: By an Admin / Bright Water"], await Closed(w.Lead));
+        Assert.Equal(["ChallengeClosedByAdmin: By an Admin / "], await Closed(w.Rep));
+        Assert.Empty(await Closed(w.Evaluator));
+        Assert.Empty(await Told(w.CollegeRep)); // the lead decides about collaborations
+
+        // After the deadline it is no news for the university. The company is still told that it was an Admin.
+        var late = await CreateCollaboration(w.Rep, Body(w.Uni, "Late"), w.Lead);
+        await EndByDeadline(late);
+        Expect(await Close(late, admin), 200);
+        Assert.Equal(3, (await Closed(w.Lead)).Length);
+        Assert.Equal("ChallengeClosedByAdmin: Late / ", (await Closed(w.Rep)).Last());
+
+        // A university that the company left, and one whose lead's account is disabled.
+        var (south, _) = await CreatePartnerUniversity("South University");
+        var southLead = await AddRepresentative(south, isLead: true);
+        var moved = await CreateCollaboration(w.Rep, Body(south, "Moved"), southLead);
+        Assert.Equal("Open", Status(await Edit(moved, Body(null, "Moved"), w.Rep)));
+        Expect(await Close(moved, w.Rep), 200);
+        Assert.Empty(await Closed(southLead));
+        var alone = await CreateCollaboration(w.Rep, Body(w.Uni, "Nobody there"), w.Lead);
+        await DisableLead(w);
+        Expect(await Close(alone, w.Rep), 200);
+        await using var db = Api.CreateDb();
+        Assert.Equal(0, await db.Notifications.CountAsync(n => n.Title == "Nobody there" && n.Kind == NotificationKind.CollaborationClosed));
     }
 
     [Fact]

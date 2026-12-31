@@ -157,9 +157,20 @@ Apply with `git apply step1-entities.patch` from the repo root, then build. The 
 4. Update entities and `AppDbContext` to match, then create the migration.
 5. Continue with `PROJECT_PLAN.md`: authentication and roles (JWT), then the challenges, teams/submissions, evaluations/rewards/job offers, verification and support APIs, then the two AI services (`ai/`), then tests and Swagger.
 
-## Current work (31 Dec 2026): a company's challenge together with a university
+## Current work (31 Dec 2026, evening): notifications when a challenge ends, and the collaboration on the Azure server
 
-The user's order of 31 Dec 2026 (D135). Branch `university-collaboration`, from `main`. **Not merged, and neither the Azure server nor the staging VM is updated, until the user says so:** `main` is the version that is shown. Each step is committed and pushed when its tests and the checks on GitHub pass.
+The user's order after trying D135. Same branch, `university-collaboration`. **Still not merged into `main`, and the home VM stays as it is.** The user approved one update of the Azure server to this branch: there is no showcase to protect right now, and the user wants to test the collaboration there instead of on the PC.
+
+| Step | Status |
+|---|---|
+| 1. Notifications when an Admin closes or withdraws a challenge, and when a challenge that a university accepted is closed early (D136), with tests and all documents, also the Backend Chapter (with step 2) | **Done** 31 Dec 2026 |
+| 2. `production.sh update` works while the site is closed in Pangolin (D137), tested in the workflow *Real site* | Follows |
+| 3. The Azure server updated to the branch, once, when all checks on GitHub are green. Only TalentBridge's own containers, networks, volumes and images; nothing of Pangolin | Follows |
+| 4. A report: the checks on the server, whether the real AI passed the two new example challenges, and what is left for the user | Follows |
+
+## Work of 31 Dec 2026: a company's challenge together with a university
+
+The user's order of 31 Dec 2026 (D135). Branch `university-collaboration`, from `main`. **Not merged, and neither the Azure server nor the staging VM is updated, until the user says so** (the Azure server: said in the order above): `main` is the version that is shown. Each step is committed and pushed when its tests and the checks on GitHub pass.
 
 | Step | Status |
 |---|---|
@@ -504,6 +515,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
     - **The company's and the students' pages, done 31 Dec 2026:** the form with what happens at the university, the state and the reason on the challenge's page, withdrawing, two new tabs, the home page, and both names wherever students see such a challenge.
     - **The university's and the Admins' pages, done 31 Dec 2026:** the requests, the answer with what it means before it is given, following the teams, the lead's and the Admins' home pages, and the new parts of the privacy policy and the terms.
     - **Test data, the last check and the Backend Chapter, done 31 Dec 2026:** the script makes one waiting request and one accepted collaboration, also when a test site is updated. The whole way was tried in Edge with the real backend, in both languages.
+46. **Who is told when a challenge ends (D136), done 31 Dec 2026.** An Admin who closes or withdraws a challenge: its representatives and its poster, also at a university. A challenge that a university had accepted and that is closed before its deadline: the university's lead. Three kinds of notifications, no migration.
 
 ## Documentation audit (26 Dec 2026)
 

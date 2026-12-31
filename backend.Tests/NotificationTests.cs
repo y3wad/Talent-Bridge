@@ -230,6 +230,77 @@ public class NotificationTests(ApiFactory api) : ApiTest(api)
         Assert.Equal("Third", (await Notes(rep)).Last().Title);
     }
 
+    /// <summary>D136: an Admin ends a challenge. Its representatives and its poster are told, each once; nobody is when they end it themselves.</summary>
+    [Fact]
+    public async Task An_Admin_who_closes_a_challenge_tells_its_representatives_and_its_poster()
+    {
+        var company = await CreateCompany("Acme");
+        var (rep, colleague) = (await AddRepresentative(company), await AddRepresentative(company));
+        var (poster, otherEvaluator) = (await AddEvaluator(company, rep), await AddEvaluator(company, rep));
+        var stranger = await AddRepresentative(await CreateCompany());
+        var admin = await Admin();
+        Task<Answer> Close(Guid challenge, Session by) => Post($"/api/challenges/{challenge}/close", null, by);
+
+        // A representative's own challenge: they are the poster and one of the representatives, and are told once.
+        var first = await CreateOpenChallenge(rep, ChallengeBody("First"));
+        Expect(await Close(first, admin), 200);
+        Expect(await Close(first, admin), 409); // refused, so nobody is told again
+        foreach (var account in new[] { rep, colleague })
+        {
+            var note = Assert.Single(await Notes(account));
+            Assert.Equal(("ChallengeClosedByAdmin", "First", null, first.ToString()), (note.Kind, note.Title, note.Name, note.Target));
+        }
+        Assert.Empty(await Notes(poster));
+
+        // An evaluator's: also the evaluator. That a solution waits is another thing, and also for the other evaluators (D104).
+        var second = await CreateOpenChallenge(poster, ChallengeBody("Second"));
+        var (university, domain) = await CreatePartnerUniversity();
+        var student = await RegisterStudent(university, domain);
+        await Submit(student, second, await CreateTeam(student, second));
+        Expect(await Close(second, admin), 200);
+        Assert.Equal(["ChallengeClosedByAdmin", "SolutionsToScore"], (await Kinds(poster)).Order());
+        Assert.Equal(["SolutionsToScore"], await Kinds(otherEvaluator));
+        foreach (var account in new[] { rep, colleague })
+            Assert.Equal(["First", "Second"], (await Notes(account)).Select(n => n.Title));
+
+        // They close one themselves: it is no news from an Admin.
+        Expect(await Close(await CreateOpenChallenge(poster, ChallengeBody("Third")), rep), 200);
+        Expect(await Close(await CreateOpenChallenge(rep, ChallengeBody("Fourth")), poster), 200);
+
+        // Its deadline has passed, and the account of the poster is disabled: the representatives are still told.
+        var fifth = await CreateOpenChallenge(poster, ChallengeBody("Fifth"));
+        await EndByDeadline(fifth);
+        Expect(await Post($"/api/admin/accounts/{poster.Email}/disable", null, admin), 200);
+        Expect(await Close(fifth, admin), 200);
+        foreach (var account in new[] { rep, colleague })
+            Assert.Equal(["First", "Second", "Fifth"], (await Notes(account)).Select(n => n.Title));
+        await using (var db = Api.CreateDb())
+            Assert.Equal(0, await db.Notifications.CountAsync(n => n.AccountEmail == poster.Email && n.Title == "Fifth"));
+        Assert.Empty(await Notes(stranger));
+        Assert.Equal(["SolutionsToScore"], await Kinds(otherEvaluator));
+    }
+
+    [Fact]
+    public async Task An_Admin_who_closes_a_universitys_own_challenge_tells_its_lead_its_college_and_its_poster()
+    {
+        var (university, _) = await CreatePartnerUniversity();
+        var lead = await AddRepresentative(university, isLead: true);
+        var (engineering, business) = (await CreateCollege(university, "Engineering"), await CreateCollege(university, "Business"));
+        var (engineer, economist) = (await AddRepresentative(university, collegeId: engineering), await AddRepresentative(university, collegeId: business));
+        var poster = await AddEvaluator(university, engineer);
+        var admin = await Admin();
+
+        // A college's challenge, for everybody or for its own students, is that college's and the lead's.
+        foreach (var visibility in new[] { "Public", "University" })
+        {
+            var challenge = await CreateOpenChallenge(poster, ChallengeBody(visibility, visibility));
+            Expect(await Post($"/api/challenges/{challenge}/close", null, admin), 200);
+        }
+        foreach (var account in new[] { lead, engineer, poster })
+            Assert.Equal([("ChallengeClosedByAdmin", "Public"), ("ChallengeClosedByAdmin", "University")], (await Notes(account)).Select(n => (n.Kind, n.Title)));
+        Assert.Empty(await Notes(economist));
+    }
+
     [Fact]
     public async Task Evaluators_are_told_once_when_a_deadline_has_passed_with_solutions()
     {

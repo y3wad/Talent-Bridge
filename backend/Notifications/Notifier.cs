@@ -31,6 +31,14 @@ public static class Notifier
         db.Notify(accounts, kind, challenge.Title, name, challenge.Id);
     }
 
+    /// <summary>An Admin ended the challenge: tells the representatives who manage it and whoever posted it, each of them once (D136).</summary>
+    public static async Task NotifyManagersAsync(this AppDbContext db, Challenge challenge, NotificationKind kind, CancellationToken ct)
+    {
+        var managers = await db.RepresentativesFor(challenge.PostedByOrganizationId, challenge.CollegeId).ToListAsync(ct);
+        var poster = await db.Accounts.Where(a => a.Email == challenge.PostedByEmail && a.IsActive).Select(a => a.Email).ToListAsync(ct);
+        db.Notify(managers.Concat(poster), kind, challenge.Title, target: challenge.Id);
+    }
+
     /// <summary>
     /// Tells the university's lead about a request, or about a new text of a challenge it was asked about (D135). True when it
     /// is a new request. Without an active lead nobody is told: the request is one of the numbers on the Admins' home page.
@@ -50,6 +58,14 @@ public static class Notifier
         db.Notify(await db.RepresentativesFor(left.UniversityId, null).ToListAsync(ct),
             left.Status == CollaborationStatus.Ended ? NotificationKind.CollaborationEnded : NotificationKind.CollaborationCancelled,
             left.Title, await db.NameOfAsync(challenge.PostedByOrganizationId, ct), challenge.Id);
+
+    /// <summary>A challenge was closed before its deadline: tells the lead of the university that had accepted it, whoever closed it (D136).</summary>
+    public static async Task NotifyUniversityClosedAsync(this AppDbContext db, Challenge challenge, CancellationToken ct)
+    {
+        if (challenge.CurrentCollaboration is { Status: CollaborationStatus.Accepted } accepted)
+            db.Notify(await db.RepresentativesFor(accepted.UniversityId, null).ToListAsync(ct), NotificationKind.CollaborationClosed,
+                challenge.Title, await db.NameOfAsync(challenge.PostedByOrganizationId, ct), challenge.Id);
+    }
 
     public static Task<string> NameOfAsync(this AppDbContext db, int organizationId, CancellationToken ct) =>
         db.Organizations.Where(o => o.Id == organizationId).Select(o => o.Name).FirstAsync(ct);

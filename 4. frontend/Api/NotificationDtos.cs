@@ -8,7 +8,8 @@ public enum NotificationKind
     ChallengeOpened, ChallengeBlocked, JobOfferAccepted, JobOfferDeclined, RepresentationRequested, MajorChangeRequested, SolutionsToScore,
     PhotoRemoved, BackgroundRemoved,
     CollaborationRequested, CollaborationChanged, CollaborationCancelled, CollaborationEnded,
-    ChallengeAtUniversity, CollaborationAccepted, CollaborationDeclined
+    ChallengeAtUniversity, CollaborationAccepted, CollaborationDeclined,
+    ChallengeClosedByAdmin, ChallengeWithdrawnByAdmin, CollaborationClosed
 }
 
 /// <summary>

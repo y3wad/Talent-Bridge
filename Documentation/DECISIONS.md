@@ -49,7 +49,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D36 | Who sees which challenges | 16 Dec 2026 | Accepted; changed by D40, D60, D62, D64, D135 |
 | D37 | Template rules run in the backend | 16 Dec 2026 | Accepted; changed by D41, D62, D135 |
 | D38 | AI service contract | 16 Dec 2026 | Accepted; changed by D53, D58, D60 |
-| D39 | Closing challenges and choosing categories | 16 Dec 2026 | Accepted; changed by D62; extended by D135 |
+| D39 | Closing challenges and choosing categories | 16 Dec 2026 | Accepted; changed by D62; extended by D135, D136 |
 | D40 | Students do not browse ended challenges | 16 Dec 2026 | Accepted; changed by D46, D49 |
 | D41 | A more thorough challenge template | 16 Dec 2026 | Accepted; changed by D62 |
 | D42 | Students join teams by accepting an invitation | 16 Dec 2026 | Accepted; changed by D46, D47 |
@@ -114,7 +114,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D101 | The student's pages, and the major in `GET /api/auth/me` | 29 Dec 2026 | Accepted |
 | D102 | Student skills, profile and the setup walkthrough | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D103 | Forgot password | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
-| D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026; the English subject changed by D134; extended by D135 |
+| D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026; the English subject changed by D134; extended by D135, D136 |
 | D105 | Statistics on the dashboards | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026; extended by D135 |
 | D106 | A searchable list of all accounts for Admins | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D107 | Changing Admin profiles and representatives' names | 29 Dec 2026 | Accepted 30 Dec 2026; built |
@@ -144,7 +144,8 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D132 | Deleting a rejected ID application | 30 Dec 2026 | Accepted |
 | D133 | The real site: its own VM, behind Pangolin, first as a showcase | 31 Dec 2026 | Accepted |
 | D134 | The English texts say what the Arabic ones say, with one word for each thing | 31 Dec 2026 | Accepted |
-| D135 | A company's challenge for one university is a collaboration: the university has to accept it | 31 Dec 2026 | Accepted; on the branch `university-collaboration` |
+| D135 | A company's challenge for one university is a collaboration: the university has to accept it | 31 Dec 2026 | Accepted; on the branch `university-collaboration`; extended by D136 |
+| D136 | Who is told when an Admin ends a challenge, or when one with a university ends early | 31 Dec 2026 | Accepted; on the branch `university-collaboration` |
 
 ## Decisions
 
@@ -462,6 +463,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Changed by:** D62 (Admins close and re-categorize any challenge, also set the categories of a closed one, and edit closed ones).
 - **Details (as built):** `POST /api/challenges/{id}/close` and `PUT /api/challenges/{id}/categories` (`ChallengesTests`).
 - **Extended by D135 (31 Dec 2026):** a company's challenge that waits for a university, or that it declined, is withdrawn instead of closed (`POST /api/challenges/{id}/withdraw`). That is just as final.
+- **Extended by D136 (31 Dec 2026):** when an Admin closes or withdraws a challenge, its representatives and its poster are told.
 
 ### D40. Students do not browse ended challenges
 - **Decision:** A challenge has ended when it is `Closed` or its deadline has passed (even if it is still `Open`; no background job is needed). Student browsing (`GET /api/challenges`, and the recommendation candidates) shows only running challenges: `Open`, deadline not passed, `Public` or targeting the student's university. Asking for `status=Closed` returns nothing. An ended challenge stays reachable by id (`GET /api/challenges/{id}`) only for students whose team submitted to it, won or not, so it can be shown on their profile; that applies to `Open`, `Closed` and `Archived` challenges, and only for current members of the submitting team. Other students get 404. Representatives, evaluators and Admins are unchanged (D36).
@@ -1736,6 +1738,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
 - **Extended by D108 (30 Dec 2026):** a second kind of email without a code, about a reset of two-factor authentication. It is sent at once and only counted here.
 - **Extended by D134 (31 Dec 2026):** the English subject of the email is "A decision has been made on your TalentBridge application".
 - **Extended by D135 (31 Dec 2026):** seven more kinds: the lead hears of a request, a changed challenge, and a request or collaboration that the company ended; the company hears that its challenge waits for the university, was accepted or was declined. No emails.
+- **Extended by D136 (31 Dec 2026):** three more kinds: an Admin closed or withdrew a challenge, and a challenge that a university had accepted was closed before its deadline.
 
 ### D105. Statistics on the dashboards
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. **Built on 30 Dec 2026,** with the home pages (D121).
@@ -2166,3 +2169,23 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Test data:** the script of the staging site and the showcase (`deploy/staging/seed.py`) also makes a request that waits for Test University, and a challenge that it accepted, with two teams and one submission. It makes them on a site that is updated too. If an account has another password there by now, or two-step verification, this part is left out and the update goes on.
   - **Checked in Edge against the real backend,** in Arabic and English, light and dark, at 1280, 768 and 360 pixels: posting, declining with a reason, asking again (refused without a change), accepting, the lead's and a college's view of the teams, the students' list, page and team, an Admin who unblocks, answers for a university without an active lead and withdraws, the notifications and the legal texts. Corrected on the way: the company's tab is "Declined", so that the row of tabs fits in English; a long university name no longer breaks the words before it into narrow lines on a phone; the text about withdrawing also fits when an Admin does it.
   - **The Backend Chapter** (Word) describes D133, D134 and D135.
+- **Extended by D136 (31 Dec 2026):** the university's lead is also told when a challenge that the university had accepted is closed before its deadline, and the company when an Admin closes or withdraws its challenge.
+
+### D136. Who is told when an Admin ends a challenge, or when one with a university ends early
+- **Decision (the user's):**
+  - When an Admin closes or withdraws a challenge, the representatives who manage it and whoever posted it get a notification. This includes a university's own challenge.
+  - When a challenge that a university had accepted is closed before its deadline, by the company or an Admin, the university's lead gets a notification.
+  - Nobody is told about their own action, and nobody gets the same notification twice.
+- **Why:** until now an Admin could end a challenge, and the company heard nothing, except its evaluators when solutions waited for a score. A university that had accepted a challenge did not hear that its students can no longer submit.
+- **Source:** found in the last check of D135 on 31 Dec 2026, and the user's message of the same day.
+- **Extends:** D39, D104, D135.
+- **Affects:** DATABASE_V2 and DOMAIN_MODEL_V2 (`NotificationKind`, who is told), sequences 10 and 22, FUNCTION_DIAGRAM, USE_CASE_DIAGRAM (UC8, UC71), Swagger, CHANGE_PLAN, PROJECT_PLAN, the Backend Chapter. No new table, column, setting or endpoint, and no migration: the kind is stored as text.
+- **Details (as built, 31 Dec 2026):**
+  - **Three kinds:** `ChallengeClosedByAdmin`, `ChallengeWithdrawnByAdmin` and `CollaborationClosed`, written in the same save as the action (`Notifier`).
+  - **The representatives who manage it:** at a company all of them; at a university those of the challenge's college and the lead (D64). Disabled accounts are left out.
+  - **After the deadline** the university is not told: its students could not submit any more anyway. The company is always told that it was an Admin.
+  - **An evaluator who posted the challenge** can get two notifications when an Admin closes it early: that it was closed, and that solutions wait for a score. These are two different things.
+  - **Challenges for one university from before D135** have no university that accepted, so nobody there is told.
+  - **A waiting request that an Admin withdraws:** the university is told as before (D135). That text no longer says that the company withdrew it, because it can be an Admin.
+  - **No emails**, as for the other kinds.
+  - **Tests:** four new ones in `NotificationTests` and `CollaborationTests`; the website's tests cover the text in both languages, the picture and the page of each kind.

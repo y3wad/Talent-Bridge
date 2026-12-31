@@ -893,6 +893,12 @@ sequenceDiagram
         A-->>C: 403 Forbidden or 409 Conflict
     else Allowed
         SV->>SV: Challenge.Close()
+        opt Closed by an Admin
+            SV->>DB: Notifications for its representatives and its poster (D136)
+        end
+        opt Before the deadline
+            SV->>DB: Notifications for the lead of a university that had accepted it (D136) and for the evaluators, if solutions wait
+        end
         SV->>DB: SaveChanges
         A-->>C: 200 OK
     end
@@ -1909,7 +1915,7 @@ A company's challenge for the students of one partner university is a collaborat
 - **What is answered:** the revision of the text that was read. When the company has changed the challenge meanwhile, the answer is refused with 409, and the page shows the new text.
 - **One at a time:** answering, editing, withdrawing, closing and an Admin's decisions hold the challenge's row, so none of them overlap.
 - **The company, before the first team exists:** it can ask another university, or open the challenge to all students. The university that was asked, or had accepted, is told.
-- **The university, after accepting:** it cannot cancel by itself. It contacts support (flow 11), and an Admin can close the challenge. The page says so before the lead accepts.
+- **The university, after accepting:** it cannot cancel by itself. It contacts support (flow 11), and an Admin can close the challenge. The page says so before the lead accepts. When the challenge is closed before its deadline, by the company or an Admin, the lead is told (D136).
 - **Not affected:** a university's own challenge for its students, and challenges that were open before this rule. Those stay open, and no page calls them a collaboration.
 
 ```mermaid
@@ -1964,7 +1970,7 @@ sequenceDiagram
         CS->>DB: The old request is Cancelled if it was waiting, a new Collaboration for the other university
         CO->>A: POST /api/challenges/{id}/withdraw
         A->>CS: WithdrawAsync
-        CS->>DB: Withdrawn (final), the waiting request is Cancelled, a notification for the lead
+        CS->>DB: Withdrawn (final), the waiting request is Cancelled, a notification for the lead<br/>(when an Admin withdraws it, also for the company, D136)
     end
 
     opt Accepted
@@ -2109,8 +2115,8 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `GET /api/challenges/{id}` | Any signed-in user | 3, 10 | One challenge |
 | `POST /api/challenges` | Representative, Evaluator | 3, 22 | Post a challenge |
 | `PUT /api/challenges/{id}` | Representative, Evaluator, Admin | 10, 22 | Edit a challenge; for a company's also who it is for, until the first team exists (D135) |
-| `POST /api/challenges/{id}/close` | Representative, Evaluator, Admin | 10 | Close an open one to new submissions; 409 when it is not open (D118) |
-| `POST /api/challenges/{id}/withdraw` | Representative, Evaluator, Admin | 22 | Give up a challenge that waits for a university or was declined; final (D135) |
+| `POST /api/challenges/{id}/close` | Representative, Evaluator, Admin | 10 | Close an open one to new submissions; 409 when it is not open (D118). It tells those it concerns (D136) |
+| `POST /api/challenges/{id}/withdraw` | Representative, Evaluator, Admin | 22 | Give up a challenge that waits for a university or was declined; final (D135). It tells those it concerns (D136) |
 | `GET /api/collaborations` | Representative, Admin | 22 | The requests to the own university; for Admins all, with `withoutLead=true` those that an Admin has to answer |
 | `GET /api/challenges/{id}/collaboration` | Representative of the university, Admin | 22 | The last request about a challenge and, once accepted, its teams, their submissions and the winner |
 | `POST /api/challenges/{id}/collaboration/accept` | University lead, Admin without one | 22 | Accept; the challenge opens to the university's students |

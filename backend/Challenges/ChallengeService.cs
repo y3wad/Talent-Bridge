@@ -293,8 +293,13 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             return ServiceResult<ChallengeResponse>.Fail(ServiceError.Conflict, "Only an open challenge can be closed.");
 
         challenge.Close();
+        if (editor.IsAdmin)
+            await db.NotifyManagersAsync(challenge, NotificationKind.ChallengeClosedByAdmin, ct);
         if (challenge.Deadline > DateTime.UtcNow) // closed early; a deadline that passed is told by NotificationUpkeep
+        {
+            await db.NotifyUniversityClosedAsync(challenge, ct);
             await db.NotifySolutionsToScoreAsync(challenge, ct, closedBy: editor.Email);
+        }
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return await GetAfterChangeAsync(id, editor, ct);
@@ -316,6 +321,8 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
 
         if (challenge.Withdraw() is { } left)
             await db.NotifyUniversityLeftAsync(challenge, left, ct);
+        if (editor.IsAdmin)
+            await db.NotifyManagersAsync(challenge, NotificationKind.ChallengeWithdrawnByAdmin, ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return await GetAfterChangeAsync(id, editor, ct);

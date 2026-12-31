@@ -34,6 +34,9 @@ public static partial class NotificationTexts
         NotificationKind.JobOfferAccepted => new("handshake", "green", "قبل {name} عرض العمل: {title}.", "{name} accepted the job offer {title}."),
         NotificationKind.JobOfferDeclined => new("briefcase", "orange", "رفض {name} عرض العمل: {title}.", "{name} declined the job offer {title}."),
         NotificationKind.SolutionsToScore => new("clipboard-check", "purple", "انتهى تسليم الحلول في تحدي {title}، وتوجد حلول تنتظر التقييم.", "The challenge {title} no longer accepts solutions, and some are waiting for a score."),
+        // an Admin ended the challenge (D136)
+        NotificationKind.ChallengeClosedByAdmin => new("lock", "orange", "أغلق فريق المنصة تحدي {title}، ولم يعد يستقبل حلولاً.", "The platform's team closed the challenge {title}. It no longer accepts solutions."),
+        NotificationKind.ChallengeWithdrawnByAdmin => new("circle-x", "orange", "سحب فريق المنصة تحدي {title}، ولن يُفتح.", "The platform's team withdrew the challenge {title}. It will not open."),
         // a company, about its challenge with a university (D135)
         NotificationKind.ChallengeAtUniversity => new("landmark", "blue", "اجتاز تحدي {title} المراجعة، وينتظر الآن موافقة {name}.", "The challenge {title} passed the review. It now waits for {name} to accept it."),
         NotificationKind.CollaborationAccepted => new("handshake", "green", "وافقت {name} على تحدي {title}، وصار مفتوحاً لطلابها.", "{name} accepted the challenge {title}. It is now open to its students."),
@@ -41,8 +44,9 @@ public static partial class NotificationTexts
         // a university
         NotificationKind.CollaborationRequested => new("handshake", "blue", "تطلب {name} التعاون مع جامعتكم في تحدي {title}.", "{name} requests a collaboration with your university on the challenge {title}."),
         NotificationKind.CollaborationChanged => new("file-pen", "orange", "عدّلت {name} تحدي {title}، وهو من تحديات جامعتكم معها.", "{name} edited the challenge {title}, which it shares with your university."),
-        NotificationKind.CollaborationCancelled => new("handshake", "orange", "سحبت {name} طلب التعاون في تحدي {title}.", "{name} withdrew its request for a collaboration on the challenge {title}."),
+        NotificationKind.CollaborationCancelled => new("handshake", "orange", "سُحب طلب {name} للتعاون في تحدي {title}.", "{name}'s request for a collaboration on the challenge {title} was withdrawn."),
         NotificationKind.CollaborationEnded => new("handshake", "orange", "أنهت {name} التعاون مع جامعتكم في تحدي {title}.", "{name} ended the collaboration with your university on the challenge {title}."),
+        NotificationKind.CollaborationClosed => new("lock", "orange", "أُغلق تحدي {title} بالتعاون مع {name} قبل موعده النهائي، ولم يعد يستقبل حلولاً.", "The challenge {title} in collaboration with {name} was closed before its deadline. It no longer accepts solutions."),
         NotificationKind.RepresentationRequested => new("inbox", "blue", "يطلب {name} أن يمثّل الجامعة في تحدي {title}.", "The team {name} requests to represent the university in the challenge {title}."),
         NotificationKind.MajorChangeRequested => new("arrow-up-down", "blue", "يطلب {name} النقل إلى تخصص {title}.", "{name} requests a transfer to the major {title}."),
         // everybody (D124)
@@ -82,7 +86,7 @@ public static partial class NotificationTexts
             NotificationKind.RepresentationRequested => "university/requests",
             NotificationKind.MajorChangeRequested => "university/transfers",
             NotificationKind.CollaborationRequested or NotificationKind.CollaborationChanged
-                or NotificationKind.CollaborationCancelled or NotificationKind.CollaborationEnded => $"university/collaborations/{notification.TargetId}",
+                or NotificationKind.CollaborationCancelled or NotificationKind.CollaborationEnded or NotificationKind.CollaborationClosed => $"university/collaborations/{notification.TargetId}",
             NotificationKind.PhotoRemoved or NotificationKind.BackgroundRemoved => $"{(account.IsStudent ? "" : home + "/")}profile#pictures",
             _ => $"{home}/challenges/{notification.TargetId}",
         };

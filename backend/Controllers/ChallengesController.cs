@@ -56,13 +56,13 @@ public class ChallengesController(ChallengeService challenges, RecommendationSer
     public Task<IActionResult> Update(Guid id, ChallengeRequest request, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await challenges.UpdateAsync(v, id, request, ct), Ok), ct);
 
-    /// <summary>Close an open challenge to new submissions (UC8). The posting organization or an Admin (D62). 409 when it is not open: blocked, waiting for a review, or closed before (D118).</summary>
+    /// <summary>Close an open challenge to new submissions (UC8). The posting organization or an Admin (D62). 409 when it is not open: blocked, waiting for a review, or closed before (D118). When an Admin closes it, its representatives and its poster are told; before the deadline also the lead of a university that had accepted it (D136).</summary>
     [HttpPost("{id:guid}/close")]
     [Authorize(Roles = Managers)]
     public Task<IActionResult> Close(Guid id, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await challenges.CloseAsync(v, id, ct), Ok), ct);
 
-    /// <summary>Give up a challenge that waits for a university or that it declined (UC71, D135). The posting organization or an Admin. It cannot be undone; an open challenge is closed instead.</summary>
+    /// <summary>Give up a challenge that waits for a university or that it declined (UC71, D135). The posting organization or an Admin. It cannot be undone; an open challenge is closed instead. When an Admin withdraws it, its representatives and its poster are told (D136).</summary>
     [HttpPost("{id:guid}/withdraw")]
     [Authorize(Roles = Managers)]
     public Task<IActionResult> Withdraw(Guid id, CancellationToken ct) =>

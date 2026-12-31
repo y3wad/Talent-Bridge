@@ -44,7 +44,12 @@ public enum NotificationKind
     /// <summary>To whoever posted the challenge: an Admin approved it and it now waits for the university, or the university's answer (D135). Title and target: the challenge; name: the university.</summary>
     ChallengeAtUniversity,
     CollaborationAccepted,
-    CollaborationDeclined
+    CollaborationDeclined,
+    /// <summary>To the representatives who manage the challenge and whoever posted it: an Admin ended it (D136). Title and target: the challenge.</summary>
+    ChallengeClosedByAdmin,
+    ChallengeWithdrawnByAdmin,
+    /// <summary>To a university's lead: a challenge that the university had accepted was closed before its deadline (D136). Title and target: the challenge; name: the company.</summary>
+    CollaborationClosed
 }
 
 /// <summary>
