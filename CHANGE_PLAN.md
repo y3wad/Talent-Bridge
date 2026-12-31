@@ -163,8 +163,8 @@ The user's order after trying D135. Same branch, `university-collaboration`. **S
 
 | Step | Status |
 |---|---|
-| 1. Notifications when an Admin closes or withdraws a challenge, and when a challenge that a university accepted is closed early (D136), with tests and all documents, also the Backend Chapter (with step 2) | **Done** 31 Dec 2026 |
-| 2. `production.sh update` works while the site is closed in Pangolin (D137), tested in the workflow *Real site* | Follows |
+| 1. Notifications when an Admin closes or withdraws a challenge, and when a challenge that a university accepted is closed early (D136), with tests and all documents, also the Backend Chapter | **Done** 31 Dec 2026 |
+| 2. `production.sh update` works while the site is closed in Pangolin (D137), tested in the workflow *Real site* | **Done** 31 Dec 2026 |
 | 3. The Azure server updated to the branch, once, when all checks on GitHub are green. Only TalentBridge's own containers, networks, volumes and images; nothing of Pangolin | Follows |
 | 4. A report: the checks on the server, whether the real AI passed the two new example challenges, and what is left for the user | Follows |
 
@@ -516,6 +516,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
     - **The university's and the Admins' pages, done 31 Dec 2026:** the requests, the answer with what it means before it is given, following the teams, the lead's and the Admins' home pages, and the new parts of the privacy policy and the terms.
     - **Test data, the last check and the Backend Chapter, done 31 Dec 2026:** the script makes one waiting request and one accepted collaboration, also when a test site is updated. The whole way was tried in Edge with the real backend, in both languages.
 46. **Who is told when a challenge ends (D136), done 31 Dec 2026.** An Admin who closes or withdraws a challenge: its representatives and its poster, also at a university. A challenge that a university had accepted and that is closed before its deadline: the university's lead. Three kinds of notifications, no migration.
+47. **An update of the real site while it is closed in Pangolin (D137), done 31 Dec 2026.** `production.sh update` looks first whether visitors get through. If not, it checks the new version only inside the VM and says so. A second job of the workflow *Real site* does the same as on the server: it installs the version on `main`, closes the site and updates it.
 
 ## Documentation audit (26 Dec 2026)
 
@@ -529,7 +530,7 @@ The backend code was compared with every document in `CLAUDE.md`, and the gaps w
 
 ## After the frontend phase: the Word documents
 
-Both were updated on 30 December 2026 from the Markdown docs (step 41), and the Backend Chapter once more in the night (step 42) and, with the user's permission, on 31 December (step 45). `Documentation/TalentBridge Backend Chapter.docx` covers D1 to D130 and D132 to D135, `Documentation/TalentBridge AI Model.docx` the state of step 41. The list of what had to change in step 41 is in this file's history (commit `88cd86e`).
+Both were updated on 30 December 2026 from the Markdown docs (step 41), and the Backend Chapter once more in the night (step 42) and, with the user's permission, twice on 31 December (steps 45 to 47). `Documentation/TalentBridge Backend Chapter.docx` covers D1 to D130 and D132 to D137, `Documentation/TalentBridge AI Model.docx` the state of step 41. The list of what had to change in step 41 is in this file's history (commit `88cd86e`).
 
 From here on the rule in `CLAUDE.md` applies again: they are not edited with every change. A backend change adds the sections it affects to this running list, for the next update. The user wants one last update, with PyTorch and the fixes from the testing.
 

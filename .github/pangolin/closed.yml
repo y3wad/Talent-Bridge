@@ -1,0 +1,14 @@
+# Beside open.yml: the same two names with a login in front, which answers 401 to every visitor, as Pangolin's does.
+http:
+  routers:
+    closed:
+      rule: Host(`talentbridge.company`) || Host(`www.talentbridge.company`)
+      priority: 1000
+      entryPoints: [websecure]
+      middlewares: [login]
+      service: site
+      tls: {}
+  middlewares:
+    login:
+      basicAuth:
+        users: ["nobody:NOBODY_KNOWS_IT"]

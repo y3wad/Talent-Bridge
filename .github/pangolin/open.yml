@@ -1,3 +1,4 @@
+# The two resources of the site, without Pangolin's login.
 http:
   routers:
     site:
@@ -10,7 +11,3 @@ http:
       loadBalancer:
         servers:
           - url: http://talentbridge:8080
-tls:
-  certificates:
-    - certFile: /certificate/site.crt
-      keyFile: /certificate/site.key

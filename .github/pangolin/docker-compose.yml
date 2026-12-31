@@ -1,5 +1,5 @@
-# A stand-in for Pangolin on GitHub's machine (D133): the same Traefik, project and network names as on the VM, with the two
-# resources that the person who runs Pangolin adds there. production.yml starts it.
+# A stand-in for Pangolin on GitHub's machine (D133): the same Traefik, project and network names as on the VM. person.sh
+# starts it, and does what the person who runs Pangolin does in its web page: opens the site, closes it, removes it.
 name: pangolin
 services:
   traefik:
@@ -10,10 +10,11 @@ services:
       - --entrypoints.web.http.redirections.entrypoint.to=websecure
       - --entrypoints.web.http.redirections.entrypoint.scheme=https
       - --entrypoints.websecure.address=:443
-      - --providers.file.filename=/etc/traefik/resources.yml
+      - --providers.file.directory=/etc/traefik/resources
     ports: ["80:80", "443:443"]
     volumes:
-      - ./resources.yml:/etc/traefik/resources.yml:ro
+      # A folder, because Traefik doesn't notice a change of a single mounted file.
+      - ./resources:/etc/traefik/resources:ro
       - ${CERTIFICATE_DIR:?}:/certificate:ro
 networks:
   default:

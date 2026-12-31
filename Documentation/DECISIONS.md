@@ -90,7 +90,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D77 | Health endpoint | 17 Dec 2026 | Accepted |
 | D78 | Docker images and a Compose file | 17 Dec 2026 | Accepted; extended by D99 and D133, changed by D111 |
 | D79 | Backups of the database and the ID files | 17 Dec 2026 | Accepted; extended by D99 and D133 |
-| D80 | Continuous integration on GitHub Actions | 17 Dec 2026 | Accepted; extended by D99, D111 and D133 |
+| D80 | Continuous integration on GitHub Actions | 17 Dec 2026 | Accepted; extended by D99, D111, D133 and D137 |
 | D81 | Build output out of git | 17 Dec 2026 | Accepted |
 | D82 | Login limits count failures per email and address; bounded in-memory counters | 17 Dec 2026 | Accepted |
 | D83 | Faster tests: shared instances per limit configuration, slow limit tests marked, a fast local run | 17 Dec 2026 | Accepted; changed by D84 |
@@ -142,10 +142,11 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D129 | The password standard | 30 Dec 2026 | Accepted |
 | D130 | Archiving an account, and deleting it permanently | 30 Dec 2026 | Accepted; completed by D132 |
 | D132 | Deleting a rejected ID application | 30 Dec 2026 | Accepted |
-| D133 | The real site: its own VM, behind Pangolin, first as a showcase | 31 Dec 2026 | Accepted |
+| D133 | The real site: its own VM, behind Pangolin, first as a showcase | 31 Dec 2026 | Accepted; changed by D137 |
 | D134 | The English texts say what the Arabic ones say, with one word for each thing | 31 Dec 2026 | Accepted |
 | D135 | A company's challenge for one university is a collaboration: the university has to accept it | 31 Dec 2026 | Accepted; on the branch `university-collaboration`; extended by D136 |
 | D136 | Who is told when an Admin ends a challenge, or when one with a university ends early | 31 Dec 2026 | Accepted; on the branch `university-collaboration` |
+| D137 | An update of the real site while it is closed in Pangolin | 31 Dec 2026 | Accepted; on the branch `university-collaboration` |
 
 ## Decisions
 
@@ -1090,6 +1091,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Extended (29 Dec 2026):** a failed run shows its reason on its public page, because the logs need a sign-in: the names of the failed tests, or what the containers said. The nginx image is downloaded in up to three tries. The occasion: the first run with D101 failed twice and showed only that something had failed. One test read the backend's source files and took the first record with a name that two parts of the backend use (`CategoryRef`); the files come in another order on Linux. The same commit passed the steps of *Frontend image* on the staging VM, so that job most likely failed while downloading nginx.
 - **Extended by D111 (30 Dec 2026):** `ai-images.yml` has one job, which builds the three AI images, downloads the models, and starts both services without internet access. It also runs when `docker-compose.yml` changes.
 - **Extended by D133 (31 Dec 2026):** a workflow of its own, *Real site*, installs the real site behind a stand-in for Pangolin, only when the files for it change.
+- **Extended by D137 (31 Dec 2026):** a second job of that workflow installs the version on `main`, closes the site and updates it.
 
 ### D81. Build output out of git
 - **Decision:** `bin/` and `obj/` folders are never committed; `.gitignore` already ignores them (`[Bb]in/`, `[Oo]bj/`). The 62 build files committed under `4. frontend/bin` and `4. frontend/obj` are removed from git with `git rm --cached` (they stay on disk); nothing else in the frontend changes, and the frontend's author is told so that their next pull is clean.
@@ -2109,6 +2111,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **An update that fails** puts the old version back with the data of the backup made just before, as on the staging site. For that the showcase's backup key is on the VM. Before real students it moves away, and then the data are put back by hand.
   - **A new workflow, *Real site*,** installs everything on GitHub's machine behind a stand-in for Pangolin with the same version of Traefik and the same names.
 - **Tests:** `StartupTests` for the website (6 new cases: the redirect, no redirect without the setting, a wrong setting), and the workflow *Real site*.
+- **Changed by D137 (31 Dec 2026):** while the site is closed in Pangolin, an update is checked only inside the VM.
 
 ### D134. The English texts say what the Arabic ones say, with one word for each thing
 - **Decision (the user's):** the Arabic texts are the original. Every English text of the site was compared with its Arabic one, and what was wrong, incomplete or unnatural is corrected. The Arabic stays as it is, except one word on the home page ("وحقّق إنجازك").
@@ -2189,3 +2192,17 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **A waiting request that an Admin withdraws:** the university is told as before (D135). That text no longer says that the company withdrew it, because it can be an Admin.
   - **No emails**, as for the other kinds.
   - **Tests:** four new ones in `NotificationTests` and `CollaborationTests`; the website's tests cover the text in both languages, the picture and the page of each kind.
+
+### D137. An update of the real site while it is closed in Pangolin
+- **Decision (the user's):** before `production.sh update` stops the site, it looks whether the site is open to visitors. When it is closed, the new version is checked only inside the VM, and the script says so. When it is open, the whole check stays as it was.
+- **Why:** the check after an update opened the site through Pangolin without a login. While the user keeps the site closed, that check cannot pass, and every update would have been taken back.
+- **Source:** the user's message of 31 Dec 2026.
+- **Changes:** D133. **Extends:** D80.
+- **Affects:** `deploy/production/production.sh`, the workflow *Real site* and its stand-in for Pangolin, `backend/Readme.md`, CHANGE_PLAN. No change in the backend's code.
+- **Details (as built, 31 Dec 2026):**
+  - **What counts as open:** Pangolin lets visitors through, so our website answers (200), or Pangolin says that it does not (502, 504). Everything else counts as closed: Pangolin's login (it answers 401 there), a redirect, no such site, no answer. The script prints what it saw.
+  - **A bad certificate** does not count as closed. The whole check runs and fails on it, as before.
+  - **Asked before the site is stopped,** so an update never decides this from a site that it has stopped itself.
+  - **It works for the first update already:** the installed script only fetches the new version and hands over to that version's script, which does the rest.
+  - `check` by itself still means the whole check, for the moment after the site was opened. `check inside` leaves out Pangolin.
+  - **Tested on GitHub:** a second job installs the version on `main` with that version's own script, puts a login in front of the site, updates it to the new version, and then opens it and runs the whole check. The first job shows that the script knows an open site, a closed one and one that Pangolin does not know, and that an update of an open site still runs the whole check.

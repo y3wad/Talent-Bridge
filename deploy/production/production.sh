@@ -4,7 +4,8 @@
 #
 #   production.sh install          first installation, of the version in this folder
 #   production.sh update <commit or branch>
-#                                  a newer version; if a check fails, the old one is put back with its database
+#                                  a newer version; if a check fails, the old one is put back with its database.
+#                                  While the site is closed in Pangolin, it is checked only inside this VM
 #   production.sh check [inside]   every service, and the site through Pangolin; inside: without Pangolin
 #   production.sh seed             showcase: makes the test data that is missing, and writes the accounts file again
 #   production.sh mailbox <address>
@@ -207,6 +208,15 @@ check_inside() {
 # As a visitor asks for it, but straight to Pangolin on this VM. The certificate must be one that browsers accept.
 visit() { curl -sS --max-time 20 --connect-to "::127.0.0.1:" "$@"; }
 
+# Whether Pangolin lets visitors through (D137). 502 and 504 count too: then it is our site that does not answer. While the
+# site is closed, Pangolin itself answers: with its own login (401 or a redirect), or that there is no such site (404).
+# "seen" is what it answered. The certificate is not looked at here: a bad one must fail the check, not leave it out.
+site_is_open() {
+  seen=$(visit -k -o /dev/null -w '%{http_code}' --retry 2 --retry-delay 3 "https://$SITE_HOST/login" 2> /dev/null) || true
+  if [[ $seen == 000 ]]; then seen=nothing; fi
+  [[ $seen == 200 || $seen == 502 || $seen == 504 ]]
+}
+
 check_outside() {
   local got email password
   say "Checking https://$SITE_HOST through Pangolin"
@@ -326,26 +336,41 @@ update() {
   exec "$files/deploy/production/production.sh" next-version "$old" "$new"
 }
 
+# After an update, through Pangolin only when the site was open before it (D137).
+check_updated() {
+  if [[ $1 == open ]]; then check 10; else check_inside 10 && last_backup; fi
+}
+
 # The rest of update, with the new version's own script. The backup is made after the build and with the site stopped, so
 # nothing that was entered in the meantime is lost when the old version is put back.
 next_version() {
-  local old=$1 new=$2 latest_backup=
+  local old=$1 new=$2 latest_backup='' site=open seen=''
   if ! build || ! models; then
     switch_to "$old"
     rm "$data/update-in-progress"
     fail "The images or the AI models could not be prepared. Nothing was changed: ${old:0:12} is still running."
   fi
+  say "Looking whether the site is open"
+  if site_is_open; then
+    echo "It is open: the new version is also checked through Pangolin."
+  else
+    site=closed
+    echo "It is closed: Pangolin answers $seen at https://$SITE_HOST. The new version is checked only inside this VM."
+  fi
   say "Stopping the site"
   docker compose stop frontend backend
   if ! backup; then rollback; fail "The backup failed, so nothing was changed: ${old:0:12} runs again."; fi
   printf 'old=%s\nnew=%s\nbackup=%s\n' "$old" "$new" "$latest_backup" > "$data/update-in-progress"
-  if ! start || ! check 10; then
+  if ! start || ! check_updated "$site"; then
     show_problem
     rollback
     fail "${new:0:12} failed. The old version ${old:0:12} and its database are back."
   fi
   rm "$data/update-in-progress"
   say "Updated from ${old:0:12} to ${new:0:12}"
+  if [[ $site == closed ]]; then
+    echo "Only the checks inside this VM ran, because the site is closed in Pangolin. After opening it, run: $0 check"
+  fi
   clean "$old" "$new"
   if [[ $SHOWCASE == yes ]]; then seed || fail "The update is done, but the new test data could not be made. Run seed again."; fi
 }

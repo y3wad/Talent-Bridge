@@ -1,6 +1,7 @@
 # The real site (D133): installs all of it with deploy/production/production.sh, as on the VM, behind a stand-in for Pangolin,
-# with both AI services and the invented test data. Then an update, and an update that fails. Only when the files that
-# decide this change: it takes about half an hour. No secrets: everything is made on GitHub's machine for this run.
+# with both AI services and the invented test data. Then an update, and an update that fails. A second job installs the
+# version on main with that version's own script, closes the site in Pangolin, and updates it to this one (D137). Only when
+# the files that decide this change: it takes about half an hour. No secrets: everything is made on GitHub's machine.
 name: Real site
 
 on:
@@ -32,26 +33,30 @@ jobs:
       run:
         # Named, so that a failure before a "|" counts too.
         shell: bash
-    env:
-      CERTIFICATE_DIR: /tmp/certificate
+    env: &script
       SCRIPT: deploy/production/production.sh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The images and the models need more than what is free.
-      - name: Make room
+      - &room
+        name: Make room
         run: sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/swift; df -h / | tail -1
-      - name: Start the stand-in for Pangolin
+      - &pangolin
+        name: Start the stand-in for Pangolin
+        run: bash .github/pangolin/person.sh start 2>&1 | tee said.log
+      - name: The script knows an open site from a closed one
         run: |
-          mkdir "$CERTIFICATE_DIR"
-          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=talentbridge.company" \
-            -addext "subjectAltName=DNS:talentbridge.company,DNS:www.talentbridge.company" \
-            -keyout "$CERTIFICATE_DIR/site.key" -out "$CERTIFICATE_DIR/site.crt" 2> /dev/null
-          # This machine accepts it, as every machine accepts the one that Pangolin gets.
-          sudo cp "$CERTIFICATE_DIR/site.crt" /usr/local/share/ca-certificates/stand-in.crt
-          sudo update-ca-certificates > /dev/null
-          sudo systemctl stop nginx apache2 2> /dev/null || true
-          docker compose -f .github/pangolin/docker-compose.yml up -d --wait > said.log 2>&1
-          sudo apt-get install -y age > /dev/null
+          eval "$(sed -n '/^visit()/p; /^site_is_open()/,/^}/p' "$SCRIPT")"
+          SITE_HOST=talentbridge.company
+          site_is_open # nothing of ours is installed yet, but Pangolin lets visitors through
+          test "$seen" = 502
+          bash /tmp/pangolin/person.sh close
+          if site_is_open; then exit 1; fi
+          test "$seen" = 401
+          bash /tmp/pangolin/person.sh remove
+          if site_is_open; then exit 1; fi
+          test "$seen" = 404
+          bash /tmp/pangolin/person.sh open
       - name: It refuses to start without the secrets, and names what is missing
         run: |
           if "$SCRIPT" install > said.log 2>&1; then exit 1; fi
@@ -117,6 +122,8 @@ jobs:
           git checkout --quiet --detach HEAD~1
           "$SCRIPT" update "$new" 2>&1 | tee said.log
           test "$(git rev-parse HEAD)" = "$new"
+          grep -q '^It is open' said.log
+          grep -q '^OK: the site opens, with a valid certificate' said.log
           "$SCRIPT" check 2>&1 | tee said.log
       - name: An update that fails puts the old version back, with its data
         run: |
@@ -137,9 +144,55 @@ jobs:
           tail -n 1 ../*-data/nightly.log | tee said.log
           test "$(docker inspect -f '{{.RestartCount}} {{.State.Running}}' traefik)" = "0 true"
       # In the log, and the last lines on the run's page: the log can be read only after signing in.
-      - name: What the containers say
+      - &said
+        name: What the containers say
         if: failure()
         run: |
           { tail -n 30 said.log; docker ps -a --format '{{.Names}}: {{.Status}}'; for name in $(docker ps -a --format '{{.Names}}' | grep ^talentbridge-); do echo "-- $name"; docker logs --tail 8 "$name"; done; } > all.log 2>&1 || true
           cat all.log
           echo "::error title=The real site::$(sed 's/%/%25/g' all.log | awk '{ printf "%s%%0A", $0 }' | tail -c 7000)"
+
+  # What happens on the VM while the person who runs Pangolin keeps the site closed (D137).
+  closed:
+    name: Update a closed site
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    env: *script
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - *room
+      - *pangolin
+      - name: Install the version on main, with its own script
+        run: |
+          new=$(git rev-parse HEAD)
+          old=$(git merge-base HEAD origin/main)
+          if [[ $old == "$new" ]]; then old=$(git rev-parse HEAD~1); fi
+          echo "NEW=$new" >> "$GITHUB_ENV"
+          git checkout --quiet --detach "$old"
+          cp .env.example .env
+          chmod 600 .env
+          sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 32)|; s|^JWT_SIGNING_KEY=.*|JWT_SIGNING_KEY=$(openssl rand -base64 48)|" .env
+          "$SCRIPT" install 2>&1 | tee said.log
+          grep -q "^== Installed ${old:0:12}" said.log
+      - name: Close it in Pangolin
+        run: bash /tmp/pangolin/person.sh close 2>&1 | tee said.log
+      - name: Update it to this version, checked only inside
+        run: |
+          "$SCRIPT" update "$NEW" 2>&1 | tee said.log
+          test "$(git rev-parse HEAD)" = "$NEW"
+          test "$(docker inspect -f '{{.Config.Image}}' talentbridge-frontend-1)" = "talentbridge-frontend:${NEW:0:12}"
+          grep -q '^It is closed: Pangolin answers 401 ' said.log
+          grep -q '^OK: no container ended at its memory limit' said.log
+          grep -q '^Only the checks inside this VM ran' said.log
+          if grep -q '^== Checking https://' said.log; then exit 1; fi
+          echo "::notice title=The update of a closed site::$(sed -n '/^== Test data/,$p' said.log | grep -v '^The accounts' | paste -sd';' | sed 's/%/%25/g; s/;/; /g')"
+      - name: Open it, and check it through Pangolin
+        run: |
+          bash /tmp/pangolin/person.sh open
+          "$SCRIPT" check 2>&1 | tee said.log
+      - *said
