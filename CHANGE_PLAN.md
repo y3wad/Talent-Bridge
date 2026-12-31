@@ -159,25 +159,25 @@ Apply with `git apply step1-entities.patch` from the repo root, then build. The 
 
 ## Current work (31 Dec 2026, evening): notifications when a challenge ends, and the collaboration on the Azure server
 
-The user's order after trying D135. Same branch, `university-collaboration`. **Still not merged into `main`, and the home VM stays as it is.** The user approved one update of the Azure server to this branch: there is no showcase to protect right now, and the user wants to test the collaboration there instead of on the PC.
+The user's order after trying D135. Same branch, `university-collaboration`. **Merged into `main` on 1 Jan 2027,** after the user had tested the collaboration on the Azure server. The home VM stays as it is, and PyTorch (`pytorch-update`, D131) is not part of it. The user approved one update of the Azure server to this branch: there is no showcase to protect right now, and the user wants to test the collaboration there instead of on the PC.
 
 | Step | Status |
 |---|---|
 | 1. Notifications when an Admin closes or withdraws a challenge, and when a challenge that a university accepted is closed early (D136), with tests and all documents, also the Backend Chapter | **Done** 31 Dec 2026 |
 | 2. `production.sh update` works while the site is closed in Pangolin (D137), tested in the workflow *Real site* | **Done** 31 Dec 2026 |
 | 3. The Azure server updated to the branch, once, when all checks on GitHub are green. Only TalentBridge's own containers, networks, volumes and images; nothing of Pangolin | **Done** 1 Jan 2027, version `c305c46`, in one try of three minutes. The site is still closed in Pangolin (401), so the script ran only the checks inside the VM; all of them passed. Pangolin's containers were not restarted or changed |
-| 4. A report: the checks on the server, whether the real AI passed the two new example challenges, and what is left for the user | **Done** 1 Jan 2027. Both were made and passed by the real AI, with a remark (score 0.75, "The description is vague or does not seem to match the title"); nobody had to open them by hand. Now the user tries the collaboration on the server and decides about the merge. Still open: `production.sh check` once the site is open |
+| 4. A report: the checks on the server, whether the real AI passed the two new example challenges, and what is left for the user | **Done** 1 Jan 2027. Both were made and passed by the real AI, with a remark (score 0.75, "The description is vague or does not seem to match the title"); nobody had to open them by hand. The user tried the collaboration on the server: it works. Still open: `production.sh check` once the site is open |
 
 ## Work of 31 Dec 2026: a company's challenge together with a university
 
-The user's order of 31 Dec 2026 (D135). Branch `university-collaboration`, from `main`. **Not merged, and neither the Azure server nor the staging VM is updated, until the user says so** (the Azure server: said in the order above): `main` is the version that is shown. Each step is committed and pushed when its tests and the checks on GitHub pass.
+The user's order of 31 Dec 2026 (D135). Branch `university-collaboration`, from `main`. Until the user said so, it was not merged and no server was updated. **Merged on 1 Jan 2027** (the order above); the staging VM still has the version from before. Each step is committed and pushed when its tests and the checks on GitHub pass.
 
 | Step | Status |
 |---|---|
 | 1. The backend with its tests, the V2 documents and Swagger | **Done** 31 Dec 2026 |
 | 2. The company's and the students' pages | **Done** 31 Dec 2026 |
 | 3. The university's and the Admins' pages, the privacy policy | **Done** 31 Dec 2026 |
-| 4. Test data (one waiting request, one accepted collaboration), a check of everything in the browser, the Backend Chapter | **Done** 31 Dec 2026. Waits for the user, who tries it and decides about the merge |
+| 4. Test data (one waiting request, one accepted collaboration), a check of everything in the browser, the Backend Chapter | **Done** 31 Dec 2026. Tested by the user on 1 Jan 2027 and merged |
 
 - The Backend Chapter was edited once, at the end of step 4, with the updates for D133 and D134 that had waited in the list below. PyTorch stays for later.
 - At the end the user gets: how to try it on the PC, with which accounts, and what the update changes in the existing data.
@@ -198,7 +198,7 @@ The user's list, complete, so that nothing is lost: a new address for the test V
 | 6a. The Backend Chapter with D127 to D130 and D132 (added by the user after part 6) | **Done** 30 Dec 2026, night (step 42). PyTorch and the fixes from the testing come in a last update |
 | 7. PyTorch in both AI services, as its own update of the VM | Built on the branch `pytorch-update` (D131); only after the user has tested the rest |
 | 8. `frontend` merged into `main` | **Done** 30 Dec 2026, night, after the user's yes and before part 7. The branch `frontend` stays for the fixes from the user's testing and for PyTorch |
-| 9. The real site on its own VM behind Pangolin (added by the user on 31 Dec 2026) | **Installed** 31 Dec 2026 from `main`, still closed (D133, step 43). The user opens it in Pangolin; then the check through Pangolin follows. Since 1 Jan 2027 it runs the branch `university-collaboration` (D135 to D137), for the user's test |
+| 9. The real site on its own VM behind Pangolin (added by the user on 31 Dec 2026) | **Installed** 31 Dec 2026 from `main`, still closed (D133, step 43). The user opens it in Pangolin; then the check through Pangolin follows. Since 1 Jan 2027 it runs version `c305c46` with D135 to D137, which is the code on `main` |
 
 1. **The staging site.** The VM has a new address, **10.0.30.20**. Another device uses 10.0.20.5 now. The VM froze for up to 43 seconds at a time, because its host is overloaded, and it has 3 processors now.
    - The AI services may use 2 processors together. The containers start one after another. The AI services are stopped while images are being built.
@@ -510,7 +510,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 44. **Website texts, part 1 done 31 Dec 2026** (frontend only). The user's corrections: the footer, the menus ("Challenges and solutions", "Evaluators and representatives"), the registration, "waiting for" on the dashboards, "submit" for solutions everywhere, and the card about AI on the home page. A long menu text takes two lines in English and was checked at six widths from 320 to 1920 pixels.
     - **Part 2 done 31 Dec 2026 (D134).** All other English texts were compared with the Arabic. The user approved the list of 228 (old → new) and one Arabic word. Also changed: the English of three emails, the names of fields in errors, and the API's titles as the English pages show them.
 
-45. **A company's challenge together with a university (D135),** on the branch `university-collaboration`.
+45. **A company's challenge together with a university (D135),** made on the branch `university-collaboration`, merged into `main` on 1 Jan 2027 with steps 46 and 47.
     - **The backend, done 31 Dec 2026:** the table `Collaborations`, three new states of a challenge, five endpoints, seven kinds of notifications, two numbers for the home pages, the migration `UniversityCollaborations`. The website only got what it needs to keep working with it: the new values, and Arabic and English for the new messages.
     - **The company's and the students' pages, done 31 Dec 2026:** the form with what happens at the university, the state and the reason on the challenge's page, withdrawing, two new tabs, the home page, and both names wherever students see such a challenge.
     - **The university's and the Admins' pages, done 31 Dec 2026:** the requests, the answer with what it means before it is given, following the teams, the lead's and the Admins' home pages, and the new parts of the privacy policy and the terms.

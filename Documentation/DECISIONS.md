@@ -144,9 +144,9 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D132 | Deleting a rejected ID application | 30 Dec 2026 | Accepted |
 | D133 | The real site: its own VM, behind Pangolin, first as a showcase | 31 Dec 2026 | Accepted; changed by D137 |
 | D134 | The English texts say what the Arabic ones say, with one word for each thing | 31 Dec 2026 | Accepted |
-| D135 | A company's challenge for one university is a collaboration: the university has to accept it | 31 Dec 2026 | Accepted; on the branch `university-collaboration`; extended by D136 |
-| D136 | Who is told when an Admin ends a challenge, or when one with a university ends early | 31 Dec 2026 | Accepted; on the branch `university-collaboration` |
-| D137 | An update of the real site while it is closed in Pangolin | 31 Dec 2026 | Accepted; on the branch `university-collaboration` |
+| D135 | A company's challenge for one university is a collaboration: the university has to accept it | 31 Dec 2026 | Accepted; merged 1 Jan 2027; extended by D136 |
+| D136 | Who is told when an Admin ends a challenge, or when one with a university ends early | 31 Dec 2026 | Accepted; merged 1 Jan 2027 |
+| D137 | An update of the real site while it is closed in Pangolin | 31 Dec 2026 | Accepted; merged 1 Jan 2027 |
 
 ## Decisions
 
