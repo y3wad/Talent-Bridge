@@ -15,6 +15,10 @@ services:
   backend:
     mem_limit: 768m
     ports: !reset []
+    environment:
+      # Reading a card takes 21 seconds here, one card after the other: 75 are enough for two or three at once. It must stay
+      # below the website's 90 for an upload (Api:UploadTimeoutSeconds).
+      IdVerificationAi__TimeoutSeconds: "75"
 
   frontend:
     mem_limit: 768m
