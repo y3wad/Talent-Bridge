@@ -79,7 +79,7 @@ public class TeamsTests(ApiFactory api) : ApiTest(api)
     public async Task Only_challenges_the_student_can_browse_get_teams()
     {
         var w = await SetUp();
-        var forB = await CreateOpenChallenge(w.Rep, ChallengeBody(visibility: "University", targetUniversityId: w.UniB));
+        var forB = await CreateCollaboration(w.Rep, ChallengeBody(visibility: "University", targetUniversityId: w.UniB));
         var blocked = (await PostChallenge(w.Rep, Body(b => b["goals"] = "Too short.")))["id"].GetGuid();
         var ended = await CreateOpenChallenge(w.Rep);
         await EndByDeadline(ended);

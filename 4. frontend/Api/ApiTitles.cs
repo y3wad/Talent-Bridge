@@ -201,6 +201,26 @@ public static partial class ApiTitles
         ["A university's University challenge targets the university itself."] = "تحدي الجامعة الخاص يكون لطلابها هي.",
         ["A company's challenge has no college."] = "تحديات الشركات لا ترتبط بكلية.",
         ["A closed or archived challenge cannot be changed."] = "أُغلق هذا التحدي، فلم يعد تعديله ممكناً.",
+        ["This challenge has just been changed by somebody else. Open it again before you change it."] = "عدّل شخص آخر هذا التحدي قبل لحظات. افتحه من جديد قبل أن تعدّله.",
+
+        // a company's challenge together with a university (UC68 to UC71, D135)
+        ["Who a challenge is for cannot change after it has ended."] = "انتهى هذا التحدي، فلم يعد ممكناً تغيير الطلاب الموجَّه إليهم.",
+        ["Teams have already formed for this challenge, so who it is for can no longer change."] = "تشكّلت فرق لهذا التحدي، فلم يعد ممكناً تغيير الطلاب الموجَّه إليهم.",
+        ["This university declined the challenge. Change the challenge before you ask it again."] = "لم توافق هذه الجامعة على التحدي. عدّل التحدي قبل أن تطلب منها مرة أخرى.",
+        ["Only a challenge that waits for the university, or that it declined, can be withdrawn."] = "يُسحب التحدي وهو ينتظر رد الجامعة، أو بعد أن لم توافق عليه فقط.",
+        ["A closed, archived or withdrawn challenge cannot be changed."] = "انتهى هذا التحدي، فلم يعد تعديله ممكناً.",
+        ["The challenge does not wait for a university."] = "لا ينتظر هذا التحدي رد جامعة.",
+        ["Only a pending or accepted collaboration can be left."] = "انتهى هذا التعاون من قبل.",
+        ["A withdrawn challenge cannot be changed."] = "سُحب هذا التحدي، فلم يعد تعديله ممكناً.",
+        ["Request not found."] = "لم نجد هذا الطلب.",
+        ["This request has already been answered or taken back."] = "تم الرد على هذا الطلب من قبل، أو سحبته الشركة.",
+        ["The university has an active lead representative, who answers this request."] = "للجامعة ممثل رئيسي حسابه نشط، وهو من يرد على هذا الطلب.",
+        ["Only the lead representative answers a company's request."] = "يرد على طلبات الشركات ممثل الجامعة الرئيسي فقط.",
+        ["The company has changed this challenge, and the change is being checked. You can answer when it is approved."] = "عدّلت الشركة هذا التحدي، والتعديل قيد المراجعة. يمكنك الرد بعد اعتماده.",
+        ["The company has changed this challenge. Read it again before you answer."] = "عدّلت الشركة هذا التحدي. اقرأه من جديد قبل الرد.",
+        ["A reason is required to decline."] = "اكتب سبب عدم الموافقة.",
+        ["The deadline has passed. The company has to set a new one before you can accept."] = "مضى آخر موعد لهذا التحدي. يجب أن تحدد الشركة موعداً جديداً قبل أن توافق.",
+        ["This university is no longer a partner university, so it cannot accept."] = "لم تعد هذه الجامعة شريكة، فلا يمكنها الموافقة.",
 
         // scoring the solutions (D115)
         ["Only a submitted submission can be put under review."] = "بدأ مقيّم آخر مراجعة هذا الحل قبلك.",

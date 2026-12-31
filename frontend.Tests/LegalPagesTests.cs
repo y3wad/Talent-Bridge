@@ -146,7 +146,7 @@ public partial class LegalPagesTests
         ["Teams"] = "Teams, solutions and job offers", ["TeamMembers"] = "Teams, solutions and job offers", ["TeamInvitations"] = "Teams, solutions and job offers",
         ["Submissions"] = "Teams, solutions and job offers", ["SubmissionMembers"] = "Teams, solutions and job offers", ["Evaluations"] = "Teams, solutions and job offers",
         ["Rewards"] = "Teams, solutions and job offers", ["JobOffers"] = "Teams, solutions and job offers", ["JobOfferRecipients"] = "Teams, solutions and job offers",
-        ["Challenges"] = "Challenges, conversations and requests", ["SupportThreads"] = "Challenges, conversations and requests",
+        ["Challenges"] = "Challenges, conversations and requests", ["Collaborations"] = "Challenges, conversations and requests", ["SupportThreads"] = "Challenges, conversations and requests",
         ["SupportMessages"] = "Challenges, conversations and requests", ["MajorTransfers"] = "Challenges, conversations and requests",
         ["Notifications"] = "Notifications", ["OutgoingEmails"] = "Emails",
         ["RefreshTokens"] = "Security", ["EmailConfirmations"] = "Security", ["TwoFactorRecoveryCodes"] = "Security", ["TwoFactorEvents"] = "Security", ["TwoFactorResets"] = "Security",

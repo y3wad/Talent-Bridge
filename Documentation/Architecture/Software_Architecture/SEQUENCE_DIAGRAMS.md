@@ -128,7 +128,7 @@ sequenceDiagram
 
 ## 3. Posting a Challenge
 
-A representative or evaluator posts a challenge for their own organization, filling in the challenge template (D41): problem statement, goals, objectives, deliverables, evaluation criteria and required skills, plus optional difficulty, estimated hours and team size. A company challenge is either `Public` or goes through one partner university (`University`). A university's own `University` challenge targets the university itself. Every university challenge belongs to one of its colleges: college representatives and evaluators post for their own college, and the lead chooses one (D64). The challenge is created with a new `Guid` and `CompletedByTeamId` left null. New skill names are added to the shared skills list, by one request at a time, so two challenges with the same new skill share it (D114). The backend first runs the template rules (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections); a failure blocks the challenge with those reasons, even when the AI service is down. The AI service then assigns one or more categories (at most three, or "unclear" so the poster chooses) and checks whether the challenge is low-effort. A challenge is a copy only if it nearly matches another challenge of the same organization that is open now (at a university, of the same college, D65); a near match with another organization's challenge only adds a note for Admins (D60). If the AI service is unavailable (for example during a mass failure), the challenge is saved in `PendingReview`, hidden from students, and Admins check it by hand (flow 10).
+A representative or evaluator posts a challenge for their own organization, filling in the challenge template (D41): problem statement, goals, objectives, deliverables, evaluation criteria and required skills, plus optional difficulty, estimated hours and team size. A company challenge is either `Public` or for the students of one partner university (`University`), which has to accept it before they see it (D135, flow 22). A university's own `University` challenge targets the university itself. Every university challenge belongs to one of its colleges: college representatives and evaluators post for their own college, and the lead chooses one (D64). The challenge is created with a new `Guid` and `CompletedByTeamId` left null. New skill names are added to the shared skills list, by one request at a time, so two challenges with the same new skill share it (D114). The backend first runs the template rules (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections); a failure blocks the challenge with those reasons, even when the AI service is down. The AI service then assigns one or more categories (at most three, or "unclear" so the poster chooses) and checks whether the challenge is low-effort. A challenge is a copy only if it nearly matches another challenge of the same organization that is open now or waits for a university (at a university, of the same college, D65); a near match with another organization's challenge only adds a note for Admins (D60). If the AI service is unavailable (for example during a mass failure), the challenge is saved in `PendingReview`, hidden from students, and Admins check it by hand (flow 10).
 
 ```mermaid
 sequenceDiagram
@@ -171,7 +171,7 @@ sequenceDiagram
     else AI service unavailable
         SV->>SV: Challenge.MarkPendingReview()
     else AI service responds
-        SV->>DB: Load the organization's other Open challenge ids
+        SV->>DB: Load the ids of the organization's other challenges that are Open or PendingUniversity
         DB-->>SV: Ids
         SV->>AI: POST /quality (template fields, organizationId, openChallengeIds)
         alt No answer
@@ -182,6 +182,9 @@ sequenceDiagram
         else Passes (ok or warning)
             AI-->>SV: Score, level, reasons, adminNotes
             SV->>SV: Challenge.Open(score, reasons, adminNotes)
+            opt Company's challenge for one university (D135)
+                SV->>SV: Status is PendingUniversity, add a Collaboration (Pending) and a notification for the university's lead (flow 22)
+            end
         end
     end
     SV->>DB: Load the named skills
@@ -193,7 +196,7 @@ sequenceDiagram
     SV->>DB: Add Challenge with ChallengeCategories, ChallengeSkills and the skills still missing, and SaveChanges
     DB-->>SV: Saved
     SV-->>A: Challenge with status and reasons
-    A-->>C: 201 Created (Open, Blocked or PendingReview)
+    A-->>C: 201 Created (Open, PendingUniversity, Blocked or PendingReview)
     C-->>P: Show challenge, or the reasons it is blocked
 ```
 
@@ -819,6 +822,8 @@ sequenceDiagram
 
 Every content edit runs the template rules and the low-effort check again; a rule failure blocks the challenge even when the AI service is down. A failing check blocks the challenge (hidden from students, never deleted), and a passing check opens it. If the AI service is unavailable (for example during a mass failure), the edit is saved in `PendingReview`, hidden from students, so an unchecked version never goes live. Admins then check pending challenges by hand. An Admin can also unblock a blocked challenge directly. The posting organization (at a university, the challenge's college and the lead, D64) can close a challenge to new submissions and replace its categories (`PUT /api/challenges/{id}/categories`); a closed challenge can no longer be edited by it. Admins can edit, close and re-categorize any challenge, also a closed one; an Admin's edit runs no checks, opens the challenge (a closed one stays closed) and re-sends its text to the AI service (D62).
 
+Where a university has to accept the challenge (flow 22), "opens" below means: it opens if the university has accepted, and waits for the university otherwise (D135). That holds for a passing check and for an Admin's edit, unblocking and manual check. A company changes who its challenge is for in the same edit. This is possible until the first team exists.
+
 ```mermaid
 sequenceDiagram
     actor P as Representative or Evaluator
@@ -837,8 +842,12 @@ sequenceDiagram
     alt Editor is not from the posting organization
         SV-->>A: Forbidden
         A-->>C: 403 Forbidden
-    else Challenge is Closed or Archived
+    else Challenge is Closed, Archived or Withdrawn
         SV-->>A: Conflict
+        A-->>C: 409 Conflict
+    else Company's challenge goes to other students, and has a team (D135)
+        A-->>C: 409 Conflict
+    else University that declined is asked again, and the text is the same (D135)
         A-->>C: 409 Conflict
     else Allowed
         SV->>SV: Apply edits
@@ -856,6 +865,10 @@ sequenceDiagram
             else Passes
                 SV->>SV: Challenge.Open(score, reasons, adminNotes)
             end
+        end
+        SV->>DB: Hold the challenge's row, read its status and revision again
+        opt Somebody else decided or changed something meanwhile (D135)
+            A-->>C: 409 Conflict, nothing is saved
         end
         SV->>DB: Save with the required skills (new ones as in flow 3)
         DB-->>SV: Saved
@@ -1888,6 +1901,84 @@ At startup and once a day a job deletes files older than an hour that no row nam
 
 ---
 
+## 22. A Company's Challenge Together With a University
+
+A company's challenge for the students of one partner university is a collaboration of the two (D135). The university is asked once the challenge has passed the check, and students see it only after the university has accepted.
+
+- **Who answers:** the university's lead. Its college representatives read the request. An Admin answers while the university has no active lead, and sees on the home page that such a request waits.
+- **What is answered:** the revision of the text that was read. When the company has changed the challenge meanwhile, the answer is refused with 409, and the page shows the new text.
+- **One at a time:** answering, editing, withdrawing, closing and an Admin's decisions hold the challenge's row, so none of them overlap.
+- **The company, before the first team exists:** it can ask another university, or open the challenge to all students. The university that was asked, or had accepted, is told.
+- **The university, after accepting:** it cannot cancel by itself. It contacts support (flow 11), and an Admin can close the challenge. The page says so before the lead accepts.
+- **Not affected:** a university's own challenge for its students, and challenges that were open before this rule. Those stay open, and no page calls them a collaboration.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor CO as Company
+    actor L as University's lead (or an Admin when there is none)
+    participant A as API
+    participant CS as ChallengeService
+    participant S as CollaborationService
+    participant DB as DbContext
+
+    CO->>A: POST /api/challenges for one university (flow 3)
+    A->>CS: The template rules and the AI check
+    alt The check blocks it, or the AI service is down
+        CS->>DB: Blocked or PendingReview, no request
+        Note over CS,DB: An Admin who approves it sends the request (flow 10)
+    else It passes
+        CS->>DB: PendingUniversity, a Collaboration (Pending), a notification for the lead
+    end
+
+    L->>A: GET /api/challenges/{id}/collaboration
+    A->>S: GetAsync
+    A-->>L: The request, and whether this account can answer it
+    L->>A: GET /api/challenges/{id} (the full challenge with its revision)
+
+    alt Accept
+        L->>A: POST /api/challenges/{id}/collaboration/accept with the revision
+        A->>S: AcceptAsync
+        S->>DB: Begin a transaction and hold the challenge's row
+        alt Not the lead, or an Admin although there is an active lead
+            A-->>L: 403 Forbidden or 409 Conflict
+        else Answered or taken back already, changed since it was read, or being checked again
+            A-->>L: 409 Conflict
+        else Deadline has passed, or the university is no longer a partner
+            A-->>L: 409 Conflict
+        else
+            S->>DB: Accepted, the challenge is Open, a notification for the company, commit
+            A-->>L: 200 OK
+        end
+        Note over CO,L: Card and page show both names. Students of the university form teams (flow 4)
+    else Decline
+        L->>A: POST /api/challenges/{id}/collaboration/decline with the revision and a reason
+        A->>S: DeclineAsync, with the same checks but without the last one
+        S->>DB: Declined, the challenge is DeclinedByUniversity, a notification for the company
+        A-->>L: 200 OK
+    end
+
+    opt Declined, or still waiting
+        CO->>A: PUT /api/challenges/{id} for another university, for all students, or changed for the same one
+        A->>CS: UpdateAsync, with the checks (flow 10)
+        CS->>DB: The old request is Cancelled if it was waiting, a new Collaboration for the other university
+        CO->>A: POST /api/challenges/{id}/withdraw
+        A->>CS: WithdrawAsync
+        CS->>DB: Withdrawn (final), the waiting request is Cancelled, a notification for the lead
+    end
+
+    opt Accepted
+        CO->>A: PUT /api/challenges/{id}
+        A->>CS: The checks again, the acceptance stays
+        CS->>DB: Open with the new text, a notification for the lead
+        L->>A: GET /api/challenges/{id}/collaboration
+        A->>S: The teams (a college representative: those of its college), which have submitted, the winner
+        A-->>L: 200 OK, read only
+    end
+```
+
+---
+
 ## Flow Summary
 
 | # | Flow | Main actor | Entities touched |
@@ -1913,6 +2004,7 @@ At startup and once a day a job deletes files older than an hour that no row nam
 | 19 | A lost phone: two-factor authentication turned off with the password, a code by email and a wait of 48 hours; the link that cancels | Student, evaluator, mail server | `TwoFactorReset`, `TwoFactorEvent`, `EmailConfirmation`, `Account`, `OutgoingEmail` |
 | 20 | Upload, replace, remove and show a photo or a profile background; removal by an Admin | All roles, Admin | `AccountPicture`, `Notification`, `Account` |
 | 21 | Archive, restore and permanently delete an account | Admin | `Account`, the profiles, and everything that belongs to the person |
+| 22 | A company's challenge together with a university: request, accept or decline, another university, withdraw, follow it | Company, the university's lead, Admin | `Collaboration`, `Challenge`, `Notification`, `Team`, `Submission` |
 
 ---
 
@@ -2015,12 +2107,17 @@ Every endpoint of the API, who may call it and the flow above it belongs to. "Wh
 | `GET /api/challenges` | Any signed-in user | 8, 10 | Browse, search and filter what the user may see; `mine=true` for the own organization |
 | `GET /api/challenges/recommended` | Student | 8 | Challenges ranked for the student |
 | `GET /api/challenges/{id}` | Any signed-in user | 3, 10 | One challenge |
-| `POST /api/challenges` | Representative, Evaluator | 3 | Post a challenge |
-| `PUT /api/challenges/{id}` | Representative, Evaluator, Admin | 10 | Edit a challenge |
+| `POST /api/challenges` | Representative, Evaluator | 3, 22 | Post a challenge |
+| `PUT /api/challenges/{id}` | Representative, Evaluator, Admin | 10, 22 | Edit a challenge; for a company's also who it is for, until the first team exists (D135) |
 | `POST /api/challenges/{id}/close` | Representative, Evaluator, Admin | 10 | Close an open one to new submissions; 409 when it is not open (D118) |
+| `POST /api/challenges/{id}/withdraw` | Representative, Evaluator, Admin | 22 | Give up a challenge that waits for a university or was declined; final (D135) |
+| `GET /api/collaborations` | Representative, Admin | 22 | The requests to the own university; for Admins all, with `withoutLead=true` those that an Admin has to answer |
+| `GET /api/challenges/{id}/collaboration` | Representative of the university, Admin | 22 | The last request about a challenge and, once accepted, its teams, their submissions and the winner |
+| `POST /api/challenges/{id}/collaboration/accept` | University lead, Admin without one | 22 | Accept; the challenge opens to the university's students |
+| `POST /api/challenges/{id}/collaboration/decline` | University lead, Admin without one | 22 | Decline with a reason |
 | `PUT /api/challenges/{id}/categories` | Representative, Evaluator, Admin | 3, 10 | Choose its categories |
-| `POST /api/challenges/{id}/unblock` | Admin | 10 | Open a blocked challenge |
-| `PUT /api/challenges/{id}/manual-review` | Admin | 10 | Open or block a challenge that waits for review |
+| `POST /api/challenges/{id}/unblock` | Admin | 10 | Open a blocked challenge, or send it to its university (D135) |
+| `PUT /api/challenges/{id}/manual-review` | Admin | 10 | Open or block a challenge that waits for review; an approved one may go to its university first (D135) |
 | `GET /api/categories` | Any signed-in user | 3 | List categories |
 | `POST /api/categories` | Admin | 3 | Add a category |
 | `PUT /api/categories/{id}` | Admin | 3 | Rename a category |

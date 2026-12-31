@@ -80,7 +80,9 @@ public class StatisticsService(AppDbContext db, ChallengeService challenges, Tea
             TeamRequests: await teams.RepresentationRequestsFor(viewer).CountAsync(t => t.RepresentationStatus == RepresentationStatus.Pending
                 && t.Submissions.Count == 0 && t.Challenge.Status == ChallengeStatus.Open && t.Challenge.Deadline > now, ct), // still forming (D47)
             MajorTransfers: await db.MajorTransfers.CountAsync(t => t.Status == MajorTransferStatus.Pending && t.Student.Account.ArchivedAt == null
-                && t.ToMajor.College.UniversityId == universityId && (all || t.ToMajor.CollegeId == college), ct));
+                && t.ToMajor.College.UniversityId == universityId && (all || t.ToMajor.CollegeId == college), ct),
+            Collaborations: !all ? 0 : await db.Collaborations.CountAsync(c => c.UniversityId == universityId
+                && c.Status == CollaborationStatus.Pending && c.Challenge.Status == ChallengeStatus.PendingUniversity, ct));
     }
 
     private async Task<EvaluatorStatistics> EvaluatorAsync(Viewer viewer, CancellationToken ct)
@@ -99,7 +101,8 @@ public class StatisticsService(AppDbContext db, ChallengeService challenges, Tea
         var waiting = new WaitingStatistics(
             IdApplications: await db.StudentVerifications.CountAsync(v => v.Method == VerificationMethod.StudentIdProof && v.Status == VerificationStatus.Pending, ct),
             Challenges: await db.Challenges.CountAsync(c => c.Status == ChallengeStatus.PendingReview, ct),
-            SupportThreads: await db.SupportThreads.CountAsync(t => t.Status == SupportThreadStatus.Open && t.AssignedAdminId == null, ct));
+            SupportThreads: await db.SupportThreads.CountAsync(t => t.Status == SupportThreadStatus.Open && t.AssignedAdminId == null, ct),
+            Collaborations: await db.Collaborations.CountAsync(CollaborationService.WaitsForAdmin, ct));
         var totals = new TotalStatistics(
             Students: await db.Students.CountAsync(s => s.Account.ArchivedAt == null, ct),
             Universities: await db.Organizations.CountAsync(o => o.Type == OrganizationType.University, ct),

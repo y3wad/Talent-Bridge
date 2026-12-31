@@ -10,13 +10,15 @@ public sealed record RepresentativeStatistics(int OpenChallenges, int DecidedCha
 
 public sealed record JobOfferStatistics(int Sent, int Accepted);
 
-public sealed record UniversityStatistics(int Students, int TeamRequests, int MajorTransfers);
+/// <summary>Collaborations: companies' requests that wait for the lead representative (D135), 0 for a college's.</summary>
+public sealed record UniversityStatistics(int Students, int TeamRequests, int MajorTransfers, int Collaborations = 0);
 
 public sealed record EvaluatorStatistics(int ToEvaluate, int Evaluated, int WithoutResult);
 
 public sealed record AdminStatistics(WaitingStatistics Waiting, TotalStatistics Totals, IReadOnlyList<WeekStatistics> Weeks);
 
-public sealed record WaitingStatistics(int IdApplications, int Challenges, int SupportThreads);
+/// <summary>Collaborations: companies' requests to universities without an active lead representative, which an Admin answers (D135).</summary>
+public sealed record WaitingStatistics(int IdApplications, int Challenges, int SupportThreads, int Collaborations = 0);
 
 public sealed record TotalStatistics(int Students, int Universities, int Companies, int Challenges, int Submissions);
 

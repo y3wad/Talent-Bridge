@@ -40,7 +40,8 @@ public record JobOfferStatistics(int Sent, int Accepted);
 /// <param name="Students">Of the university; for a college representative, of the college.</param>
 /// <param name="TeamRequests">Teams that wait for an answer about representing the university, while it can still be given.</param>
 /// <param name="MajorTransfers">Transfers that wait for this representative.</param>
-public record UniversityStatistics(int Students, int TeamRequests, int MajorTransfers);
+/// <param name="Collaborations">Companies' requests that wait for this representative (D135): 0 for a college's, who only read them.</param>
+public record UniversityStatistics(int Students, int TeamRequests, int MajorTransfers, int Collaborations);
 
 /// <param name="ToEvaluate">Submissions that nobody has scored yet, although scoring has started.</param>
 /// <param name="Evaluated">Submissions this evaluator has scored.</param>
@@ -55,7 +56,8 @@ public record AdminStatistics(WaitingStatistics Waiting, TotalStatistics Totals,
 /// <param name="IdApplications">ID applications to review.</param>
 /// <param name="Challenges">Challenges in the review queue.</param>
 /// <param name="SupportThreads">Open threads that no Admin has taken.</param>
-public record WaitingStatistics(int IdApplications, int Challenges, int SupportThreads);
+/// <param name="Collaborations">Companies' requests to universities without an active lead, which an Admin answers (D135).</param>
+public record WaitingStatistics(int IdApplications, int Challenges, int SupportThreads, int Collaborations);
 
 public record TotalStatistics(int Students, int Universities, int Companies, int Challenges, int Submissions);
 

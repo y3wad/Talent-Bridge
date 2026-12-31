@@ -96,7 +96,7 @@ public class StudentProfileTests(ApiFactory api) : ApiTest(api)
         var (other, _) = await CreatePartnerUniversity();
         var rep = await AddRepresentative(await CreateCompany());
         await CreateOpenChallenge(rep, ChallengeBody(skills: ["Python", "Falconry"]));
-        await CreateOpenChallenge(rep, ChallengeBody(visibility: "University", targetUniversityId: other, skills: ["Pharmacology"]));
+        await CreateCollaboration(rep, ChallengeBody(visibility: "University", targetUniversityId: other, skills: ["Pharmacology"]));
         var closed = await CreateOpenChallenge(rep, ChallengeBody(skills: ["Java"]));
         Expect(await Post($"/api/challenges/{closed}/close", null, rep), 200);
 

@@ -36,14 +36,21 @@ public class ChallengesController(ChallengeService challenges, RecommendationSer
     public Task<IActionResult> Get(Guid id, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await challenges.GetAsync(v, id, ct), Ok), ct);
 
-    /// <summary>Post a challenge from the template (UC7). The response shows whether it is Open, Blocked (with reasons) or PendingReview.</summary>
+    /// <summary>
+    /// Post a challenge from the template (UC7). The response shows whether it is Open, Blocked (with reasons), PendingReview,
+    /// or PendingUniversity: a company's challenge for one university opens when that university accepts (D135).
+    /// </summary>
     [HttpPost]
     [Authorize(Roles = Posters)]
     public Task<IActionResult> Create(ChallengeRequest request, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await challenges.CreateAsync(v, request, ct),
             created => CreatedAtAction(nameof(Get), new { id = created.Id }, created)), ct);
 
-    /// <summary>Edit a challenge (UC8). Every edit by the posting organization is checked again; an Admin edit opens it without checks, and Admins may also edit a closed challenge (D62).</summary>
+    /// <summary>
+    /// Edit a challenge (UC8). Every edit by the posting organization is checked again; an Admin edit opens it without checks, and Admins may also edit a closed challenge (D62).
+    /// Neither replaces the university's answer (D135): another university gets a new request, and one that has accepted is told about the change.
+    /// 409 when a company's challenge has teams and would go to other students.
+    /// </summary>
     [HttpPut("{id:guid}")]
     [Authorize(Roles = Managers)]
     public Task<IActionResult> Update(Guid id, ChallengeRequest request, CancellationToken ct) =>
@@ -55,19 +62,25 @@ public class ChallengesController(ChallengeService challenges, RecommendationSer
     public Task<IActionResult> Close(Guid id, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await challenges.CloseAsync(v, id, ct), Ok), ct);
 
+    /// <summary>Give up a challenge that waits for a university or that it declined (UC71, D135). The posting organization or an Admin. It cannot be undone; an open challenge is closed instead.</summary>
+    [HttpPost("{id:guid}/withdraw")]
+    [Authorize(Roles = Managers)]
+    public Task<IActionResult> Withdraw(Guid id, CancellationToken ct) =>
+        WithViewer(async v => this.ToActionResult(await challenges.WithdrawAsync(v, id, ct), Ok), ct);
+
     /// <summary>Choose the challenge's categories, for example when the classifier was unsure. The posting organization or an Admin (D62).</summary>
     [HttpPut("{id:guid}/categories")]
     [Authorize(Roles = Managers)]
     public Task<IActionResult> SetCategories(Guid id, SetCategoriesRequest request, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await challenges.SetCategoriesAsync(v, id, request, ct), Ok), ct);
 
-    /// <summary>Admin: open a challenge the AI blocked by mistake (UC35).</summary>
+    /// <summary>Admin: open a challenge the AI blocked by mistake (UC35). A company's challenge for one university goes to that university, unless it has accepted (D135).</summary>
     [HttpPost("{id:guid}/unblock")]
     [Authorize(Roles = Roles.Admin)]
     public Task<IActionResult> Unblock(Guid id, CancellationToken ct) =>
         WithViewer(async v => this.ToActionResult(await challenges.UnblockAsync(v, id, ct), Ok), ct);
 
-    /// <summary>Admin: open or block a PendingReview challenge by hand while the AI service is unavailable (UC35).</summary>
+    /// <summary>Admin: open or block a PendingReview challenge by hand while the AI service is unavailable (UC35). An approved challenge for one university goes to that university, unless it has accepted (D135).</summary>
     [HttpPut("{id:guid}/manual-review")]
     [Authorize(Roles = Roles.Admin)]
     public Task<IActionResult> ManualReview(Guid id, ManualReviewRequest request, CancellationToken ct) =>

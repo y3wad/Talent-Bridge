@@ -35,7 +35,16 @@ public enum NotificationKind
     SolutionsToScore,
     /// <summary>To the owner: an Admin removed the photo or the background of the profile (D124). No title.</summary>
     PhotoRemoved,
-    BackgroundRemoved
+    BackgroundRemoved,
+    /// <summary>To a university's lead: a company's request, a new text of a challenge it was asked about, or the end of either (D135). Title and target: the challenge; name: the company.</summary>
+    CollaborationRequested,
+    CollaborationChanged,
+    CollaborationCancelled,
+    CollaborationEnded,
+    /// <summary>To whoever posted the challenge: an Admin approved it and it now waits for the university, or the university's answer (D135). Title and target: the challenge; name: the university.</summary>
+    ChallengeAtUniversity,
+    CollaborationAccepted,
+    CollaborationDeclined
 }
 
 /// <summary>

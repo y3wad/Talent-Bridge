@@ -5,7 +5,7 @@ namespace TalentBridge.Api;
 // The backend's answers for challenges (backend/Challenges/ChallengeDtos.cs). A test compares the values of the enums
 // here and in TeamDtos.cs and SubmissionDtos.cs with the backend's.
 
-public enum ChallengeStatus { Draft, PendingReview, Open, Blocked, Closed, Archived }
+public enum ChallengeStatus { Draft, PendingReview, Open, Blocked, Closed, Archived, PendingUniversity, DeclinedByUniversity, Withdrawn }
 public enum ChallengeVisibility { Public, University }
 public enum ChallengeDifficulty { Beginner, Intermediate, Advanced }
 
@@ -23,6 +23,10 @@ public sealed record NamedOption(int Id, string Name);
 public sealed record ModerationInfo(double? QualityScore, string? QualityReasons, DateTime? QualityCheckedAt, int? ModeratedByAdminId,
     DateTime? ModeratedAt, string? AdminNotes);
 
+/// <summary>
+/// <see cref="Collaboration"/>: a company's request to the university (D135). A company's challenge for one university without it
+/// was open before universities were asked, or nobody has been asked yet. <see cref="HasTeams"/> is there for those who manage it.
+/// </summary>
 public sealed record ChallengeResponse(
     Guid Id,
     string Title,
@@ -46,7 +50,10 @@ public sealed record ChallengeResponse(
     Guid? CompletedByTeamId,
     IReadOnlyList<CategoryRef> Categories,
     IReadOnlyList<string> Skills,
-    ModerationInfo? Moderation = null)
+    ModerationInfo? Moderation = null,
+    CollaborationInfo? Collaboration = null,
+    int Revision = 1,
+    bool? HasTeams = null)
 {
     /// <summary>Teams can still be formed and solutions sent.</summary>
     public bool IsRunning(DateTime utcNow) => Status == ChallengeStatus.Open && Deadline > utcNow;

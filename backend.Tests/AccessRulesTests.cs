@@ -71,9 +71,14 @@ public class AccessRulesTests(ApiFactory api) : ApiTest(api)
         PUT api/challenges/{id} | Representative, Evaluator, Admin
         PUT api/challenges/{id}/categories | Representative, Evaluator, Admin
         POST api/challenges/{id}/close | Representative, Evaluator, Admin
+        GET api/challenges/{id}/collaboration | Representative, Admin
+        POST api/challenges/{id}/collaboration/accept | Representative, Admin
+        POST api/challenges/{id}/collaboration/decline | Representative, Admin
         PUT api/challenges/{id}/manual-review | Admin
         POST api/challenges/{id}/unblock | Admin
+        POST api/challenges/{id}/withdraw | Representative, Evaluator, Admin
         GET api/challenges/recommended | Student
+        GET api/collaborations | Representative, Admin
         POST api/colleges/{collegeId}/majors | Representative, Admin
         DELETE api/colleges/{collegeId}/majors/{majorId} | Representative, Admin
         PUT api/colleges/{collegeId}/majors/{majorId} | Representative, Admin
@@ -274,6 +279,8 @@ public class AccessRulesTests(ApiFactory api) : ApiTest(api)
         var forming = await CreateTeam(leader, running, member);
         var invitation = (await Done(Post($"/api/teams/{forming}/invitations", new { email = invited.Email }, leader)))["id"].GetInt32();
         await Done(Post($"/api/teams/{forming}/representation", null, leader));
+        // The company's request to the first university, which nobody has answered yet
+        var asked = (await Done(PostChallenge(repA, ChallengeBody("Asked", "University", u1))))["id"].GetGuid();
         // A finished challenge of the company and one of the first college, each with a solution, a score, a reward
         var ofCompany = await Finished(repA, evaluatorA, leader, member);
         var ofCollege = await Finished(rep1, evaluator1, leader, member);
@@ -301,6 +308,8 @@ public class AccessRulesTests(ApiFactory api) : ApiTest(api)
             new("api/colleges/", new() { ["collegeId"] = $"{c1}", ["majorId"] = $"{m1}" }, repB, otherLead, otherRep, rep2),
             new("api/challenges/{(id|challengeId)}", new() { ["id"] = $"{running}", ["challengeId"] = $"{running}", ["team"] = $"{forming}" }, repB, otherLead, evaluatorB, otherEvaluator, stranger, classmate),
             new("api/challenges/{(id|challengeId)}", new() { ["id"] = ofCollege["challenge"], ["challengeId"] = ofCollege["challenge"], ["team"] = ofCollege["team"] }, repA, otherLead, rep2, evaluatorA, otherEvaluator, evaluator2, stranger, classmate),
+            new("api/challenges/{(id|challengeId)}", new() { ["id"] = $"{asked}", ["challengeId"] = $"{asked}" }, repB, otherLead, otherRep, evaluatorB, otherEvaluator, stranger, classmate),
+            new("api/challenges/{id}/(collaboration/|withdraw)", Id(asked), rep1, rep2), // of the university that was asked, but not its lead
             new("api/(submissions|evaluations)/{", Submission(ofCompany), repB, otherLead, lead, evaluatorB, otherEvaluator, stranger, classmate),
             new("api/(submissions|evaluations)/{", Submission(ofCollege), repA, otherLead, rep2, evaluatorA, otherEvaluator, evaluator2, stranger, classmate),
             new("api/job-offers/{", Id(offer), repB, lead, evaluatorB, evaluator1, stranger, classmate, member),

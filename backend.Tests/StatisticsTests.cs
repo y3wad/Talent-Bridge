@@ -106,9 +106,9 @@ public class StatisticsTests(ApiFactory api) : ApiTest(api)
 
         foreach (var (who, open, people) in new[]
         {
-            (lead, 2, "students 3, teamRequests 1, majorTransfers 1"),
-            (repA, 1, "students 1, teamRequests 1, majorTransfers 0"), // it asked for the transfer, the other college decides
-            (repB, 1, "students 1, teamRequests 0, majorTransfers 1"),
+            (lead, 2, "students 3, teamRequests 1, majorTransfers 1, collaborations 0"),
+            (repA, 1, "students 1, teamRequests 1, majorTransfers 0, collaborations 0"), // it asked for the transfer, the other college decides
+            (repB, 1, "students 1, teamRequests 0, majorTransfers 1, collaborations 0"),
         })
         {
             var numbers = await Numbers(who);
@@ -119,7 +119,7 @@ public class StatisticsTests(ApiFactory api) : ApiTest(api)
 
         await Submit(lina, ofA, team);
         await EndByDeadline(ofA);
-        Same("students 3, teamRequests 0, majorTransfers 1", (await Numbers(lead)).GetProperty("university")); // too late for an answer
+        Same("students 3, teamRequests 0, majorTransfers 1, collaborations 0", (await Numbers(lead)).GetProperty("university")); // too late for an answer
         Same("toEvaluate 1, evaluated 0, withoutResult 1", await Numbers(evaluatorA));
         Same("toEvaluate 0, evaluated 0, withoutResult 0", await Numbers(await AddEvaluator(uni, repB)));
         Assert.Equal(1, (await Numbers(lead)).GetProperty("toEvaluate").GetInt32());
@@ -156,7 +156,7 @@ public class StatisticsTests(ApiFactory api) : ApiTest(api)
         }
 
         var numbers = await Numbers(admin);
-        Same("idApplications 1, challenges 1, supportThreads 1", numbers.GetProperty("waiting"));
+        Same("idApplications 1, challenges 1, supportThreads 1, collaborations 0", numbers.GetProperty("waiting"));
         Same("students 4, universities 1, companies 1, challenges 2, submissions 1", numbers.GetProperty("totals"));
         var weeks = numbers.GetProperty("weeks").EnumerateArray().ToList();
         Assert.Equal(Enumerable.Range(0, 12).Select(w => sunday.AddDays(-77 + 7 * w).ToString("yyyy-MM-dd")), weeks.Select(w => w.GetProperty("start").GetString()));

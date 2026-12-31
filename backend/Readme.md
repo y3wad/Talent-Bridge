@@ -657,7 +657,7 @@ The API tests in `backend.Tests` run the real HTTP pipeline against a separate d
 dotnet test backend.Tests
 ```
 
-Run it from the repository root. A full run takes about ten minutes (389 tests on 30 December 2026).
+Run it from the repository root. A full run takes 10 to 20 minutes (460 tests on 31 December 2026).
 
 Parts of it can run at the same time, each with its own database. Build once, then start each part in its own terminal with `TALENTBRIDGE_TEST_PART` set to a different value (letters and digits), for example `1`:
 

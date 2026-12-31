@@ -59,6 +59,18 @@ classDiagram
         Blocked
         Closed
         Archived
+        PendingUniversity
+        DeclinedByUniversity
+        Withdrawn
+    }
+
+    class CollaborationStatus {
+        <<enumeration>>
+        Pending
+        Accepted
+        Declined
+        Cancelled
+        Ended
     }
 
     class ChallengeDifficulty {
@@ -160,6 +172,13 @@ classDiagram
         SolutionsToScore
         PhotoRemoved
         BackgroundRemoved
+        CollaborationRequested
+        CollaborationChanged
+        CollaborationCancelled
+        CollaborationEnded
+        ChallengeAtUniversity
+        CollaborationAccepted
+        CollaborationDeclined
     }
 
     class PictureKind {
@@ -338,6 +357,7 @@ classDiagram
         +ICollection~College~ Colleges
         +ICollection~Challenge~ PostedChallenges
         +ICollection~Challenge~ TargetedChallenges
+        +ICollection~Collaboration~ Collaborations
         +ICollection~Team~ Teams
         +ICollection~JobOffer~ JobOffers
     }
@@ -517,6 +537,8 @@ classDiagram
         +int? ModeratedByAdminId
         +DateTime? ModeratedAt
         +DateTime CreatedAt
+        +int Revision
+        +bool OpenedBeforeCollaborations
         --
         +Organization PostedByOrganization
         +Account PostedBy
@@ -528,7 +550,11 @@ classDiagram
         +ICollection~ChallengeSkill~ RequiredSkills
         +ICollection~Submission~ Submissions
         +ICollection~Team~ Teams
+        +ICollection~Collaboration~ Collaborations
         --
+        +IsOver bool
+        +NeedsUniversity bool
+        +CurrentCollaboration Collaboration?
         +MarkCompleted(Guid teamId) void
         +Block(double score, string reasons, string? adminNotes) void
         +Open(double score, string? reasons, string? adminNotes) void
@@ -537,7 +563,31 @@ classDiagram
         +OpenByAdmin(int adminId) void
         +BlockByAdmin(int adminId, string reasons) void
         +EditByAdmin(int adminId) void
+        +MarkEdited() void
+        +ChangeAudience(ChallengeVisibility visibility, int? targetUniversityId) Collaboration?
+        +AcceptCollaboration(string byEmail) void
+        +DeclineCollaboration(string byEmail, string reason) void
+        +Withdraw() Collaboration?
+        +TakeNews() CollaborationNews
         +Close() void
+    }
+
+    class Collaboration {
+        +int Id
+        +Guid ChallengeId
+        +int UniversityId
+        +CollaborationStatus Status
+        +string Title
+        +int Revision
+        +DateTime RequestedAt
+        +string? DecidedByEmail
+        +DateTime? DecidedAt
+        +string? DeclineReason
+        +DateTime? EndedAt
+        --
+        +Challenge Challenge
+        +Organization University
+        +Account? DecidedBy
     }
 
     class ChallengeCategory {
@@ -815,6 +865,8 @@ classDiagram
     Student "1" o-- "0..*" TeamInvitation : receives
     TeamInvitation ..> TeamInvitationStatus
 
+    Challenge "1" *-- "0..*" Collaboration : "asks for"
+    Organization "1" o-- "0..*" Collaboration : "is asked"
     Challenge "1" *-- "0..*" ChallengeCategory : has
     Challenge "1" *-- "0..*" ChallengeSkill : requires
     Category "1" o-- "0..*" ChallengeCategory : groups
@@ -843,6 +895,7 @@ classDiagram
     Challenge ..> ChallengeVisibility
     Challenge ..> ChallengeStatus
     Challenge ..> ChallengeDifficulty
+    Collaboration ..> CollaborationStatus
     TeamMember ..> MemberRole
     Submission ..> SubmissionStatus
     Reward ..> RewardType
@@ -879,7 +932,8 @@ classDiagram
 | `Skill` | `Skills` | `Id` (int) | A skill used on student profiles and in challenge requirements. The list starts with common skills of every field; challenges add to it, students do not (D102). |
 | `StudentSkill` | `StudentSkills` | `(StudentEmail, SkillId)` | Links a student to a skill, at most 20 per student. Only the student sees them (D102). |
 | `Category` | `Categories` | `Id` (int) | A category (major) that challenges are classified into. |
-| `Challenge` | `Challenges` | `Id` (Guid) | A real-world problem posted by a company or university (`Public` or `University`), following the challenge template. Can be `Blocked` by the low-effort check. `CompletedByTeamId` stays null until a winner is selected. |
+| `Challenge` | `Challenges` | `Id` (Guid) | A real-world problem posted by a company or university (`Public` or `University`), following the challenge template. Can be `Blocked` by the low-effort check. A company's challenge for one university opens only when that university has accepted (D135). `CompletedByTeamId` stays null until a winner is selected. |
+| `Collaboration` | `Collaborations` | `Id` (int) | Child of `Challenge`: a company's request to a partner university to run the challenge together, with the answer (D135). Changes only through `Challenge`. |
 | `ChallengeCategory` | `ChallengeCategories` | `(ChallengeId, CategoryId)` | One category of a challenge, with the classifier's score. A challenge can have several. |
 | `ChallengeSkill` | `ChallengeSkills` | `(ChallengeId, SkillId)` | A skill a challenge requires. |
 | `Team` | `Teams` | `Id` (Guid) | Aggregate root for a group of students (1 or more members) formed for one challenge (D46). Owns its `TeamMember` and `TeamInvitation` rows. Can ask to represent its university, which a university representative approves (D47). |
@@ -902,10 +956,11 @@ classDiagram
 Several entities have more than one relationship with the same type, so explicit Fluent API configuration is required so EF Core does not confuse foreign keys:
 - `Organization.PostedChallenges` $\leftrightarrow$ `Challenge.PostedByOrganization` (`PostedByOrganizationId`, required)
 - `Organization.TargetedChallenges` $\leftrightarrow$ `Challenge.TargetUniversity` (`TargetUniversityId`, optional)
+- `Organization.Collaborations` $\leftrightarrow$ `Collaboration.University` (`UniversityId`, required, `DeleteBehavior.Restrict`), and `Challenge.Collaborations` $\leftrightarrow$ `Collaboration.Challenge` (`ChallengeId`, required, `DeleteBehavior.Cascade`; D135)
 - `Team.CompletedChallenges` $\leftrightarrow$ `Challenge.CompletedByTeam` (`CompletedByTeamId`, optional, `DeleteBehavior.Restrict`)
 - `Team.Challenge` $\leftrightarrow$ `Challenge.Teams` (`ChallengeId`, required, `DeleteBehavior.Restrict`, D46)
 - `Submission.Members` $\leftrightarrow$ `SubmissionMember.Submission` (`SubmissionId`, `DeleteBehavior.Cascade`, D46)
-- `Account` is referenced by `Challenge.PostedBy`, `JobOffer.SentBy`, `SupportThread.OpenedBy`, `SupportMessage.Sender` and `Team.RepresentationDecidedBy`, besides the four profiles.
+- `Account` is referenced by `Challenge.PostedBy`, `JobOffer.SentBy`, `SupportThread.OpenedBy`, `SupportMessage.Sender`, `Team.RepresentationDecidedBy` and `Collaboration.DecidedBy`, besides the four profiles.
 - `Admin` is referenced by `StudentVerification.ReviewedBy`, `Challenge.ModeratedBy`, `Reward.UpdatedBy` and `SupportThread.AssignedAdmin`.
 
 ### 2. Primary Keys
@@ -941,13 +996,26 @@ modelBuilder.Entity<TeamMember>()
 ### 5. Challenge Moderation
 - Every post and every content edit first runs the template rules in the backend (D41: required skill, description of at least 40 words, goals of at least 15 words, at least 2 objectives of at least 5 words, at least 2 evaluation criteria, no placeholder text, no text repeated across sections), then the AI classification and low-effort check. A rule failure blocks the challenge with score 0 and the rule reasons, even when the AI service is down.
 - `Block(score, reasons, adminNotes)` sets `Status` to `Blocked` and stores the check result. A blocked challenge is hidden from students but never deleted.
-- `Open(score, reasons, adminNotes)` is called after a passing check. It stores the check result and sets `Status` to `Open`.
+- `Open(score, reasons, adminNotes)` is called after a passing check. It stores the check result and sets `Status` to `Open`, or to `PendingUniversity` when a university has to accept first (below).
 - `AdminNotes` holds notes from the check that only Admins see, such as a near match with another organization's challenge (D60).
-- `Unblock(adminId)` is the Admin override for a blocked challenge. It sets `Status` to `Open`.
-- If the AI service is unavailable (for example during a mass failure), `MarkPendingReview()` hides the new or edited challenge in `PendingReview`. Admins then check it by hand: `OpenByAdmin(adminId)` opens it, and `BlockByAdmin(adminId, reasons)` blocks it.
+- `Unblock(adminId)` is the Admin override for a blocked challenge. It approves the text like a passing check.
+- If the AI service is unavailable (for example during a mass failure), `MarkPendingReview()` hides the new or edited challenge in `PendingReview`. Admins then check it by hand: `OpenByAdmin(adminId)` approves it, and `BlockByAdmin(adminId, reasons)` blocks it.
 - Every Admin decision records `ModeratedByAdminId` and `ModeratedAt`.
-- `EditByAdmin(adminId)` is called after an Admin edits the challenge (D62). No checks run: a challenge that is not closed or archived becomes `Open`, a closed or archived one keeps its status, and the Admin is recorded.
+- `EditByAdmin(adminId)` is called after an Admin edits the challenge (D62). No checks run: a challenge that is not closed, archived or withdrawn is approved, one that is keeps its status, as does one that the university declined, and the Admin is recorded.
 - `Close()` closes the challenge to new submissions. The posting organization or an Admin can close it, only while it is `Open`: a blocked challenge, or one that waits for a review, throws and the API answers 409 (D118), because every representative and evaluator can read a closed public one (D36). A closed or archived challenge cannot be edited or checked again by the organization; only Admins can still edit it (D62).
+
+**A challenge together with a university (D135).** A company's challenge for one university (`NeedsUniversity`) opens only once that university has accepted:
+
+- **Every approval of the text goes through one private method, `Pass()`:** the AI check, an Admin's unblocking, manual check and edit. It opens a challenge that needs no university. Otherwise it adds a `Pending` `Collaboration` and sets `PendingUniversity`. If the university has been asked already, or has accepted, it only gives that request the new text, and the status is `PendingUniversity` or `Open`. So no Admin can skip the university's answer. Load the challenge with `.Include(c => c.Collaborations)` before any of these.
+- **`CurrentCollaboration`** is the last request to the university the challenge is for now, if it is pending, accepted or declined.
+- **`Revision`** counts the changes of the text (`MarkEdited()`). An answer names the revision that was read. An older one is refused with 409.
+- **`AcceptCollaboration`** opens the challenge, `DeclineCollaboration` needs a reason and sets `DeclinedByUniversity`. Neither can be undone. A university cannot leave a collaboration by itself: it contacts support, and an Admin can close the challenge.
+- **`ChangeAudience`** is used when the challenge goes to another university or to all students. It ends the request (`Cancelled`) or the collaboration (`Ended`); the new university gets a request of its own. `ChallengeService` allows it for a company's challenge, also for an Admin, only before the first team exists and while the challenge has not ended, and with a deadline in the future.
+- **Asking the same university again** after a no needs a changed text (`ChallengeService` compares the revisions). It happens when the company saves the challenge again, never by an Admin's edit.
+- **`Withdraw()`** gives up a challenge that waits for a university or was declined. It is final, and only the company and Admins see it afterwards.
+- **`OpenedBeforeCollaborations`** marks challenges that were open before this rule. They stay open, also after an edit, and count as challenges for one university, not as collaborations.
+- **`TakeNews()`** says whether the university has to be told about a request or a new text. The service asks when it saves.
+- A university's own challenge for its own students needs no request.
 
 ### 6. Submission Status
 `Submission` changes status only through its methods: `StartReview()` (`Submitted` → `UnderReview`), `MarkEvaluated()` (→ `Evaluated`), `MarkWinner()` (`Evaluated` → `Winner`), `MarkNotSelected()` (`Evaluated` → `NotSelected`: valid, did not win) and `Reject(feedback)` (before the result → `Rejected`: invalid, with optional `RejectionFeedback`; D49). `Submission.Decided` (`Winner`, `NotSelected`, `Rejected`) is the result, and `Submission.Participation` (`Winner`, `NotSelected`) counts on profiles. `UpdateSolution(url)` replaces the link only while the status is `Submitted`; the service also checks that the challenge is still open (D43). `UpdateRejectionFeedback(feedback)` adds or changes the feedback of a rejected submission afterwards. Each method refuses a transition that is not allowed.
@@ -956,13 +1024,13 @@ modelBuilder.Entity<TeamMember>()
 `StudentVerification.VerifiedByEmailDomain(email, fullName, organizationId)` creates the `Verified` history row for a partner registration. `ApplyWithProof(...)` creates a `Pending` ID proof application with either a listed university or a typed name, never both; `RecordAiCheck` stores the AI flag (D53). The application may name a major of the listed university (`majorId`, never with a typed name); the Admin checks it against the ID image and may correct it at approval, and the final major is kept on the row and given to the student (D56). `Approve(adminId, organizationId, note)` and `Reject(adminId, note)` work only on a `Pending` attempt. They set `Status`, `ReviewedByAdminId`, `ReviewNote` and `ReviewedAt`; a rejection needs a note, an approval may have one, and `organizationId` is the university the Admin linked or the one created from the typed name (D53). `Approve` clears `PasswordHash` after the service moves it to the new `Account`. A rejected attempt keeps it, so the applicant can log in to see the result, until the retention job calls `MarkProofDeleted`, which sets `ProofDeletedAt` and clears the hash once the image is deleted. The service creates the `Account`, `Student` and (if needed) the `Organization` in the same transaction as `Approve`, with the application row locked. An Admin can delete a `Rejected` attempt permanently, with its image and the emails that belong to it; a `Pending` or `Verified` one cannot be deleted this way (D132).
 
 ### 8. Enum-to-String Conversions
-All C# enums (`AccountRole`, `OrganizationType`, `VerificationMethod`, `VerificationStatus`, `ChallengeVisibility`, `ChallengeStatus`, `ChallengeDifficulty`, `MemberRole`, `TeamInvitationStatus`, `RepresentationStatus`, `SubmissionStatus`, `RewardType`, `JobOfferStatus`, `SupportThreadStatus`, `MajorTransferStatus`, `TwoFactorEventKind`, `EmailCodePurpose`, `NotificationKind`, `OutgoingEmailKind`, `PictureKind`) are persisted as strings in PostgreSQL using `.HasConversion<string>()`. The database holds the member name exactly as written in C# (for example `Leader`), which keeps raw records human-readable.
+All C# enums (`AccountRole`, `OrganizationType`, `VerificationMethod`, `VerificationStatus`, `ChallengeVisibility`, `ChallengeStatus`, `ChallengeDifficulty`, `MemberRole`, `TeamInvitationStatus`, `RepresentationStatus`, `SubmissionStatus`, `RewardType`, `JobOfferStatus`, `SupportThreadStatus`, `MajorTransferStatus`, `TwoFactorEventKind`, `EmailCodePurpose`, `NotificationKind`, `OutgoingEmailKind`, `PictureKind`, `CollaborationStatus`) are persisted as strings in PostgreSQL using `.HasConversion<string>()`. The database holds the member name exactly as written in C# (for example `Leader`), which keeps raw records human-readable.
 
 ### 9. Email Keys and Cascading Updates
 Because `Account.Email` and `Student.Email` are keys and foreign keys in several tables, normalize emails (trim, lowercase) before saving. EF Core has no fluent setting for `ON UPDATE CASCADE`, so add it to the migration SQL for the foreign keys that reference `Accounts.Email` or `Students.Email`. The full list is in `DATABASE_V2.md`.
 
 ### 10. Delete Behavior (Composition vs. Aggregation)
-- **Cascade Delete (`*--`):** Dependent child entities that have no standalone lifecycle: `TeamMember` and `TeamInvitation` with their `Team`, `SubmissionMember` with its `Submission`, `StudentSkill` with its `Student`, `ChallengeCategory` and `ChallengeSkill` with their `Challenge`, `JobOfferRecipient` with its `JobOffer`, `SupportMessage` with its `SupportThread`, and `RefreshToken`, `TwoFactorRecoveryCode`, `TwoFactorReset`, `Notification` and `AccountPicture` with their `Account`. `RefreshToken.ReplacedByToken` is set to null when the replacing token is deleted.
+- **Cascade Delete (`*--`):** Dependent child entities that have no standalone lifecycle: `TeamMember` and `TeamInvitation` with their `Team`, `SubmissionMember` with its `Submission`, `StudentSkill` with its `Student`, `ChallengeCategory`, `ChallengeSkill` and `Collaboration` with their `Challenge`, `JobOfferRecipient` with its `JobOffer`, `SupportMessage` with its `SupportThread`, and `RefreshToken`, `TwoFactorRecoveryCode`, `TwoFactorReset`, `Notification` and `AccountPicture` with their `Account`. `RefreshToken.ReplacedByToken` is set to null when the replacing token is deleted.
 - **Restrict / SetNull (`o--`):** Historical and audit-sensitive records, such as `Submission`, `Evaluation`, `StudentVerification`, `JobOffer`, `SupportThread` and `TwoFactorEvent`, use `DeleteBehavior.Restrict` so deleting a `Team`, `Student`, `Evaluator` or `Admin` does not erase historical data. A permanently deleted account with such records keeps its row and its profile, for the name (D130). `Challenge.CompletedByTeam` also uses `Restrict`, so a team that won a challenge cannot be deleted without resolving that link first.
 - **Rewards:** `Reward` uses `Restrict` and is never deleted by cascade. Rewards stay with their submission after the challenge is finished. Only an `Admin` (TalentBridge site moderators and managers) can change or delete a reward, through an explicit override in the API (D52): `UpdateByAdmin` applies the same rules as granting and records the Admin and the time; any reward can be deleted, including a winner's last one, and an offer attached to a deleted reward is kept as an offer on its own. The constructor checks the description and the amount rule (`Reward.AmountError`).
 
@@ -970,6 +1038,9 @@ Because `Account.Email` and `Student.Email` are keys and foreign keys in several
 - Only verified students get an `Account` and a `Student` row.
 - A student registers through `EmailDomain` only for a partner university, and through `StudentIdProof` only when the email domain matches no partner university and the email has no account or `Pending` application.
 - Only students of the target partner university can see a `University` challenge.
+- Before a university has accepted, its representatives can read the company's challenge; its evaluators and students cannot. The lead answers; an Admin only while the university has no active lead. Nobody accepts after the deadline, or for a university that is no longer a partner; declining still works (D135).
+- Once accepted, the university's representatives follow the challenge without changing anything: the number of teams, how many have submitted, and the winner. The lead and Admins see every team with its members, a college's representative the teams whose leader studies in that college. Links to solutions, scores and feedback stay with the company (D135).
+- A collaboration is shown to students and others only as "accepted". Whether a challenge waits for a university, or was declined and why, is seen by the company, that university's representatives and Admins (D135).
 - A team is formed for one challenge and a student is in at most one team per challenge (D46). The team submits once, to its own challenge, only while it is `Open` and before the deadline. Every member must be eligible (for a `University` challenge, all members are students of the target university), and the team size must fit the challenge's optional limits (D43, D44). Members are fixed from submission to result and recorded with the submission (D46).
 - Only a university's lead, or a representative of the college of the team leader's major, sees and decides a team's request to represent the university (D47, D66).
 - Only the posting organization's evaluators can evaluate its challenges, reject submissions, select the winner and grant rewards; at a university, only those of the challenge's college (D64).
@@ -993,7 +1064,7 @@ Because `Account.Email` and `Student.Email` are keys and foreign keys in several
 - Representatives are renamed by those who may add them: Admins, and a university's lead for its college representatives, not for the lead (D107).
 - Numbers on the home pages (D105): `StatisticsService` counts in the database when asked, with the same scope rules as the lists, and stores nothing. An answer is kept in memory for one minute per account; all Admins share one. A submission waits for a score when nobody has scored it and the review window is open (D48). A week starts on Sunday, in UTC.
 
-- **Who is told (D104):** a student: an invitation, the answers to their own, the decision about representing the university (every member), the result of a submission (the members recorded in it), a job offer or its withdrawal, a change of major. Whoever posted a challenge: an Admin opened or blocked it; when that account is disabled, the representatives who manage it. Whoever sent a job offer: each answer. The representatives who decide: a team's request, a transfer of a student. The challenge's evaluators: it takes no more solutions and some wait for a score. Everybody but Admins: an Admin removed their photo or background (D124). Nobody is told about their own action, and disabled accounts are left out. A notification is added to the same save as its action (`Notifier`).
+- **Who is told (D104):** a student: an invitation, the answers to their own, the decision about representing the university (every member), the result of a submission (the members recorded in it), a job offer or its withdrawal, a change of major. Whoever posted a challenge: an Admin opened or blocked it; when that account is disabled, the representatives who manage it. The same people: the university accepted or declined, or an Admin approved the challenge and it now waits for the university (D135). A university's lead: a company's request, a new text of a challenge it was asked about or accepted, and a request or collaboration that the company ended (D135). Whoever sent a job offer: each answer. The representatives who decide: a team's request, a transfer of a student. The challenge's evaluators: it takes no more solutions and some wait for a score. Everybody but Admins: an Admin removed their photo or background (D124). Nobody is told about their own action, and disabled accounts are left out. A notification is added to the same save as its action (`Notifier`).
 - **Photos (D124):** an answer that shows a person carries a ticket for their photo, so whoever may not see the person cannot open it either. `ShownPhotos` adds the tickets to every answer in one place, and leaves out students' photos when the reader is an evaluator. The members of a solution never have one. `PictureConverter` accepts JPEG, PNG and WebP by content, up to 5 MB, 10,000 pixels on a side and 40 million in all, and draws new images from them.
 - **Emails within the day's limit (D104):** codes and other emails count together (`EmailsOfTheDay`), except those a test site keeps in its folder (D122). Codes may use the whole total; an `OutgoingEmail` goes out only while fewer than the total minus `EmailCodes:KeptForCodes` were sent in the last 24 hours. It is sent at most once.
 

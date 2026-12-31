@@ -20,15 +20,36 @@ public static class Labels
         ChallengeStatus.Open => l.T("مفتوح", "Open"),
         ChallengeStatus.Blocked => l.T("محجوب", "Blocked"),
         ChallengeStatus.Closed => l.T("مغلق", "Closed"),
+        ChallengeStatus.PendingUniversity => l.T("بانتظار الجامعة", "Waiting for the university"),
+        ChallengeStatus.DeclinedByUniversity => l.T("لم توافق الجامعة", "Declined by the university"),
+        ChallengeStatus.Withdrawn => l.T("مسحوب", "Withdrawn"),
         _ => l.T("مؤرشف", "Archived"),
     };
 
     /// <summary>The colour of the status, for the class "stage" (common.css).</summary>
     public static string Color(this ChallengeStatus status) => status switch
     {
-        ChallengeStatus.PendingReview => "orange",
+        ChallengeStatus.PendingReview or ChallengeStatus.PendingUniversity => "orange",
         ChallengeStatus.Open => "green",
-        ChallengeStatus.Blocked => "red",
+        ChallengeStatus.Blocked or ChallengeStatus.DeclinedByUniversity => "red",
+        _ => "gray",
+    };
+
+    /// <summary>A company's request to a university (D135).</summary>
+    public static string Label(this LanguageState l, CollaborationStatus status) => status switch
+    {
+        CollaborationStatus.Pending => l.T("ينتظر الرد", "Waiting for an answer"),
+        CollaborationStatus.Accepted => l.T("تمت الموافقة", "Accepted"),
+        CollaborationStatus.Declined => l.T("لم تتم الموافقة", "Declined"),
+        CollaborationStatus.Cancelled => l.T("سحبته الشركة", "Withdrawn by the company"),
+        _ => l.T("انتهى التعاون", "Collaboration ended"),
+    };
+
+    public static string Color(this CollaborationStatus status) => status switch
+    {
+        CollaborationStatus.Pending => "orange",
+        CollaborationStatus.Accepted => "green",
+        CollaborationStatus.Declined => "red",
         _ => "gray",
     };
 

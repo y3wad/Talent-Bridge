@@ -18,6 +18,10 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
 {
     public async Task<ServiceResult<TeamResponse>> CreateAsync(Viewer student, Guid challengeId, CreateTeamRequest request, CancellationToken ct)
     {
+        // Held until the team is saved: from the first team on, a company cannot change who the challenge is for (D135).
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Challenges" WHERE "Id" = {challengeId} FOR SHARE""", ct);
+
         // Students can form a team only for a challenge they can browse: running and for their audience.
         if (!await challenges.BrowsableBy(student).AnyAsync(c => c.Id == challengeId, ct))
             return ServiceResult<TeamResponse>.Fail(ServiceError.NotFound, "Challenge not found.");
@@ -28,6 +32,7 @@ public class TeamService(AppDbContext db, ChallengeService challenges)
         db.Teams.Add(team);
         if (!await DbErrors.TrySaveAsync(db, ct))
             return AlreadyInTeam<TeamResponse>(student.Email);
+        await transaction.CommitAsync(ct);
         return (await LoadResponseAsync(team.Id, ct))!;
     }
 

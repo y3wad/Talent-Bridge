@@ -6,7 +6,9 @@ public enum NotificationKind
     TeamInvitation, InvitationAccepted, InvitationDeclined, RepresentationApproved, RepresentationDeclined,
     SubmissionWon, SubmissionNotSelected, SubmissionRejected, JobOffer, JobOfferWithdrawn, MajorChanged, MajorChangeDeclined,
     ChallengeOpened, ChallengeBlocked, JobOfferAccepted, JobOfferDeclined, RepresentationRequested, MajorChangeRequested, SolutionsToScore,
-    PhotoRemoved, BackgroundRemoved
+    PhotoRemoved, BackgroundRemoved,
+    CollaborationRequested, CollaborationChanged, CollaborationCancelled, CollaborationEnded,
+    ChallengeAtUniversity, CollaborationAccepted, CollaborationDeclined
 }
 
 /// <summary>

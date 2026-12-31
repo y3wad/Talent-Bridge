@@ -101,6 +101,8 @@ public static class OpenApiSetup
                 """,
             [typeof(SetCategoriesRequest)] = """{"categoryIds":[1,4]}""",
             [typeof(ManualReviewRequest)] = """{"approve":false,"reasons":"The goals do not say what the students should build."}""",
+            [typeof(AcceptCollaborationRequest)] = """{"revision":1}""",
+            [typeof(DeclineCollaborationRequest)] = """{"revision":1,"reason":"The deadline falls into our exam weeks. A date in March would suit our students."}""",
             [typeof(CategoryRequest)] = """{"name":"Environmental Engineering"}""",
 
             // Students, teams and submissions

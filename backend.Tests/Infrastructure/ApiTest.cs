@@ -214,6 +214,17 @@ public abstract class ApiTest(ApiFactory api) : IAsyncLifetime
         return answer["id"].GetGuid();
     }
 
+    /// <summary>A company's challenge for one university, accepted by its lead (D135), or by the seeded Admin while it has none.</summary>
+    protected async Task<Guid> CreateCollaboration(Session poster, object body, Session? lead = null)
+    {
+        var asked = await PostChallenge(poster, body);
+        Expect(asked, 201);
+        Assert.Equal("PendingUniversity", asked["status"].GetString());
+        var id = asked["id"].GetGuid();
+        Expect(await Post($"/api/challenges/{id}/collaboration/accept", new { revision = 1 }, lead ?? await Admin()), 200);
+        return id;
+    }
+
     /// <summary>Moves a challenge's deadline into the past directly in the test database.</summary>
     protected async Task EndByDeadline(Guid challengeId)
     {

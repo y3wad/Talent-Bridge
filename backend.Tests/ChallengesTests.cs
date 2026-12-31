@@ -493,7 +493,7 @@ public class ChallengesTests(ApiFactory api) : ApiTest(api)
         var outsider = await AddRepresentative(await CreateCompany());
 
         var pub = await CreateOpenChallenge(rep, ChallengeBody("Public one"));
-        var forA = await CreateOpenChallenge(rep, ChallengeBody("For A", "University", uniA));
+        var forA = await CreateCollaboration(rep, ChallengeBody("For A", "University", uniA), repA);
         var blocked = (await PostChallenge(rep, Body(b => b["goals"] = "Too short.", "Blocked one")))["id"].GetGuid();
         var closed = await CreateOpenChallenge(rep, ChallengeBody("Closed one"));
         Expect(await Post($"/api/challenges/{closed}/close", null, rep), 200);
@@ -535,7 +535,7 @@ public class ChallengesTests(ApiFactory api) : ApiTest(api)
         await CreateOpenChallenge(rep, ChallengeBody("Stock tracker"));
         await CreateOpenChallenge(other, ChallengeBody("Fleet planner"));
         var (uniId, _) = await CreatePartnerUniversity();
-        await CreateOpenChallenge(rep, ChallengeBody("Campus app", "University", uniId));
+        await CreateCollaboration(rep, ChallengeBody("Campus app", "University", uniId));
         await PostChallenge(rep, Body(b => b["goals"] = "Too short.", "Draft idea"));
 
         Assert.Equal(["Brand campaign 50%_off"], await ListTitles(other, $"?categoryId={await CategoryId("Marketing")}"));
@@ -656,8 +656,8 @@ public class ChallengesTests(ApiFactory api) : ApiTest(api)
 
         var first = await CreateOpenChallenge(rep, ChallengeBody("First"));
         var second = await CreateOpenChallenge(rep, ChallengeBody("Second"));
-        var forUs = await CreateOpenChallenge(rep, ChallengeBody("For us", "University", uniId));
-        await CreateOpenChallenge(rep, ChallengeBody("For others", "University", otherUni));
+        var forUs = await CreateCollaboration(rep, ChallengeBody("For us", "University", uniId));
+        await CreateCollaboration(rep, ChallengeBody("For others", "University", otherUni));
         var stranger = Guid.NewGuid();
         Ai.Recommend = r => [stranger, first, forUs];
 

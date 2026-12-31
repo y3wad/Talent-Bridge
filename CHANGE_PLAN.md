@@ -98,12 +98,12 @@ Apply with `git apply step1-entities.patch` from the repo root, then build. The 
 
 ### Challenges
 - Posted by a company or a university (via representatives or evaluators).
-- Company challenges go either directly to students (`Public`) or through a partner university (`University` visibility), where the university is the middle man and only controls visibility. **The company's evaluators are always the final evaluators** of company challenges (D14).
+- Company challenges go either directly to students (`Public`) or to the students of one partner university (`University` visibility). **Changed by D135:** the second is a collaboration. The university gets a request and has to accept before its students see the challenge; until 31 Dec 2026 it only controlled visibility. **The company's evaluators are always the final evaluators** of company challenges (D14).
 - Universities can post their own challenges (`Public` or for their own students); their own evaluators evaluate them.
 - `University` challenges are visible only to verified students of that partner university.
 - Each challenge gets **one or more categories** set by the AI classifier (`Categories`, `ChallengeCategories` with scores), because one project can need several majors. If the classifier is unsure, the poster chooses (D15).
 - Challenges follow a template: description, `Deliverables`, `EvaluationCriteria`, required skills (`ChallengeSkills`), so the AI checks can work (D17).
-- If the AI flags a challenge as **low-effort**, it is **blocked** (not visible to students) **but not deleted**. **Every post and every edit** is checked again, except an Admin's own edit, which opens the challenge directly (D62). An **Admin can unblock** a challenge. If the AI service is down (for example a mass failure), the new or edited challenge waits hidden in `PendingReview` and **Admins check it by hand** (open or block) (D16).
+- If the AI flags a challenge as **low-effort**, it is **blocked** (not visible to students) **but not deleted**. **Every post and every edit** is checked again, except an Admin's own edit, which opens the challenge directly (D62). An **Admin can unblock** a challenge. None of this skips the answer of a university that has to accept first (D135). If the AI service is down (for example a mass failure), the new or edited challenge waits hidden in `PendingReview` and **Admins check it by hand** (open or block) (D16).
 
 ### Teams
 - Only the **team leader** can add or remove members. Enforce this in the service, and add the check to sequence diagram 4 (currently missing).
@@ -156,6 +156,20 @@ Apply with `git apply step1-entities.patch` from the repo root, then build. The 
 3. Update the V2 docs to this plan (show the user the doc changes first), and record the decisions in `Documentation/DECISIONS.md`.
 4. Update entities and `AppDbContext` to match, then create the migration.
 5. Continue with `PROJECT_PLAN.md`: authentication and roles (JWT), then the challenges, teams/submissions, evaluations/rewards/job offers, verification and support APIs, then the two AI services (`ai/`), then tests and Swagger.
+
+## Current work (31 Dec 2026): a company's challenge together with a university
+
+The user's order of 31 Dec 2026 (D135). Branch `university-collaboration`, from `main`. **Not merged, and neither the Azure server nor the staging VM is updated, until the user says so:** `main` is the version that is shown. Each step is committed and pushed when its tests and the checks on GitHub pass.
+
+| Step | Status |
+|---|---|
+| 1. The backend with its tests, the V2 documents and Swagger | **Done** 31 Dec 2026 |
+| 2. The company's and the students' pages | Next |
+| 3. The university's and the Admins' pages, the privacy policy | Open |
+| 4. Test data (one waiting request, one accepted collaboration), a check of everything in the browser, the Backend Chapter | Open |
+
+- The Backend Chapter is edited once, at the end of step 4. It then also gets the updates for D133 and D134 that wait in the list below. PyTorch stays for later.
+- At the end the user gets: how to try it on the PC, with which accounts, and what the update changes in the existing data.
 
 ## Current work order (30 Dec 2026, evening)
 
@@ -485,6 +499,9 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 44. **Website texts, part 1 done 31 Dec 2026** (frontend only). The user's corrections: the footer, the menus ("Challenges and solutions", "Evaluators and representatives"), the registration, "waiting for" on the dashboards, "submit" for solutions everywhere, and the card about AI on the home page. A long menu text takes two lines in English and was checked at six widths from 320 to 1920 pixels.
     - **Part 2 done 31 Dec 2026 (D134).** All other English texts were compared with the Arabic. The user approved the list of 228 (old → new) and one Arabic word. Also changed: the English of three emails, the names of fields in errors, and the API's titles as the English pages show them.
 
+45. **A company's challenge together with a university (D135),** on the branch `university-collaboration`.
+    - **The backend, done 31 Dec 2026:** the table `Collaborations`, three new states of a challenge, five endpoints, seven kinds of notifications, two numbers for the home pages, the migration `UniversityCollaborations`. The website only got what it needs to keep working with it: the new values, and Arabic and English for the new messages.
+
 ## Documentation audit (26 Dec 2026)
 
 The backend code was compared with every document in `CLAUDE.md`, and the gaps were fixed: as-built lines and statuses in the decision log, two-factor authentication in the domain model, function and use case documents, an endpoint index in `SEQUENCE_DIAGRAMS.md`, all settings in `backend/Readme.md`, and the frontend plan in `PROJECT_PLAN.md`. Five sequence diagrams (3, 9, 10, 12, 14) did not show at all because of a semicolon in their text; every diagram now parses. The tables, columns and constraints of `DATABASE_V2.md` already matched. Open, for the user:
@@ -506,5 +523,6 @@ From here on the rule in `CLAUDE.md` applies again: they are not edited with eve
 | Backend Chapter: 1.3 (number of decisions), 13 (row "PyTorch version"), Appendix B (its first paragraph, and the row D131). AI Model: the versions, if it names them | The new PyTorch version in both AI services, once it is in use | D131 |
 | Backend Chapter: 10 (deployment: the real site, `.env.example`, the workflow *Real site*), 1.3, Appendix B (row D133) | The real site on its own VM | D133 |
 | Backend Chapter: 1.3, Appendix B (row D134), and the English subject of the email about an application, if it quotes it | The English texts of the site and the emails | D134 |
+| Backend Chapter: 1.3, 2.2 (tables), 5.2 and 5.3 (states of a challenge), 5.4 (rules), 7.3 (AI checks, who sees what), 7.8 (notifications), 9.2, 11 (tests), Appendix A (five endpoints, the new total), Appendix B (row D135) | A company's challenge together with a university | D135 |
 | Backend Chapter: what the fixes touch; the number of tests in 11 | The fixes from the user's testing | their decisions |
 

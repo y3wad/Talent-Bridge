@@ -50,6 +50,6 @@ public class RecommendationService(AppDbContext db, ChallengeService challenges,
             .ToListAsync(ct);
         var order = ids!.Select((id, index) => (id, index)).ToDictionary(x => x.id, x => x.index);
         return new RecommendationsResponse(source,
-            items.OrderBy(i => order[i.Id]).Select(i => i with { Moderation = null }).ToList());
+            items.OrderBy(i => order[i.Id]).Select(i => ChallengeService.ForViewer(i, student)).ToList());
     }
 }

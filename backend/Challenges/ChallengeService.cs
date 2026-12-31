@@ -22,7 +22,8 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
     /// Students: running challenges (Open, deadline not passed) that are Public or target their university, plus any
     /// Open, Closed or Archived challenge whose submissions recorded them as a member (reached from their profile, D40, D46).
     /// Representatives and evaluators: Open or Closed challenges that are Public or target their organization, plus
-    /// every challenge of their own organization. Admins: all.
+    /// every challenge of their own organization. A university's representatives also those that wait for its answer (D135).
+    /// Admins: all.
     /// </summary>
     public IQueryable<Challenge> VisibleTo(Viewer viewer)
     {
@@ -43,8 +44,10 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         }
 
         var listed = new[] { ChallengeStatus.Open, ChallengeStatus.Closed };
+        var asked = viewer.Role == AccountRole.Representative;
         return challenges.Where(c =>
             (listed.Contains(c.Status) && (c.Visibility == ChallengeVisibility.Public || c.TargetUniversityId == orgId))
+            || (asked && c.Status == ChallengeStatus.PendingUniversity && c.TargetUniversityId == orgId)
             || (viewer.IsPoster && c.PostedByOrganizationId == orgId));
     }
 
@@ -145,8 +148,10 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             Status = ChallengeStatus.Draft
         };
         ApplyTemplate(challenge, request, lists.Value!);
+        challenge.Visibility = request.Visibility!.Value;
         db.Challenges.Add(challenge);
         await RunChecksAsync(challenge, skillNames.Value!, ct);
+        await db.NotifyUniversityAsync(challenge, ct);
         await SaveWithSkillsAsync(challenge, skillNames.Value!, ct);
 
         return await GetAfterChangeAsync(challenge.Id, poster, ct);
@@ -157,7 +162,8 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         var challenge = await db.Challenges
             .Include(c => c.PostedByOrganization)
             .Include(c => c.Categories)
-            .Include(c => c.RequiredSkills)
+            .Include(c => c.RequiredSkills).ThenInclude(s => s.Skill)
+            .Include(c => c.Collaborations)
             .FirstOrDefaultAsync(c => c.Id == id, ct);
         var denied = CheckCanManage(editor, challenge, adminMayChangeClosed: true);
         if (denied is not null)
@@ -170,8 +176,21 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         if (!college.Succeeded)
             return ServiceResult<ChallengeResponse>.Fail(college.Error, college.Message!);
 
+        // A company's challenge may go to another university, or to every student, until its first team exists (D135).
+        var byCompany = challenge.PostedByOrganization.Type == OrganizationType.Company;
+        var moves = request.Visibility != challenge.Visibility || target.Value != challenge.TargetUniversityId;
+        if (moves && byCompany)
+        {
+            if (challenge.IsOver)
+                return ServiceResult<ChallengeResponse>.Fail(ServiceError.Conflict, "Who a challenge is for cannot change after it has ended.");
+            if (await db.Teams.AnyAsync(t => t.ChallengeId == id, ct))
+                return ServiceResult<ChallengeResponse>.Fail(ServiceError.Conflict, HasTeamsMessage);
+        }
+
+        // An unchanged deadline may have passed, but nobody is asked, and nothing newly opens, with one that has.
         var deadline = ToUtc(request.Deadline!.Value);
-        if (deadline != challenge.Deadline && deadline <= DateTime.UtcNow)
+        var asksAgain = !editor.IsAdmin && challenge.Status == ChallengeStatus.DeclinedByUniversity;
+        if (deadline <= DateTime.UtcNow && (deadline != challenge.Deadline || (moves && byCompany) || asksAgain))
             return ServiceResult<ChallengeResponse>.Fail(ServiceError.Validation, "The deadline must be in the future.");
 
         var skillNames = NormalizeSkillNames(request.Skills);
@@ -181,27 +200,81 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         if (!lists.Succeeded)
             return ServiceResult<ChallengeResponse>.Fail(lists.Error, lists.Message!);
 
-        ApplyTemplate(challenge, request, lists.Value!);
-        challenge.TargetUniversityId = target.Value;
-        challenge.CollegeId = college.Value;
-        challenge.Deadline = deadline;
-        if (editor.IsAdmin)
+        var changed = IsNewText(challenge, request, lists.Value!, skillNames.Value!, deadline);
+        if (byCompany && target.Value is { } university && (moves || asksAgain))
         {
-            // Admins are trusted: no checks (D62). The AI service still gets the new text for recommendations.
-            var opens = challenge.Status is ChallengeStatus.Blocked or ChallengeStatus.PendingReview;
-            challenge.EditByAdmin(editor.AdminId!.Value);
-            if (opens)
-                await db.NotifyPosterAsync(challenge, NotificationKind.ChallengeOpened, ct);
-            await SaveWithSkillsAsync(challenge, skillNames.Value!, ct);
-            await ReindexAsync(challenge, skillNames.Value!, ct);
-        }
-        else
-        {
-            await RunChecksAsync(challenge, skillNames.Value!, ct);
-            await SaveWithSkillsAsync(challenge, skillNames.Value!, ct);
+            // A university that declined is asked again only about a changed challenge (D135).
+            var declined = challenge.Collaborations.Where(c => c.UniversityId == university && c.Status == CollaborationStatus.Declined)
+                .Max(c => (int?)c.Revision);
+            if (declined >= challenge.Revision + (changed ? 1 : 0))
+                return ServiceResult<ChallengeResponse>.Fail(ServiceError.Conflict, "This university declined the challenge. Change the challenge before you ask it again.");
         }
 
+        var before = (challenge.Status, challenge.Revision, challenge.TargetUniversityId);
+        ApplyTemplate(challenge, request, lists.Value!);
+        challenge.CollegeId = college.Value;
+        challenge.Deadline = deadline;
+        if (changed)
+            challenge.MarkEdited();
+        var left = moves ? challenge.ChangeAudience(request.Visibility!.Value, target.Value) : null;
+        if (editor.IsAdmin)
+            challenge.EditByAdmin(editor.AdminId!.Value); // Admins are trusted: no checks (D62)
+        else
+            await RunChecksAsync(challenge, skillNames.Value!, ct);
+
+        // The row is held only now, because the AI can take a while. What was decided about the challenge meanwhile must not be lost.
+        await using (var transaction = await db.Database.BeginTransactionAsync(ct))
+        {
+            var now = await HoldAsync(id, ct);
+            if ((now!.Status, now.Revision, now.TargetUniversityId) != before)
+                return ServiceResult<ChallengeResponse>.Fail(ServiceError.Conflict, "This challenge has just been changed by somebody else. Open it again before you change it.");
+            if (moves && byCompany && await db.Teams.AnyAsync(t => t.ChallengeId == id, ct))
+                return ServiceResult<ChallengeResponse>.Fail(ServiceError.Conflict, HasTeamsMessage);
+
+            if (left is not null)
+                await db.NotifyUniversityLeftAsync(challenge, left, ct);
+            var asked = await db.NotifyUniversityAsync(challenge, ct);
+            if (editor.IsAdmin && (asked || before.Status is ChallengeStatus.Blocked or ChallengeStatus.PendingReview
+                    || (challenge.Status == ChallengeStatus.Open && before.Status is ChallengeStatus.PendingUniversity or ChallengeStatus.DeclinedByUniversity)))
+                await NotifyPosterOfApprovalAsync(challenge, ct);
+            await SaveWithSkillsAsync(challenge, skillNames.Value!, ct);
+            await transaction.CommitAsync(ct);
+        }
+        if (editor.IsAdmin)
+            await ReindexAsync(challenge, skillNames.Value!, ct); // the AI service still gets the new text, for recommendations
+
         return await GetAfterChangeAsync(challenge.Id, editor, ct);
+    }
+
+    private const string HasTeamsMessage = "Teams have already formed for this challenge, so who it is for can no longer change.";
+
+    /// <summary>Anything that students or the university read is different. Who the challenge is for does not count.</summary>
+    private static bool IsNewText(Challenge challenge, ChallengeRequest request, TemplateLists lists, IReadOnlyList<string> skills, DateTime deadline) =>
+        challenge.Title != request.Title.Trim() || challenge.Description != request.Description.Trim() || challenge.Goals != request.Goals.Trim()
+        || !challenge.Objectives.SequenceEqual(lists.Objectives) || !challenge.Deliverables.SequenceEqual(lists.Deliverables)
+        || !challenge.EvaluationCriteria.SequenceEqual(lists.EvaluationCriteria)
+        || challenge.Difficulty != request.Difficulty || challenge.EstimatedHours != request.EstimatedHours
+        || challenge.MinTeamSize != request.MinTeamSize || challenge.MaxTeamSize != request.MaxTeamSize || challenge.Deadline != deadline
+        || !challenge.RequiredSkills.Select(s => s.Skill.Name).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(skills);
+
+    /// <summary>
+    /// Holds the challenge's row until the transaction ends, so that no two decisions about it overlap, and returns it as it
+    /// is now, not tracked. Null if it does not exist.
+    /// </summary>
+    private async Task<Challenge?> HoldAsync(Guid id, CancellationToken ct) =>
+        (await db.Challenges.FromSqlInterpolated($"""SELECT * FROM "Challenges" WHERE "Id" = {id} FOR UPDATE""").AsNoTracking().ToListAsync(ct)).SingleOrDefault();
+
+    /// <summary>Holds the row and loads the challenge with its requests to universities.</summary>
+    private async Task<Challenge?> LoadHeldAsync(Guid id, CancellationToken ct) =>
+        await HoldAsync(id, ct) is null ? null : await db.Challenges.Include(c => c.Collaborations).FirstAsync(c => c.Id == id, ct);
+
+    /// <summary>An Admin approved the challenge: tells whoever posted it that it is open, or that it now waits for the university (D135).</summary>
+    private async Task NotifyPosterOfApprovalAsync(Challenge challenge, CancellationToken ct)
+    {
+        if (challenge.Status == ChallengeStatus.PendingUniversity)
+            await db.NotifyPosterAsync(challenge, NotificationKind.ChallengeAtUniversity, ct, await db.NameOfAsync(challenge.TargetUniversityId!.Value, ct));
+        else if (challenge.Status == ChallengeStatus.Open)
+            await db.NotifyPosterAsync(challenge, NotificationKind.ChallengeOpened, ct);
     }
 
     /// <summary>
@@ -210,7 +283,8 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
     /// </summary>
     public async Task<ServiceResult<ChallengeResponse>> CloseAsync(Viewer editor, Guid id, CancellationToken ct)
     {
-        var challenge = await db.Challenges.FirstOrDefaultAsync(c => c.Id == id, ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var challenge = await LoadHeldAsync(id, ct);
         var denied = CheckCanManage(editor, challenge);
         if (denied is not null)
             return ServiceResult<ChallengeResponse>.Fail(denied.Value.Error, denied.Value.Message);
@@ -222,6 +296,28 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         if (challenge.Deadline > DateTime.UtcNow) // closed early; a deadline that passed is told by NotificationUpkeep
             await db.NotifySolutionsToScoreAsync(challenge, ct, closedBy: editor.Email);
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return await GetAfterChangeAsync(id, editor, ct);
+    }
+
+    /// <summary>
+    /// The company gives up a challenge that the university has not accepted (D135). Final, like closing. Nobody but the company
+    /// and Admins sees it afterwards.
+    /// </summary>
+    public async Task<ServiceResult<ChallengeResponse>> WithdrawAsync(Viewer editor, Guid id, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var challenge = await LoadHeldAsync(id, ct);
+        var denied = CheckCanManage(editor, challenge);
+        if (denied is not null)
+            return ServiceResult<ChallengeResponse>.Fail(denied.Value.Error, denied.Value.Message);
+        if (challenge!.Status is not (ChallengeStatus.PendingUniversity or ChallengeStatus.DeclinedByUniversity))
+            return ServiceResult<ChallengeResponse>.Fail(ServiceError.Conflict, "Only a challenge that waits for the university, or that it declined, can be withdrawn.");
+
+        if (challenge.Withdraw() is { } left)
+            await db.NotifyUniversityLeftAsync(challenge, left, ct);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return await GetAfterChangeAsync(id, editor, ct);
     }
 
@@ -247,21 +343,25 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
 
     public async Task<ServiceResult<ChallengeResponse>> UnblockAsync(Viewer admin, Guid id, CancellationToken ct)
     {
-        var challenge = await db.Challenges.FirstOrDefaultAsync(c => c.Id == id, ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var challenge = await LoadHeldAsync(id, ct);
         if (challenge is null)
             return ServiceResult<ChallengeResponse>.Fail(ServiceError.NotFound, "Challenge not found.");
         if (challenge.Status != ChallengeStatus.Blocked)
             return ServiceResult<ChallengeResponse>.Fail(ServiceError.Conflict, "Only a blocked challenge can be unblocked.");
 
         challenge.Unblock(admin.AdminId!.Value);
-        await db.NotifyPosterAsync(challenge, NotificationKind.ChallengeOpened, ct);
+        await db.NotifyUniversityAsync(challenge, ct);
+        await NotifyPosterOfApprovalAsync(challenge, ct);
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return await GetAfterChangeAsync(id, admin, ct);
     }
 
     public async Task<ServiceResult<ChallengeResponse>> ManualReviewAsync(Viewer admin, Guid id, ManualReviewRequest request, CancellationToken ct)
     {
-        var challenge = await db.Challenges.FirstOrDefaultAsync(c => c.Id == id, ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var challenge = await LoadHeldAsync(id, ct);
         if (challenge is null)
             return ServiceResult<ChallengeResponse>.Fail(ServiceError.NotFound, "Challenge not found.");
         if (challenge.Status != ChallengeStatus.PendingReview)
@@ -273,9 +373,14 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             return ServiceResult<ChallengeResponse>.Fail(ServiceError.Validation, "Reasons are required to block a challenge.");
         else
             challenge.BlockByAdmin(admin.AdminId!.Value, request.Reasons.Trim());
-        await db.NotifyPosterAsync(challenge, request.Approve ? NotificationKind.ChallengeOpened : NotificationKind.ChallengeBlocked, ct);
 
+        await db.NotifyUniversityAsync(challenge, ct);
+        if (request.Approve)
+            await NotifyPosterOfApprovalAsync(challenge, ct);
+        else
+            await db.NotifyPosterAsync(challenge, NotificationKind.ChallengeBlocked, ct);
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return await GetAfterChangeAsync(id, admin, ct);
     }
 
@@ -283,7 +388,8 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
 
     /// <summary>
     /// Runs the template rules and the AI checks, and sets the status: rules fail → Blocked (even if the AI is down);
-    /// AI unavailable → PendingReview; AI low-effort → Blocked; otherwise Open. Categories come from the classifier when it is sure.
+    /// AI unavailable → PendingReview; AI low-effort → Blocked; otherwise Open, or PendingUniversity while a university has to
+    /// accept it first (D135). Categories come from the classifier when it is sure.
     /// </summary>
     private async Task RunChecksAsync(Challenge challenge, IReadOnlyList<string> skills, CancellationToken ct)
     {
@@ -305,12 +411,13 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             return;
         }
 
-        // Copies are judged only against the organization's other challenges that are open now (D60); at a
-        // university, only those of the same college, so colleges may post similar challenges (D65).
+        // Copies are judged only against the organization's other challenges that are open now (D60) or wait for a university,
+        // so that one text is not sent to several universities at once (D135); at a university, only those of the same
+        // college, so colleges may post similar challenges (D65).
         var collegeId = challenge.CollegeId;
         var openIds = classification is null ? [] : await db.Challenges.AsNoTracking()
             .Where(c => c.PostedByOrganizationId == challenge.PostedByOrganizationId && c.CollegeId == collegeId
-                && c.Status == ChallengeStatus.Open && c.Id != challenge.Id)
+                && (c.Status == ChallengeStatus.Open || c.Status == ChallengeStatus.PendingUniversity) && c.Id != challenge.Id)
             .Select(c => c.Id)
             .ToListAsync(ct);
         var quality = classification is null ? null : await ai.CheckQualityAsync(text with { OpenChallengeIds = openIds }, ct);
@@ -399,12 +506,14 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             return;
         }
 
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        // An edit has begun a transaction already, which holds the challenge's row
+        await using var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         await SkillSeeder.HoldNewSkillsAsync(db, ct);
         existing = await db.Skills.Where(s => lowered.Contains(s.Name.ToLower())).ToListAsync(ct);
         LinkSkills(challenge, names, existing);
         await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
+        if (own is not null)
+            await own.CommitAsync(ct);
     }
 
     private static bool IsSkill(Skill skill, string name) => string.Equals(skill.Name, name, StringComparison.OrdinalIgnoreCase);
@@ -475,6 +584,7 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         return error is null ? result : null;
     }
 
+    /// <summary>The text of the challenge. Who it is for is set apart (<see cref="Challenge.ChangeAudience"/>).</summary>
     private static void ApplyTemplate(Challenge challenge, ChallengeRequest request, TemplateLists lists)
     {
         challenge.Title = request.Title.Trim();
@@ -483,7 +593,6 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         challenge.Objectives = lists.Objectives;
         challenge.Deliverables = lists.Deliverables;
         challenge.EvaluationCriteria = lists.EvaluationCriteria;
-        challenge.Visibility = request.Visibility!.Value;
         challenge.Difficulty = request.Difficulty;
         challenge.EstimatedHours = request.EstimatedHours;
         challenge.MinTeamSize = request.MinTeamSize;
@@ -547,9 +656,9 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
     }
 
     /// <summary>
-    /// Representatives and evaluators of the posting organization manage a challenge while it is not closed; for a
+    /// Representatives and evaluators of the posting organization manage a challenge while it is not over; for a
     /// university's challenge, only those of its college and the lead (D64). Admins manage every challenge (D62);
-    /// with <paramref name="adminMayChangeClosed"/> also a closed or archived one.
+    /// with <paramref name="adminMayChangeClosed"/> also a closed, archived or withdrawn one.
     /// </summary>
     private static (ServiceError Error, string Message)? CheckCanManage(Viewer viewer, Challenge? challenge, bool adminMayChangeClosed = false)
     {
@@ -561,7 +670,9 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
             return (ServiceError.Forbidden, challenge.CollegeId is null
                 ? "Only the posting organization can change this challenge."
                 : "Only the challenge's college and the university's lead can change this challenge.");
-        if (challenge.Status is ChallengeStatus.Closed or ChallengeStatus.Archived)
+        if (challenge.Status == ChallengeStatus.Withdrawn)
+            return (ServiceError.Conflict, "A withdrawn challenge cannot be changed.");
+        if (challenge.IsOver)
             return (ServiceError.Conflict, "A closed or archived challenge cannot be changed.");
         return null;
     }
@@ -572,14 +683,24 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         return ForViewer(response, viewer);
     }
 
-    /// <summary>Moderation details are shown only to the posting organization and to Admins; Admin notes to Admins only (D60).</summary>
-    private static ChallengeResponse ForViewer(ChallengeResponse response, Viewer viewer)
+    /// <summary>
+    /// Moderation details are shown only to the posting organization and to Admins; Admin notes to Admins only (D60). A
+    /// collaboration that is not accepted is shown only to them and to the representatives of the university it is about (D135).
+    /// </summary>
+    internal static ChallengeResponse ForViewer(ChallengeResponse response, Viewer viewer)
     {
+        if (response.Collaboration is { Status: CollaborationStatus.Cancelled or CollaborationStatus.Ended })
+            response = response with { Collaboration = null }; // the company went elsewhere and came back; nobody was asked again yet
         if (viewer.IsAdmin)
             return response;
         if (viewer.ManagesChallenge(response.PostedByOrganization.Id, response.College?.Id))
             return response.Moderation is null ? response : response with { Moderation = response.Moderation with { AdminNotes = null } };
-        return response with { Moderation = null };
+        var asked = viewer.Role == AccountRole.Representative && viewer.OrganizationId == response.TargetUniversity?.Id;
+        return response with
+        {
+            Moderation = null, HasTeams = null,
+            Collaboration = asked || response.Collaboration is { Status: CollaborationStatus.Accepted } ? response.Collaboration : null
+        };
     }
 
     private static DateTime ToUtc(DateTime value) => value.Kind switch
@@ -616,5 +737,9 @@ public class ChallengeService(AppDbContext db, IAiService ai, ILogger<ChallengeS
         c.Categories.OrderByDescending(x => x.Score).ThenBy(x => x.Category.Name)
             .Select(x => new CategoryRef(x.CategoryId, x.Category.Name, x.Score)).ToList(),
         c.RequiredSkills.OrderBy(x => x.Skill.Name).Select(x => x.Skill.Name).ToList(),
-        new ModerationInfo(c.QualityScore, c.QualityReasons, c.QualityCheckedAt, c.ModeratedByAdminId, c.ModeratedAt, c.AdminNotes));
+        new ModerationInfo(c.QualityScore, c.QualityReasons, c.QualityCheckedAt, c.ModeratedByAdminId, c.ModeratedAt, c.AdminNotes),
+        c.Collaborations.Where(x => x.UniversityId == c.TargetUniversityId).OrderByDescending(x => x.RequestedAt)
+            .Select(x => new CollaborationInfo(x.Status, x.RequestedAt, x.DecidedAt, x.DeclineReason)).FirstOrDefault(),
+        c.Revision,
+        c.Teams.Any());
 }

@@ -50,6 +50,18 @@ public record CategoryRef(int Id, string Name, double? Score);
 public record ModerationInfo(double? QualityScore, string? QualityReasons, DateTime? QualityCheckedAt, int? ModeratedByAdminId, DateTime? ModeratedAt,
     string? AdminNotes);
 
+/// <summary>
+/// A company's request to the university the challenge is for (D135). Everybody who sees the challenge sees an accepted one;
+/// the rest is shown only to the company, the university's representatives and Admins.
+/// </summary>
+public record CollaborationInfo(CollaborationStatus Status, DateTime RequestedAt, DateTime? DecidedAt, string? DeclineReason);
+
+/// <summary>
+/// <see cref="Collaboration"/> is null when no university was asked. A challenge that is for one university without it was
+/// opened before universities were asked, or is the university's own. <see cref="Revision"/> counts the changes of the text:
+/// the university sends back the one it has read. <see cref="HasTeams"/> is shown to those who manage the challenge: from the
+/// first team on, a company cannot change who it is for.
+/// </summary>
 public record ChallengeResponse(
     Guid Id,
     string Title,
@@ -73,7 +85,10 @@ public record ChallengeResponse(
     Guid? CompletedByTeamId,
     IReadOnlyList<CategoryRef> Categories,
     IReadOnlyList<string> Skills,
-    ModerationInfo? Moderation);
+    ModerationInfo? Moderation,
+    CollaborationInfo? Collaboration,
+    int Revision,
+    bool? HasTeams);
 
 public record PagedResponse<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize) : IShowsPhotos
 {

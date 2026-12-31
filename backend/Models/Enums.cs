@@ -50,7 +50,23 @@ public enum ChallengeStatus
     Open,
     Blocked,
     Closed,
-    Archived
+    Archived,
+    /// <summary>A company's challenge for one university passed the check and waits for the university's answer (D135).</summary>
+    PendingUniversity,
+    /// <summary>The university declined (D135). The company can change it, go to another university or withdraw it.</summary>
+    DeclinedByUniversity,
+    /// <summary>The company gave it up before it opened (D135). Final, like <see cref="Closed"/>, but nobody else ever sees it.</summary>
+    Withdrawn
+}
+
+/// <summary>A company's request to a university to run a challenge together (D135).</summary>
+public enum CollaborationStatus
+{
+    Pending,
+    Accepted,
+    Declined,
+    Cancelled,
+    Ended
 }
 
 public enum MemberRole

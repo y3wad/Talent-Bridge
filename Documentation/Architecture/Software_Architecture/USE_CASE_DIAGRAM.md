@@ -76,6 +76,10 @@ flowchart LR
             UC11(["View recommended challenges"])
             UC35(["Unblock or manually check challenge"])
             UC53(["Manage category list"])
+            UC68(["Read requests from companies"])
+            UC69(["Accept or decline a company's challenge"])
+            UC70(["Follow a collaboration"])
+            UC71(["Withdraw challenge"])
         end
 
         subgraph G4["Teams"]
@@ -174,6 +178,10 @@ flowchart LR
     RP --- UC38
     RP --- UC43
     RP --- UC44
+    RP --- UC68
+    RP --- UC69
+    RP --- UC70
+    RP --- UC71
 
     %% Evaluator
     EV --- UC2
@@ -193,6 +201,7 @@ flowchart LR
     EV --- UC41
     EV --- UC21
     EV --- UC24
+    EV --- UC71
 
     %% Admin
     AD --- UC2
@@ -226,6 +235,10 @@ flowchart LR
     AD --- UC66
     AD --- UC40
     AD --- UC43
+    AD --- UC68
+    AD --- UC69
+    AD --- UC70
+    AD --- UC71
 
     %% Server operator (a shell on the server, no account)
     OP --- UC52
@@ -299,8 +312,8 @@ flowchart LR
 | UC4 | Register organization | Admin | Add a company or university and set whether a university is a partner. | `Organization` |
 | UC5 | Manage representatives | Admin, Representative (university lead) | Add representatives to an organization, rename them (D107), move them between colleges, disable or enable them. Admins add and rename any representative and appoint or replace a university's lead; the lead adds and renames college representatives, moves them between colleges and disables or enables them (D55). When replacing the lead, the Admin moves the old lead to a college or removes them: no lead role, no college and a disabled account, with their history kept (D56). | `Representative`, `Account`, `College` |
 | UC6 | Manage evaluators | Admin, Representative | Add, rename, disable or enable evaluators. A company's representatives manage their own company's evaluators. A university's evaluators belong to a college and are managed by that college's representatives; the lead manages them only for a college without a representative (D63, D64). | `Evaluator`, `Account` |
-| UC7 | Post challenge | Representative, Evaluator | Create a challenge for their organization from the template (description, deliverables, evaluation criteria, required skills), `Public` or through a partner university (`University`). | `Challenge`, `ChallengeCategory`, `ChallengeSkill` |
-| UC8 | Edit or close challenge | Representative, Evaluator, Admin | Change a challenge, or close it to new submissions while it is open (D118). Every edit runs the AI checks again, except an Admin's edit, which opens the challenge directly; Admins can also edit a closed challenge (D62). | `Challenge` |
+| UC7 | Post challenge | Representative, Evaluator | Create a challenge for their organization from the template (description, deliverables, evaluation criteria, required skills), `Public` or for the students of one partner university (`University`). A company's challenge for one university goes to that university first, as a request (D135). | `Challenge`, `ChallengeCategory`, `ChallengeSkill`, `Collaboration` |
+| UC8 | Edit or close challenge | Representative, Evaluator, Admin | Change a challenge, or close it to new submissions while it is open (D118). Every edit runs the AI checks again, except an Admin's edit, which opens the challenge directly; Admins can also edit a closed challenge (D62). A company can also change who its challenge is for, until the first team exists; another university gets a new request (D135). | `Challenge`, `Collaboration` |
 | UC9 | Browse challenges | Student, Representative, Evaluator, Admin | List the challenges the user may see. Students see running challenges, `University` ones only for students of that partner university; representatives and evaluators see `Open` and `Closed` ones for their audience and all of their own organization's; Admins see all (D36, D40). | `Challenge` |
 | UC10 | Search and filter challenges | Student, Representative, Evaluator, Admin | Narrow the list by keyword, category or other criteria. | `Challenge`, `ChallengeCategory` |
 | UC11 | View recommended challenges | Student | See challenges ranked for the student by the AI service. | `Challenge`, `Student` |
@@ -327,7 +340,7 @@ flowchart LR
 | UC32 | Check ID image authenticity | ID Verification AI | Check whether the ID image may be AI-generated or edited, and add a suspicious flag with a score and reasons. Never rejects on its own. | `StudentVerification` |
 | UC33 | Use representative console | Representative | See and manage the organization's evaluators, see its representatives, and see its ongoing and evaluated challenges. | `Organization`, `Evaluator`, `Representative`, `Challenge` |
 | UC34 | Merge duplicate universities | Admin | *Future work (D53).* Merge universities that were created twice. Until then an Admin avoids duplicates by linking a listed university at approval. | `Organization` |
-| UC35 | Unblock or manually check challenge | Admin | Open a challenge that the AI blocked by mistake, or, when the AI service fails, check `PendingReview` challenges by hand and open or block them. | `Challenge` |
+| UC35 | Unblock or manually check challenge | Admin | Open a challenge that the AI blocked by mistake, or, when the AI service fails, check `PendingReview` challenges by hand and open or block them. A company's challenge for one university goes to that university instead of opening, unless it has accepted (D135). | `Challenge`, `Collaboration` |
 | UC36 | Start review | Evaluator | Move a submission from `Submitted` to `UnderReview`. | `Submission` |
 | UC37 | Change or delete reward | Admin | Change a reward's type, description or amount, or delete it, through an explicit override. A change records the Admin; an offer attached to a deleted reward is kept on its own. | `Reward` |
 | UC38 | Withdraw job offer | Representative, Admin | Withdraw an offer. Every recipient who has not answered becomes `Withdrawn`. | `JobOffer`, `JobOfferRecipient` |
@@ -360,3 +373,7 @@ flowchart LR
 | UC65 | Archive or restore account | Admin | Close an account without losing anything: nobody can log in with it, no list shows it, and shared work still shows the name. The archived accounts have their own list, from which one is restored. Not for the own account, the last Admin who can sign in or a university's lead (D130). | `Account`, `RefreshToken` |
 | UC66 | Delete account permanently | Admin | When its owner asks for it: remove the profile, photo, background, skills, notifications, sessions and ID application. The page says what goes, what stays and that it cannot be undone, and asks for the account's email address. Shared work stays with the name. The same accounts are excepted as in UC65 (D130). | `Account`, the profiles, `StudentVerification`, `AccountPicture`, `Notification`, `RefreshToken`, `StudentSkill`, `Team` |
 | UC67 | Delete rejected application | Admin | Remove a rejected ID application permanently, with the picture and everything in it. The page asks first and says that it cannot be undone. Pending and approved applications cannot be deleted this way. The person can apply again (D132). | `StudentVerification`, `EmailConfirmation`, `OutgoingEmail` |
+| UC68 | Read requests from companies | Representative (university), Admin | See the companies' requests to run a challenge with the university, waiting and answered ones, and read the full challenge. An Admin sees those of every university, and separately those that wait although the university has no active lead (D135). | `Collaboration`, `Challenge` |
+| UC69 | Accept or decline a company's challenge | Representative (the university's lead), Admin | Accept, which opens the challenge to the university's students, or decline with a reason that the company reads. An Admin does it only while the university has no active lead. Accepting is not possible after the deadline. The university cannot cancel afterwards; it contacts support (D135). | `Collaboration`, `Challenge`, `Notification` |
+| UC70 | Follow a collaboration | Representative (university), Admin | See, read only, the teams of an accepted challenge, which of them have submitted, and the winner. The lead sees every team, a college representative those whose leader studies in the college; the totals and the winner are for all of them (D135). | `Collaboration`, `Team`, `TeamMember`, `Submission` |
+| UC71 | Withdraw challenge | Representative, Evaluator (company), Admin | Give up a challenge that waits for a university or that it declined. It is final. A university that was still asked is told (D135). | `Challenge`, `Collaboration`, `Notification` |

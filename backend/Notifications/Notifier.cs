@@ -22,14 +22,37 @@ public static class Notifier
     public static void Notify(this AppDbContext db, string account, NotificationKind kind, string title, string? name = null, Guid? target = null) =>
         db.Notify([account], kind, title, name, target);
 
-    /// <summary>An Admin opened or blocked the challenge: tells whoever posted it, or, when that account is disabled, the representatives who manage it.</summary>
-    public static async Task NotifyPosterAsync(this AppDbContext db, Challenge challenge, NotificationKind kind, CancellationToken ct)
+    /// <summary>An Admin or a university decided about the challenge: tells whoever posted it, or, when that account is disabled, the representatives who manage it.</summary>
+    public static async Task NotifyPosterAsync(this AppDbContext db, Challenge challenge, NotificationKind kind, CancellationToken ct, string? name = null)
     {
         List<string> accounts = await db.Accounts.AnyAsync(a => a.Email == challenge.PostedByEmail && a.IsActive, ct)
             ? [challenge.PostedByEmail]
             : await db.RepresentativesFor(challenge.PostedByOrganizationId, challenge.CollegeId).ToListAsync(ct);
-        db.Notify(accounts, kind, challenge.Title, target: challenge.Id);
+        db.Notify(accounts, kind, challenge.Title, name, challenge.Id);
     }
+
+    /// <summary>
+    /// Tells the university's lead about a request, or about a new text of a challenge it was asked about (D135). True when it
+    /// is a new request. Without an active lead nobody is told: the request is one of the numbers on the Admins' home page.
+    /// </summary>
+    public static async Task<bool> NotifyUniversityAsync(this AppDbContext db, Challenge challenge, CancellationToken ct)
+    {
+        var news = challenge.TakeNews();
+        if (news != CollaborationNews.None)
+            db.Notify(await db.RepresentativesFor(challenge.TargetUniversityId!.Value, null).ToListAsync(ct),
+                news == CollaborationNews.Requested ? NotificationKind.CollaborationRequested : NotificationKind.CollaborationChanged,
+                challenge.Title, await db.NameOfAsync(challenge.PostedByOrganizationId, ct), challenge.Id);
+        return news == CollaborationNews.Requested;
+    }
+
+    /// <summary>The company went elsewhere or gave the challenge up: tells the lead of the university that had the request (D135).</summary>
+    public static async Task NotifyUniversityLeftAsync(this AppDbContext db, Challenge challenge, Collaboration left, CancellationToken ct) =>
+        db.Notify(await db.RepresentativesFor(left.UniversityId, null).ToListAsync(ct),
+            left.Status == CollaborationStatus.Ended ? NotificationKind.CollaborationEnded : NotificationKind.CollaborationCancelled,
+            left.Title, await db.NameOfAsync(challenge.PostedByOrganizationId, ct), challenge.Id);
+
+    public static Task<string> NameOfAsync(this AppDbContext db, int organizationId, CancellationToken ct) =>
+        db.Organizations.Where(o => o.Id == organizationId).Select(o => o.Name).FirstAsync(ct);
 
     /// <summary>The active representatives of an organization who handle something of this college (D55, D64, D66): its own, and the lead. Without a college at a company: all of them; at a university: the lead.</summary>
     public static IQueryable<string> RepresentativesFor(this AppDbContext db, int organizationId, int? collegeId) => db.Representatives

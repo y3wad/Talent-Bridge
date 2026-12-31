@@ -11,8 +11,8 @@ public record AiIndexSyncReport(bool Available, int Checked, int Missing, int In
 /// <summary>
 /// Keeps the text AI's stored challenge vectors complete (D58). The service stores a challenge's vector when it
 /// classifies it; after a fresh install or a lost vector file it would not know older challenges, and
-/// recommendations would put them last. This asks the service which published challenges it is missing and sends
-/// their text again.
+/// recommendations would put them last. This asks the service which published challenges it is missing, and which of those
+/// that wait for a university (D135), and sends their text again.
 /// </summary>
 public class AiIndexSync(AppDbContext db, IAiService ai, ILogger<AiIndexSync> logger)
 {
@@ -21,7 +21,7 @@ public class AiIndexSync(AppDbContext db, IAiService ai, ILogger<AiIndexSync> lo
     public async Task<AiIndexSyncReport> RunAsync(CancellationToken ct)
     {
         var ids = await db.Challenges.AsNoTracking()
-            .Where(c => c.Status == ChallengeStatus.Open || c.Status == ChallengeStatus.Closed)
+            .Where(c => c.Status == ChallengeStatus.Open || c.Status == ChallengeStatus.Closed || c.Status == ChallengeStatus.PendingUniversity)
             .OrderByDescending(c => c.CreatedAt)
             .Select(c => c.Id)
             .ToListAsync(ct);

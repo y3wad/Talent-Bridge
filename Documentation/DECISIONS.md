@@ -24,9 +24,9 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D11 | ID images in private server file storage with retention | 15 Dec 2026 | Accepted; changed by D53, D132 |
 | D12 | Student skills and profile setup | 15 Dec 2026 | Accepted; built 30 Dec 2026 as designed in D102 |
 | D13 | Recommendations learn contributed categories | 15 Dec 2026 | Accepted |
-| D14 | Who posts challenges, visibility, and who evaluates | 15 Dec 2026 | Accepted; changed by D64 |
+| D14 | Who posts challenges, visibility, and who evaluates | 15 Dec 2026 | Accepted; changed by D64, D135 |
 | D15 | Several categories per challenge | 15 Dec 2026 | Accepted; changed by D58 |
-| D16 | Low-effort challenges are blocked, re-checked, and can be unblocked | 15 Dec 2026 | Accepted; changed by D62 |
+| D16 | Low-effort challenges are blocked, re-checked, and can be unblocked | 15 Dec 2026 | Accepted; changed by D62, D135 |
 | D17 | Challenge template fields | 15 Dec 2026 | Accepted; changed by D41 |
 | D18 | Only the team leader changes members | 15 Dec 2026 | Accepted; changed by D42 |
 | D19 | Submission status flow and rejection feedback | 15 Dec 2026 | Accepted; changed by D49 |
@@ -46,10 +46,10 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D33 | Pinned patched Microsoft.Bcl.Cryptography | 16 Dec 2026 | Accepted |
 | D34 | Categories: seeded list, edited by Admins | 16 Dec 2026 | Accepted; changed by D58 |
 | D35 | Required skills entered by name | 16 Dec 2026 | Accepted |
-| D36 | Who sees which challenges | 16 Dec 2026 | Accepted; changed by D40, D60, D62, D64 |
-| D37 | Template rules run in the backend | 16 Dec 2026 | Accepted; changed by D41, D62 |
+| D36 | Who sees which challenges | 16 Dec 2026 | Accepted; changed by D40, D60, D62, D64, D135 |
+| D37 | Template rules run in the backend | 16 Dec 2026 | Accepted; changed by D41, D62, D135 |
 | D38 | AI service contract | 16 Dec 2026 | Accepted; changed by D53, D58, D60 |
-| D39 | Closing challenges and choosing categories | 16 Dec 2026 | Accepted; changed by D62 |
+| D39 | Closing challenges and choosing categories | 16 Dec 2026 | Accepted; changed by D62; extended by D135 |
 | D40 | Students do not browse ended challenges | 16 Dec 2026 | Accepted; changed by D46, D49 |
 | D41 | A more thorough challenge template | 16 Dec 2026 | Accepted; changed by D62 |
 | D42 | Students join teams by accepting an invitation | 16 Dec 2026 | Accepted; changed by D46, D47 |
@@ -65,18 +65,18 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D52 | Admins can change or delete any reward | 16 Dec 2026 | Accepted |
 | D53 | Student verification API: university list, ID images, separate ID AI, limits, Admin review, retention | 16 Dec 2026 | Accepted; changed by D56, D57, D59, D82 |
 | D54 | Support threads API: organization-wide access, shared staff inbox, reopening, reporting a student | 16 Dec 2026 | Accepted; changed by D55 |
-| D55 | University colleges: a lead representative, college representatives, majors, college-scoped support threads and student list | 16 Dec 2026 | Accepted; changed by D56, D64 |
+| D55 | University colleges: a lead representative, college representatives, majors, college-scoped support threads and student list | 16 Dec 2026 | Accepted; changed by D56, D64; extended by D135 |
 | D56 | Major changes and transfers, the Admin-checked major of ID applicants, removing a replaced lead | 16 Dec 2026 | Accepted; changed by D67 |
 | D57 | Oversize ID uploads get a clear error the applicant can act on | 16 Dec 2026 | Accepted |
 | D58 | The text AI service: multilingual-e5-base behind FastAPI, vectors kept by the service and re-synced | 16 Dec 2026 | Accepted; changed by D60 |
 | D59 | The ID verification AI service: Community Forensics multi-crop ensemble with deterministic checks | 16 Dec 2026 | Accepted; changed by D116 |
-| D60 | Copy check: only the same organization's open challenges block; matches across organizations are an Admin note | 17 Dec 2026 | Accepted; changed by D65 |
+| D60 | Copy check: only the same organization's open challenges block; matches across organizations are an Admin note | 17 Dec 2026 | Accepted; changed by D65, D135 |
 | D61 | API tests in the repository against a separate local test database; Swagger UI in development only | 17 Dec 2026 | Accepted; changed by D80 and D112 |
-| D62 | Admins edit, close and re-categorize any challenge without the checks, but do not post | 17 Dec 2026 | Accepted |
+| D62 | Admins edit, close and re-categorize any challenge without the checks, but do not post | 17 Dec 2026 | Accepted; changed by D135 |
 | D63 | Evaluator accounts: Admins, a company's representatives and a university's lead add, disable and enable them | 17 Dec 2026 | Accepted; changed by D64 |
-| D64 | A university's challenges and evaluators belong to its colleges; college representatives manage their evaluators, who can be renamed | 17 Dec 2026 | Accepted |
+| D64 | A university's challenges and evaluators belong to its colleges; college representatives manage their evaluators, who can be renamed | 17 Dec 2026 | Accepted; extended by D135 |
 | D65 | At a university, the copy check blocks only within the same college | 17 Dec 2026 | Accepted |
-| D66 | Representation requests are decided by the lead or the college of the team leader's major | 17 Dec 2026 | Accepted |
+| D66 | Representation requests are decided by the lead or the college of the team leader's major | 17 Dec 2026 | Accepted; extended by D135 |
 | D67 | On approval, a major of another university is matched by name at the linked university | 17 Dec 2026 | Accepted; corrected 29 Dec 2026 |
 | D68 | Student and applicant names collapse repeated spaces | 17 Dec 2026 | Accepted |
 | D69 | CORS from configuration, explicit origins only | 17 Dec 2026 | Accepted |
@@ -114,8 +114,8 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D101 | The student's pages, and the major in `GET /api/auth/me` | 29 Dec 2026 | Accepted |
 | D102 | Student skills, profile and the setup walkthrough | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
 | D103 | Forgot password | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
-| D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026; the English subject changed by D134 |
-| D105 | Statistics on the dashboards | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026 |
+| D104 | Notifications on the site, and an email with the result of the ID application | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026; the English subject changed by D134; extended by D135 |
+| D105 | Statistics on the dashboards | 29 Dec 2026 | Accepted 30 Dec 2026; built 30 Dec 2026; extended by D135 |
 | D106 | A searchable list of all accounts for Admins | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D107 | Changing Admin profiles and representatives' names | 29 Dec 2026 | Accepted 30 Dec 2026; built |
 | D108 | Two-factor self-reset for students and evaluators | 29 Dec 2026 | Accepted 30 Dec 2026; built |
@@ -128,7 +128,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D115 | Pages for evaluators: score, reject and choose the winner | 29 Dec 2026 | Accepted |
 | D116 | The Admin's review of ID applications, and university names in both languages | 29 Dec 2026 | Accepted |
 | D117 | Pages for university representatives: team requests, colleges and majors, students, transfers | 29 Dec 2026 | Accepted |
-| D118 | Closing a challenge, its fields, and the rest of the Admin's work | 30 Dec 2026 | Accepted |
+| D118 | Closing a challenge, its fields, and the rest of the Admin's work | 30 Dec 2026 | Accepted; extended by D135 |
 | D119 | Pages for job offers | 30 Dec 2026 | Accepted |
 | D120 | Pages for the support chat | 30 Dec 2026 | Accepted |
 | D121 | Settings, profiles and home pages for every role, unknown addresses, and a test that no endpoint is forgotten | 30 Dec 2026 | Accepted |
@@ -144,6 +144,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D132 | Deleting a rejected ID application | 30 Dec 2026 | Accepted |
 | D133 | The real site: its own VM, behind Pangolin, first as a showcase | 31 Dec 2026 | Accepted |
 | D134 | The English texts say what the Arabic ones say, with one word for each thing | 31 Dec 2026 | Accepted |
+| D135 | A company's challenge for one university is a collaboration: the university has to accept it | 31 Dec 2026 | Accepted; on the branch `university-collaboration` |
 
 ## Decisions
 
@@ -254,6 +255,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** DATABASE_V2, sequences 3, 5, 6, UC7.
 - **Changed by:** D64 (at a university, only the evaluators of the challenge's college evaluate it).
 - **Details (as built):** `ChallengeService` (posting), `EvaluationService` (only evaluators of the posting organization) (`ChallengesTests`, `EvaluationsTests`, `CollegeScopeTests`).
+- **Changed by D135 (31 Dec 2026):** a company's challenge for one university is a collaboration now. The university has to accept it before its students see it, and its representatives follow it. The company's evaluators still score and choose the winner.
 
 ### D15. Several categories per challenge
 - **Decision:** A challenge can have several categories (majors), stored in `ChallengeCategories` with the classifier's score, from a fixed `Categories` list. If the classifier is unsure, the poster chooses.
@@ -270,6 +272,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequences 3, 10, UC8, UC27, UC35.
 - **Changed by:** D62 (an Admin's own edit is not checked and opens the challenge).
 - **Details (as built):** `Challenge.Block`, `Open`, `Unblock`, `MarkPendingReview`, `OpenByAdmin` and `BlockByAdmin`; `POST /api/challenges/{id}/unblock` and `PUT /api/challenges/{id}/manual-review` (`ChallengesTests`).
+- **Changed by D135 (31 Dec 2026):** an approved text (a passing check, an Admin's unblocking or manual check) opens a company's challenge for one university only when that university has accepted it.
 
 ### D17. Challenge template fields
 - **Decision:** Challenges have `Deliverables`, `EvaluationCriteria` and required skills (`ChallengeSkills`), besides title, description and deadline.
@@ -427,6 +430,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** FUNCTION_DIAGRAM (business rules), sequence 8.
 - **Changed by:** D40 (students no longer see ended challenges when browsing); D60 (the check's Admin notes are shown to Admins only); D62 (Admins also edit, close and re-categorize any challenge); D64 (at a university, the check results are shown to the challenge's college and the lead, not to the other colleges).
 - **Details (as built):** One visibility filter in `ChallengeService`, used by the list, the detail, team creation and recommendations (`ChallengesTests`, `CollegeScopeTests`).
+- **Changed by D135 (31 Dec 2026):** the representatives of a university also see a company's challenge that waits for their answer. Its evaluators do not. A declined or withdrawn challenge is seen only by the company and Admins.
 
 ### D37. Template rules run in the backend
 - **Decision:** Before the AI check, the backend runs the deterministic template rules from the AI pipeline design (section 5.1), made stricter by D41. A missing section is refused with 400. A rule failure blocks the challenge with `QualityScore = 0` and the rule reasons, even when the AI service is down. If the rules pass and the AI service is down, the challenge goes to `PendingReview` as before (D16).
@@ -435,6 +439,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** DATABASE_V2 (low-effort note), DOMAIN_MODEL_V2 (section 5), sequences 3 and 10.
 - **Changed by:** D41 (the full list of rules), D62 (an Admin's edit skips the rules).
 - **Details (as built):** `Challenges/ChallengeRules.cs` (`ChallengesTests`).
+- **Changed by D135 (31 Dec 2026):** a challenge that passes waits for its university where one has to accept it.
 
 ### D38. AI service contract
 - **Decision:** The backend calls the AI service at `Ai:BaseUrl` (empty means not configured) with a timeout of `Ai:TimeoutSeconds` (10). JSON uses camelCase.
@@ -456,6 +461,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** DOMAIN_MODEL_V2 (`Close()`), sequence 10, FUNCTION_DIAGRAM module 3.
 - **Changed by:** D62 (Admins close and re-categorize any challenge, also set the categories of a closed one, and edit closed ones).
 - **Details (as built):** `POST /api/challenges/{id}/close` and `PUT /api/challenges/{id}/categories` (`ChallengesTests`).
+- **Extended by D135 (31 Dec 2026):** a company's challenge that waits for a university, or that it declined, is withdrawn instead of closed (`POST /api/challenges/{id}/withdraw`). That is just as final.
 
 ### D40. Students do not browse ended challenges
 - **Decision:** A challenge has ended when it is `Closed` or its deadline has passed (even if it is still `Open`; no background job is needed). Student browsing (`GET /api/challenges`, and the recommendation candidates) shows only running challenges: `Open`, deadline not passed, `Public` or targeting the student's university. Asking for `status=Closed` returns nothing. An ended challenge stays reachable by id (`GET /api/challenges/{id}`) only for students whose team submitted to it, won or not, so it can be shown on their profile; that applies to `Open`, `Closed` and `Archived` challenges, and only for current members of the submitting team. Other students get 404. Representatives, evaluators and Admins are unchanged (D36).
@@ -689,6 +695,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** DATABASE_V2 (`Colleges`, `Majors`, `Representatives`, `Students`, `SupportThreads`), DOMAIN_MODEL_V2 (`College`, `Major`, `Representative`, `Student`, `SupportThread`), sequences 11 and 13, FUNCTION_DIAGRAM modules 2 and 10, USE_CASE_DIAGRAM (UC5, UC42, UC43, UC44, new UC46 and UC47), CHANGE_PLAN, D22, D23, D54. Migration `UniversityColleges`.
 - **Changed by:** D56 (students pick their own major only once; after that representatives change it, across colleges by a transfer the receiving college accepts. A replaced lead is either moved to a college or removed); D64 (a university's challenges and evaluators belong to its colleges; college representatives manage their college's evaluators).
 - **Details (as built):** `Organizations/OrganizationService.cs` and `CollegeService.cs`, `Support/SupportService.cs` (`OrganizationsTests`, `SupportTests`). Admins can add and rename colleges too, not only the lead.
+- **Extended by D135 (31 Dec 2026):** the lead also answers the companies' requests to run a challenge with the university; the college representatives read them, and follow the teams of their college.
 
 ### D56. Major changes and transfers, the Admin-checked major of ID applicants, removing a replaced lead
 - **Decision:**
@@ -821,6 +828,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Affects:** D36 (who sees moderation details), D38 and D58 (contract), DATABASE_V2 and DOMAIN_MODEL_V2 (`Challenges.AdminNotes`), sequences 3 and 10, FUNCTION_DIAGRAM module 8, CHANGE_PLAN.
 - **Changed by:** D65 (at a university, only the same college's open challenges can block).
 - **Details (as built):** `ChallengeService` sends the open challenge ids; the text service applies the threshold (`ChallengesTests`).
+- **Changed by D135 (31 Dec 2026):** challenges that wait for a university count as open for the copy check, so that one text is not sent to several universities at once. Declined and withdrawn ones do not count, so the company can post a corrected one.
 
 ### D61. API tests in the repository against a separate local test database; Swagger UI in development only
 - **Decision:**
@@ -846,6 +854,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Changes:** D16 and D36 (Admins also edit), D41 (Admin edits skip the template rules), UC8 (Admin added). No database change.
 - **Affects:** CHANGE_PLAN, DATABASE_V2, DOMAIN_MODEL_V2, FUNCTION_DIAGRAM, SEQUENCE_DIAGRAMS flow 10, USE_CASE_DIAGRAM.
 - **Details (as built):** `Challenge.EditByAdmin`, `ChallengeService.UpdateAsync` (`ChallengesTests`).
+- **Changed by D135 (31 Dec 2026):** an Admin's edit does not skip the university's answer. For an Admin too, a company's challenge can go to other students only before its first team exists.
 
 ### D63. Evaluator accounts: Admins, a company's representatives and a university's lead add, disable and enable them
 - **Decision:**
@@ -880,6 +889,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Changes:** D48 (university challenges are reviewed by their college's evaluators), D55, D63.
 - **Affects:** DATABASE_V2 (`Challenges`, `Evaluators`, relationships), DOMAIN_MODEL_V2 (`Challenge`, `Evaluator`, `College`), FUNCTION_DIAGRAM, sequences 3 and 6, UC6, CHANGE_PLAN.
 - **Details (as built):** `ChallengeService`, `EvaluationService`, `OrganizationService`; migration `CollegeScopedChallengesAndEvaluators` (`CollegeScopeTests`).
+- **Extended by D135 (31 Dec 2026):** a company's challenge has no college. When the university follows it, a college representative sees the teams whose leader studies in the college.
 
 ### D65. At a university, the copy check blocks only within the same college
 - **Decision:** for a university's challenge, `openChallengeIds` sent to `/quality` (D60) holds only the other `Open` challenges of the **same college**, so a near copy blocks only within the college. Colleges of one university may post near-identical challenges. Company challenges are unchanged: all of the company's open challenges count. The challenge itself is still never compared, and a challenge the lead moves to another college is compared with that college's challenges on the next check.
@@ -900,6 +910,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Changes:** D47. No database change.
 - **Affects:** DATABASE_V2 (team notes), DOMAIN_MODEL_V2, sequence 4, CHANGE_PLAN.
 - **Details (as built):** `TeamService.RepresentationRequestsFor` (`TeamsTests`).
+- **Extended by D135 (31 Dec 2026):** the same rule, the college of the leader's major, says which teams of a collaboration a college representative sees.
 
 ### D67. On approval, a major of another university is matched by name at the linked university
 - **Decision:** each university keeps its own majors, so two universities' "Biology" are different rows. When an Admin approves an ID application and the major (the applicant's pick, or one the Admin gives) is not one of the final university's:
@@ -1568,6 +1579,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - **Admins:** nobody can disable the own account or reset the own two-factor authentication here; the page shows no buttons on that row. A new Admin gets a first password, shown once, and sets up two-factor at the first sign-in.
   - **The text AI's index:** when the AI does not answer, the page says so and that the rest of the site works.
   - **Tests:** 54 new ones in `frontend.Tests`. In Edge against the real backend: 25 checks as an evaluator, a student, two representatives and two Admins, in both languages, three widths and dark mode.
+- **Extended by D135 (31 Dec 2026):** a challenge that waits for a university cannot be closed. It is withdrawn.
 
 ### D119. Pages for job offers
 - **Decision:**
@@ -1719,6 +1731,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Tests:** `NotificationTests` (10) and `OutgoingEmailTests` (9) in `backend.Tests`; `NotificationsTests` and others in `frontend.Tests` (72 new). In Edge against the real backend: 24 checks as a team leader, an invited student, an evaluator, a university's lead, a college's representative, a company and an Admin, in both languages, three widths and dark mode, with the emails for an accepted and a rejected application.
 - **Extended by D108 (30 Dec 2026):** a second kind of email without a code, about a reset of two-factor authentication. It is sent at once and only counted here.
 - **Extended by D134 (31 Dec 2026):** the English subject of the email is "A decision has been made on your TalentBridge application".
+- **Extended by D135 (31 Dec 2026):** seven more kinds: the lead hears of a request, a changed challenge, and a request or collaboration that the company ended; the company hears that its challenge waits for the university, was accepted or was declined. No emails.
 
 ### D105. Statistics on the dashboards
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026. **Built on 30 Dec 2026,** with the home pages (D121).
@@ -1736,6 +1749,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **A week** starts on Sunday, in UTC. The last one is the current week, so its bar still grows.
   - **On the page** (`HomeNumbers`, `WeeklyCharts`): each number links to its page. Registrations and submissions have a chart each, because the two can be of very different size; a table has every value. When the numbers cannot be read, the rest of the home page still works.
   - Tests: `StatisticsTests` in `backend.Tests` (5), `HomeNumbersTests` in `frontend.Tests`.
+- **Extended by D135 (31 Dec 2026):** one more number for a university's lead (requests from companies) and one for Admins (requests to universities without an active lead).
 
 ### D106. A searchable list of all accounts for Admins
 - **Status:** proposed on 29 Dec 2026, accepted by the user on 30 Dec 2026, built on 30 Dec 2026.
@@ -2100,3 +2114,34 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **Field names** in an error are readable in English too: "Full name", not "FullName" (`Api/FieldErrors.cs`).
   - **Emails:** the codes are "valid for" some minutes, the subject about an application is "A decision has been made on your TalentBridge application", and the test email says "Sending emails works." The Arabic emails did not change.
 - **Tests:** four new ones for the website: no English text of the site and no title of the backend, as an English page shows it, has one of the old words; each own title still exists; each field has a readable name. In Edge: 48 pages of the five kinds of account in English at 1280, 768 and 360 pixels, with no text cut off and no page wider than the screen.
+
+### D135. A company's challenge for one university is a collaboration: the university has to accept it
+- **Decision (the user's):** until now the university only decided who sees such a challenge, and nobody there was asked (D14). Now the company asks the university, and the two run the challenge together.
+  - **The request:** the company picks a partner university. After the automatic check has passed, the challenge waits for that university. Students do not see it. If the check blocks it, no request is sent.
+  - **The answer:** the lead representative gets a notification and a page with the request and the full challenge, and accepts, or declines with a reason. College representatives can read it. An Admin answers only while the university has no active lead.
+  - **Accepted:** the challenge opens to that university's students. The card and the page show both names, as a collaboration.
+  - **Declined:** the company is told and reads the reason. It can ask another university, open the challenge to all students, or withdraw it. It can do the same while the request still waits. The same university is asked again only after the company has changed the challenge.
+  - **After accepting,** the university's representatives follow the challenge without changing anything: the teams, which of them have submitted, and the winner. The lead sees every team, a college representative the teams whose leader studies there, all of them the totals and the winner. The company's evaluators still score and choose the winner.
+  - **The university cannot cancel after accepting.** It contacts support, and an Admin can close the challenge. The page says so before the lead accepts.
+  - **Changes by the company:** another university needs a new request. That, and opening the challenge to all students, is possible until the first team exists, also for an Admin; a university that had accepted is told that the collaboration has ended. Any other edit keeps the acceptance, runs the automatic check again and tells the university.
+  - **The deadline:** nobody accepts after it. The company sets a new one first. Declining still works. A new request needs a deadline in the future.
+  - **Admins:** an edit, an unblocking or a manual check never skips the university's answer.
+  - **Withdrawing** is final, like closing. Declined and withdrawn challenges do not count as copies, so the company can post a corrected one.
+  - **Challenges that are open already** stay open, also after an edit. They are shown as for the students of that university, not as a collaboration.
+  - A university's own challenge for its own students needs no request.
+- **Why:** a university should know and agree before a company reaches its students in its name. Before, "through a partner university" said more than was true.
+- **Source:** the user's message of 31 Dec 2026 with ten requirements, and the answers to four questions with two additions on the same day.
+- **Changes:** D14, D16, D36, D37, D60, D62. **Extends:** D39, D55, D64, D66, D104, D105, D118.
+- **Affects:** DATABASE_V2, DOMAIN_MODEL_V2, sequences 3 and 10 and the new 22, FUNCTION_DIAGRAM (F30, F38, F39), USE_CASE_DIAGRAM (UC7, UC8, UC35, the new UC68 to UC71), Swagger, `backend/Readme.md`, FRONTEND_GAPS, CHANGE_PLAN, PROJECT_PLAN, the Backend Chapter.
+- **Details (as built, 31 Dec 2026, the backend):**
+  - **Table `Collaborations`:** one row for each request, with the answer, the reason and how it ended. The challenge keeps them all; one at most is waiting or accepted. Three new states of a challenge: `PendingUniversity`, `DeclinedByUniversity`, `Withdrawn`.
+  - **One way to approve a text:** every approval goes through one method of `Challenge` (`Pass`), which opens the challenge or asks the university. So no path skips the answer.
+  - **Nobody accepts a text they have not read:** the challenge counts its changes (`Revision`), and an answer names the one that was read. After a change the page has to be read again (409).
+  - **No two decisions at once:** an answer, an edit, withdrawing, closing and an Admin's decisions hold the challenge's row. An edit is refused if somebody else changed or decided something while the AI was checking it (409). The first team and a change of university cannot pass each other either.
+  - **Also decided while building:** the limit "until the first team exists" holds for every change of who a company's challenge is for, also from all students to one university. A challenge that has ended keeps who it was for. A waiting challenge counts for the copy check, so that one text cannot go to several universities at once.
+  - **An Admin's edit of a declined challenge** leaves it declined, unless it moves the challenge to other students. Only the company asks the same university again.
+  - **A university that is no longer a partner** cannot accept. It can still decline.
+  - **Who sees what:** the state of a request and the reason are seen by the company, that university's representatives and Admins. Everybody else sees only that a collaboration was accepted. Evaluators of the university see the challenge once it is open.
+  - **Endpoints:** `GET /api/collaborations`, `GET /api/challenges/{id}/collaboration`, `POST …/accept`, `POST …/decline`, `POST /api/challenges/{id}/withdraw`.
+  - **Migration `UniversityCollaborations`:** marks the company challenges for one university that are open (`OpenedBeforeCollaborations`) and changes nothing else in the existing data. One that is blocked or waits for a review asks its university once its text is approved.
+  - **Tests:** `CollaborationTests` (21 new) and changes in five other classes.

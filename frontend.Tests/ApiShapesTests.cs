@@ -22,7 +22,8 @@ public partial class ApiShapesTests
     public static TheoryData<Type> Enums() => new(
         typeof(ChallengeStatus), typeof(ChallengeVisibility), typeof(ChallengeDifficulty), typeof(MemberRole), typeof(TeamStage),
         typeof(RepresentationStatus), typeof(TeamInvitationStatus), typeof(SubmissionStatus), typeof(RewardType), typeof(OrganizationType),
-        typeof(VerificationMethod), typeof(VerificationStatus), typeof(MajorTransferStatus), typeof(JobOfferStatus), typeof(SupportThreadStatus), typeof(NotificationKind), typeof(PictureKind));
+        typeof(VerificationMethod), typeof(VerificationStatus), typeof(MajorTransferStatus), typeof(JobOfferStatus), typeof(SupportThreadStatus), typeof(NotificationKind), typeof(PictureKind),
+        typeof(CollaborationStatus));
 
     public static TheoryData<Type> Records() => new(
         typeof(OrganizationRef), typeof(CategoryRef), typeof(CollegeRef), typeof(ChallengeResponse), typeof(RecommendationsResponse),
@@ -40,7 +41,8 @@ public partial class ApiShapesTests
         typeof(TwoFactorChallengeResponse), typeof(TwoFactorSelfReset), typeof(TwoFactorResetResponse),
         typeof(StatisticsResponse), typeof(StudentStatistics), typeof(RepresentativeStatistics), typeof(JobOfferStatistics), typeof(UniversityStatistics),
         typeof(EvaluatorStatistics), typeof(AdminStatistics), typeof(WaitingStatistics), typeof(TotalStatistics), typeof(WeekStatistics),
-        typeof(NotificationResponse), typeof(UnreadNotificationsResponse), typeof(AccountPicturesResponse));
+        typeof(NotificationResponse), typeof(UnreadNotificationsResponse), typeof(AccountPicturesResponse),
+        typeof(CollaborationInfo), typeof(CollaborationResponse), typeof(CollaborationDetailResponse), typeof(CollaborationProgress), typeof(CollaborationTeam));
 
     [Theory]
     [MemberData(nameof(Enums))]
@@ -83,6 +85,10 @@ public partial class ApiShapesTests
     [Fact]
     public void The_longest_note_to_an_applicant_is_the_backends() =>
         Assert.Contains($"public const int MaxReviewNoteLength = {VerificationResponse.MaxNoteLength};", Backend);
+
+    [Fact]
+    public void The_longest_reason_for_declining_a_challenge_is_the_backends() =>
+        Assert.Contains($"public const int MaxReasonLength = {CollaborationResponse.MaxReasonLength};", Backend);
 
     [Fact]
     public void Notifications_are_kept_as_long_as_the_page_says() =>

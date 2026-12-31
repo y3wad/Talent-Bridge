@@ -108,6 +108,7 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 | Each page tested against the real backend | with the pages | Full workflow tested end to end |
 | Staging site on the test VM | 29 Dec, then after every finished part | The whole platform over HTTPS in Production mode, with test data, updated by one command that puts the old version back when a check fails (D99) |
 | Deployment on the real server | from 31 Dec | The whole platform with its own PostgreSQL at https://talentbridge.company, behind Pangolin, first as a showcase with invented data (D133). Installed on 31 Dec and tested from inside the server; the user opens it in Pangolin |
+| A company's challenge together with a university (D135) | from 31 Dec | A partner university accepts a company's challenge before its students see it, and follows it. On its own branch; merged when the user says so |
 | Final documentation | 26 Dec to 1 Jan | README, database docs, API docs, setup guide |
 | First release | 1 Jan 2027 | Milestone |
 

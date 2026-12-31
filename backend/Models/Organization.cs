@@ -23,6 +23,9 @@ public class Organization
     public ICollection<College> Colleges { get; set; } = new List<College>();
     public ICollection<Challenge> PostedChallenges { get; set; } = new List<Challenge>();
     public ICollection<Challenge> TargetedChallenges { get; set; } = new List<Challenge>();
+
+    /// <summary>Universities only: companies' requests to run a challenge together (D135).</summary>
+    public ICollection<Collaboration> Collaborations { get; set; } = new List<Collaboration>();
     public ICollection<Team> Teams { get; set; } = new List<Team>();
     public ICollection<JobOffer> JobOffers { get; set; } = new List<JobOffer>();
 }

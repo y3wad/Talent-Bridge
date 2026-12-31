@@ -30,6 +30,7 @@ public class AppDbContext : DbContext
     public DbSet<Challenge> Challenges => Set<Challenge>();
     public DbSet<ChallengeCategory> ChallengeCategories => Set<ChallengeCategory>();
     public DbSet<ChallengeSkill> ChallengeSkills => Set<ChallengeSkill>();
+    public DbSet<Collaboration> Collaborations => Set<Collaboration>();
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
     public DbSet<TeamInvitation> TeamInvitations => Set<TeamInvitation>();
@@ -62,6 +63,7 @@ public class AppDbContext : DbContext
         configurationBuilder.Properties<ChallengeVisibility>().HaveConversion<string>();
         configurationBuilder.Properties<ChallengeStatus>().HaveConversion<string>();
         configurationBuilder.Properties<ChallengeDifficulty>().HaveConversion<string>();
+        configurationBuilder.Properties<CollaborationStatus>().HaveConversion<string>();
         configurationBuilder.Properties<MemberRole>().HaveConversion<string>();
         configurationBuilder.Properties<TeamInvitationStatus>().HaveConversion<string>();
         configurationBuilder.Properties<SubmissionStatus>().HaveConversion<string>();
@@ -456,6 +458,9 @@ public class AppDbContext : DbContext
              .IsRequired(false)
              .OnDelete(DeleteBehavior.Restrict);
 
+            e.Ignore(c => c.CurrentCollaboration); // one of Collaborations
+            e.Property(c => c.Revision).HasDefaultValue(1);
+
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_Challenges_TargetMatchesVisibility",
@@ -466,6 +471,43 @@ public class AppDbContext : DbContext
                     "(\"MaxTeamSize\" IS NULL OR \"MaxTeamSize\" >= COALESCE(\"MinTeamSize\", 1))");
                 t.HasCheckConstraint("CK_Challenges_EstimatedHours",
                     "\"EstimatedHours\" IS NULL OR \"EstimatedHours\" > 0");
+            });
+        });
+
+        // ---------- Collaborations: a company's requests to universities (D135) ----------
+        modelBuilder.Entity<Collaboration>(e =>
+        {
+            e.HasOne(c => c.Challenge)
+             .WithMany(c => c.Collaborations)
+             .HasForeignKey(c => c.ChallengeId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(c => c.University)
+             .WithMany(o => o.Collaborations)
+             .HasForeignKey(c => c.UniversityId)
+             .OnDelete(DeleteBehavior.Restrict);
+            // The lead representative or the Admin who answered
+            e.HasOne(c => c.DecidedBy)
+             .WithMany()
+             .HasForeignKey(c => c.DecidedByEmail)
+             .IsRequired(false)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // At most one request per challenge is pending or accepted.
+            e.HasIndex(c => c.ChallengeId)
+             .IsUnique()
+             .HasFilter("\"Status\" IN ('Pending', 'Accepted')")
+             .HasDatabaseName("IX_Collaborations_OneLivePerChallenge");
+            e.HasIndex(c => new { c.ChallengeId, c.UniversityId });
+            e.HasIndex(c => new { c.UniversityId, c.Status });
+
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Collaborations_Decision",
+                    "(\"Status\" IN ('Accepted', 'Declined', 'Ended')) = (\"DecidedByEmail\" IS NOT NULL) AND " +
+                    "(\"DecidedByEmail\" IS NULL) = (\"DecidedAt\" IS NULL) AND " +
+                    "(\"Status\" = 'Declined') = (\"DeclineReason\" IS NOT NULL)");
+                t.HasCheckConstraint("CK_Collaborations_End",
+                    "(\"Status\" IN ('Cancelled', 'Ended')) = (\"EndedAt\" IS NOT NULL)");
             });
         });
 

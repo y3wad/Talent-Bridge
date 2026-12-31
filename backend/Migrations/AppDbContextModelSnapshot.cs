@@ -218,6 +218,9 @@ namespace backend.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
+                    b.Property<bool>("OpenedBeforeCollaborations")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("PostedByEmail")
                         .IsRequired()
                         .HasColumnType("text");
@@ -233,6 +236,11 @@ namespace backend.Migrations
 
                     b.Property<double?>("QualityScore")
                         .HasColumnType("double precision");
+
+                    b.Property<int>("Revision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -304,6 +312,67 @@ namespace backend.Migrations
                     b.HasIndex("SkillId");
 
                     b.ToTable("ChallengeSkills");
+                });
+
+            modelBuilder.Entity("backend.Models.Collaboration", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("ChallengeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DecidedByEmail")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DeclineReason")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("UniversityId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChallengeId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Collaborations_OneLivePerChallenge")
+                        .HasFilter("\"Status\" IN ('Pending', 'Accepted')");
+
+                    b.HasIndex("DecidedByEmail");
+
+                    b.HasIndex("ChallengeId", "UniversityId");
+
+                    b.HasIndex("UniversityId", "Status");
+
+                    b.ToTable("Collaborations", t =>
+                        {
+                            t.HasCheckConstraint("CK_Collaborations_Decision", "(\"Status\" IN ('Accepted', 'Declined', 'Ended')) = (\"DecidedByEmail\" IS NOT NULL) AND (\"DecidedByEmail\" IS NULL) = (\"DecidedAt\" IS NULL) AND (\"Status\" = 'Declined') = (\"DeclineReason\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Collaborations_End", "(\"Status\" IN ('Cancelled', 'Ended')) = (\"EndedAt\" IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("backend.Models.College", b =>
@@ -1501,6 +1570,32 @@ namespace backend.Migrations
                     b.Navigation("Skill");
                 });
 
+            modelBuilder.Entity("backend.Models.Collaboration", b =>
+                {
+                    b.HasOne("backend.Models.Challenge", "Challenge")
+                        .WithMany("Collaborations")
+                        .HasForeignKey("ChallengeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.Account", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedByEmail")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("backend.Models.Organization", "University")
+                        .WithMany("Collaborations")
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Challenge");
+
+                    b.Navigation("DecidedBy");
+
+                    b.Navigation("University");
+                });
+
             modelBuilder.Entity("backend.Models.College", b =>
                 {
                     b.HasOne("backend.Models.Organization", "University")
@@ -2049,6 +2144,8 @@ namespace backend.Migrations
                 {
                     b.Navigation("Categories");
 
+                    b.Navigation("Collaborations");
+
                     b.Navigation("RequiredSkills");
 
                     b.Navigation("Submissions");
@@ -2086,6 +2183,8 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Models.Organization", b =>
                 {
+                    b.Navigation("Collaborations");
+
                     b.Navigation("Colleges");
 
                     b.Navigation("Evaluators");
