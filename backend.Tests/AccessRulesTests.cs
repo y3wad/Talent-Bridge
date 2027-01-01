@@ -395,6 +395,7 @@ public class AccessRulesTests(ApiFactory api) : ApiTest(api)
     {
         var tables = db.Model.GetEntityTypes().Select(t => t.GetTableName()!).Where(t => t != "RefreshTokens").Distinct().Order();
         var sql = string.Join(" UNION ALL ", tables.Select(t => $"SELECT '{t}: ' || count(*) || ' ' || coalesce(md5(string_agg(x::text, '|' ORDER BY x::text)), '') AS \"Value\" FROM \"{t}\" x"));
-        return string.Join('\n', await db.Database.SqlQueryRaw<string>(sql).ToListAsync());
+        // sorted: once deleted rows pile up, PostgreSQL reads the tables in parallel, and the lines come in another order
+        return string.Join('\n', (await db.Database.SqlQueryRaw<string>(sql).ToListAsync()).Order());
     }
 }
