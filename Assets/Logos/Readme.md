@@ -1,3 +1,3 @@
 <div align="center">
-  <img src="LOGOmain.jpg" alt="الشعار" width="200">
+  <img src="../../4.%20frontend/wwwroot/assets/logo.svg" alt="الشعار" width="200">
 </div>
