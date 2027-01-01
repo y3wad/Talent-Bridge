@@ -2216,7 +2216,7 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - The pages still need a connection, because the site stays Blazor Server. Without one, the browser shows a page of ours, "You are offline", with a button to try again, in the language and the theme of the site.
   - Nothing is stored for that: no pages, no files, no personal data, nothing of the sign-in. So after an update nobody gets an old file.
   - No push notifications and no use of the pages without a connection.
-- **Why:** students use the site on their phones, and an icon on the home screen is how they expect to open it.
+- **Why:** the first plan had an installable app, and this much of it is possible without leaving Blazor Server (D88). Pages that open without a connection are not.
 - **Source:** the user's message of 1 Jan 2027.
 - **Changes:** D88 (an installable app was future work), D93 (it was not included). **Keeps:** D90, D97, D109 (sign-in), D95 (languages), D125 (security headers).
 - **Affects:** the website only. PROJECT_PLAN, `FRONTEND_GAPS.md`, CHANGE_PLAN, the frontend README, the Backend Chapter. No change in `backend/`, in the database or in the privacy policy, because nothing about the visitor is stored.
