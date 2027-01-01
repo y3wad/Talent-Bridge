@@ -1,8 +1,17 @@
 // =========================================================
 // TalentBridge — app.js
-// The only JavaScript left in the project. Blazor (C#) does all the UI work;
+// The only JavaScript in the pages (service-worker.js runs beside them). Blazor (C#) does all the UI work;
 // these few helpers do things only the browser can do (C# calls them with IJSRuntime).
 // =========================================================
+
+// The theme: data-theme="dark" on <html>, and the colour of the bar at the top of a phone and of the installed app (D138),
+// which is that of our header (--surface in css/common.css).
+function showTheme(dark) {
+  var html = document.documentElement, bar = document.querySelector('meta[name="theme-color"]');
+  if (dark) html.setAttribute("data-theme", "dark");
+  else html.removeAttribute("data-theme");
+  if (bar) bar.content = dark ? "#121b30" : "#ffffff";
+}
 
 // Runs right away in <head>, before the page is drawn: puts back the saved theme, so a dark-mode user never sees
 // a white flash, and the saved language, so an English page never starts from the right. The server marks the pages
@@ -10,7 +19,7 @@
 (function () {
   var html = document.documentElement;
   try {
-    if (localStorage.getItem("tb-theme") === "dark") html.setAttribute("data-theme", "dark");
+    if (localStorage.getItem("tb-theme") === "dark") showTheme(true);
     if (localStorage.getItem("tb-language") === "en" && html.hasAttribute("data-translated")) {
       html.lang = "en";
       html.dir = "ltr";
@@ -27,10 +36,9 @@ window.tb = {
     try { localStorage.setItem(key, value); } catch (e) { /* storage blocked */ }
   },
 
-  // ---- dark mode: data-theme="dark" on <html> ----
+  // ---- dark mode, from the settings ----
   setTheme: function (theme) {
-    if (theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
-    else document.documentElement.removeAttribute("data-theme");
+    showTheme(theme === "dark");
     tb.save("tb-theme", theme);
   },
 
@@ -144,6 +152,13 @@ window.tb = {
     if (line) line.scrollIntoView({ block: "nearest" });
   }
 };
+
+// ---- the installable app (D138) ----
+// service-worker.js shows a page of our own when there is no connection, and stores nothing. updateViaCache: the browser asks
+// this server for that file every time, so a change in it arrives with the next page. Without it the site works all the same.
+window.addEventListener("load", function () {
+  if (navigator.serviceWorker) navigator.serviceWorker.register("service-worker.js", { updateViaCache: "none" }).catch(function () {});
+});
 
 // ---- a field with an open list (Components/Shared/SearchField.razor) ----
 // Enter picks the marked line and the arrows move it; without this Enter would also send the form

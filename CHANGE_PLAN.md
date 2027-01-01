@@ -404,7 +404,7 @@ What the designs answer (from the list of 29 Dec 2026):
 
 ### Not included
 
-The offline phone app, cloud storage for ID pictures, supervisors, and company or university self-registration. The Word documents come at the end.
+An app whose pages open without a connection (the site can be installed since 1 Jan 2027, D138), push notifications, cloud storage for ID pictures, supervisors, and company or university self-registration. The Word documents come at the end.
 
 ### Found on the way, decided by the user on 29 Dec 2026
 
@@ -518,6 +518,7 @@ On branch `frontend`. Every backend feature gets a page before the release, role
 46. **Who is told when a challenge ends (D136), done 31 Dec 2026.** An Admin who closes or withdraws a challenge: its representatives and its poster, also at a university. A challenge that a university had accepted and that is closed before its deadline: the university's lead. Three kinds of notifications, no migration.
 47. **An update of the real site while it is closed in Pangolin (D137), done 31 Dec 2026.** `production.sh update` looks first whether visitors get through. If not, it checks the new version only inside the VM and says so. A second job of the workflow *Real site* does the same as on the server: it installs the version on `main`, closes the site and updates it.
 48. **A wrong sentence on the solution page, fixed 1 Jan 2027** (frontend only, reported by the user). When a challenge was closed before its deadline and a solution had no score yet, the panel "Scores" said "Scoring starts after the deadline", although scoring was already open. The sentence looked only at the deadline; now it follows the same rule as the scoring form (`CanReview` in `SolutionDetails.razor`). A new test checks the four roles that see the page, in both languages (8 cases, 1,810 website tests in all).
+49. **The site can be installed as an app (D138), done 1 Jan 2027** (frontend only, on the branch `installable-app`). Our name, logo and colours on the home screen, a window without the browser's bars, and a page in both languages that says "You are offline", with a button to try again. Nothing is stored, and the pages still need a connection. The sign-in rules, the reconnect box, the security headers, the language and the theme were checked in such a window, also behind a login like Pangolin's. 29 new tests, 1,839 website tests in all. Open: a try on a real Android phone and a real iPhone.
 
 ## Documentation audit (26 Dec 2026)
 
@@ -531,7 +532,7 @@ The backend code was compared with every document in `CLAUDE.md`, and the gaps w
 
 ## After the frontend phase: the Word documents
 
-Both were updated on 30 December 2026 from the Markdown docs (step 41), and the Backend Chapter once more in the night (step 42) and, with the user's permission, twice on 31 December (steps 45 to 47). `Documentation/TalentBridge Backend Chapter.docx` covers D1 to D130 and D132 to D137, `Documentation/TalentBridge AI Model.docx` the state of step 41. The list of what had to change in step 41 is in this file's history (commit `88cd86e`).
+Both were updated on 30 December 2026 from the Markdown docs (step 41), and the Backend Chapter once more in the night (step 42) and, with the user's permission, twice on 31 December (steps 45 to 47) and on 1 January 2027 (step 49). `Documentation/TalentBridge Backend Chapter.docx` covers D1 to D130 and D132 to D138, `Documentation/TalentBridge AI Model.docx` the state of step 41. The list of what had to change in step 41 is in this file's history (commit `88cd86e`).
 
 From here on the rule in `CLAUDE.md` applies again: they are not edited with every change. A backend change adds the sections it affects to this running list, for the next update. The user wants one last update, with PyTorch and the fixes from the testing.
 

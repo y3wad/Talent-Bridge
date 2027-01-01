@@ -3,7 +3,7 @@
 Development timeline from **18 October 2026** to the first release on **1 January 2027**. The backend schedule was replanned on **15 December 2026** after the design changes in `CHANGE_PLAN.md` (shared accounts with admin profiles, student applications, challenge categories and moderation, job offer recipients, support threads); each decision is recorded in [DECISIONS.md](DECISIONS.md). The release date did not change.
 
 - **Backend:** ASP.NET Core Web API (C#), Entity Framework Core, PostgreSQL
-- **Frontend:** Blazor Server (C#, Razor `.razor` files, HTML and CSS) for the first release; the installable Blazor WebAssembly PWA is future work (D88). The pages and their scope: [FRONTEND_GAPS.md](FRONTEND_GAPS.md)
+- **Frontend:** Blazor Server (C#, Razor `.razor` files, HTML and CSS) for the first release. The site can be installed as an app and needs a connection (D138); a Blazor WebAssembly app is future work (D88). The pages and their scope: [FRONTEND_GAPS.md](FRONTEND_GAPS.md)
 - **Database design:** see [DATABASE_V2.md](Architecture/DataBase_Archeticture/DATABASE_V2.md)
 
 > Update this chart as work progresses: change a task's status (`done`, `active`) and adjust dates if the plan changes.
@@ -99,7 +99,7 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 | Delete a rejected ID application | 30 Dec | Done | Admins delete it with its picture and everything in it, after a question; the person can apply again (D132) |
 | Word documents | 30 Dec | Done | The backend chapter (with D127 to D130 and D132) and the AI document describe the state of 30 December 2026; a last update follows after the testing, with the new PyTorch version |
 | Every page real and in both languages | 30 Dec | Done | No page was taken out instead of being finished (D96) |
-| Installable PWA, offline shell | not included | Future work | Moved out of the first release (D88) |
+| Installable app | 1 Jan | Done | The site can be installed on phones and computers, with our name, logo and colours. It needs a connection, and says so when there is none (D138) |
 
 ### Integration and release
 
@@ -125,7 +125,7 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 |---|---|
 | Authentication takes longer than planned | Start it early and keep the first version simple (email and password with roles) |
 | The replanned backend schedule is tight (17 days to release) | Tasks overlap because the deadline cannot move. Build the rules from the V2 docs first; keep AI calls behind a client with a fallback, so the API works while the AI service is unfinished |
-| Blazor Server needs a steady connection, and every open page uses server memory | Test on a real phone on mobile data; the WebAssembly PWA stays future work (D88) |
+| Blazor Server needs a steady connection, and every open page uses server memory | Test on a real phone on mobile data, also as the installed app, which shows "You are offline" (D138); the WebAssembly app stays future work (D88) |
 | The whole product before the release is much more work than the first plan | The core loop first, then part by part, each finished, tested and on the staging site; the release date follows from the user (D93) |
 | Schema changes during development | Keep `DATABASE_V2.md` and migrations in sync, commit each change separately |
 | Late deployment problems | The staging site runs the same images, startup checks and proxy set-up as the release, and gets every finished part (D99) |
@@ -136,6 +136,6 @@ The first plan (a Blazor WebAssembly PWA from 2 November, page by page) was repl
 
 Not in the first release (D27, D93). Notifications, forgot password, the student profile and the two-factor self-reset were on this list until 29 December 2026; they now belong to the release.
 
-- **Installable PWA:** the frontend as a Blazor WebAssembly PWA, installable on Android with an offline shell (D88).
+- **Pages without a connection, and push notifications:** the site can be installed (D138), but its pages come from the server. Opening them without a connection would need the frontend as a Blazor WebAssembly PWA (D88).
 - **Cloud object storage** for uploaded files, replacing the private server file storage behind `IFileStorage`.
 - **AI calibration with real data:** the trained challenge classifier from the AI model design once labelled challenges exist, and the ID AI thresholds checked against real, consented student ID images and known AI-made or edited ones (D58, D59).

@@ -1,6 +1,6 @@
 # TalentBridge frontend
 
-Blazor Server app (.NET 10) with the TalentBridge pages, in Arabic and English. Every page is interactive over a live connection to this server, and this server calls the backend API for each user: browsers never call the API themselves (D88). The installable PWA is future work.
+Blazor Server app (.NET 10) with the TalentBridge pages, in Arabic and English. Every page is interactive over a live connection to this server, and this server calls the backend API for each user: browsers never call the API themselves (D88). It can be installed as an app, which needs a connection like the site (D138).
 
 ## Run
 
@@ -84,6 +84,21 @@ The backend limits sign-in, registration, ID applications, two-factor codes and 
 - No other site can show ours in a frame, and links to other sites do not tell them which page the user came from.
 
 A page to return to after signing in always goes through `LoginPaths.SafeReturn`, which only lets pages of this site through.
+
+## The installable app (D138)
+
+Phones and computers can install the site: an icon with our logo, and a window without the browser's bars. It is the same site on the same server, so an update reaches it like any browser. Without a connection it shows "You are offline" and a button to try again; no page works then.
+
+- **`wwwroot/manifest.webmanifest`** has the name, the colours and the icons. `App.razor` links it with `crossorigin="use-credentials"`, or a login in front of the site (Pangolin) would refuse it.
+- **`wwwroot/assets/app/`** has the icons, made from `assets/logo.svg`. A new logo needs new ones: 192 and 512 pixels on a clear background; 512 on white with the logo at 78 % (Android cuts it into its own shape); 180 on white with the logo at 82 % (iPhone).
+- **`wwwroot/service-worker.js`** shows the offline page, and does nothing else. The page is text in that file, with copies of the logo and the colours; a test compares them with the originals.
+  - **It must never store anything.** A stored page could belong to someone else, and a stored file could be from before an update. `InstallableAppTests` fails when the file names a store.
+  - It looks only at the opening of a page and passes on every answer. Files, the live connection and `POST /tab-closed` are left to the browser.
+  - Browsers run it only over HTTPS and on `localhost`, so not with a certificate they don't know.
+  - To take it away one day, don't delete the file: browsers would keep the worker they have. Replace its content with `self.registration.unregister()`, and remove the line in `js/app.js` that starts it.
+- **The colour of the bar** at the top of the screen is that of our header: `showTheme` in `js/app.js` changes it with the theme.
+
+**The sign-in in the app** follows the rules under "Sessions". Closing the app is closing a tab: without "Remember me" it asks for the sign-in when it is opened again, with it the app stays signed in. On Android and on computers the app shares "Remember me" with the browser it was installed from. On an iPhone it has a storage of its own, so people sign in once in the app.
 
 ## Errors (D91)
 
@@ -265,7 +280,7 @@ From the repository root:
 dotnet test frontend.Tests
 ```
 
-Pages with a form are tested with [bUnit](https://bunit.dev): `Infrastructure/FormRig.cs` gives the page its services with a faked API, and the test types, picks and sends. CI runs them on every push (`.github/workflows/ci.yml`, job *Frontend*).
+Pages with a form are tested with [bUnit](https://bunit.dev): `Infrastructure/FormRig.cs` gives the page its services with a faked API, and the test types, picks and sends. `InstallableAppTests` runs the service worker with [Jint](https://github.com/sebastienros/jint), a JavaScript engine. CI runs them on every push (`.github/workflows/ci.yml`, job *Frontend*).
 
 ## Pages and scope
 

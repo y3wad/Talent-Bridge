@@ -1,5 +1,7 @@
+using System.Buffers.Binary;
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using frontend.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
@@ -264,6 +266,8 @@ public sealed class StartupTests : IDisposable
     [InlineData("/", 200)]
     [InlineData("/login", 200)]
     [InlineData("/js/app.js", 200)]
+    [InlineData("/service-worker.js", 200)]
+    [InlineData("/manifest.webmanifest", 200)]
     [InlineData("/no-such-page", 404)]
     [InlineData("/assets/missing.png", 404)]
     [InlineData(BrokenPage.Address, 500)]
@@ -315,6 +319,55 @@ public sealed class StartupTests : IDisposable
         }
         foreach (var family in new[] { "IBM Plex Sans Arabic", "Poppins", "Aref Ruqaa" })
             Assert.Contains($"font-family: \"{family}\"", css);
+    }
+
+    /// <summary>What a phone needs to install the site (D138). InstallableAppTests has the worker.</summary>
+    [Fact]
+    public async Task The_site_can_be_installed()
+    {
+        using var site = Start();
+
+        var html = await TextAsync(await GetAsync(site, "/", accept: Page));
+        // a proxy with a sign-in in front of the site asks for the browser's cookies, and without this the browser sends none
+        Assert.Contains("<link rel=\"manifest\" href=\"manifest.webmanifest\" crossorigin=\"use-credentials\"", html);
+
+        var answer = await GetAsync(site, "/manifest.webmanifest", accept: "*/*");
+        Assert.Equal((200, "application/manifest+json"), (answer.Response.StatusCode, answer.Response.ContentType));
+        using var app = JsonDocument.Parse(await TextAsync(answer));
+        string Text(string name) => app.RootElement.GetProperty(name).GetString()!;
+        Assert.Equal(("TalentBridge", "TalentBridge"), (Text("name"), Text("short_name")));
+        Assert.Equal(("standalone", "/", "/", "/"), (Text("display"), Text("id"), Text("start_url"), Text("scope")));
+
+        var icons = app.RootElement.GetProperty("icons").EnumerateArray()
+            .Select(icon => (Address: icon.GetProperty("src").GetString()!, Size: icon.GetProperty("sizes").GetString()!, For: icon.TryGetProperty("purpose", out var purpose) ? purpose.GetString() : null))
+            .Append((Address: "/" + Regex.Match(html, "<link rel=\"apple-touch-icon\" href=\"([^\"]+)\"").Groups[1].Value, Size: "180x180", For: "iPhone"))
+            .ToList();
+        Assert.Equal([("192x192", null), ("512x512", null), ("512x512", "maskable"), ("180x180", "iPhone")], icons.Select(icon => (icon.Size, icon.For)));
+        foreach (var (address, size, purpose) in icons)
+        {
+            var file = await GetAsync(site, address, accept: "image/*");
+            Assert.Equal((200, "image/png"), (file.Response.StatusCode, file.Response.ContentType));
+            using var bytes = new MemoryStream();
+            await file.Response.Body.CopyToAsync(bytes);
+            var png = bytes.ToArray();
+            Assert.Equal(size, $"{BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16))}x{BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20))}");
+            // the phone cuts these two into its own shape, and an iPhone would make a clear background black
+            Assert.Equal(purpose is null ? 6 : 2, png[25]); // 6: with transparency, 2: without
+        }
+    }
+
+    /// <summary>After an update no browser and no installed app shows a file of the version before: each is asked for again.</summary>
+    [Theory]
+    [InlineData("/service-worker.js")]
+    [InlineData("/manifest.webmanifest")]
+    [InlineData("/js/app.js")]
+    [InlineData("/css/common.css")]
+    [InlineData("/assets/app/icon-192.png")]
+    public async Task A_file_is_never_used_without_asking_the_server(string address)
+    {
+        using var site = Start();
+
+        Assert.Equal("no-cache", (await GetAsync(site, address, accept: "*/*")).Response.Headers.CacheControl);
     }
 
     [Theory]

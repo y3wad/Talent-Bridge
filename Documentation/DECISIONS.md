@@ -98,12 +98,12 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D85 | Startup checks outside Development: a writable ID image folder is required; open settings are warned about | 17 Dec 2026 | Accepted |
 | D86 | Two-factor authentication with TOTP: required for Admins and Representatives, optional for the others | 17 Dec 2026 | Accepted; changed by D87, D94 and D123: required for Admins only |
 | D87 | Starting 2FA setup with a normal access token requires the password | 17 Dec 2026 | Accepted |
-| D88 | The frontend stays Blazor Server for the first release; it forwards each user's address to the API | 26 Dec 2026 | Accepted |
+| D88 | The frontend stays Blazor Server for the first release; it forwards each user's address to the API | 26 Dec 2026 | Accepted; changed by D138: the site can be installed |
 | D89 | The frontend moves to .NET 10 | 26 Dec 2026 | Accepted |
 | D90 | Frontend sessions: refresh token in protected browser storage, access token in memory; persistent Data Protection keys | 26 Dec 2026 | Accepted; changed by D97 and D109 |
 | D91 | API errors in the frontend: the English title plus a short Arabic message by status | 26 Dec 2026 | Accepted; changed by D95, D98 and D110, extended by D134 |
 | D92 | Change-password endpoint | 26 Dec 2026 | Accepted |
-| D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted; changed by D96, and on 29 Dec 2026: every feature before the release |
+| D93 | Frontend scope for the first release | 26 Dec 2026 | Accepted; changed by D96, and on 29 Dec 2026: every feature before the release; changed by D138 |
 | D94 | A short grace window for a refresh token that was just swapped | 26 Dec 2026 | Accepted; its known limitation solved by D97 |
 | D95 | The whole site in Arabic and English, with a switch in every header | 28 Dec 2026 | Accepted |
 | D96 | No page with sample data or only one language in the release | 28 Dec 2026 | Accepted; changed on 29 Dec 2026: pages are finished, not taken out |
@@ -147,6 +147,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 | D135 | A company's challenge for one university is a collaboration: the university has to accept it | 31 Dec 2026 | Accepted; merged 1 Jan 2027; extended by D136 |
 | D136 | Who is told when an Admin ends a challenge, or when one with a university ends early | 31 Dec 2026 | Accepted; merged 1 Jan 2027 |
 | D137 | An update of the real site while it is closed in Pangolin | 31 Dec 2026 | Accepted; merged 1 Jan 2027 |
+| D138 | The site can be installed as an app; it still needs a connection | 1 Jan 2027 | Accepted |
 
 ## Decisions
 
@@ -1200,6 +1201,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
 - **Changes:** PROJECT_PLAN (the frontend stack and the PWA task).
 - **Affects:** PROJECT_PLAN, CHANGE_PLAN, `FRONTEND_GAPS.md`, `backend/Readme.md` (reverse proxy, deployment checklist), the frontend README. The backend's side, a known proxy's clients counted separately, is already tested (`ForwardedHeadersTests`); the frontend's side gets tests of its API client.
 - **Details (as built, 26 Dec 2026):** `App.razor` passes `HttpContext.Connection.RemoteIpAddress` to `Routes` (interactive, not prerendered), which keeps it in the scoped `ClientAddress` (set once; an IPv4 address seen as IPv6 is forwarded as IPv4). `Api/ApiClient.cs` builds every request with `Host` = `Api:Host` and `X-Forwarded-For` = that address (any other value removed); with no address it sends none and logs a warning. The frontend trusts its own proxy with the same `ForwardedHeaders` settings as the backend. Checked: `frontend.Tests` (every request, sign-in, refresh and sign-out included, carries the address and the host; the address cannot change; none is invented), a mutation run (without the header line the test fails), and the served page holds no address in plain text (only Blazor's protected component marker). The backend README's reverse-proxy table, a new deployment checklist (item 5: wrong sign-ins from two networks get separate 429s) and the frontend README describe the settings.
+- **Changed by D138 (1 Jan 2027):** the site can be installed as an app, and it stays Blazor Server. A Blazor WebAssembly app, whose pages would open without a connection, is still future work.
 
 ### D89. The frontend moves to .NET 10
 - **Decision:** the frontend targets `net10.0`, like the backend, the tests and CI.
@@ -1266,6 +1268,7 @@ This log records every design decision for **TalentBridge**: what was decided, w
   - A test compares every endpoint and support hub method with what the site calls, and fails when one has no page, unless it is on a short list with a reason.
   - The order and the status are in CHANGE_PLAN, "Current work order". The new release date comes from the user; the date in D26 stands until then.
   - **Why:** the user wants the first release to be the whole product, not a part of it.
+- **Changed by D138 (1 Jan 2027):** the site can be installed on phones and computers. An app whose pages open without a connection, and push notifications, stay out.
 
 ### D94. A short grace window for a refresh token that was just swapped
 - **Decision:**
@@ -2206,3 +2209,25 @@ Proposed on 29 Dec 2026. The user accepted all of them on 30 Dec 2026, with the 
   - **It works for the first update already:** the installed script only fetches the new version and hands over to that version's script, which does the rest.
   - `check` by itself still means the whole check, for the moment after the site was opened. `check inside` leaves out Pangolin.
   - **Tested on GitHub:** a second job installs the version on `main` with that version's own script, puts a login in front of the site, updates it to the new version, and then opens it and runs the whole check. The first job shows that the script knows an open site, a closed one and one that Pangolin does not know, and that an update of an open site still runs the whole check.
+
+### D138. The site can be installed as an app; it still needs a connection
+- **Decision (the user's):** the small version of the installable app (PWA).
+  - A phone or a computer can install the site: it then has our name and logo, opens in a window of its own without the browser's bars, and uses our colours.
+  - The pages still need a connection, because the site stays Blazor Server. Without one, the browser shows a page of ours, "You are offline", with a button to try again, in the language and the theme of the site.
+  - Nothing is stored for that: no pages, no files, no personal data, nothing of the sign-in. So after an update nobody gets an old file.
+  - No push notifications and no use of the pages without a connection.
+- **Why:** students use the site on their phones, and an icon on the home screen is how they expect to open it.
+- **Source:** the user's message of 1 Jan 2027.
+- **Changes:** D88 (an installable app was future work), D93 (it was not included). **Keeps:** D90, D97, D109 (sign-in), D95 (languages), D125 (security headers).
+- **Affects:** the website only. PROJECT_PLAN, `FRONTEND_GAPS.md`, CHANGE_PLAN, the frontend README, the Backend Chapter. No change in `backend/`, in the database or in the privacy policy, because nothing about the visitor is stored.
+- **Details (as built, 1 Jan 2027):**
+  - **The app's file** is `wwwroot/manifest.webmanifest`. The browser loads it with the visitor's cookies (`crossorigin="use-credentials"`): while the site is closed behind Pangolin's login, it would be refused without them.
+  - **"Full screen"** means without the browser's bars (`standalone`). The phone's own bar with the time and the battery stays, in the colour of our header in both themes.
+  - **The icons** are PNG pictures of `assets/logo.svg`: 192 and 512 pixels, one with room around the logo that Android cuts into its own shape, and one for the iPhone.
+  - **The worker,** `wwwroot/service-worker.js`, looks only at the opening of a page and always asks the server. Any answer is passed on, also an error or a login page; only when there is none does it show the offline page. That page is text inside the worker, so no store is needed. Files, the live connection and what a page sends are none of its business.
+  - **A new version of the worker** is used at once. The browser asks the server for it at the next opening of a page.
+  - **Closing the app is closing a tab,** so the sign-in rules stay as they are:
+    - Without "Remember me" the sign-in ends: the app asks for it when it is opened again. Where the browser tells the server that the window was closed, the session ends there after a minute, otherwise after 8 hours (D109). Some browsers lose that message when a worker stands in between, so what a page sends goes past the worker where the browser can do that.
+    - With "Remember me" the app stays signed in, until 14 days without a visit.
+    - On Android and on computers the app shares "Remember me" with the browser it was installed from. On an iPhone it has a storage of its own: people sign in once in the app, also when they are signed in in Safari.
+  - **Tested** in Edge, in a window as installed apps have it: both languages and themes; closing the app with and without "Remember me"; a duplicated window; the reconnect box; a login in front of the site, also one that has run out; an update. The automatic tests run the worker itself (`InstallableAppTests`) and check its file, the icons and the headers as the server sends them (`StartupTests`). **Not tested on a real phone.**
