@@ -163,33 +163,60 @@ The core innovation lies in consolidating multiple fragmented processes into a s
 This makes the platform a comprehensive ecosystem for managing the entire lifecycle of a problem—from the moment it is posted by a company to the point where a viable solution is reached and implemented. Additionally, providing two distinct tracks for challenges (a public track and a university-directed track) offers companies vital flexibility in choosing the most appropriate method for sourcing solutions.
 
 ---
-
 ### Project Structure :
 
 ```text
 TalentBridge/
 │
-├── TalentBridge.sln           # Visual Studio solution file
+├── TalentBridge.slnx         # Solution with the four .NET projects
+├── docker-compose.yml        # Database, migrations, backend, website and AI services
+├── docker-compose.*.yml      # Extra settings for staging, production and showcase
+├── .env.example              # Template for the secret settings
 │
-├── backend/                   # ASP.NET Core Web API / Class Library
-│   ├── Backend.csproj         # Backend dependencies & runtime config
-│   ├── Controllers/           # API endpoints (if applicable)
-│   └── Services/              # Business logic, DbContext & repositories
+├── backend/                  # ASP.NET Core Web API
+│   ├── backend.csproj        # Backend dependencies
+│   ├── Program.cs            # Startup and configuration
+│   ├── Controllers/          # API endpoints
+│   ├── Models/               # Entities and enums
+│   ├── Data/                 # Database context (EF Core)
+│   ├── Migrations/           # Database schema history
+│   ├── Auth/                 # Accounts, sign-in, two-factor and email codes
+│   ├── Verification/         # Student ID applications
+│   ├── Ai/                   # Connection to both AI services
+│   └── ...                   # One folder per feature, such as Challenges or Teams
 │
+├── 4. frontend/              # Blazor Server website, in Arabic and English
+│   ├── TalentBridge.csproj   # Website dependencies
+│   ├── Components/           # Pages, layouts and shared components
+│   ├── Api/                  # Calls to the backend
+│   ├── Auth/                 # Sign-in and sessions
+│   ├── Services/             # Language, live support and counters
+│   └── wwwroot/              # CSS, JavaScript, fonts, images and app icons
 │
-└── Documentation/
-│   └── Documentation           # Project Documentation
+├── ai/                       # AI services (Python, FastAPI)
+│   ├── text-service/         # Classification, recommendation and low-effort check
+│   ├── id-service/           # Flags suspicious student ID images
+│   └── models/               # Downloads and checks the AI models
 │
+├── backend.Tests/            # Backend tests (xUnit)
+├── frontend.Tests/           # Website tests (xUnit and bUnit)
 │
-└── FrontEnd/                  # Blazor UI client application
-    ├── Frontend.csproj        # Blazor Web App dependencies
-    ├── Components/            # Razor components, pages & layouts
-    └── wwwroot/               # Static web assets (CSS, images, JS)
+├── deploy/                   # Scripts for the servers
+│   ├── production/           # Install, update and check the real site
+│   ├── staging/              # Test site, its test data and browser checks
+│   ├── backup.sh             # Encrypted backups
+│   └── restore.sh            # Restore from a backup
+│
+├── Documentation/            # Project documentation
+│   ├── Architecture/         # Database, domain model and diagrams
+│   ├── DECISIONS.md          # Every design decision and its reason
+│   └── PROJECT_PLAN.md       # Timeline and tasks
+│
+├── Assets/Logos/             # Logo files
+└── .github/workflows/        # Automatic tests and builds (GitHub Actions)
 ```
 
-
 ---
-
 
 ### Languages Used :
 
@@ -199,15 +226,18 @@ TalentBridge/
       <td align="center" style="padding: 16px;">
         <img src="https://raw.githubusercontent.com/github/explore/main/topics/csharp/csharp.png" width="45" height="45" alt="C#" />
         <img src="https://raw.githubusercontent.com/github/explore/main/topics/dotnet/dotnet.png" width="45" height="45" alt=".NET" />
+        <img src="https://raw.githubusercontent.com/github/explore/main/topics/blazor/blazor.png" width="45" height="45" alt="Blazor" />
       </td>
       <td style="padding: 16px;">
-        <h3 style="margin: 0;">Full-Stack .NET & Blazor </h3>
-        <p style="margin: 4px 0 8px 0; color: #586069;">Modern Web Applications, WebAssembly & APIs</p>
+        <h3 style="margin: 0;">Full-Stack .NET &amp; Blazor</h3>
+        <p style="margin: 4px 0 8px 0; color: #586069;">Web API, interactive website and live support chat</p>
         <div>
-          <img src="https://img.shields.io/badge/Language-C%23-239120?style=flat-square&logo=csharp&logoColor=white" />
-          <img src="https://img.shields.io/badge/Platform-.NET-512BD4?style=flat-square&logo=dotnet&logoColor=white" />
-          <img src="https://img.shields.io/badge/Framework-ASP.NET_Core-512BD4?style=flat-square&logo=dotnet&logoColor=white" />
-          <img src="https://img.shields.io/badge/UI-Blazor_Wasm_/_Server-512BD4?style=flat-square&logo=blazor&logoColor=white" />
+          <img src="https://img.shields.io/badge/Language-C%23-239120?style=flat-square" alt="Language: C#" />
+          <img src="https://img.shields.io/badge/Platform-.NET_10-512BD4?style=flat-square&amp;logo=dotnet&amp;logoColor=white" alt="Platform: .NET 10" />
+          <img src="https://img.shields.io/badge/Framework-ASP.NET_Core-512BD4?style=flat-square&amp;logo=dotnet&amp;logoColor=white" alt="Framework: ASP.NET Core" />
+          <img src="https://img.shields.io/badge/UI-Blazor_Server-512BD4?style=flat-square&amp;logo=blazor&amp;logoColor=white" alt="UI: Blazor Server" />
+          <img src="https://img.shields.io/badge/Data-Entity_Framework_Core-512BD4?style=flat-square&amp;logo=dotnet&amp;logoColor=white" alt="Data: Entity Framework Core" />
+          <img src="https://img.shields.io/badge/Live_updates-SignalR-512BD4?style=flat-square&amp;logo=dotnet&amp;logoColor=white" alt="Live updates: SignalR" />
         </div>
       </td>
     </tr>
@@ -220,18 +250,87 @@ TalentBridge/
       <td align="center" style="padding: 16px;">
         <img src="https://raw.githubusercontent.com/github/explore/main/topics/html/html.png" width="45" height="45" alt="HTML5" />
         <img src="https://raw.githubusercontent.com/github/explore/main/topics/css/css.png" width="45" height="45" alt="CSS3" />
+        <img src="https://raw.githubusercontent.com/github/explore/main/topics/javascript/javascript.png" width="45" height="45" alt="JavaScript" />
       </td>
       <td style="padding: 16px;">
-        <h3 style="margin: 0;">Frontend UI & Web </h3>
-        <p style="margin: 4px 0 8px 0; color: #586069;">Semantic Markup, Modern Layouts & Responsive Design</p>
+        <h3 style="margin: 0;">Frontend UI &amp; Web</h3>
+        <p style="margin: 4px 0 8px 0; color: #586069;">Responsive pages in Arabic and English, in light and dark mode</p>
         <div>
-          <img src="https://img.shields.io/badge/Markup-HTML5-E34F26?style=flat-square&logo=html5&logoColor=white" />
-          <img src="https://img.shields.io/badge/Styles-CSS3-1572B6?style=flat-square&logo=css3&logoColor=white" />
-          <img src="https://img.shields.io/badge/Design-Responsive_&_Flexbox-264DE4?style=flat-square&logo=css3&logoColor=white" />
-          <img src="https://img.shields.io/badge/Focus-UI%2FUX_&_A11y-00599C?style=flat-square&logo=w3c&logoColor=white" />
+          <img src="https://img.shields.io/badge/Markup-HTML5_&amp;_Razor-E34F26?style=flat-square&amp;logo=html5&amp;logoColor=white" alt="Markup: HTML5 &amp; Razor" />
+          <img src="https://img.shields.io/badge/Styles-CSS3-1572B6?style=flat-square&amp;logo=css&amp;logoColor=white" alt="Styles: CSS3" />
+          <img src="https://img.shields.io/badge/Scripts-JavaScript-F7DF1E?style=flat-square&amp;logo=javascript&amp;logoColor=black" alt="Scripts: JavaScript" />
+          <img src="https://img.shields.io/badge/Design-Responsive_&amp;_Flexbox-264DE4?style=flat-square&amp;logo=css&amp;logoColor=white" alt="Design: Responsive &amp; Flexbox" />
+          <img src="https://img.shields.io/badge/Focus-UI%2FUX_&amp;_A11y-00599C?style=flat-square" alt="Focus: UI/UX &amp; A11y" />
+          <img src="https://img.shields.io/badge/App-Installable_PWA-5A0FC8?style=flat-square&amp;logo=pwa&amp;logoColor=white" alt="App: Installable PWA" />
         </div>
       </td>
     </tr>
   </table>
 </div>
 
+<div align="center">
+  <table border="1" style="border-collapse: collapse; border-radius: 8px;">
+    <tr>
+      <td align="center" style="padding: 16px;">
+        <img src="https://raw.githubusercontent.com/github/explore/main/topics/python/python.png" width="45" height="45" alt="Python" />
+        <img src="https://raw.githubusercontent.com/github/explore/main/topics/pytorch/pytorch.png" width="45" height="45" alt="PyTorch" />
+        <img src="https://raw.githubusercontent.com/github/explore/main/topics/fastapi/fastapi.png" width="45" height="45" alt="FastAPI" />
+      </td>
+      <td style="padding: 16px;">
+        <h3 style="margin: 0;">AI Services</h3>
+        <p style="margin: 4px 0 8px 0; color: #586069;">Challenge classification, recommendations and student ID checks</p>
+        <div>
+          <img src="https://img.shields.io/badge/Language-Python_3.12-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Language: Python 3.12" />
+          <img src="https://img.shields.io/badge/API-FastAPI-009688?style=flat-square&amp;logo=fastapi&amp;logoColor=white" alt="API: FastAPI" />
+          <img src="https://img.shields.io/badge/Models-PyTorch-EE4C2C?style=flat-square&amp;logo=pytorch&amp;logoColor=white" alt="Models: PyTorch" />
+          <img src="https://img.shields.io/badge/Text-Multilingual_E5-FFD21E?style=flat-square&amp;logo=huggingface&amp;logoColor=black" alt="Text: Multilingual E5" />
+          <img src="https://img.shields.io/badge/Images-OpenCV-5C3EE8?style=flat-square&amp;logo=opencv&amp;logoColor=white" alt="Images: OpenCV" />
+          <img src="https://img.shields.io/badge/Vectors-SQLite-003B57?style=flat-square&amp;logo=sqlite&amp;logoColor=white" alt="Vectors: SQLite" />
+        </div>
+      </td>
+    </tr>
+  </table>
+</div>
+
+<div align="center">
+  <table border="1" style="border-collapse: collapse; border-radius: 8px;">
+    <tr>
+      <td align="center" style="padding: 16px;">
+        <img src="https://raw.githubusercontent.com/github/explore/main/topics/postgresql/postgresql.png" width="45" height="45" alt="PostgreSQL" />
+        <img src="https://raw.githubusercontent.com/github/explore/main/topics/sql/sql.png" width="45" height="45" alt="SQL" />
+      </td>
+      <td style="padding: 16px;">
+        <h3 style="margin: 0;">Database</h3>
+        <p style="margin: 4px 0 8px 0; color: #586069;">Relational database with versioned migrations</p>
+        <div>
+          <img src="https://img.shields.io/badge/Database-PostgreSQL_18-4169E1?style=flat-square&amp;logo=postgresql&amp;logoColor=white" alt="Database: PostgreSQL 18" />
+          <img src="https://img.shields.io/badge/Language-SQL-336791?style=flat-square" alt="Language: SQL" />
+          <img src="https://img.shields.io/badge/Migrations-EF_Core-512BD4?style=flat-square&amp;logo=dotnet&amp;logoColor=white" alt="Migrations: EF Core" />
+        </div>
+      </td>
+    </tr>
+  </table>
+</div>
+
+<div align="center">
+  <table border="1" style="border-collapse: collapse; border-radius: 8px;">
+    <tr>
+      <td align="center" style="padding: 16px;">
+        <img src="https://raw.githubusercontent.com/github/explore/main/topics/docker/docker.png" width="45" height="45" alt="Docker" />
+        <img src="https://raw.githubusercontent.com/github/explore/main/topics/bash/bash.png" width="45" height="45" alt="Bash" />
+      </td>
+      <td style="padding: 16px;">
+        <h3 style="margin: 0;">DevOps &amp; Testing</h3>
+        <p style="margin: 4px 0 8px 0; color: #586069;">Containers, server scripts and automatic tests</p>
+        <div>
+          <img src="https://img.shields.io/badge/Containers-Docker_Compose-2496ED?style=flat-square&amp;logo=docker&amp;logoColor=white" alt="Containers: Docker Compose" />
+          <img src="https://img.shields.io/badge/Scripts-Bash-4EAA25?style=flat-square&amp;logo=gnubash&amp;logoColor=white" alt="Scripts: Bash" />
+          <img src="https://img.shields.io/badge/CI-GitHub_Actions-2088FF?style=flat-square&amp;logo=githubactions&amp;logoColor=white" alt="CI: GitHub Actions" />
+          <img src="https://img.shields.io/badge/.NET_tests-xUnit_&amp;_bUnit-512BD4?style=flat-square&amp;logo=dotnet&amp;logoColor=white" alt=".NET tests: xUnit &amp; bUnit" />
+          <img src="https://img.shields.io/badge/Python_tests-pytest-0A9EDC?style=flat-square&amp;logo=pytest&amp;logoColor=white" alt="Python tests: pytest" />
+          <img src="https://img.shields.io/badge/Browser_checks-Playwright-2EAD33?style=flat-square" alt="Browser checks: Playwright" />
+        </div>
+      </td>
+    </tr>
+  </table>
+</div>
