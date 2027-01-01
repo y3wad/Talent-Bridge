@@ -2,8 +2,9 @@
 
 # Talent-Bridge
 <p align="center">
-  <img src="https://github.com/y3wad/Talent-Bridge/blob/main/Assets/Logos/rounded-corners(1).png?raw=true" alt="TalentBridge Logo" width="200" />
+  <img src="4.%20frontend/wwwroot/assets/logo.svg" alt="TalentBridge Logo" width="200" />
 </p>
+
 **Bridging the Classroom to the Boardroom**
 
 **An interactive platform connecting the private sector, universities, and students to solve real-world problems.**
