@@ -89,7 +89,7 @@ else
           else if (evaluations.Count == 0)
           {
               <p class="panel-empty">@(solution.HasResult ? L.T("لم يُقيَّم هذا الحل.", "This solution was not scored.")
-                  : solution.Challenge.Deadline > Clock.UtcNow ? L.T("يبدأ التقييم بعد آخر موعد للتسليم.", "Scoring starts after the deadline.")
+                  : !CanReview && solution.Challenge.Deadline > Clock.UtcNow ? L.T("يبدأ التقييم بعد آخر موعد للتسليم.", "Scoring starts after the deadline.")
                   : L.T("لم يقيّمه أحد بعد.", "Nobody has scored it yet."))</p>
           }
           else

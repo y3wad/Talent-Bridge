@@ -6,7 +6,9 @@ using Microsoft.AspNetCore.Components;
 using TalentBridge.Api;
 using TalentBridge.Auth;
 using TalentBridge.Components.Layout;
+using TalentBridge.Components.Pages.Admin;
 using TalentBridge.Components.Pages.Company;
+using TalentBridge.Components.Pages.Evaluator;
 using TalentBridge.Components.Pages.University;
 using TalentBridge.Components.Shared;
 using TalentBridge.Services;
@@ -604,6 +606,54 @@ public class PostedChallengesTests
 
         page.WaitForAssertion(() => Assert.Contains(said, page.Text(".panel-empty")));
         Assert.Equal(status == SubmissionStatus.Rejected, page.Text().Contains("The link is empty"));
+    }
+
+    /// <summary>The text of a solution's page for one of the roles that see it. The solution has no score yet.</summary>
+    private static string Unscored(string role, string language, ChallengeStatus status, int days)
+    {
+        string Read<TRig, TPage>(TRig rig) where TRig : SignedInRig<TRig> where TPage : IComponent
+        {
+            using (rig)
+            {
+                var solution = rig.Sample.Solution;
+                var page = rig.Answer("api/submissions/70", solution with { Challenge = solution.Challenge with { Status = status, Deadline = Samples.Now.AddDays(days) } })
+                    .Answer("api/submissions/70/evaluations", Array.Empty<EvaluationResponse>()).Open<TPage>(70);
+                page.WaitForAssertion(() => Assert.True(page.Has(".panel-empty")));
+                return page.Text();
+            }
+        }
+        return role switch
+        {
+            "Company" => Read<RepresentativeRig, CompanySolution>(Company(language)),
+            "University" => Read<RepresentativeRig, UniversitySolution>(University(language: language)),
+            "Evaluator" => Read<EvaluatorRig, EvaluatorSolution>(new EvaluatorRig(language)),
+            _ => Read<AdminRig, AdminSolution>(new AdminRig(language)),
+        };
+    }
+
+    [Theory]
+    [InlineData("Company", LanguageState.Arabic)]
+    [InlineData("Company", LanguageState.English)]
+    [InlineData("University", LanguageState.Arabic)]
+    [InlineData("University", LanguageState.English)]
+    [InlineData("Evaluator", LanguageState.Arabic)]
+    [InlineData("Evaluator", LanguageState.English)]
+    [InlineData("Admin", LanguageState.Arabic)]
+    [InlineData("Admin", LanguageState.English)]
+    public void Scoring_that_is_open_is_not_announced_for_later(string role, string language)
+    {
+        var (later, nobody) = language == LanguageState.English
+            ? ("Scoring starts after the deadline", "Nobody has scored it yet.") : ("يبدأ التقييم بعد آخر موعد للتسليم", "لم يقيّمه أحد بعد.");
+
+        // Closed five days before its deadline: scoring has started.
+        var closedEarly = Unscored(role, language, ChallengeStatus.Closed, 5);
+        Assert.Contains(nobody, closedEarly);
+        Assert.DoesNotContain(later, closedEarly);
+
+        var open = Unscored(role, language, ChallengeStatus.Open, 5);
+        Assert.Contains(later, open);
+        Assert.DoesNotContain(nobody, open);
+        Assert.Contains(nobody, Unscored(role, language, ChallengeStatus.Open, -1));
     }
 
     [Theory]
